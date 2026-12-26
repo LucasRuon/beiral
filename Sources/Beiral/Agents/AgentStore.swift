@@ -5,7 +5,7 @@ enum AgentState: Equatable {
     case idle, working, waiting, done
     var title: String {
         switch self {
-        case .idle: String(localized: "Stopped")
+        case .idle: String(localized: "Idle")
         case .working: String(localized: "Working")
         case .waiting: String(localized: "Waiting for you")
         case .done: String(localized: "Completed")

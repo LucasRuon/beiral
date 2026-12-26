@@ -9,12 +9,15 @@ enum SettingsIndex {
         var id: SettingsPage { page }
     }
 
-    static func entries(_ page: SettingsPage) -> [String] { resources(page).map { String(localized: $0) } }
+    /// The options of a page in the interface language, or in `table` (tests read the Portuguese one).
+    static func entries(_ page: SettingsPage, table: [String: String]? = nil) -> [String] {
+        resources(page).map { table?[$0.key] ?? String(localized: $0) }
+    }
 
     /// Literal resources, so that every entry is a translation key and the type checker stays fast.
     private static func resources(_ page: SettingsPage) -> [LocalizedStringResource] {
         switch page {
-        case .general: ["Open at Login", "Language", "Show icon in the menu bar", "Reset All Settings", "Quit Beiral"]
+        case .general: [LocalizedStringResource("settings.search.login", defaultValue: "Launch at Login"), "Language", "Show icon in the menu bar", "Reset All Settings", "Quit Beiral"]
         case .modules: ["Modules: turn on and off", "Shelf", "Clipboard", "Capture and recording", "Messages", "AI Agents", "Prancheta, Printou, Ledge and Entalhe"]
         case .appearance: ["Open notch style: Classic and Glass", "Glass level", "Closed notch style: Compact and Inline",
                            "Animation speed", "Areas menu", "Names in the menu", "Home width", "Open notch width and height",
@@ -41,7 +44,7 @@ enum SettingsIndex {
                        "Terminal: start folder, cursor, Option as Meta, keep open, menu", "Prompter: scripts, language, countdown, shortcuts",
                        "Mirror: camera, format, turn on when opened", "Pulse: GPU, battery, rings, list, interval", "Shortcuts and scripts: columns, edit, reorder",
                        "Weather: location or city, unit, air quality"]
-        case .messages: ["iMessage Messages", "Card or compact", "Hide the text in the notice", "Full Disk Access", "Contacts"]
+        case .messages: ["iMessage", "Card or compact", "Hide the text in the notice", "Full Disk Access", "Contacts"]
         case .agents: ["Claude Code, Codex, Cursor, Copilot, Antigravity, Grok", "Hooks", "Approve requests in the notch", "Claude Limits",
                        "Privacy mode", "Sound when an agent needs you", "Remaining-limit ring on the closed notch",
                        "What the session shows: speed, tokens, duration, model", "Main agent: agent order",
@@ -56,7 +59,7 @@ enum SettingsIndex {
     }
 
     /// Todas as palavras da busca precisam aparecer na mesma opção (ou no título da página).
-    static func search(_ query: String) -> [Match] {
+    static func search(_ query: String, table: [String: String]? = nil) -> [Match] {
         let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return SettingsPage.allCases.map { Match(page: $0, hits: []) } }
         func has(_ text: String) -> Bool {
@@ -64,8 +67,8 @@ enum SettingsIndex {
             return words.allSatisfy(t.contains)
         }
         return SettingsPage.allCases.compactMap { page in
-            let hits = entries(page).filter(has)
-            return hits.isEmpty && !has(page.title) ? nil : Match(page: page, hits: hits)
+            let hits = entries(page, table: table).filter(has)
+            return hits.isEmpty && !has(table?[page.title] ?? page.title) ? nil : Match(page: page, hits: hits)
         }
     }
 }

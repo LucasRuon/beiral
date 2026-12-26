@@ -23,7 +23,7 @@ struct NookPreviewCard: View {
         case .todos: todos
         case .pomodoro: pomodoro
         case .timers: timers
-        case .clipboard: rows([(String(localized: "link"), "exemplo.com/pagina", String(localized: "example.com/page")), ("text.alignleft", String(localized: "Safari · 2 min"), String(localized: "Meeting agenda"))])
+        case .clipboard: rows(Self.clipboardRows)
         case .mirror: mirror
         case .pulse: pulse
         case .shortcuts: shortcuts
@@ -32,6 +32,12 @@ struct NookPreviewCard: View {
         case .usage: usage
         case .weather: weather
         }
+    }
+
+    /// (SF Symbol, title, detail) of the clipboard preview.
+    static var clipboardRows: [(String, String, String)] {
+        [("link", String(localized: "example.com/page"), String(localized: "Safari · 2 min")),
+         ("text.alignleft", String(localized: "Meeting agenda"), String(localized: "Notes · 12 min"))]
     }
 
     private var media: some View {
@@ -211,7 +217,7 @@ struct NookPreviewCard: View {
 
     private var tray: some View {
         HStack(spacing: 18) {
-            file("film", String(localized: "video.mov")); file("photo", "foto.png"); file("doc.richtext", "nota.pdf")
+            file("film", String(localized: "video.mov")); file("photo", String(localized: "photo.png")); file("doc.richtext", String(localized: "note.pdf"))
         }
     }
 

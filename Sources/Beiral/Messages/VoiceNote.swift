@@ -51,7 +51,9 @@ final class VoiceRecorder: ObservableObject {
 
     nonisolated static func sweep(_ folder: URL = folder, olderThan age: TimeInterval = 86400) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for f in files where f.lastPathComponent.hasPrefix(prefix) && f.pathExtension == "m4a" {
+        // Notes recorded in either language are swept, whatever the interface speaks now.
+        let prefixes = [prefix(.english), prefix(.portuguese)]
+        for f in files where prefixes.contains(where: f.lastPathComponent.hasPrefix) && f.pathExtension == "m4a" {
             let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let date, Date().timeIntervalSince(date) > age { try? FileManager.default.removeItem(at: f) }
         }
@@ -60,8 +62,10 @@ final class VoiceRecorder: ObservableObject {
             try? FileManager.default.removeItem(at: folder)
         }
     }
-    /// Stored: the sweep finds the notes by this name, so it does not follow the interface language.
-    nonisolated private static let prefix = "Nota de voz "
+    /// Start of a note's file name. Whoever receives the note sees it, so it follows the interface language.
+    nonisolated static func prefix(_ language: AppLanguage = .current) -> String {
+        language == .portuguese ? "Nota de voz " : "Voice note "
+    }
 
     /// Gravações paradas de outras conversas, esperando cada uma na sua.
     private var parked: [Int64: (url: URL, seconds: Int)] = [:]
@@ -125,7 +129,7 @@ final class VoiceRecorder: ObservableObject {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let url = folder.appendingPathComponent(Self.prefix + stamp.string(from: Date()) + ".m4a")
+        let url = folder.appendingPathComponent(Self.prefix() + stamp.string(from: Date()) + ".m4a")
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100,
                                        AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000]
         guard let r = try? AVAudioRecorder(url: url, settings: settings), r.record(forDuration: Self.limit) else {

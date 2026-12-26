@@ -57,7 +57,9 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(s.temperature == 24.6 && s.humidity == 70)
         #expect(s.air == .init(aqi: 57, pm25: 14.2, pm10: 20))
         #expect(s.upcomingHours(after: now, count: 3).map(\.temperature) == [11, 12, 13])
-        #expect(s.hourLabel(s.upcomingHours(after: now, count: 1)[0].time) == "11h")
+        let next = s.upcomingHours(after: now, count: 1)[0].time
+        #expect(s.hourLabel(next) == "11\u{202F}AM")
+        #expect(s.hourLabel(next, language: .portuguese) == "11h")
         #expect(s.days.count == 3 && s.days[1].rainChance == nil)
         #expect(s.clock(s.days[0].sunrise!) == "6:00\u{202F}AM")
         #expect(s.clock(s.days[0].sunset!) == "6:30\u{202F}PM")

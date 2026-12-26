@@ -153,7 +153,7 @@ struct ClipboardSettings: View {
                 .font(.callout).foregroundStyle(linkPreviews ? .orange : .secondary)
             Toggle("Interactive preview in the large preview", isOn: Binding(get: { linkInteractive == true }, set: { linkInteractive = $0 }))
                 .disabled(!enabled || !linkPreviews)
-            Text("Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month or dd/mm). Space opens the large preview.")
+            Text("Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month, \(ClipSearch.slashOrder()) or yyyy-mm-dd). Space opens the large preview.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Images") {
@@ -280,7 +280,7 @@ private struct ClipBackupSettings: View {
     private func export() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.zip]
-        panel.nameFieldStringValue = "Beiral-historico-\(Date().formatted(.iso8601.year().month().day())).zip"
+        panel.nameFieldStringValue = ClipBackup.fileName()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         run {
             let done = try await history.exportBackup(to: url, includeSensitive: includeSensitive)

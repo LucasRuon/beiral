@@ -258,3 +258,75 @@ private final class PortugueseMac: UserDefaults {
         #expect(defaults.persistentDomain(forName: name)?[Pref.openOnHover] == nil)
     }
 }
+
+@Test func pomodoroAnnouncesTheNextPhaseInTheInterfaceLanguage() {
+    #expect(PomodoroService.finishedDetail(.focus) == "Break!")
+    #expect(PomodoroService.finishedDetail(.shortBreak) == "Focus!")
+    #expect(PomodoroService.finishedDetail(.longBreak) == "Focus!")
+}
+
+@Test func voiceNotesAreNamedInTheInterfaceLanguageAndBothAreSwept() throws {
+    #expect(VoiceRecorder.prefix(.english) == "Voice note ")
+    #expect(VoiceRecorder.prefix(.portuguese) == "Nota de voz ")
+    let dir = TempDir()
+    let english = dir.write("v/Voice note 1.m4a", "a"), portuguese = dir.write("v/Nota de voz 1.m4a", "b")
+    let recent = dir.write("v/Voice note 2.m4a", "c"), other = dir.write("v/song.m4a", "d")
+    for file in [english, portuguese, other] {
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 86_400)],
+                                              ofItemAtPath: file.path)
+    }
+    VoiceRecorder.sweep(dir.url.appendingPathComponent("v"))
+    #expect(!FileManager.default.fileExists(atPath: english.path))
+    #expect(!FileManager.default.fileExists(atPath: portuguese.path))
+    #expect(FileManager.default.fileExists(atPath: recent.path))
+    #expect(FileManager.default.fileExists(atPath: other.path))
+}
+
+@Test func pinboardColorsAreNamedInTheInterfaceLanguage() {
+    #expect(ClipPinboard.palette.first { $0.hex == "#64D2FF" }?.name == "Light Blue")
+}
+
+@MainActor @Test func clipboardPreviewKeepsEachTitleWithItsDetail() {
+    let rows = NookPreviewCard.clipboardRows.map { [$0.0, $0.1, $0.2] }
+    #expect(rows == [["link", "example.com/page", "Safari · 2 min"],
+                     ["text.alignleft", "Meeting agenda", "Notes · 12 min"]])
+}
+
+@Test func exportedBackupIsNamedInTheInterfaceLanguage() {
+    let when = date(2026, 6, 15)
+    #expect(ClipBackup.fileName(date: when, language: .english) == "Beiral-history-2026-06-15.zip")
+    #expect(ClipBackup.fileName(date: when, language: .portuguese) == "Beiral-historico-2026-06-15.zip")
+}
+
+@Test func decimalSeparatorFollowsTheInterface() {
+    #expect(PrompterWidget.minutes(225, 150, language: .english) == "1.5")
+    #expect(PrompterWidget.minutes(225, 150, language: .portuguese) == "1,5")
+    #expect(TrimRange.label(62.46, language: .english) == "1:02.5")
+    #expect(TrimRange.label(62.46, language: .portuguese) == "1:02,5")
+}
+
+@Test func searchHelpNamesTheDateOrderOfTheRegion() {
+    #expect(ClipSearch.slashOrder(Locale(identifier: "en_US")) == "mm/dd")
+    #expect(ClipSearch.slashOrder(Locale(identifier: "pt_BR")) == "dd/mm")
+}
+
+@Test func searchAcceptsTheEnglishPluralsOfTheTypes() {
+    for (english, portuguese) in [("texts", "textos"), ("photo", "foto"), ("photos", "imagens"), ("links", "links"),
+                                  ("colors", "cores"), ("images", "imagens"), ("files", "arquivos"),
+                                  ("passwords", "senhas")] {
+        #expect(search("type:\(english)") == search("tipo:\(portuguese)"), "\(english)")
+        #expect(search("type:\(english)").types.count == 1, "\(english)")
+    }
+}
+
+@Test func englishTextsReadNaturally() {
+    #expect(UsageFormat.tokens(1_500_000) == "1.5M")
+    #expect(AgentState.idle.title == "Idle")
+    #expect(SettingsIndex.search("launch at login").map(\.page) == [.general])
+}
+
+@Test func universalClipboardSourceIsTranslatedOnScreenOnly() {
+    let item = ClipPasteboard.item(.text("x"), app: ClipPasteboard.remoteSource, appName: "iPhone ou iPad")
+    #expect(item.appName == "iPhone ou iPad")
+    #expect(item.sourceName == "iPhone or iPad")
+}

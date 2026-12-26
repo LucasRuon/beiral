@@ -103,6 +103,17 @@ import Testing
         #expect(SettingsIndex.search("xyzzy").isEmpty)
     }
 
+    @Test func settingsSearchIgnoresAccentsInPortuguese() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Resources/pt.lproj/Localizable.strings")
+        let table = try #require(NSDictionary(contentsOf: file) as? [String: String])
+        func pages(_ query: String) -> [SettingsPage] { SettingsIndex.search(query, table: table).map(\.page) }
+        #expect(pages("nivel VIDRO") == [.appearance])
+        #expect(pages("area de transferencia").contains(.shortcuts))
+        #expect(pages("alça") == [.displays])
+        #expect(pages("xyzzy").isEmpty)
+    }
+
     @Test func redefinirPreservaDadosEPrivacidade() throws {
         let dir = TempDir()
         let (d, name) = try defaults(dir)

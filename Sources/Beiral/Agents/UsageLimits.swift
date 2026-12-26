@@ -53,11 +53,11 @@ struct UsageLimit: Equatable, Sendable {
         }
     }
 
-    /// "at 10:10 (in 2 h 10 min)", "tomorrow at 09:00", "12/28 at 00:13".
+    /// "at 10:10 AM (in 2 h 10 min)", "tomorrow at 9:00 AM", "Jan 5 at 12:13 AM"; in Portuguese "05/01" and 24 hours.
     func resetText(now: Date = Date(), calendar: Calendar = .current, language: AppLanguage = .current) -> String {
         let time = DateFormatter()
         time.locale = language.locale; time.calendar = calendar; time.timeZone = calendar.timeZone
-        time.dateFormat = "HH:mm"
+        time.setLocalizedDateFormatFromTemplate("jmm")
         let left = resetsAt.timeIntervalSince(now)
         if left <= 0 { return String(localized: "already reset") }
         if calendar.isDate(resetsAt, inSameDayAs: now) { return String(localized: "at \(time.string(from: resetsAt)) (in \(Self.duration(left)))") }
@@ -65,7 +65,7 @@ struct UsageLimit: Equatable, Sendable {
             return String(localized: "tomorrow at \(time.string(from: resetsAt))")
         }
         let date = time.copy() as! DateFormatter
-        date.setLocalizedDateFormatFromTemplate("ddMM")
+        date.setLocalizedDateFormatFromTemplate(language == .portuguese ? "ddMM" : "MMMd")
         return String(localized: "\(date.string(from: resetsAt)) at \(time.string(from: resetsAt))")
     }
 

@@ -482,8 +482,9 @@ struct PrompterWidget: View {
         }
     }
 
-    private static func minutes(_ n: Int, _ wpm: Double) -> String {
-        String(format: "%.1f", Double(n) / max(wpm, 1)).replacingOccurrences(of: ".", with: ",")
+    /// Reading time, with the interface's decimal separator.
+    nonisolated static func minutes(_ n: Int, _ wpm: Double, language: AppLanguage = .current) -> String {
+        String(format: "%.1f", locale: language.locale, Double(n) / max(wpm, 1))
     }
 
 }

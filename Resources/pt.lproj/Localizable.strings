@@ -15,6 +15,7 @@
 "$%.2f" = "US$ %.2f";
 "%.0fK" = "%.0f mil";
 "%.1fB" = "%.1f bi";
+"%.1fM" = "%.1f M";
 "%.2f s" = "%.2f s";
 "%@\n\nNothing was deleted. Without copying, Beiral doesn’t open, so it doesn’t start with half the data." = "%@\n\nNada foi apagado. Sem copiar, o Beiral não abre, para não começar com dados pela metade.";
 "%@ (%lld characters)" = "%@ (%lld caracteres)";
@@ -72,7 +73,6 @@
 "%lld files" = "%lld arquivos";
 "%lld focus session(s) today" = "%lld foco(s) hoje";
 "%lld GB" = "%lld GB";
-"%lld h %@ ago" = "há %lld h %@";
 "%lld h %lld min" = "%lld h %lld min";
 "%lld images" = "%lld imagens";
 "%lld in the notch" = "%lld no notch";
@@ -113,6 +113,7 @@
 "%lld-minute focus" = "Foco de %lld minutos";
 "%lld. Fake line " = "%lld. Linha de mentira ";
 "%lldh" = "%lldh";
+"%lldh %@m ago" = "há %lld h %@";
 "(blank)" = "(em branco)";
 "1 character" = "1 caractere";
 "1 converted" = "1 convertido";
@@ -240,6 +241,7 @@
 "Animation speed" = "Velocidade da animação";
 "Animations" = "Animações";
 "Annotate" = "Anotar";
+"annual-report.pdf" = "relatorio-anual.pdf";
 "Another answer…" = "Outra resposta…";
 "Another app already uses %@: the shortcut wasn’t registered." = "Outro app já usa %@: o atalho não foi registrado.";
 "Another app already uses this shortcut." = "Outro app já usa este atalho.";
@@ -338,6 +340,7 @@
 "Blur" = "Borrar";
 "Bold (⌘B)" = "Negrito (⌘B)";
 "Break" = "Pausa";
+"Break!" = "Pausa!";
 "Brightness" = "Brilho";
 "Brightness control (left edge)" = "Controle de brilho (borda esquerda)";
 "Bring dismissed music back when the track changes" = "Trazer de volta a música dispensada quando a faixa mudar";
@@ -544,9 +547,9 @@
 "Copy and Open" = "Copiar e abrir";
 "Copy Beiral Item" = "Copiar item do Beiral";
 "Copy Clean Link" = "Copiar link limpo";
+"Copy Clip" = "Copiar corte";
 "Copy Code" = "Copiar código";
 "Copy Command" = "Copiar comando";
-"Copy Cut" = "Copiar corte";
 "Copy into the Shelf what goes into a Basket" = "Copiar para a Bandeja o que entrar numa Cesta";
 "Copy items to stack them.\nEach ⌘V pastes the next one." = "Copie itens para empilhar.\nCada ⌘V cola o próximo.";
 "Copy Message" = "Copiar mensagem";
@@ -740,7 +743,7 @@
 "Event" = "Evento";
 "Event not found." = "Evento não encontrado.";
 "Event title" = "Título do evento";
-"example.com/page" = "Safari · 2 min";
+"example.com/page" = "exemplo.com/pagina";
 "Expanded (app and progress)" = "Expandido (app e andamento)";
 "Export" = "Exportar";
 "Export .zip…" = "Exportar .zip…";
@@ -801,6 +804,7 @@
 "Focus mode" = "Modo foco";
 "Focus the search on open" = "Focar na busca ao abrir";
 "Focus timer" = "Timer de foco";
+"Focus!" = "Foco!";
 "Focus: %lld min" = "Foco: %lld min";
 "Fog" = "Neblina";
 "Folder" = "Pasta";
@@ -932,6 +936,7 @@
 "Icon and counter shows how many files the Shelf holds. Thumbnails shows the first three, which you can drag from there." = "Ícone e contador mostra quantos arquivos a Bandeja guarda. Miniaturas mostra os três primeiros, que dá para arrastar dali.";
 "Icons" = "Ícones";
 "Ideas" = "Ideias";
+"Idle" = "Parado";
 "If macOS asks whether Beiral can read the %@ key in the Keychain, choose Always Allow." = "Se o macOS perguntar se o Beiral pode ler a chave do %@ nas Chaves, escolha Permitir Sempre.";
 "If you quit now, the annotations are lost, and so is the video edit." = "Saindo agora, as anotações se perdem, e a edição de vídeo também.";
 "If you quit now, the annotations are lost." = "Saindo agora, as anotações se perdem.";
@@ -949,7 +954,7 @@
 "Image too large to add to this one." = "Imagem grande demais para juntar a esta.";
 "Images" = "Imagens";
 "Images, PDF, documents (DOCX, DOC, RTF, ODT, TXT), audio and video, all on your Mac. Medium and Small shrink images and videos, so you can convert a file to the same format just to make it smaller. WebP and GIF use cwebp and ffmpeg, if already installed." = "Imagens, PDF, documentos (DOCX, DOC, RTF, ODT, TXT), áudio e vídeo, tudo no próprio Mac. Média e Pequena reduzem imagens e vídeos; assim dá para converter um arquivo para o mesmo formato só para diminuir. WebP e GIF usam o cwebp e o ffmpeg, se já estiverem instalados.";
-"iMessage Messages" = "Mensagens iMessage";
+"iMessage" = "Mensagens iMessage";
 "Import" = "Importar";
 "Import .zip…" = "Importar .zip…";
 "Import from iPhone" = "Importar do iPhone";
@@ -1042,6 +1047,7 @@
 "Launch at Login" = "Abrir ao iniciar sessão";
 "Ledge is open: when you drag a file, both shelves appear." = "O Ledge está aberto: ao arrastar um arquivo, as duas bandejas aparecem.";
 "Left" = "Esquerda";
+"Light Blue" = "Azul-claro";
 "Light rain" = "Chuva fraca";
 "Like" = "Curtir";
 "Like macOS" = "Como no macOS";
@@ -1053,7 +1059,6 @@
 "Limits" = "Limites";
 "Line" = "Linha";
 "Link" = "Link";
-"link" = "link";
 "Link titles and images are off (Settings > Clipboard)." = "Título e imagem dos links estão desligados (Ajustes > Área de transferência).";
 "Links" = "Links";
 "List" = "Lista";
@@ -1112,7 +1117,7 @@
 "Medium" = "Médio";
 "medium.feminine" = "Média";
 "Meeting" = "Reunião";
-"Meeting agenda" = "Notas · 12 min";
+"Meeting agenda" = "Pauta da reunião";
 "Meetings only" = "Somente reuniões";
 "Meetings only (with a Meet, Zoom or Teams link)" = "Somente reuniões (com link de Meet, Zoom ou Teams)";
 "Memory" = "Memória";
@@ -1272,10 +1277,11 @@
 "Notch Shape" = "Forma do notch";
 "Notch Style" = "Estilo do notch";
 "Note" = "Nota";
-"Note clicks for automatic zoom" = "Anotar cliques para o zoom automático";
 "Note color" = "Cor da nota";
 "Note created in Notes." = "Nota criada no app Notas.";
+"note.pdf" = "nota.pdf";
 "Notes" = "Notas";
+"Notes · 12 min" = "Notas · 12 min";
 "Notes…" = "Notas…";
 "notGranted.masculine" = "Não concedido";
 "Nothing" = "Nada";
@@ -1328,7 +1334,6 @@
 "Open an agent with the hooks installed and the session shows up here." = "Abra um agente com os hooks instalados e a sessão aparece aqui.";
 "Open and close speed" = "Velocidade de abrir e fechar";
 "Open app, file or link" = "Abrir app, arquivo ou link";
-"Open at Login" = "Abrir no login";
 "Open at login and Share" = "Abrir no login e Compartilhar";
 "Open audio" = "Abrir áudio";
 "Open Beiral History" = "Abrir o histórico do Beiral";
@@ -1437,6 +1442,7 @@
 "Permissions…" = "Permissões…";
 "Phosphor" = "Fósforo";
 "Photo" = "Foto";
+"photo.png" = "foto.png";
 "Pin" = "Fixar";
 "Pin Area to Screen" = "Fixar área na tela";
 "Pin Area…" = "Fixar área…";
@@ -1530,6 +1536,7 @@
 "Recent messages show up here." = "As mensagens recentes aparecem aqui.";
 "Recognize sensitive data" = "Reconhecer dados sensíveis";
 "Record" = "Gravar";
+"Record clicks for automatic zoom" = "Anotar cliques para o zoom automático";
 "Record GIF" = "Gravar GIF";
 "Record GIF (↩)" = "Gravar GIF (↩)";
 "Record GIF (⌥↩)" = "Gravar GIF (⌥↩)";
@@ -1587,6 +1594,7 @@
 "Reply to Ana" = "Responder a Ana";
 "reply.noun" = "Resposta";
 "Reply…" = "Responder…";
+"report.pdf" = "relatorio.pdf";
 "Request too long: approve it in the terminal." = "Pedido longo demais: aprove no terminal.";
 "Required" = "Necessário";
 "Requires yt-dlp, which isn’t installed on this Mac." = "Precisa do yt-dlp, que não está instalado neste Mac.";
@@ -1628,7 +1636,7 @@
 "Running timer and Pomodoro" = "Timer e Pomodoro em andamento";
 "Running timers and stopwatch" = "Timers e cronômetro em andamento";
 "Runs in zsh as a login shell, and is stopped after 60 s." = "Roda no zsh, como login, e é interrompido depois de 60 s.";
-"Safari · 2 min" = "Pauta da reunião";
+"Safari · 2 min" = "Safari · 2 min";
 "Sample Ana" = "Ana Exemplo";
 "sample-shop" = "loja-exemplo";
 "Save" = "Salvar";
@@ -1637,7 +1645,7 @@
 "Save and close" = "Salvar e fechar";
 "Save As…" = "Salvar como…";
 "Save changes?" = "Salvar as mudanças?";
-"Save Cut" = "Salvar corte";
+"Save Clip" = "Salvar corte";
 "Save history on this Mac" = "Salvar o histórico neste Mac";
 "Save Text" = "Salvar texto";
 "Save Text to Beiral" = "Salvar texto no Beiral";
@@ -1682,7 +1690,7 @@
 "Scrolls to the end of the page (requires Accessibility)" = "Rola até o fim da página (pede Acessibilidade)";
 "Search" = "Buscar";
 "Search  (app: type: date:)" = "Buscar  (app: tipo: data:)";
-"Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month or dd/mm). Space opens the large preview." = "Na busca valem app:, tipo: (texto, link, cor, imagem, arquivo, sensível) e data: (hoje, ontem, semana, mês ou dd/mm). Espaço abre a prévia grande.";
+"Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month, %@ or yyyy-mm-dd). Space opens the large preview." = "Na busca valem app:, tipo: (texto, link, cor, imagem, arquivo, sensível) e data: (hoje, ontem, semana, mês, %@ ou aaaa-mm-dd). Espaço abre a prévia grande.";
 "Search and organize (%@)" = "Buscar e organizar (%@)";
 "Search Beiral History" = "Buscar no histórico do Beiral";
 "Search Beiral history for ${query}" = "Buscar ${query} no histórico do Beiral";
@@ -1719,6 +1727,7 @@
 "Settings > %@" = "Ajustes > %@";
 "Settings go back to their defaults and Beiral relaunches; Terminal sessions are ended. Notes, to-dos, files and history stay, as does what protects your data: clipboard, Messages and their notices, agents and approvals, copied links, update notice and privacy." = "Os ajustes voltam ao padrão e o Beiral reabre; sessões do Terminal são encerradas. Notas, tarefas, arquivos e histórico ficam, assim como o que protege seus dados: área de transferência, Mensagens e os avisos delas, agentes e aprovações, links copiados, aviso de versão e privacidade.";
 "Settings, notes, Shelf, history and captures were copied. The old ones stay in the %@ folders until you delete them." = "Ajustes, notas, Bandeja, histórico e capturas foram copiados. Os antigos continuam nas pastas do %@ até você apagar.";
+"settings.search.login" = "Abrir no login";
 "Settings…" = "Ajustes…";
 "Several Baskets" = "Várias Cestas";
 "Shadow" = "Sombra";
@@ -2044,7 +2053,7 @@
 "This request can’t be checked here: approve it in the terminal." = "Não dá para conferir este pedido aqui: aprove no terminal.";
 "This request can’t be shown: approve it in the terminal." = "Não dá para mostrar este pedido: aprove no terminal.";
 "This session can’t be typed into from here. The reply was copied: paste it there." = "Não dá para digitar nesta sessão daqui. A resposta foi copiada: cole nela.";
-"This video has no noted clicks." = "Este vídeo não tem cliques anotados.";
+"This video has no recorded clicks." = "Este vídeo não tem cliques anotados.";
 "Thumbnails" = "Miniaturas";
 "Thunderstorms" = "Trovoadas";
 "Timer" = "Timer";

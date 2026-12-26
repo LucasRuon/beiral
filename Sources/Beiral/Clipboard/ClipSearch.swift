@@ -32,7 +32,7 @@ struct ClipSearch: Equatable {
         "arquivo": "arquivo", "arquivos": "arquivo", "file": "arquivo",
         "sensivel": "sensivel", "sensiveis": "sensivel", "senha": "sensivel", "senhas": "sensivel",
         "sensitive": "sensivel", "password": "sensivel", "passwords": "sensivel",
-        "colors": "cor", "images": "imagem", "files": "arquivo",
+        "colors": "cor", "images": "imagem", "files": "arquivo", "texts": "texto", "photo": "imagem", "photos": "imagem",
     ]
     private static let dateAliases = [
         "hoje": "hoje", "today": "hoje", "ontem": "ontem", "yesterday": "ontem",
@@ -103,6 +103,9 @@ struct ClipSearch: Equatable {
         guard let month = format.firstIndex(of: "M"), let day = format.firstIndex(of: "d") else { return true }
         return month < day
     }
+
+    /// How a slash date is typed in the region, for the help text.
+    static func slashOrder(_ locale: Locale = .current) -> String { monthComesFirst(locale) ? "mm/dd" : "dd/mm" }
 
     /// `today`, `yesterday`, `week`, `month` (or in Portuguese), a slash date in the region's order, or yyyy-mm-dd.
     private static func range(_ value: String, now: Date, calendar: Calendar, locale: Locale) -> Range<Date>? {

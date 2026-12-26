@@ -91,9 +91,12 @@ enum Countdown {
         seconds > 60 ? String(localized: "\(Int(ceil(seconds / 60))) min") : TimerService.clock(seconds)
     }
 
-    static func gone(_ seconds: TimeInterval) -> String {
+    static func gone(_ seconds: TimeInterval, language: AppLanguage = .current) -> String {
         let m = Int(seconds) / 60
-        return m < 60 ? String(localized: "\(m) min ago") : String(localized: "\(m / 60) h \(String(format: "%02d", m % 60)) ago")
+        if m < 60 { return String(localized: "\(m) min ago") }
+        // "há 1 h 05" pads the minutes; "1h 5m ago" does not.
+        let rest = String(format: language == .portuguese ? "%02d" : "%d", m % 60)
+        return String(localized: "\(m / 60)h \(rest)m ago")
     }
 
     static func activity(_ phase: Phase, now: Date) -> LiveActivity {
