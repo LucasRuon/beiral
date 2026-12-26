@@ -99,6 +99,7 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         sign(item)
     sign(fixture_app)
     run("bash", "scripts/verify-signature.sh", str(fixture_app))
+    signer = re.search(r'certificate leaf = H"([0-9a-f]{40})"', run("codesign", "-d", "-r-", str(fixture_app)).stdout)[1]
     asset_name = f"Beiral-{version}.dmg"
     test_dmg = assets / asset_name
     run("hdiutil", "create", "-volname", "Beiral Test", "-srcfolder", str(staging),
@@ -133,7 +134,8 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     env = dict(os.environ, PATH=str(stubs) + ":" + os.environ["PATH"],
                BEIRAL_BASE_URL=f"http://127.0.0.1:{server.server_port}",
                BEIRAL_DEST=str(work / "destination"), BEIRAL_MACOS_VERSION="26.0",
-               BEIRAL_ARCH="arm64", BEIRAL_TEST_EVENTS=str(events), BEIRAL_NO_OPEN="0")
+               BEIRAL_ARCH="arm64", BEIRAL_TEST_EVENTS=str(events), BEIRAL_NO_OPEN="0",
+               BEIRAL_SIGNER=signer)
     env.pop("BEIRAL_VERSION", None)
 
     def install(**changes):
@@ -174,6 +176,28 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         before = plist_path.read_bytes()
         result = install()
         assert result.returncode == 0 and plist_path.read_bytes() == before, result.stderr
+        # A sound package signed with another certificate is refused, and nothing changes. So is an installer
+        # that does not know the certificate.
+        plist["CFBundleShortVersionString"] = "0.0.1"
+        plist_path.write_bytes(plistlib.dumps(plist))
+        sign(installed)
+        before = plist_path.read_bytes()
+        for unknown, message in [("0" * 40, "not signed with the certificate"), ("", "does not know the certificate")]:
+            result = install(BEIRAL_SIGNER=unknown)
+            assert result.returncode == 1 and message in result.stderr, result.stderr
+            assert plist_path.read_bytes() == before and not list(installed.parent.glob(".beiral.*"))
+        # Another installation finishes, or another item appears, during the download.
+        curl = stubs / "curl"
+        for change, message in [(f'plutil -replace CFBundleShortVersionString -string 5.0.0 "{plist_path}"', "changed at"),
+                                (f'plutil -replace CFBundleIdentifier -string other "{plist_path}"', "Another item")]:
+            curl.write_text(f'#!/bin/bash\n/usr/bin/curl "$@"; s=$?\ncase "$*" in *.sha256*) {change} ;; esac\nexit $s\n')
+            curl.chmod(0o755)
+            plist_path.write_bytes(before)
+            result = install()
+            assert result.returncode == 1 and message in result.stderr, result.stderr
+            assert installed.is_dir() and plist_path.read_bytes() != before
+        curl.unlink()
+        plist_path.write_bytes(before)
         ok("installer cases")
         # An older ad-hoc bundle has a different designated requirement.
         plist["CFBundleShortVersionString"] = "0.0.1"
@@ -184,6 +208,12 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         assert result.returncode == 0, result.stderr
         assert events.read_text().count("tccutil reset All com.lucasruon.Beiral") == 1
         assert "macOS will ask for permissions again" in result.stdout
+        # The same version, built with another signature, becomes the one from the release; after that, nothing to do.
+        run("codesign", "--force", "--sign", "-", str(installed))
+        for resets in [1, 0]:
+            events.write_text("")
+            result = install()
+            assert result.returncode == 0 and events.read_text().count("tccutil") == resets, result.stderr
         plist_path.write_bytes(plistlib.dumps(plist))
         sign(installed)
         events.write_text("")
@@ -195,6 +225,13 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         (stubs / "open").write_text("#!/bin/bash\nexit 1\n")
         result = install()
         assert result.returncode == 1 and (installed / "Contents/Resources/rollback-marker").read_text() == "previous", result.stderr
+        # With the permissions already reset, the new app stays even if it does not open.
+        run("codesign", "--force", "--sign", "-", str(installed))
+        events.write_text("")
+        result = install()
+        assert result.returncode == 1 and "Could not open" in result.stderr, result.stderr
+        assert events.read_text().count("tccutil") == 1
+        assert plistlib.loads(plist_path.read_bytes())["CFBundleShortVersionString"] == version
         ok("permissions reset only when the signature changes")
     finally:
         server.shutdown()
@@ -209,6 +246,7 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     initial_plist = repo / "Resources/Info.plist"
     initial = plistlib.loads(initial_plist.read_bytes())
     initial["CFBundleShortVersionString"] = "1.0.0"
+    initial["CFBundleVersion"] = "1"
     initial_plist.write_bytes(plistlib.dumps(initial))
     (repo / "Sources").mkdir()
     (repo / "Sources/app.swift").write_text("// Initial\n")
@@ -245,6 +283,12 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     p.write_bytes(plistlib.dumps(data))
     commit()
     run("bash", "scripts/release-plan.sh", "HEAD", base, cwd=repo)
+    for bad, build, message in [("1.1", "2", b"Invalid version"), ("0.9.9", "2", b"older than"), ("1.0.1", "1", b"CFBundleVersion")]:
+        p.write_bytes(plistlib.dumps(data | {"CFBundleShortVersionString": bad, "CFBundleVersion": build}))
+        commit()
+        for args in [["HEAD", base], ["HEAD"]]:
+            result = subprocess.run(["bash", "scripts/release-plan.sh", *args], cwd=repo, capture_output=True)
+            assert result.returncode == 1 and message in result.stderr, (bad, build, args, result.stderr)
     workflow = (ROOT / ".github/workflows/release.yml").read_text()
     for command in ["swift test", "bash Tests/strings-check.sh", "bash Tests/clean-check.sh"]:
         assert command in workflow
@@ -275,4 +319,10 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
                     assert all(isinstance(node, allowed) for node in ast.walk(tree))
                     actual = eval(compile(tree, "<publish condition>", "eval"), {"__builtins__": {}})
                     assert actual == (publish == "true" and event != "pull_request" and not private and ref == "refs/heads/main")
+    # The persistent certificate only reaches the step that signs a release from main.
+    gate = ("steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && "
+            "!github.event.repository.private && github.ref == 'refs/heads/main'")
+    secrets = [line.strip() for line in workflow.splitlines() if "secrets." in line]
+    assert secrets == [f"{name}: ${{{{ {gate} && secrets.{name} || '' }}}}"
+                       for name in ["BEIRAL_SIGN_P12", "BEIRAL_SIGN_P12_PASSWORD"]], secrets
     ok("private repository never publishes")

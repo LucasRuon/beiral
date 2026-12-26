@@ -5,10 +5,12 @@
 # Download the DMG with curl, verify its SHA-256, copy the app and clear its
 # quarantine flag before launching. Beiral is not notarized by Apple.
 # Overrides: BEIRAL_VERSION, BEIRAL_DEST, BEIRAL_BASE_URL (repository root),
-# BEIRAL_MACOS_VERSION, BEIRAL_ARCH, BEIRAL_NO_OPEN=1. SHA-256 is always verified.
+# BEIRAL_SIGNER, BEIRAL_MACOS_VERSION, BEIRAL_ARCH, BEIRAL_NO_OPEN=1. SHA-256 is always verified.
 set -euo pipefail
 
 REPO="LucasRuon/beiral"
+# SHA-1 of the certificate that signs the releases. Only an app signed with it is installed.
+SIGNER="${BEIRAL_SIGNER:-}"
 DEST="${BEIRAL_DEST:-/Applications}"
 if [ -z "${BEIRAL_DEST:-}" ] && [ ! -e "$DEST/Beiral.app" ] && [ -d "$HOME/Applications/Beiral.app" ]; then
   DEST="$HOME/Applications"
@@ -18,8 +20,10 @@ APP="$DEST/Beiral.app"
 fail() { echo "Error: $*" >&2; exit 1; }
 info() { echo "▸ $*"; }
 is_beiral() { [ "$(plutil -extract CFBundleIdentifier raw "$1/Contents/Info.plist" 2>/dev/null)" = "com.lucasruon.Beiral" ]; }
+signed_by_us() { codesign --verify --deep --strict -R="identifier \"com.lucasruon.Beiral\" and certificate leaf = H\"$SIGNER\"" "$1" 2>/dev/null; }
 version() { plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.plist" 2>/dev/null; }
 
+[[ "$SIGNER" =~ ^[0-9a-fA-F]{40}$ ]] || fail "This installer does not know the certificate of the releases."
 [ "$(uname -s)" = "Darwin" ] || fail "Beiral runs only on macOS."
 [ "${BEIRAL_ARCH:-$(uname -m)}" = "arm64" ] || fail "Beiral requires Apple Silicon (arm64)."
 OS_VERSION="${BEIRAL_MACOS_VERSION:-$(sw_vers -productVersion)}"
@@ -39,15 +43,17 @@ fi
 if [ -e "$APP" ] || [ -L "$APP" ]; then
   is_beiral "$APP" || fail "Another item already exists at $APP. It was left untouched."
   CURRENT="$(version "$APP" || true)"
-  # Never replace a newer installed version.
+  # Never replace a newer version. The same version is replaced when it is not the one from the release.
   if [[ "$CURRENT" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] &&
      [ "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" = "$CURRENT" ] &&
-     [ -x "$APP/Contents/MacOS/Beiral" ] && codesign --verify --strict "$APP" 2>/dev/null; then
+     [ -x "$APP/Contents/MacOS/Beiral" ] && codesign --verify --strict "$APP" 2>/dev/null &&
+     { [ "$CURRENT" != "$VERSION" ] || signed_by_us "$APP"; }; then
     info "Beiral $CURRENT is up to date at $APP (latest release: $VERSION)."
     exit 0
   fi
   info "Updating Beiral${CURRENT:+ $CURRENT} to $VERSION in ${DEST}…"
 else
+  CURRENT="none"
   info "Installing Beiral $VERSION in ${DEST}…"
 fi
 
@@ -57,18 +63,23 @@ TMP="$(mktemp -d)"
 MP="$TMP/mount"
 STAGE=""
 COMMITTED=0
-REPLACED=0
+READY=0
 SUDO=""
 mkdir -p "$MP"
 
 cleanup() {
   if [ -n "$STAGE" ]; then
     if [ "$COMMITTED" = 0 ]; then
-      if $SUDO test -e "$STAGE/previous.app" || $SUDO test -L "$STAGE/previous.app"; then
-        $SUDO rm -rf "$APP"
+      # What is at the destination is ours only once the new app has left the staging directory.
+      if [ "$READY" = 1 ] && ! $SUDO test -e "$STAGE/Beiral.app"; then $SUDO rm -rf "$APP"; fi
+      if $SUDO test -e "$STAGE/previous.app"; then
+        if [ -e "$APP" ] || [ -L "$APP" ]; then
+          echo "Another item took the place of Beiral. The previous app is at $STAGE/previous.app" >&2
+          hdiutil detach "$MP" -quiet -force 2>/dev/null || true
+          rm -rf "$TMP"
+          return
+        fi
         $SUDO mv "$STAGE/previous.app" "$APP" || { echo "Recover the previous app from $STAGE/previous.app" >&2; return; }
-      elif [ "$REPLACED" = 1 ]; then
-        $SUDO rm -rf "$APP"
       fi
     fi
     $SUDO rm -rf "$STAGE"
@@ -101,6 +112,7 @@ STAGE="$($SUDO mktemp -d "$DEST/.beiral.XXXXXX")"
 # Copying FinderInfo from the HFS+ disk would break strict signature verification.
 $SUDO /bin/cp -RX "$MP/Beiral.app" "$STAGE/Beiral.app"
 $SUDO codesign --verify --deep --strict "$STAGE/Beiral.app" || fail "Invalid app signature."
+signed_by_us "$MP/Beiral.app" || fail "The app is not signed with the certificate of the Beiral releases."
 # cp -X normally drops quarantine; remove it if the filesystem retained it.
 if $SUDO xattr -r "$STAGE/Beiral.app" | grep -q com.apple.quarantine; then
   $SUDO xattr -dr com.apple.quarantine "$STAGE/Beiral.app"
@@ -118,6 +130,14 @@ fi
 # Read from the mounted image. Only root can access the staging directory under sudo.
 # Ad hoc signatures use an implicit requirement prefixed with a hash.
 requirement() { codesign -d -r- "$1" 2>&1 | sed -n 's/^#* *designated => //p' || true; }
+# Another installation may have finished during the download.
+if [ -e "$APP" ] || [ -L "$APP" ]; then
+  is_beiral "$APP" || fail "Another item already exists at $APP. It was left untouched."
+  NOW="$(version "$APP" || true)"
+else
+  NOW="none"
+fi
+[ "$NOW" = "$CURRENT" ] || fail "Beiral changed at $APP during the download. Run the command again."
 HAD_APP=0
 OLD_REQUIREMENT=""
 if [ -d "$APP" ]; then
@@ -129,17 +149,18 @@ NEW_REQUIREMENT="$(requirement "$MP/Beiral.app")"
 if [ -d "$APP" ]; then
   $SUDO mv "$APP" "$STAGE/previous.app"
 fi
-REPLACED=1
+READY=1
 $SUDO mv "$STAGE/Beiral.app" "$APP"
 
-
 if [ "$HAD_APP" = 1 ] && { [ -z "$OLD_REQUIREMENT" ] || [ "$OLD_REQUIREMENT" != "$NEW_REQUIREMENT" ]; }; then
+  # The old app would come back without its permissions: from here on the new one stays, even if it does not open.
+  COMMITTED=1
   info "Beiral’s signature changed. macOS will ask for permissions again one last time."
   if ! tccutil reset All com.lucasruon.Beiral; then
     info "Remove old Beiral permissions in System Settings › Privacy & Security."
   fi
 fi
 
-if [ "${BEIRAL_NO_OPEN:-0}" != 1 ]; then open "$APP"; fi
+if [ "${BEIRAL_NO_OPEN:-0}" != 1 ]; then open "$APP" || fail "Could not open $APP."; fi
 COMMITTED=1
 info "Installed Beiral $VERSION at $APP"

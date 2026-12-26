@@ -15,6 +15,21 @@ final class UpdateChecker: ObservableObject {
     static let updateCommand = "curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash"
     nonisolated static let interval: TimeInterval = 24 * 3600
 
+    private let defaults: UserDefaults
+    private let fetch: (URLRequest) async throws -> (Data, URLResponse)
+
+    init(defaults: UserDefaults = .standard,
+         fetch: @escaping (URLRequest) async throws -> (Data, URLResponse) = UpdateChecker.download) {
+        self.defaults = defaults
+        self.fetch = fetch
+    }
+
+    nonisolated static func download(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let session = URLSession(configuration: configuration())
+        defer { session.invalidateAndCancel() }
+        return try await session.data(for: request)
+    }
+
     @Published private(set) var state: State = .idle
     @Published private(set) var failureMessage: String?
     private var timer: Timer?
@@ -22,15 +37,15 @@ final class UpdateChecker: ObservableObject {
     var available: String? { if case .available(let v) = state { v } else { nil } }
 
     var lastCheck: Date? {
-        let t = UserDefaults.standard.double(forKey: Pref.updateLastCheck)
+        let t = defaults.double(forKey: Pref.updateLastCheck)
         return t > 0 ? Date(timeIntervalSince1970: t) : nil
     }
 
-    private var enabled: Bool { UserDefaults.standard.bool(forKey: Pref.updateCheck) }
+    private var enabled: Bool { defaults.bool(forKey: Pref.updateCheck) }
 
     func start() {
         // Restore the last available version after relaunching.
-        if enabled, let v = UserDefaults.standard.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
+        if enabled, let v = defaults.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
             state = .available(v)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
@@ -48,7 +63,7 @@ final class UpdateChecker: ObservableObject {
         if !enabled {
             state = .idle
             LiveActivityService.shared.remove("update")
-        } else if let v = UserDefaults.standard.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
+        } else if let v = defaults.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
             state = .available(v)
         } else {
             checkIfDue()
@@ -111,20 +126,18 @@ final class UpdateChecker: ObservableObject {
         enabled && (manual || isDue(last: last, now: now))
     }
 
-    func check(manual: Bool = true) {
+    @discardableResult func check(manual: Bool = true) -> Task<Void, Never>? {
         guard state != .checking,
-              Self.shouldCheck(enabled: enabled, manual: manual, last: lastCheck, now: Date()) else { return }
+              Self.shouldCheck(enabled: enabled, manual: manual, last: lastCheck, now: Date()) else { return nil }
         let previous = state
         state = .checking
         failureMessage = nil
         // Attempts count toward the daily limit, including offline and rate-limited attempts.
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Pref.updateLastCheck)
-        Task {
-            let session = URLSession(configuration: Self.configuration())
-            defer { session.invalidateAndCancel() }
+        defaults.set(Date().timeIntervalSince1970, forKey: Pref.updateLastCheck)
+        return Task {
             var remote: String?
             do {
-                let (data, response) = try await session.data(for: Self.request())
+                let (data, response) = try await fetch(Self.request())
                 remote = Self.version(data: data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
             } catch { remote = nil }
             finish(remote, previous: previous)
@@ -140,10 +153,10 @@ final class UpdateChecker: ObservableObject {
             return
         }
         if case .available = state {
-            UserDefaults.standard.set(remote, forKey: Pref.updateAvailable)
+            defaults.set(remote, forKey: Pref.updateAvailable)
             announce(remote)
         } else {
-            UserDefaults.standard.removeObject(forKey: Pref.updateAvailable)
+            defaults.removeObject(forKey: Pref.updateAvailable)
         }
     }
 
@@ -157,7 +170,7 @@ final class UpdateChecker: ObservableObject {
 
     /// Show a card below the notch; the menu and Settings still show the version.
     func announce(_ version: String, force: Bool = false) {
-        let d = UserDefaults.standard
+        let d = defaults
         // Only mark a notice as shown when it can actually be seen.
         guard force || Self.shouldAnnounce(version, notified: d.string(forKey: Pref.updateNotified), skipped: d.string(forKey: Pref.updateSkipped),
                                            remindAt: d.double(forKey: Pref.updateRemindAt), now: Date()),
@@ -182,14 +195,14 @@ final class UpdateChecker: ObservableObject {
     }
 
     func remindLater(now: Date = Date()) {
-        UserDefaults.standard.set(now.timeIntervalSince1970 + Self.remindAfter, forKey: Pref.updateRemindAt)
-        UserDefaults.standard.removeObject(forKey: Pref.updateNotified)
+        defaults.set(now.timeIntervalSince1970 + Self.remindAfter, forKey: Pref.updateRemindAt)
+        defaults.removeObject(forKey: Pref.updateNotified)
         LiveActivityService.shared.remove("update")
     }
 
     /// Hide this version from the notch; the next version can still appear.
     func skip(_ version: String) {
-        UserDefaults.standard.set(version, forKey: Pref.updateSkipped)
+        defaults.set(version, forKey: Pref.updateSkipped)
         LiveActivityService.shared.remove("update")
     }
 
