@@ -29,14 +29,65 @@ LANGUAGES = {
                       "API privada do macOS", "Vem ligado"]},
 }
 
-# The nine features AC 40 requires: (row in English, row in Portuguese, preference that holds the factory state).
-# The Weather widget has no key of its own in the factory list: every widget is on but it.
-REQUIRED = [("Music", "Música", "musicInClosedNotch"), ("Lock screen", "Tela de bloqueio", "lockWidgets"),
-            ("Messages", "Mensagens", "messages"), ("AI agents", "Agentes de IA", "agents"),
-            ("Video download (yt-dlp)", "Download de vídeo (yt-dlp)", "trayVideoDownload"),
-            ("Weather (Open-Meteo)", "Clima (Open-Meteo)", None), ("Lyrics (LRCLIB)", "Letras (LRCLIB)", "lyrics"),
-            ("Link previews", "Prévia de links", "clipboardLinkPreviews"),
-            ("New version notice", "Aviso de versão nova", "updateCheck")]
+# The permissions a cell may name, in (English, Portuguese). Longer names first: some contain shorter ones.
+PERMISSIONS = {
+    "screen-and-audio": ("Screen & System Audio Recording", "Gravação de Tela e Áudio do Sistema"),
+    "system-audio": ("System Audio Recording", "Gravação de Áudio do Sistema"),
+    "screen": ("Screen Recording", "Gravação de Tela"), "speech": ("Speech Recognition", "Reconhecimento de Fala"),
+    "input": ("Input Monitoring", "Monitoramento de Entrada"), "disk": ("Full Disk Access", "Acesso Total ao Disco"),
+    "downloads": ("Downloads folder", "Pasta Downloads"), "automation": ("Automation", "Automação"),
+    "accessibility": ("Accessibility", "Acessibilidade"), "calendar": ("Calendar", "Calendário"),
+    "reminders": ("Reminders", "Lembretes"), "contacts": ("Contacts", "Contatos"),
+    "microphone": ("Microphone", "Microfone"), "camera": ("Camera", "Câmera"), "location": ("Location", "Localização"),
+    "bluetooth": ("Bluetooth", "Bluetooth"),
+}
+NONE = ("None", "Nenhum")  # also "Nenhuma"
+
+
+def row(en, pt, permissions="", internet=None, private=(), on=True, key=None, hosts=()):
+    """One expected row. `internet` is None (the cell says none) or the (English, Portuguese) words it must have;
+    `private` lists the (source file, text) that uses each private API; `key` is the factory preference, if one exists."""
+    return {"names": (en, pt), "permissions": set(permissions.split()), "internet": internet, "private": private,
+            "on": on, "key": key, "hosts": hosts}
+
+
+# The rows of both tables, in order.
+ROWS = [
+    row("Music", "Música", "automation screen-and-audio", ("Spotify", "Spotify"),
+        [("Helper/mediabridge.m", "MediaRemote.framework")], key="musicInClosedNotch"),
+    row("Lock screen", "Tela de bloqueio", "calendar", ("Weather and Lyrics", "Clima e as Letras"),
+        [("Sources/Beiral/LockScreen/SkyLightSpace.swift", "SkyLight.framework")], on=False, key="lockWidgets"),
+    row("Messages", "Mensagens", "disk automation contacts microphone", key="messages"),
+    row("AI agents", "Agentes de IA", "automation", key="agents"),
+    row("Video download (yt-dlp)", "Download de vídeo (yt-dlp)", "downloads", ("video's site", "site do vídeo"),
+        key="trayVideoDownload"),
+    row("Weather (Open-Meteo)", "Clima (Open-Meteo)", "location", ("open-meteo.com", "open-meteo.com"), on=False,
+        hosts=("Widgets/Weather",)),
+    row("Lyrics (LRCLIB)", "Letras (LRCLIB)", "", ("lrclib.net", "lrclib.net"), on=False, key="lyrics",
+        hosts=("Media/Lyrics",)),
+    row("Link previews", "Prévia de links", "", ("page of the link", "página do link"), on=False,
+        key="clipboardLinkPreviews"),
+    row("New version notice", "Aviso de versão nova", "", ("api.github.com", "api.github.com"), key="updateCheck",
+        hosts=("System/UpdateChecker",)),
+    row("Clipboard history", "Histórico da área de transferência", "accessibility", key="clipboardHistory"),
+    row("Capture and recording", "Captura e gravação", "screen accessibility microphone camera input",
+        key="captureModule"),
+    row("Volume and brightness notices", "Avisos de volume e brilho", "accessibility",
+        private=[("Sources/Beiral/HUD/DisplayBrightness.swift", "DisplayServices.framework")], key="hudEnabled"),
+    row("Per-app volume", "Volume por app", "system-audio",
+        private=[("Sources/Beiral/Media/AppVolume.swift", "TCC.framework"),
+                 ("Sources/Beiral/Media/AppVolume.swift", "responsibility_get_pid_responsible_for_pid")]),
+    row("Headphones and Bluetooth notice", "Aviso de fones e Bluetooth", "bluetooth",
+        private=[("Sources/Beiral/Activities/AccessoryBattery.swift", "IOPSCopyPowerSourcesByType")], on=False,
+        key="laBluetooth"),
+    row("Download progress", "Progresso de downloads", "downloads", on=False, key="laDownloads"),
+    row("Calendar and reminders", "Calendário e lembretes", "calendar reminders", key="calendarArea"),
+    row("Mirror", "Espelho (Mirror)", "camera"),
+    row("Prompter", "Prompter", "microphone speech"),
+    row("Send a note to Apple Notes", "Enviar nota para o app Notas", "automation"),
+]
+# Private APIs a row must name besides the yes.
+NAMED = {"Per-app volume": "`responsibility_get_pid_responsible_for_pid`"}
 
 # Hosts written in the sources that the app does not request by itself: sample data, pages opened in the browser
 # (YouTube and the two About links) and the address inside the install command the user copies.
@@ -46,6 +97,10 @@ NOT_REQUESTED = {"meet.google.com", "youtu.be", "www.youtube.com", "github.com",
 # Packages of Package.resolved whose code is not compiled into the app. A new package fails until it is listed
 # here or gets its license in the "In the app" part.
 NOT_IN_APP = {"h", "swift-png", "swift-argument-parser"}
+
+# Projects SwiftTerm says it ported code from, and the copyright line of each notice.
+PORTED = {"ghostty": "Copyright (c) 2024 Mitchell Hashimoto, Ghostty contributors",
+          "libsixel": "Copyright (c) 2014-2016 Hayaki Saito"}
 
 
 def read(name):
@@ -106,41 +161,91 @@ def readmes():
     return problems
 
 
+def permissions_in(cell, language):
+    """The permissions a cell names; None when it names none and does not say none either."""
+    found = set()
+    for code, names in PERMISSIONS.items():
+        if names[language] in cell:
+            found.add(code)
+            cell = cell.replace(names[language], "")
+    return found if found or cell.startswith(NONE[language]) else None
+
+
 def feature_table():
     problems = []
     preferences = read("Sources/Beiral/Settings/Preferences.swift")
     factory = {key: value == "true" for key, value in re.findall(r"Pref\.(\w+): (true|false),", preferences)}
     if "all[k.prefKey] = k != .weather" not in preferences:
         problems.append("Preferences.swift: the factory state of the Weather widget moved")
-    sources = "".join(path.read_text() for path in sorted((ROOT / "Sources").rglob("*.swift")))
-    hosts = set(re.findall(r"https?://([a-z0-9-]+(?:\.[a-z0-9-]+)+)", sources)) - NOT_REQUESTED
+    files = {path: path.read_text() for path in sorted((ROOT / "Sources").rglob("*.swift"))}
+    hosts_in = lambda text: set(re.findall(r"https?://([a-z0-9-]+(?:\.[a-z0-9-]+)+)", text)) - NOT_REQUESTED
+    hosts = hosts_in("".join(files.values()))
+    for expected in ROWS:
+        name, key = expected["names"][0], expected["key"]
+        if key and factory.get(key) != expected["on"]:
+            problems.append(f"Preferences.swift: the factory value of {key} is {factory.get(key)}, the {name} row "
+                            f"expects {expected['on']}")
+        for source, marker in expected["private"]:
+            if marker not in read(source):
+                problems.append(f"{source}: no longer uses {marker}, which the {name} row declares")
     for index, info in enumerate(LANGUAGES.values()):
         file = info["file"]
         rows = table(read(file), info["header"])
         if not rows:
             problems.append(f"{file}: no table with the columns {info['header']}")
             continue
-        for name, cells in rows.items():
+        names = [expected["names"][index] for expected in ROWS]
+        if list(rows) != names:
+            problems.append(f"{file}: the rows are {list(rows)}, expected {names}")
+        for expected in ROWS:
+            name = expected["names"][index]
+            cells = rows.get(name)
+            if cells is None:
+                continue
             if len(cells) != 5 or not all(cells):
                 problems.append(f"{file}: row {name!r} does not fill the five columns")
                 continue
-            for cell in cells[3:]:
-                if not re.match(rf"({info['yes']}|{info['no']})\b", cell):
-                    problems.append(f"{file}: row {name!r}: {cell!r} starts with neither yes nor no")
-        for feature in REQUIRED:
-            name, key = feature[index], feature[2]
-            if name not in rows:
-                problems.append(f"{file}: no row for {name!r}")
-                continue
-            if key and key not in factory:
-                problems.append(f"Preferences.swift: no factory value for {key}")
-                continue
-            on = factory[key] if key else False
-            if len(rows[name]) == 5 and not rows[name][4].startswith(info["yes" if on else "no"]):
-                problems.append(f"{file}: row {name!r} says {rows[name][4]!r}, the factory state is {on}")
+            permission, _, internet, private, on = cells
+            if permissions_in(permission, index) != expected["permissions"]:
+                problems.append(f"{file}: row {name!r}: the permissions are {sorted(expected['permissions']) or 'none'}, "
+                                f"the cell says {permission!r}")
+            words = expected["internet"]
+            if internet.startswith(NONE[index]) != (words is None) or words and words[index] not in internet:
+                problems.append(f"{file}: row {name!r}: the internet cell {internet!r} should "
+                                f"{'say none' if words is None else 'name ' + words[index]}")
+            for prefix in expected["hosts"]:
+                own = set().union(*(hosts_in(text) for path, text in files.items()
+                                    if path.relative_to(ROOT).as_posix().startswith(f"Sources/Beiral/{prefix}")))
+                written = set(re.findall(r"`([a-z0-9-]+(?:\.[a-z0-9-]+)+)`", internet))
+                if not own or written != own:
+                    problems.append(f"{file}: row {name!r} names the hosts {sorted(written)}, the code uses {sorted(own)}")
+            for column, value, cell in (("private API", bool(expected["private"]), private),
+                                        ("on by default", expected["on"], on)):
+                if not re.match(rf"{info['yes' if value else 'no']}\b", cell):
+                    problems.append(f"{file}: row {name!r}: {column} is {value}, the cell says {cell!r}")
+            named = NAMED.get(expected["names"][0])
+            if named and named not in private:
+                problems.append(f"{file}: row {name!r} does not name {named}")
         internet = " ".join(cells[2] for cells in rows.values() if len(cells) == 5)
         problems += [f"{file}: the table does not name the host {host}" for host in sorted(hosts)
                      if f"`{host}`" not in internet]
+    return problems
+
+
+def commands():
+    """The two READMEs give the same commands (their comments are translated), and the install one is the app's."""
+    problems = []
+    blocks = {}
+    for info in LANGUAGES.values():
+        found = re.findall(r"^```(\w*)\n(.*?)^```", read(info["file"]), re.M | re.S)
+        blocks[info["file"]] = [(kind, re.sub(r"[ \t]+#.*", "", body)) for kind, body in found]
+    english_blocks, portuguese_blocks = blocks.values()
+    if english_blocks != portuguese_blocks:
+        problems.append(f"the code blocks of the two READMEs differ: {blocks}")
+    command = re.search(r'static let updateCommand = "([^"]+)"', read("Sources/Beiral/System/UpdateChecker.swift"))
+    for file, found in blocks.items():
+        if not command or not found or found[0][1].strip() != command[1]:
+            problems.append(f"{file}: the install command is not UpdateChecker.updateCommand")
     return problems
 
 
@@ -163,6 +268,18 @@ def licenses():
             problems.append(f".build/checkouts/{name}: no license file; run swift package resolve")
         elif f"\n### {name}\n" not in included or found[0].read_text().strip() not in included:
             problems.append(f"THIRD-PARTY-LICENSES.md: the license text of {name} is missing or differs")
+    # Code SwiftTerm took from other projects: their notices travel with the app while its files cite them.
+    cited = "".join(path.read_text(errors="replace")
+                    for path in (ROOT / ".build/checkouts/SwiftTerm/Sources/SwiftTerm").rglob("*.swift")).lower()
+    for project, notice in PORTED.items():
+        blocks = [block for block in re.findall(r"^```text\n(.*?)^```", included, re.M | re.S) if notice in block]
+        if project in cited and not any(all(part in block for part in ("Permission is hereby granted",
+                                        "The above copyright notice", 'THE SOFTWARE IS PROVIDED "AS IS"'))
+                                        for block in blocks):
+            problems.append(f"THIRD-PARTY-LICENSES.md: SwiftTerm cites {project}, but its notice is missing")
+    if not re.search(r'^cp (?=.*\bLICENSE\b)(?=.*\bTHIRD-PARTY-LICENSES\.md\b).*"\$APP/Contents/Resources/?"$',
+                     read("scripts/build.sh"), re.M):
+        problems.append("scripts/build.sh: does not copy LICENSE and THIRD-PARTY-LICENSES.md into the app")
     return problems
 
 
@@ -189,6 +306,7 @@ def main():
     failed = False
     for name, check in (("readmes mirror each other", readmes),
                         ("feature table covers every sensitive feature", feature_table),
+                        ("install and build commands match", commands),
                         ("licenses", licenses), ("code and scripts are in English", english)):
         problems = check()
         print(f"{'not ok' if problems else 'ok'} - {name}", flush=True)
