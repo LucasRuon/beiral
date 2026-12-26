@@ -60,12 +60,19 @@ private func search(_ query: String, region: String = "pt_BR") -> ClipSearch {
     #expect(options("tipo:sen", .portuguese) == ["tipo:sensível "])
     #expect(options("date:", .english) == ["date:today ", "date:yesterday ", "date:week ", "date:month "])
     #expect(options("data:", .portuguese) == ["data:hoje ", "data:ontem ", "data:semana ", "data:mês "])
+    // The key typed in the other language is accepted and comes out in the interface's.
+    #expect(options("tipo:ima", .english) == ["type:image "])
+    #expect(options("date:ho", .portuguese) == ["data:hoje "])
 }
 
 @Test func slashDatesFollowTheRegion() {
     let christmas = utc.startOfDay(for: date(2026, 12, 25))
     #expect(search("date:12/25", region: "en_US").dates.map(\.lowerBound) == [christmas])
     #expect(search("data:25/12", region: "pt_BR").dates.map(\.lowerBound) == [christmas])
+    for malformed in ["12/x/25", "12//25", "/12/25", "12/25/", "2026--25", "12/25-26"] {
+        let word = search("date:\(malformed)", region: "en_US")
+        #expect(word.dates.isEmpty && word.terms == [Array("date:\(malformed)".utf8)], "\(malformed)")
+    }
     let word = search("data:12/25", region: "pt_BR")
     #expect(word.dates.isEmpty && word.terms == [Array("data:12/25".utf8)])
     for region in ["en_US", "pt_BR"] {
@@ -238,25 +245,37 @@ private final class PortugueseMac: UserDefaults {
 
 @MainActor @Test func relaunchWaitsForTheRecordingToBeSaved() async {
     var events: [String] = []
-    await Relaunch.now(confirm: { true },
-                       saveRecording: {
-                           events.append("saving")
-                           try? await Task.sleep(for: .milliseconds(200))
-                           events.append("saved")
-                       },
-                       reopen: { events.append("reopen") },
-                       quit: { events.append("quit") })
+    func relaunch(confirm: Bool = true, saved: Bool = true, reopens: Bool = true) async {
+        events = []
+        await Relaunch.now(confirm: {
+                               AppDelegate.editsDiscarded = confirm
+                               return confirm
+                           },
+                           saveRecording: {
+                               events.append("saving")
+                               try? await Task.sleep(for: .milliseconds(200))
+                               events.append("saved")
+                               return saved
+                           },
+                           reopen: {
+                               guard reopens else { throw CocoaError(.fileNoSuchFile) }
+                               events.append("reopen")
+                           },
+                           failed: { _ in events.append("failed") },
+                           quit: { events.append("quit") })
+    }
+    defer { AppDelegate.editsDiscarded = false }
+    await relaunch()
     #expect(events == ["saving", "saved", "reopen", "quit"])
     // Keeping unsaved edits cancels the relaunch altogether.
-    events = []
-    await Relaunch.now(confirm: { false }, saveRecording: { events.append("saving") },
-                       reopen: { events.append("reopen") }, quit: { events.append("quit") })
+    await relaunch(confirm: false)
     #expect(events.isEmpty)
-    // If the app cannot be reopened it does not quit: it says why.
-    await Relaunch.now(confirm: { true }, saveRecording: { events.append("saved") },
-                       reopen: { throw CocoaError(.fileNoSuchFile) }, failed: { _ in events.append("failed") },
-                       quit: { events.append("quit") })
-    #expect(events == ["saved", "failed"])
+    // A recording without a file, or an app that cannot be reopened, keeps the app open, and the next quit asks
+    // about unsaved edits again.
+    await relaunch(saved: false)
+    #expect(events == ["saving", "saved"] && !AppDelegate.editsDiscarded)
+    await relaunch(reopens: false)
+    #expect(events == ["saving", "saved", "failed"] && !AppDelegate.editsDiscarded)
 }
 
 @Test func citySearchAnswersInTheInterfaceLanguage() {

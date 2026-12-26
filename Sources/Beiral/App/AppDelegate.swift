@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pocketWatch: AnyCancellable?
     /// Terminated by a signal (build.sh): no prompts.
     private var terminatedBySignal = false
-    private(set) static var editsDiscarded = false
+    static var editsDiscarded = false
     /// The app did not quit: "Quit Without Saving" does not apply to the next attempt.
     static func keepEdits() { editsDiscarded = false }
 
