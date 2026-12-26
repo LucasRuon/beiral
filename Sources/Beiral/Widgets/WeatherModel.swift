@@ -193,8 +193,9 @@ enum OpenMeteo {
         url("https://air-quality-api.open-meteo.com/v1/air-quality", coordinates(place) + [("current", "us_aqi,pm2_5,pm10")])
     }
 
-    static func searchURL(_ name: String) -> URL {
-        url("https://geocoding-api.open-meteo.com/v1/search", [("name", name), ("count", "8"), ("language", "pt"), ("format", "json")])
+    /// City, state and country names come back in the interface language.
+    static func searchURL(_ name: String, language: AppLanguage = .current) -> URL {
+        url("https://geocoding-api.open-meteo.com/v1/search", [("name", name), ("count", "8"), ("language", language == .portuguese ? "pt" : "en"), ("format", "json")])
     }
 
     private struct Forecast: Decodable {

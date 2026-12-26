@@ -107,6 +107,11 @@ private func search(_ query: String, region: String = "pt_BR") -> ClipSearch {
     #expect(capture(.portuguese).hasPrefix("Captura 2026-06-15 às "))
     #expect(recording(.english).hasPrefix("Recording 2026-06-15 at "))
     #expect(recording(.portuguese).hasPrefix("Gravação 2026-06-15 às "))
+    // A cleared field, spaces or a pattern that leaves nothing still name a recording as a recording.
+    for blank in ["", "   ", "..."] {
+        #expect(RecordingController.baseName(pattern: blank, date: when, app: "", language: .english).hasPrefix("Recording 2026"))
+        #expect(RecordingController.baseName(pattern: blank, date: when, app: "", language: .portuguese).hasPrefix("Gravação 2026"))
+    }
 }
 
 @Test func fileNamePlaceholdersAcceptBothLanguages() {
@@ -247,6 +252,16 @@ private final class PortugueseMac: UserDefaults {
     await Relaunch.now(confirm: { false }, saveRecording: { events.append("saving") },
                        reopen: { events.append("reopen") }, quit: { events.append("quit") })
     #expect(events.isEmpty)
+    // If the app cannot be reopened it does not quit: it says why.
+    await Relaunch.now(confirm: { true }, saveRecording: { events.append("saved") },
+                       reopen: { throw CocoaError(.fileNoSuchFile) }, failed: { _ in events.append("failed") },
+                       quit: { events.append("quit") })
+    #expect(events == ["saved", "failed"])
+}
+
+@Test func citySearchAnswersInTheInterfaceLanguage() {
+    #expect(OpenMeteo.searchURL("Lisbon", language: .english).absoluteString.contains("language=en"))
+    #expect(OpenMeteo.searchURL("Lisboa", language: .portuguese).absoluteString.contains("language=pt"))
 }
 
 @Test func resetKeepsTheChosenLanguage() {
