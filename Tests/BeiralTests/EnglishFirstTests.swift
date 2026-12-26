@@ -269,9 +269,10 @@ private final class PortugueseMac: UserDefaults {
     #expect(VoiceRecorder.prefix(.english) == "Voice note ")
     #expect(VoiceRecorder.prefix(.portuguese) == "Nota de voz ")
     let dir = TempDir()
-    let english = dir.write("v/Voice note 1.m4a", "a"), portuguese = dir.write("v/Nota de voz 1.m4a", "b")
-    let recent = dir.write("v/Voice note 2.m4a", "c"), other = dir.write("v/song.m4a", "d")
-    for file in [english, portuguese, other] {
+    let english = dir.write("v/Voice note 2026-12-20 10.00.00.m4a", "a"), portuguese = dir.write("v/Nota de voz 2026-12-20 10.00.01.m4a", "b")
+    let recent = dir.write("v/Voice note 2026-12-20 10.00.02.m4a", "c"), other = dir.write("v/song.m4a", "d")
+    let personal = dir.write("v/Voice note meeting.m4a", "e")
+    for file in [english, portuguese, other, personal] {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 86_400)],
                                               ofItemAtPath: file.path)
     }
@@ -280,6 +281,7 @@ private final class PortugueseMac: UserDefaults {
     #expect(!FileManager.default.fileExists(atPath: portuguese.path))
     #expect(FileManager.default.fileExists(atPath: recent.path))
     #expect(FileManager.default.fileExists(atPath: other.path))
+    #expect(FileManager.default.fileExists(atPath: personal.path))
 }
 
 @Test func pinboardColorsAreNamedInTheInterfaceLanguage() {

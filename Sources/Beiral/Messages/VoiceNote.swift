@@ -53,7 +53,7 @@ final class VoiceRecorder: ObservableObject {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
         // Notes recorded in either language are swept, whatever the interface speaks now.
         let prefixes = [prefix(.english), prefix(.portuguese)]
-        for f in files where prefixes.contains(where: f.lastPathComponent.hasPrefix) && f.pathExtension == "m4a" {
+        for f in files where prefixes.contains(where: { isOurs(f.lastPathComponent, prefix: $0) }) {
             let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let date, Date().timeIntervalSince(date) > age { try? FileManager.default.removeItem(at: f) }
         }
@@ -62,6 +62,14 @@ final class VoiceRecorder: ObservableObject {
             try? FileManager.default.removeItem(at: folder)
         }
     }
+
+    /// Only the exact name Beiral writes: the folder is shared with captures, and a person may keep their own
+    /// "Voice note meeting.m4a" there.
+    nonisolated static func isOurs(_ name: String, prefix: String) -> Bool {
+        name.hasPrefix(prefix)
+            && name.dropFirst(prefix.count).wholeMatch(of: #/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.m4a/#) != nil
+    }
+
     /// Start of a note's file name. Whoever receives the note sees it, so it follows the interface language.
     nonisolated static func prefix(_ language: AppLanguage = .current) -> String {
         language == .portuguese ? "Nota de voz " : "Voice note "

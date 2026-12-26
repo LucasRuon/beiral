@@ -144,6 +144,10 @@ struct WeatherSnapshot: Codable, Equatable {
 
     /// "3 PM" in English, "15h" in Portuguese.
     func hourLabel(_ date: Date, language: AppLanguage = .current) -> String {
+        Self.hourLabel(date, timeZone: timeZone, language: language)
+    }
+
+    static func hourLabel(_ date: Date, timeZone: TimeZone, language: AppLanguage = .current) -> String {
         guard language == .portuguese else {
             var style = Date.FormatStyle(timeZone: timeZone)
             style.locale = language.locale

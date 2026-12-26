@@ -110,7 +110,7 @@ import Testing
 
     @Test func limpaSoGravacoesAntigas() throws {
         let t = TempDir()
-        let old = t.write("v/Nota de voz 1.m4a", "a"), new = t.write("v/Nota de voz 2.m4a", "b"), other = t.write("v/musica.m4a", "c")
+        let old = t.write("v/Nota de voz 2026-12-20 10.00.00.m4a", "a"), new = t.write("v/Nota de voz 2026-12-20 10.00.01.m4a", "b"), other = t.write("v/musica.m4a", "c")
         for f in [old, other] {
             try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 86400)], ofItemAtPath: f.path)
         }
