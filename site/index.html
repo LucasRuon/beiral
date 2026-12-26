@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title data-pt="Beiral: o notch do Mac que guarda suas coisas">Beiral: the Mac notch that keeps your things</title>
+  <meta name="description" content="Beiral turns the Mac notch into a place for music, files, clipboard history, screen captures and small widgets. Open source." data-pt-content="O Beiral transforma o notch do Mac em um lugar para música, arquivos, histórico do que você copiou, capturas de tela e pequenos widgets. Código aberto.">
+  <link rel="icon" href="icon.png" type="image/png">
+  <link rel="stylesheet" href="style.css">
+  <script src="language.js" defer></script>
+  <script src="notch.js" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-doc" viewBox="0 0 40 44"><path fill="currentColor" d="M8 4h17l9 9v27H8z"/><path fill="#00000033" d="M25 4v9h9z"/><path stroke="#00000055" stroke-width="2" d="M13 20h15M13 26h15M13 32h10"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 40 44"><path fill="currentColor" d="M4 9h32v26H4z"/><circle cx="14" cy="17" r="3" fill="#0b0a10aa"/><path fill="#0b0a1077" d="M4 35l11-12 8 8 5-5 8 9z"/></symbol>
+  <symbol id="i-sheet" viewBox="0 0 40 44"><path fill="currentColor" d="M5 7h30v30H5z"/><path stroke="#0b0a1077" stroke-width="2" d="M5 17h30M5 27h30M17 7v30"/></symbol>
+  <symbol id="i-area" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M11 4h2M11 20h2M4 11v2M20 11v2"/></symbol>
+  <symbol id="i-window" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9h18"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><path d="M3 4h18v13H3zM8 21h8M12 17v4"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM12 7v10M9 10l3-3 3 3M9 14l3 3 3-3"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M12 9v7"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+</svg>
+
+<header class="hero">
+  <div class="roof" aria-hidden="true"></div>
+
+  <div class="bar">
+    <a class="brand" href="./" translate="no">Beiral</a>
+    <nav aria-label="Project links" data-pt-aria-label="Links do projeto">
+      <a href="https://github.com/LucasRuon/beiral" translate="no">GitHub</a>
+      <div class="language js-only" role="group" aria-label="Language" data-pt-aria-label="Idioma">
+        <button type="button" value="en" lang="en" aria-pressed="true" translate="no">EN</button>
+        <span aria-hidden="true">/</span>
+        <button type="button" value="pt" lang="pt-BR" aria-pressed="false" translate="no">PT</button>
+      </div>
+    </nav>
+  </div>
+
+  <div id="stage">
+    <div id="notch" data-state="open" data-area="shelf">
+      <div class="notch-body">
+        <div class="closed-content" aria-hidden="true">
+          <span class="art"></span>
+          <span class="bars"><i></i><i></i><i></i><i></i></span>
+        </div>
+        <button type="button" class="opener js-only" data-opens-notch aria-label="Open the notch" data-pt-aria-label="Abrir o notch"></button>
+        <div class="open-content">
+          <div class="tabs" role="tablist" aria-label="Areas of the notch" data-pt-aria-label="Áreas do notch">
+            <span class="tab-mark js-only" aria-hidden="true"></span>
+            <button type="button" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="false" tabindex="-1" data-pt="Início">Home</button>
+            <button type="button" role="tab" id="tab-shelf" aria-controls="panel-shelf" aria-selected="true" tabindex="0" data-pt="Bandeja">Shelf</button>
+            <button type="button" role="tab" id="tab-clipboard" aria-controls="panel-clipboard" aria-selected="false" tabindex="-1" translate="no">Clipboard</button>
+            <button type="button" role="tab" id="tab-capture" aria-controls="panel-capture" aria-selected="false" tabindex="-1" data-pt="Captura">Capture</button>
+          </div>
+
+          <div class="panels">
+            <div class="panel home" role="tabpanel" id="panel-home" aria-labelledby="tab-home">
+              <div class="player">
+                <span class="art" aria-hidden="true"></span>
+                <span class="track" translate="no"><b>Rain on the Roof</b><span>The Gutters</span></span>
+                <button type="button" class="play js-only" aria-pressed="true" aria-label="Pause" data-pt-aria-label="Pausar"></button>
+              </div>
+              <div class="widget">
+                <b translate="no">Pomodoro</b>
+                <span class="clock" translate="no">25:00</span>
+                <span data-pt="Foco">Focus</span>
+              </div>
+              <div class="widget todos">
+                <b data-pt="Tarefas">To-dos</b>
+                <label><input type="checkbox"><span data-pt="Regar as plantas">Water the plants</span></label>
+                <label><input type="checkbox"><span data-pt="Enviar o contrato">Send the lease</span></label>
+              </div>
+            </div>
+
+            <div class="panel shelf selected" role="tabpanel" id="panel-shelf" aria-labelledby="tab-shelf">
+              <div class="zone">
+                <ul id="shelf">
+                  <li><svg class="file paper" aria-hidden="true"><use href="#i-doc"/></svg><span data-pt="Contrato.pdf">Lease.pdf</span></li>
+                  <li><svg class="file sea" aria-hidden="true"><use href="#i-photo"/></svg><span data-pt="Praia.jpg">Beach.jpg</span></li>
+                  <li><svg class="file leaf" aria-hidden="true"><use href="#i-sheet"/></svg><span data-pt="Contas.xlsx">Budget.xlsx</span></li>
+                  <li><svg class="file lilac" aria-hidden="true"><use href="#i-doc"/></svg><span data-pt="Rascunho.txt">Draft.txt</span></li>
+                </ul>
+                <p class="empty" data-pt="Solte arquivos aqui">Drop files here</p>
+              </div>
+              <button type="button" class="clear js-only" data-pt="Esvaziar">Empty</button>
+            </div>
+
+            <div class="panel clipboard" role="tabpanel" id="panel-clipboard" aria-labelledby="tab-clipboard">
+              <ul>
+                <li><span class="clip" translate="no">https://example.com/pancakes</span><span class="source" translate="no">Safari</span></li>
+                <li><span class="clip" data-pt="Às 3, não às 4.">Meet at 3, not 4.</span><span class="source" data-pt="Notas">Notes</span></li>
+                <li><span class="clip"><i class="swatch" aria-hidden="true"></i><span translate="no">#C4553A</span></span><span class="source" data-pt="Editor de imagem">Image editor</span></li>
+              </ul>
+            </div>
+
+            <div class="panel capture" role="tabpanel" id="panel-capture" aria-labelledby="tab-capture">
+              <ul class="shots">
+                <li><svg aria-hidden="true"><use href="#i-area"/></svg><span data-pt="Área">Area</span></li>
+                <li><svg aria-hidden="true"><use href="#i-window"/></svg><span data-pt="Janela">Window</span></li>
+                <li><svg aria-hidden="true"><use href="#i-screen"/></svg><span data-pt="Tela">Screen</span></li>
+                <li><svg aria-hidden="true"><use href="#i-scroll"/></svg><span data-pt="Rolagem">Scrolling</span></li>
+                <li><svg aria-hidden="true"><use href="#i-text"/></svg><span data-pt="Copiar texto">Copy Text</span></li>
+                <li><svg aria-hidden="true"><use href="#i-record"/></svg><span data-pt="Gravar">Record</span></li>
+              </ul>
+              <p data-pt="As capturas aparecem aqui.">Captures show up here.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="hint" aria-hidden="true" data-pt="Passe o mouse, toque ou tecle Enter para abrir">Hover, tap or press Enter to open</p>
+  </div>
+
+  <div class="loose">
+    <div id="demo-file" class="js-only" data-notch-control>
+      <svg class="file paper" aria-hidden="true"><use href="#i-doc"/></svg>
+      <span data-file-name data-pt="Recibo.pdf">Invoice.pdf</span>
+    </div>
+    <p class="how js-only" data-pt="Arraste até o notch">Drag it up to the notch</p>
+    <button type="button" id="drop-button" class="js-only" data-notch-control data-pt="Soltar um arquivo">Drop a file</button>
+    <p class="demo-note" data-pt="Demonstração com dados inventados">Demo with made-up data</p>
+  </div>
+
+  <h1><span data-pt="Guarde no">Keep it in</span> <span data-pt="beiral.">the notch.</span></h1>
+
+  <div class="pitch">
+    <p data-pt="O Beiral transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets. É um app de código aberto para Mac.">Beiral turns the notch, or the top of a screen without one, into a place for your music, files, clipboard history, screen captures and small widgets. An open source app for the Mac.</p>
+    <a class="download" href="https://github.com/LucasRuon/beiral/releases/latest">
+      <svg class="line" aria-hidden="true"><use href="#i-download"/></svg>
+      <span data-pt="Baixar para Mac">Download for Mac</span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <section id="install">
+    <div class="wrap">
+      <h2 data-pt="Instalar">Install</h2>
+      <p class="lead" data-pt="Pelo Terminal. Use o mesmo comando para instalar ou atualizar.">With Terminal. Run the same command to install or update.</p>
+      <div class="command">
+        <code translate="no">curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash</code>
+        <button type="button" id="copy" class="js-only" aria-live="polite" data-pt="Copiar">Copy</button>
+      </div>
+      <p data-pt="O script confere o SHA-256 e a assinatura, instala em Aplicativos, remove a marca de quarentena e abre o app.">The script checks the SHA-256 and the signature, installs into Applications, removes the quarantine flag and opens the app.</p>
+      <p><a href="https://github.com/LucasRuon/beiral/releases/latest" data-pt="Ou baixe o DMG e arraste o Beiral para Aplicativos">Or download the DMG and drag Beiral to Applications</a></p>
+
+      <div class="columns">
+        <div>
+          <h3 data-pt="Primeira abertura">First launch</h3>
+          <p data-pt="O app não é notarizado pela Apple, então o macOS pode bloquear uma cópia baixada pelo navegador. Confira que ela veio deste repositório e escolha um caminho:">The app is not notarized by Apple, so macOS may block a copy downloaded with a browser. Check that it came from this repository, then choose one:</p>
+          <ul>
+            <li data-pt="Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim">System Settings › Privacy &amp; Security › Open Anyway</li>
+            <li><span data-pt="No Terminal:">In Terminal:</span> <code translate="no">xattr -dr com.apple.quarantine /Applications/Beiral.app</code></li>
+          </ul>
+          <p data-pt="Cada permissão só é solicitada quando você usa o recurso que precisa dela.">Each permission is requested only when you use the feature that needs it.</p>
+        </div>
+        <div>
+          <h3 data-pt="Requisitos">Requirements</h3>
+          <p data-pt="macOS 26 (Tahoe) ou posterior, em um Mac com Apple Silicon. Macs com Intel não são suportados.">macOS 26 (Tahoe) or later on a Mac with Apple Silicon. Intel Macs are not supported.</p>
+          <p data-pt="Opcionais, que o Beiral não instala: yt-dlp para baixar vídeos, ffmpeg para cortar e converter vídeos, cwebp e gif2webp para WebP.">Optional, and not installed by Beiral: yt-dlp to download videos, ffmpeg to trim and convert them, cwebp and gif2webp for WebP.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap">
+      <h2 data-pt="O que cabe lá em cima">What fits up there</h2>
+      <dl>
+        <div><dt data-pt="Início">Home</dt><dd data-pt="O que está tocando no Mac, com capa e controles, ao lado dos widgets que você escolher.">What is playing on the Mac, with artwork and controls, next to the widgets you choose.</dd></div>
+        <div><dt data-pt="Bandeja">Shelf</dt><dd data-pt="Arquivos, links e texto guardados no notch. O que você solta é copiado e o original fica onde está. Envie por AirDrop, converta ou compacte.">Files, links and text kept in the notch. What you drop is copied and the original stays put. Send by AirDrop, convert or compress.</dd></div>
+        <div><dt data-pt="Cesta">Basket</dt><dd data-pt="Balance o que está arrastando e uma área de apoio abre perto do cursor.">Shake what you are dragging and a holding area opens near the pointer.</dd></div>
+        <div><dt data-pt="Prateleira">Clipboard panel</dt><dd data-pt="Tecle ⌃⌘6 para buscar o que copiou, filtrar, guardar favoritos e pinboards e colar no app em que estava.">Press ⌃⌘6 to search what you copied, filter it, keep favorites and pinboards, and paste into the app you were in.</dd></div>
+        <div><dt data-pt="Captura e gravação">Capture and recording</dt><dd data-pt="Área, janela, tela inteira e com rolagem, texto e QR code lidos da tela, editor de imagem, imagens fixadas, gravação em MP4 ou GIF e editor de vídeo.">Area, window, full screen and scrolling screenshots, text and QR codes read from the screen, an image editor, pinned images, recording as MP4 or GIF and a video editor.</dd></div>
+        <div><dt data-pt="Mensagens">Messages</dt><dd data-pt="Leia e responda as conversas do app Mensagens.">Read and reply to the conversations of the Messages app.</dd></div>
+        <div><dt data-pt="Agentes de IA">AI agents</dt><dd data-pt="Acompanhe Claude Code, Codex, Cursor, Copilot CLI, Antigravity e Grok. Onde o agente permite, aprove pedidos pelo notch.">Follow Claude Code, Codex, Cursor, Copilot CLI, Antigravity and Grok. Where the agent allows it, approve requests from the notch.</dd></div>
+        <div><dt translate="no">Widgets</dt><dd data-pt="Calendário, Notas, To-dos, Pomodoro, Timers, Clipboard, Mirror, Pulse, Atalhos, Terminal, Prompter, Volume, Uso de IA e Clima.">Calendar, Notes, To-dos, Pomodoro, Timers, Clipboard, Mirror, Pulse, Shortcuts, Terminal, Prompter, Volume, AI Usage and Weather.</dd></div>
+        <div><dt data-pt="Avisos">Notices</dt><dd data-pt="Volume, brilho e Caps Lock, bateria e carregador, timers, fones e downloads.">Volume, brightness and Caps Lock, battery and charger, timers, headphones and downloads.</dd></div>
+        <div><dt data-pt="Tela de bloqueio">Lock screen</dt><dd data-pt="Música e widgets com o Mac bloqueado. Vem desligada.">Music and widgets while the Mac is locked. Off by default.</dd></div>
+        <div><dt data-pt="E também">And also</dt><dd data-pt="Download de vídeo de um link copiado, pelo seu yt-dlp. Ações para o app Atalhos, extensão Compartilhar, itens no menu Serviços e, se você ligar, links beiral://.">Video download from a copied link, through your own yt-dlp. Actions for the Shortcuts app, a Share extension, Services menu items and, if you turn them on, beiral:// links.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap">
+      <h2 data-pt="O que ele pede, usa e envia">What it asks, uses and sends</h2>
+      <p class="lead" data-pt="O Beiral não coleta dados de uso, não tem conta nem servidor próprio, e só usa a internet para o que está nesta tabela. Toda permissão é opcional.">Beiral collects no usage data, has no account and no server of its own, and uses the internet only for what is in this table. Every permission is optional.</p>
+      <p data-pt="API privada do macOS é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover.">A private macOS API is an interface Apple does not document, which a macOS update can change or remove.</p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col" data-pt="Recurso">Feature</th>
+            <th scope="col" data-pt="Permissão pedida">Permission asked</th>
+            <th scope="col" data-pt="Usa a internet (para onde)">Internet</th>
+            <th scope="col" data-pt="API privada do macOS">Private macOS API</th>
+            <th scope="col" data-pt="Vem ligado">On by default</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row" data-pt="Música">Music</th><td class="permission" data-pt="Nenhuma para ler o que toca. Extras pedem Automação ou Gravação de Tela e Áudio do Sistema">None to read what plays. Extras ask for Automation or Screen &amp; System Audio Recording</td><td class="internet" data-pt="Só a capa do Spotify, quando ele é lido diretamente">Only Spotify artwork, when Spotify is read directly</td><td class="private" data-pt="Sim: MediaRemote">Yes: MediaRemote</td><td class="factory" data-pt="Sim (espectro desligado)">Yes (spectrum off)</td></tr>
+          <tr><th scope="row" data-pt="Tela de bloqueio">Lock screen</th><td class="permission" data-pt="Calendário, só para o widget de compromisso">Calendar, only for the appointment widget</td><td class="internet" data-pt="Só o que Clima e Letras buscam, se ligados">Only what Weather and Lyrics fetch, if on</td><td class="private" data-pt="Sim: SkyLight">Yes: SkyLight</td><td class="factory" data-pt="Não (animação do cadeado e sons vêm ligados)">No (padlock animation and lock sounds are on)</td></tr>
+          <tr><th scope="row" data-pt="Mensagens">Messages</th><td class="permission" data-pt="Acesso Total ao Disco; Automação para responder. Contatos e Microfone são opcionais">Full Disk Access; Automation to reply. Contacts and Microphone are optional</td><td class="internet" data-pt="Nenhum próprio; o app Mensagens envia o que você escreve">None of its own; Messages sends what you write</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (só lê com o Acesso Total ao Disco)">Yes (reads only with Full Disk Access)</td></tr>
+          <tr><th scope="row" data-pt="Agentes de IA">AI agents</th><td class="permission" data-pt="Automação, para digitar no terminal de uma sessão">Automation, to type into a session’s terminal</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (hooks só quando você clica em Instalar)">Yes (hooks only when you click Install)</td></tr>
+          <tr><th scope="row" data-pt="Download de vídeo (yt-dlp)">Video download (yt-dlp)</th><td class="permission" data-pt="Pasta Downloads">Downloads folder</td><td class="internet" data-pt="O site do vídeo, só quando você pede">The video’s site, only when you ask</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (precisa do yt-dlp)">Yes (needs yt-dlp)</td></tr>
+          <tr><th scope="row" data-pt="Clima (Open-Meteo)">Weather (Open-Meteo)</th><td class="permission" data-pt="Localização, só se você escolher “onde o Mac está”">Location, only if you choose “where the Mac is”</td><td class="internet" data-pt="Servidores do Open-Meteo">Open-Meteo servers</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Não">No</td></tr>
+          <tr><th scope="row" data-pt="Letras (LRCLIB)">Lyrics (LRCLIB)</th><td class="permission" data-pt="Nenhuma">None</td><td class="internet" data-pt="lrclib.net recebe título, artista, álbum e duração">lrclib.net gets the title, artist, album and duration</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Não">No</td></tr>
+          <tr><th scope="row" data-pt="Prévia de links">Link previews</th><td class="permission" data-pt="Nenhuma">None</td><td class="internet" data-pt="A página do link e os terceiros dela, que veem seu IP">The linked page and its third parties, which see your IP address</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Não">No</td></tr>
+          <tr><th scope="row" data-pt="Aviso de versão nova">New version notice</th><td class="permission" data-pt="Nenhuma">None</td><td class="internet" data-pt="api.github.com, no máximo uma vez por dia e quando você verifica">api.github.com, at most once a day and when you check</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim">Yes</td></tr>
+          <tr><th scope="row" data-pt="Histórico da área de transferência">Clipboard history</th><td class="permission" data-pt="Acessibilidade, para colar direto">Accessibility, to paste directly</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (salvar no disco desligado)">Yes (saving to disk off)</td></tr>
+          <tr><th scope="row" data-pt="Captura e gravação">Capture and recording</th><td class="permission" data-pt="Gravação de Tela. As outras só para os extras que você ligar">Screen Recording. Others only for the extras you turn on</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não, a menos que você passe ⇧⌘3, ⇧⌘4 e ⇧⌘5 para ele">No, unless you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5</td><td class="factory" data-pt="Sim (microfone, câmera e teclas desligados)">Yes (microphone, camera and keystrokes off)</td></tr>
+          <tr><th scope="row" data-pt="Avisos de volume e brilho">Volume and brightness notices</th><td class="permission" data-pt="Acessibilidade, só para substituir o aviso do macOS">Accessibility, only to replace the macOS notice</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Sim: DisplayServices">Yes: DisplayServices</td><td class="factory" data-pt="Sim (substituir o aviso do macOS desligado)">Yes (replacing the macOS notice off)</td></tr>
+          <tr><th scope="row" data-pt="Volume por app">Per-app volume</th><td class="permission" data-pt="Gravação de Áudio do Sistema, no primeiro ajuste">System Audio Recording, on the first adjustment</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Sim: TCC e uma consulta de processo">Yes: TCC and a process lookup</td><td class="factory" data-pt="Sim (só age abaixo de 100%)">Yes (acts only below 100%)</td></tr>
+          <tr><th scope="row" data-pt="Aviso de fones e Bluetooth">Headphones and Bluetooth notice</th><td class="permission" translate="no">Bluetooth</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Sim: uma função de bateria do IOKit">Yes: an IOKit battery function</td><td class="factory" data-pt="Não">No</td></tr>
+          <tr><th scope="row" data-pt="Progresso de downloads">Download progress</th><td class="permission" data-pt="Pasta Downloads">Downloads folder</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Não">No</td></tr>
+          <tr><th scope="row" data-pt="Calendário e lembretes">Calendar and reminders</th><td class="permission" data-pt="Calendário e Lembretes">Calendar and Reminders</td><td class="internet" data-pt="Nenhum próprio; o macOS sincroniza suas contas">None of its own; macOS syncs your accounts</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim">Yes</td></tr>
+          <tr><th scope="row" data-pt="Espelho (Mirror)">Mirror</th><td class="permission" data-pt="Câmera">Camera</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (câmera desligada até você ligar)">Yes (camera off until you turn it on)</td></tr>
+          <tr><th scope="row" translate="no">Prompter</th><td class="permission" data-pt="Microfone e Reconhecimento de Fala, só para seguir sua voz">Microphone and Speech Recognition, only to follow your voice</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (voz desligada)">Yes (voice off)</td></tr>
+          <tr><th scope="row" data-pt="Enviar nota para o app Notas">Send a note to Apple Notes</th><td class="permission" data-pt="Automação (Notas)">Automation (Notes)</td><td class="internet" data-pt="Nenhum">None</td><td class="private" data-pt="Não">No</td><td class="factory" data-pt="Sim (só quando você pede)">Yes (only when you ask)</td></tr>
+        </tbody>
+      </table>
+      <p><a href="https://github.com/LucasRuon/beiral#permissions-data-and-network" data-pt="Tabela completa no README, com o que cada recurso lê e grava" data-pt-href="https://github.com/LucasRuon/beiral/blob/main/README.pt-BR.md#permissões-dados-e-rede">Full table in the README, with what each feature reads and writes</a></p>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <h2 data-pt="Perguntas frequentes">Common questions</h2>
+      <div class="columns">
+        <div>
+          <h3 data-pt="Meu Mac precisa ter notch?">Does my Mac need a notch?</h3>
+          <p data-pt="Não. Em uma tela sem notch, o Beiral usa o topo da tela.">No. On a screen without one, Beiral uses the top of the screen.</p>
+          <h3 data-pt="Por que o macOS avisa na primeira abertura?">Why does macOS warn me on first launch?</h3>
+          <p data-pt="Porque o app não é notarizado pela Apple. Os dois caminhos para abrir estão em Primeira abertura.">Because the app is not notarized by Apple. Both ways to open it are under First launch.</p>
+          <h3 data-pt="O Beiral coleta dados?">Does Beiral collect data?</h3>
+          <p data-pt="Não coleta dados de uso. O que seus atalhos, scripts e sessões do Terminal fazem é com você.">It collects no usage data. What your shortcuts, scripts and Terminal sessions do is up to you.</p>
+        </div>
+        <div>
+          <h3 data-pt="Em que idiomas ele está?">Which languages does it speak?</h3>
+          <p data-pt="Inglês e português do Brasil. Ele segue o primeiro dos dois na lista de idiomas do Mac e usa inglês se nenhum estiver lá. Para trocar: Ajustes › Geral › Idioma.">English and Brazilian Portuguese. It follows the first of the two in your Mac’s language list, and uses English if neither is there. To change it: Settings › General › Language.</p>
+          <h3 data-pt="Como atualizo?">How do I update?</h3>
+          <p data-pt="Rode o mesmo comando de instalação. O aviso de versão nova vem ligado.">Run the same install command. The new version notice is on by default.</p>
+          <h3 data-pt="O código é aberto?">Is the code open?</h3>
+          <p><span data-pt="Sim, com licença MIT.">Yes, under the MIT License.</span> <a href="https://github.com/LucasRuon/beiral" data-pt="Veja o repositório">See the repository</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="roof" aria-hidden="true"></div>
+  <div class="wrap">
+    <p class="brand" translate="no"><img src="icon.png" width="56" height="56" alt="" draggable="false">Beiral</p>
+    <a class="download" href="https://github.com/LucasRuon/beiral/releases/latest">
+      <svg class="line" aria-hidden="true"><use href="#i-download"/></svg>
+      <span data-pt="Baixar para Mac">Download for Mac</span>
+    </a>
+    <p class="links">
+      <a href="https://github.com/LucasRuon/beiral" translate="no">GitHub</a>
+      <a href="https://github.com/LucasRuon/beiral/blob/main/LICENSE" data-pt="Licença MIT">MIT License</a>
+    </p>
+  </div>
+</footer>
+</body>
+</html>
