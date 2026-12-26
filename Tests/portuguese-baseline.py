@@ -144,6 +144,7 @@ for path in sorted(Path("Resources").rglob("pt.lproj/*.strings")):
         elif normalized(value) != normalized(expected[key]):
             problems.append(f"{path}: {key!r} = {value!r}, 0.66 showed {expected[key]!r}")
     problems += [f"Tests/portuguese-0.66.json: {name} {key!r} is not in {path}" for key in sorted(set(expected) - set(values))]
+problems += [f"{name}: the table is missing" for name in sorted(baseline) if not Path(name).is_file()]
 for name, entries in sorted(baseline.items()):
     problems += [f"Tests/portuguese-0.66.json: {name} {key!r}: {text!r} is not a text of 0.66"
                  for key, text in sorted(entries.items()) if normalized(text) not in texts]

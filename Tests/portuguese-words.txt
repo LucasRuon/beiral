@@ -26,7 +26,7 @@ concluir conclusao condicao conectadas conectado conectam conectar conecte conex
 confirmou conforme congelante congelar conhecidos consegui conseguiu consulta consultar conta contador contagem contar
 contas contatos conteudo contexto continua continuam continuando continuar contorno controlar controle controles
 conversa conversao conversas converta converte convertendo converter convertido convertidos convidados
-coordenadas copia copiada copiadas copiado copiados copiam copiar copias copie copiou cor cores correspondente corrija
+coordenadas copia copiada copiadas copiado copiados copiam copiar copias copie copiou cor correspondente corrija
 cortado cortar corte cortes couber credencial cresce cria criada criado criados criando criar crie cronometro cuja
 curta curtir curto custo dada dado dados dali danificado dao daqui das decidir decorrido dedos deixa deixar dela delas
 dele deles demais demorou dentro depende dependem depois desafixar desarquivar desatualizado desbloqueado desbloquear
@@ -49,8 +49,8 @@ favoritar favoritos faz fazendo fazer fecha fechado fechar feche feita feitos fe
 ficaria ficou fila fileira filtros fim fino fisico fixa fixada fixadas fixado fixados fixar fixo fizerem floresta
 flutuam flutuante focar foco foi fones fonte fora foram forma formam formatacao formatado formato forte fosforo foto
 fraca frase frente funcao funciona funcionam funcionando fundo fundos ganha ganham garoa gasta gastam geral
-gerenciadores gerou gestos globo grafico graficos grafite grande grava gravacao gravacoes gravado gravados gravando
-gravar grave guarda guardada guardado guardados guardam guardar guarde guardou havia historico hoje holofote hora
+gerenciadores gerou gestos globo grafico graficos grafite grava gravacao gravacoes gravado gravados gravando
+gravar guarda guardada guardado guardados guardam guardar guarde guardou havia historico hoje holofote hora
 horario horas houve houver icone icones ideias idioma idiomas ignorados ignoram ignorar ilha imagem imagens importa
 importacao importado importados importar importe impressao incluir inclusive incompleto indicador indice inesperado
 informa informam informar ingles inicial iniciando iniciar inicio instala instalada instalado instalados instalar
@@ -62,7 +62,7 @@ ligue limite limites limpa limpar limpe limpo linguagem linha linhas lista livre
 longa longo los lugar luz maior mais manda mandar mantem manter mantido mao marca marcada marcados marcam marcar
 margem marque mas maxima maximo medido medio meia meio memoria menor menores menos mensagem mensagens mentira mes mesa
 meses mesma mesmas mesmo mesmos metade microfone midia mil miniatura miniaturas minimizada minimizar minuto minutos
-modelo moderada modo modulos monitoramento monitores montar monte mostra mostrado mostram mostrar mostro mover moveu
+modelo moderada modo modulos monitoramento monitores montar monte mostra mostrado mostram mostrar mostro moveu
 movidos movimento muda mudam mudanca mudancas mudar mude mudo mudou muito musica nada nao naquele nascer navegador
 navegadores neblina necessario nega negada negado negar negou negrito nela nelas nele nem nenhum nenhuma nesta neste
 neve nivel noite nome nomes nos nota notas notificacoes nova novas novidades novo novos nublado numa numero numeros
@@ -91,7 +91,7 @@ sacudida sacudir saem sai saida saindo sair saiu salva salvando salvar salvas sa
 seguida seguidas seguir segunda segundo segundos seguranca segurando segurar seguro selecao seleciona selecionado
 selecionados selecionar sem semana sempre sendo senha senhas sensacao sensibilidade sensiveis sensivel separa
 separados separam separar ser sera serem servico servicos servidor sessao sessoes seta setas seu seus sido silenciado
-silenciar sim simulada sincronizada sino sistema sobe sobraria sobre sol solta soltam soltar solte solto soltos som
+silenciar simulada sincronizada sino sistema sobe sobraria sobre sol solta soltam soltar solte solto soltos som
 soma somam sombra somente sozinha sozinho sua suas subagente subagentes sublinhado substituir sucedido sucesso sufixo
 sumir suportado tabela tamanho tamanhos tambem tampa tarefa tarefas tatil tecla teclado teclas tela telas telefone
 telhado tem tema temporal temporarios tenha tentar tentativa tente terao terceiros termina terminar terminou teste
@@ -100,5 +100,5 @@ trabalhando trabalho trancado tranquila transferencia transparente travada trava
 trilhas troca trocados trocar troque trovoadas tudo ultima ultimo ultimos uma umidade unico unidade usada usado usam
 usar usava uso usuario util vai valem valer valido valor vao varias varios vazio veio veja velocidade vem vento ver
 verdade verde verificacao verificado verificando verificar vermelho versao vez vezes vibrante vidro vieram vigia
-vindas vindo violao vira viram virar visao visita visivel vista visualizacao visualizar voce volta voltam voltar volte
+vindas vindo violao vira viram virar visao visita visivel visualizacao visualizar voce volta voltam voltar volte
 voz
