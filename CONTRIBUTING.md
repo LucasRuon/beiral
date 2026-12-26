@@ -20,7 +20,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/), wit
 
 ## Proofs
 
-Run these before opening a pull request. The release workflow runs the checks again on every pull request.
+Run these before opening a pull request. On every pull request, the release workflow runs
+all of them except `strings-tests.sh` and `clean-tests.sh`, which only run on your Mac.
 
 ```bash
 swift test

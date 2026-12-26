@@ -65,7 +65,7 @@ ROWS = [
         hosts=("Widgets/Weather",)),
     row("Lyrics (LRCLIB)", "Letras (LRCLIB)", "", ("lrclib.net", "lrclib.net"), on=False, key="lyrics",
         hosts=("Media/Lyrics",)),
-    row("Link previews", "Prévia de links", "", ("page of the link", "página do link"), on=False,
+    row("Link previews", "Prévia de links", "", ("page of the link and the third parties", "página do link e os terceiros"), on=False,
         key="clipboardLinkPreviews"),
     row("New version notice", "Aviso de versão nova", "", ("api.github.com", "api.github.com"), key="updateCheck",
         hosts=("System/UpdateChecker",)),
