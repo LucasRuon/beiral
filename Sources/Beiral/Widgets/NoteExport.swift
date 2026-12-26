@@ -54,7 +54,7 @@ enum NoteExport {
         return s
     }
 
-    // MARK: Markdown e HTML
+    // MARK: Markdown and HTML
 
     private struct Paragraph {
         var runs: [(text: String, bold: Bool, italic: Bool, underline: Bool, strike: Bool)]

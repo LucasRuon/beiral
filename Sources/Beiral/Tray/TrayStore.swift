@@ -268,7 +268,7 @@ final class TrayStore: ObservableObject {
         return true
     }
 
-    /// Item being renamed in the Clipboard panel and the warning for an invalid name.
+    /// Item being renamed in the Shelf and the warning for an invalid name.
     @Published var renaming: String?
     @Published private(set) var renameError: String?
 

@@ -96,7 +96,7 @@ final class MessagesDB: @unchecked Sendable {
 
     func close() { if let db { sqlite3_close(db) }; db = nil }
 
-    // MARK: Consultas
+    // MARK: Queries
 
     /// Database folder: attachments are stored in its `Attachments/` subfolder.
     private var base: URL { URL(fileURLWithPath: path).deletingLastPathComponent() }

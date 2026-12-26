@@ -185,7 +185,7 @@ final class DownloadsMonitor {
         items(dir).compactMap { url in
             guard now.timeIntervalSince(modified(url)) < 20 else { return nil }
             let name = url.deletingPathExtension().lastPathComponent
-            // Safari’s .download package contains the file: move that inner file to the destination directory.
+            // Safari’s .download package holds the file inside: the inner one is what Safari moves to the folder.
             let inodes = Set([url, url.appendingPathComponent(name)].compactMap(inode))
             return Partial(url: url, name: name, inodes: inodes)
         }

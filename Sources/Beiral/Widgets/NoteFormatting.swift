@@ -49,7 +49,7 @@ enum NoteFormatting {
         return NSAttributedString(string: text, attributes: baseAttributes)
     }
 
-    // MARK: Listas
+    // MARK: Lists
 
     enum ListKind: Equatable {
         case bullet, check

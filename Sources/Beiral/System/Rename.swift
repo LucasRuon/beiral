@@ -204,7 +204,7 @@ struct Rename {
         }
     }
 
-    // MARK: Menu PDF
+    // MARK: PDF menu
 
     /// Rename the PDF menu's "MeuNotch" shortcut to "Beiral". Only entries pointing to the old app are changed.
     static func renamePDFService(_ service: PDFService = PDFService()) {
@@ -216,7 +216,7 @@ struct Rename {
         try? fm.removeItem(at: old)
     }
 
-    // MARK: Na abertura
+    // MARK: At launch
 
     /// Before anything else (nothing has read or written yet). May quit the app on request.
     @MainActor static func runAtLaunch() {

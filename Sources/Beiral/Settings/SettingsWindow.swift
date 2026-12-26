@@ -1275,7 +1275,7 @@ private struct WidgetSettings: View {
                     get: { UserDefaults.standard.bool(forKey: k.prefKey) },
                     set: {
                         UserDefaults.standard.set($0, forKey: k.prefKey); revision += 1
-                        // The row just above shows only enabled modules.
+                        // The row just above shows only the enabled widgets.
                         nook.modulesChanged()
                         if k == .prompter && !$0 { PrompterWindowController.shared.close() }
                         if k == .weather && !$0 { WeatherService.shared.forget() }

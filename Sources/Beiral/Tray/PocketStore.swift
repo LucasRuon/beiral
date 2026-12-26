@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Baskets: floating Clipboard panels that keep files handy. Existing files stay in place (the Basket stores only
+/// Baskets: small floating shelves that keep files handy. Existing files stay in place (the Basket stores only
 /// the path); items created during a drag (links, text, screenshots) get a folder owned by the Basket.
 @MainActor
 final class PocketStore: ObservableObject {

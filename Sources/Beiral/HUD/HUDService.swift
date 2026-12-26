@@ -130,7 +130,7 @@ final class HUDService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6, execute: work)
     }
 
-    // MARK: Leituras
+    // MARK: Readings
 
     private static var capsLockOn: Bool {
         CGEventSource.flagsState(.combinedSessionState).contains(.maskAlphaShift)

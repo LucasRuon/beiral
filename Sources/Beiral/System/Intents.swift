@@ -117,7 +117,7 @@ private extension [String] {
 /// What actions can read from history.
 @MainActor
 enum ClipItemStore {
-    /// Os testes trocam.
+    /// Tests replace it.
     static var history: () -> ClipboardHistory = { .shared }
 
     static var visible: [ClipItem] { history().enabled ? history().entries.filter { $0.sensitive == nil } : [] }

@@ -112,7 +112,7 @@ struct PrompterReadingTests {
         let c0 = clock(), from = p.position
         try await Task.sleep(for: .seconds(6))
         let cpu = Double(clock() - c0) / Double(CLOCKS_PER_SEC)
-        print("leitura: \(p.words.count) palavras, \(p.blocks.count) trechos, \(p.position - from) lidas em 6 s, CPU \(cpu) s")
+        print("reading: \(p.words.count) words, \(p.blocks.count) blocks, \(p.position - from) read in 6 s, CPU \(cpu) s")
         #expect(p.position > from)
         let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: rep)
@@ -132,7 +132,7 @@ struct PrompterReadingTests {
         window.orderFrontRegardless()
         try await Task.sleep(for: .seconds(0.5))
         let at = NSPoint(x: 490, y: 12)
-        print("alvo do clique:", host.hitTest(at).map { "\(type(of: $0)) \($0.frame)" } ?? "nada")
+        print("click target:", host.hitTest(at).map { "\(type(of: $0)) \($0.frame)" } ?? "nothing")
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let e = try #require(NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                     windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))

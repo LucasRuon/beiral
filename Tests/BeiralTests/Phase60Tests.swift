@@ -234,7 +234,7 @@ struct Phase60Tests {
         #expect(k(8, .maskCommand, "C", "c") == .init(text: "⌘C", isShortcut: true))
         #expect(k(36, [], "", "\r") == .init(text: "↩", isShortcut: false))
         #expect(k(0, [], "A", "a") == .init(text: "a", isShortcut: false))
-        #expect(k(0, .maskAlternate, "A", "å")?.isShortcut == false) // ⌥ digita
+        #expect(k(0, .maskAlternate, "A", "å")?.isShortcut == false) // ⌥ types
 
         let model = InputOverlayModel()
         model.add(.init(text: "a", isShortcut: false), mode: .shortcuts)

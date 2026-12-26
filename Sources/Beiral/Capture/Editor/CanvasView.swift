@@ -113,7 +113,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         CGRect(p1: toView(r.origin), p2: toView(CGPoint(x: r.maxX, y: r.maxY)))
     }
 
-    // MARK: Desenho
+    // MARK: Drawing
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }

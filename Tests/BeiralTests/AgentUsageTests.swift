@@ -69,7 +69,7 @@ import Testing
         for pass in 1...2 {
             let t = Date()
             _ = UsageScanner.scan(cache: &cache)
-            print("varredura \(pass): \(cache.entries.count) arquivos em \(Date().timeIntervalSince(t)) s")
+            print("scan \(pass): \(cache.entries.count) files in \(Date().timeIntervalSince(t)) s")
         }
     }
 }

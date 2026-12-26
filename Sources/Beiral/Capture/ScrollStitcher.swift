@@ -83,7 +83,7 @@ struct ScrollStitcher {
         return ctx.makeImage()
     }
 
-    // MARK: Algoritmo
+    // MARK: Algorithm
 
     static func signature(_ image: CGImage) -> [Float] {
         let w = image.width, h = image.height

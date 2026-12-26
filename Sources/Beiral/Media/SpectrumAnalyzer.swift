@@ -82,7 +82,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         return Double(m)
     }
 
-    // MARK: Ciclo de vida
+    // MARK: Lifecycle
 
     func setActive(_ on: Bool) {
         audioQueue.async { [self] in
@@ -158,7 +158,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         }
     }
 
-    // MARK: Processamento
+    // MARK: Processing
 
     func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .audio, sb.isValid, wanted else { return }
@@ -188,7 +188,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         return mono
     }
 
-    /// Recebe amostras mono (48 kHz) e atualiza as bandas.
+    /// Receives mono samples (48 kHz) and updates the bands.
     func ingest(_ mono: [Float]) {
         samples.append(contentsOf: mono)
         while samples.count >= Self.fftSize { analyze(); samples.removeFirst(Self.fftSize / 2) }

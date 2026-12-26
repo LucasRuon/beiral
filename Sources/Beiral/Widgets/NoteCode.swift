@@ -59,7 +59,7 @@ enum NoteCode {
         return out
     }
 
-    // MARK: Destaque
+    // MARK: Highlighting
 
     enum Token: Equatable { case comment, string, number, keyword }
 

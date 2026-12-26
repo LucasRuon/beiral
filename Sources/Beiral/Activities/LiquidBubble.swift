@@ -44,10 +44,10 @@ struct LiquidBubbleShape: Shape {
         let distance = c.x - r - edge                       // gap between the notch edge and the droplet
         let limit = (metrics.gap + metrics.inset) * Self.snap
         guard distance < limit, c.x + r > edge else { return nil }
-        let hold = min(1 - max(distance, 0) / limit, 1)     // 1 = colada, 0 = arrebentando
+        let hold = min(1 - max(distance, 0) / limit, 1)     // 1 = attached, 0 = snapping off
         let root = r * (0.35 + 0.35 * hold)                 // height of the attachment to the notch
         let angle = 0.25 + 0.85 * hold                      // extent of the curve around the droplet
-        let waist = r * 0.55 * pow(hold, 1.4)               // cintura
+        let waist = r * 0.55 * pow(hold, 1.4)               // waist
         let tip = CGPoint(x: c.x - r * cos(angle), y: r * sin(angle))
         let start = edge - 3, middle = (start + max(tip.x, start)) / 2
         var p = Path()
@@ -111,7 +111,7 @@ struct LiquidBubble: View {
         .onChange(of: key, initial: true) { _, new in
             if new.isEmpty {
                 withAnimation(.smooth(duration: 0.34)) { progress = 0 } completion: {
-                    if progress == 0 { last = nil }   // May have started exiting again in the meantime.
+                    if progress == 0 { last = nil }   // The droplet may have come out again in the meantime.
                 }
             } else {
                 last = content

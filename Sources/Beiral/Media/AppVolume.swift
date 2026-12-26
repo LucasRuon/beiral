@@ -135,7 +135,7 @@ final class AppVolumeService: ObservableObject {
         apply()
     }
 
-    // MARK: Processos
+    // MARK: Processes
 
     private func watch() {
         if listeners.isEmpty {

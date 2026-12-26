@@ -150,7 +150,7 @@ struct ShortcutsWidget: View {
     var compact = false
     @ObservedObject private var store = QuickActionStore.shared
     @State private var adding = false
-    /// 0: quantas couberem.
+    /// 0: as many as fit.
     @AppStorage(Pref.actionColumns) private var columns = 0
 
     private var grid: [GridItem] {

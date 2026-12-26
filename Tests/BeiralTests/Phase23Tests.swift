@@ -41,7 +41,7 @@ import Testing
         #expect(SwipeAction.resolve(.down, c) == .restore)           // opened under the pointer before the swipe
         c.hasDismissed = false
         #expect(SwipeAction.resolve(.down, c) == nil)
-        #expect(SwipeAction.resolve(.left, c) == nil)                // o player cuida
+        #expect(SwipeAction.resolve(.left, c) == nil)                // the player handles it
         c.isOpen = false; c.vertical = false; c.horizontal = false
         for s in [Swipe.up, .down, .left, .right] { #expect(SwipeAction.resolve(s, c) == nil) }
     }

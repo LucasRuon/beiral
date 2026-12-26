@@ -345,7 +345,7 @@ enum FileConverter {
         ctx.closePDF()
     }
 
-    // MARK: Ferramentas instaladas
+    // MARK: Installed tools
 
     private static func tool(_ name: String) throws -> URL {
         guard let url = Tools.find(name) else { throw Failure.failed(String(localized: "\(name) isn’t installed on this Mac")) }

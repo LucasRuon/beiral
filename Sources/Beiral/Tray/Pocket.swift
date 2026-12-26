@@ -390,7 +390,7 @@ final class PocketController: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: w)
     }
 
-    // MARK: Geometria
+    // MARK: Geometry
 
     /// Below the cursor on its screen; if there is no room below, above it to avoid covering the pointer.
     nonisolated static func origin(near p: CGPoint, size: CGSize, screens: [(frame: CGRect, visible: CGRect)]) -> CGPoint {

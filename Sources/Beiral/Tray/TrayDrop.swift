@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 enum TrayDrop {
     /// Drop anywhere on the open notch. Plain text is excluded: dragging a selection over notes must not create a file.
     nonisolated static let notchTypes: [UTType] = [.fileURL, .image, .movie, .audio, .pdf, .archive, .url] + FilePromises.dropTypes
-    /// The Shelf's Clipboard panel and the Basket also accept text.
+    /// The Shelf and the Basket also accept text.
     nonisolated static let shelfTypes: [UTType] = notchTypes + [.plainText]
 
     private static let fileTypes: [UTType] = [.image, .movie, .audio, .pdf, .archive]

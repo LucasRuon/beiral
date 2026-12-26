@@ -77,7 +77,7 @@ struct NoteEditor: NSViewRepresentable {
 }
 
 final class NoteTextView: NSTextView {
-    // MARK: Estilos
+    // MARK: Styles
 
     enum Style { case heading, bold, italic, underline, strike }
 
@@ -139,7 +139,7 @@ final class NoteTextView: NSTextView {
         window?.makeFirstResponder(self)
     }
 
-    // MARK: Listas
+    // MARK: Lists
 
     func toggleList(_ kind: NoteFormatting.ListKind) {
         let text = string as NSString

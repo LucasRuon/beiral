@@ -131,7 +131,7 @@ final class DurationRulerView: NSView {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
         for m in first...end {
             let x = mid + CGFloat(Double(m) - math.position) * RulerMath.step
-            // Some suave nas pontas.
+            // Fades out softly toward the ends.
             let fade = max(1 - abs(x - mid) / (bounds.width / 2), 0)
             let big = m % 5 == 0
             let height: CGFloat = big ? 16 : 9

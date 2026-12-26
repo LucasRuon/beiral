@@ -201,7 +201,7 @@ final class CaptureCoordinator: ObservableObject {
         handler?(shot)
     }
 
-    // MARK: Fluxos
+    // MARK: Flows
 
     private func run(_ work: @escaping () async throws -> Void) {
         guard !busy, CaptureSource.isFake || CapturePermission.ensure(d) else { return }

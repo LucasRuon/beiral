@@ -206,7 +206,7 @@ final class FakeDB {
         for limit in [100, 10_000] {
             let t = Date()
             let chats = try db.conversations(limit: limit)
-            print("limite \(limit): \(chats.count) conversas, \(chats.reduce(0) { $0 + $1.unread }) não lidas, \(Date().timeIntervalSince(t)) s")
+            print("limit \(limit): \(chats.count) conversations, \(chats.reduce(0) { $0 + $1.unread }) unread, \(Date().timeIntervalSince(t)) s")
             #expect(zip(chats, chats.dropFirst()).allSatisfy { $0.date >= $1.date })
             #expect(chats.allSatisfy { !$0.snippet.isEmpty && !$0.participants.isEmpty })
         }
@@ -220,6 +220,6 @@ final class FakeDB {
                 quotes += m.replyTo == nil ? 0 : 1
             }
         }
-        print("anexos: \(files) (\(found) no disco), reações: \(reactions), respostas: \(quotes), \(Date().timeIntervalSince(t)) s")
+        print("attachments: \(files) (\(found) on disk), reactions: \(reactions), replies: \(quotes), \(Date().timeIntervalSince(t)) s")
     }
 }

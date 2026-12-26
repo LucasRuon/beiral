@@ -175,7 +175,7 @@ enum TerminalSender {
         var denied = false
         for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.mitchellh.ghostty") {
             guard let scripting = SBApplication(processIdentifier: app.processIdentifier) else { continue }
-            scripting.timeout = 600   // 10 s, em sessentavos
+            scripting.timeout = 600   // 10 s, in sixtieths of a second
             // Ghostty without scripting has no `terminals`; requesting the key would throw an exception and terminate the app.
             guard scripting.responds(to: NSSelectorFromString("terminals")) else { continue }
             guard let terminals = scripting.value(forKey: "terminals") as? SBElementArray,
@@ -213,7 +213,7 @@ enum TerminalSender {
         return g.scripting.lastError() == nil ? .typed : .unavailable
     }
 
-    // MARK: Terminal e iTerm
+    // MARK: Terminal and iTerm
 
     private static func isRunning(_ host: TerminalRef.Host) -> Bool {
         let id = host == .terminal ? "com.apple.Terminal" : "com.googlecode.iterm2"

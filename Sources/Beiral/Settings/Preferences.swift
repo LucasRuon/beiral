@@ -506,7 +506,7 @@ enum Preferences {
         !hasData && (d.persistentDomain(forName: domain) ?? [:]).isEmpty
     }
 
-    /// Os tempos do original.
+    /// The original timings.
     static let defaultOpenDelay = 0.0
     static let defaultCloseDelay = 0.18
 

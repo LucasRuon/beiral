@@ -172,7 +172,7 @@ final class EditorDocument: ObservableObject {
         return true
     }
 
-    // MARK: Efeitos
+    // MARK: Effects
 
     var needsEffects: Bool { annotations.contains { $0.kind == .pixelate || $0.kind == .blur } }
 

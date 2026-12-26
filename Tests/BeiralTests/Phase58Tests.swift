@@ -218,7 +218,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
 
 @Suite struct CaptureExtrasTests {
     @Test func newShortcutsMatchPrintou() throws {
-        #expect(ShortcutAction.shotText.standard.code == 0x1A && ShortcutAction.shotScroll.standard.code == 0x1C) // ⌃⇧7 e ⌃⇧8
+        #expect(ShortcutAction.shotText.standard.code == 0x1A && ShortcutAction.shotScroll.standard.code == 0x1C) // ⌃⇧7 and ⌃⇧8
         #expect(ShortcutAction.capture(.text) == .shotText && ShortcutAction.capture(.scroll) == .shotScroll)
         #expect(ShortcutAction.capture(.desktopIcons) == .shotDesktopIcons)
         // Append at the end: the position is the shortcut identifier in the system.
