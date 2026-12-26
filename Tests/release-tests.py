@@ -226,6 +226,18 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     commit()
     result = subprocess.run(["bash", "scripts/release-plan.sh", "HEAD", base], cwd=repo, capture_output=True)
     assert result.returncode == 1 and b"already has a release" in result.stderr, result.stderr
+    # Each file the disk image is built from counts on its own.
+    branch = git("branch", "--show-current")
+    for name in ["scripts/appintents-protocols.json", "Resources/en.lproj/Localizable.strings", "Helper/mediabridge.m",
+                 "Package.resolved", "scripts/dmg/background.swift"]:
+        git("checkout", "-q", "-B", "single", base)
+        single = repo / name
+        single.parent.mkdir(parents=True, exist_ok=True)
+        single.write_text("changed\n")
+        commit()
+        result = subprocess.run(["bash", "scripts/release-plan.sh", "HEAD", base], cwd=repo, capture_output=True)
+        assert result.returncode == 1 and b"already has a release" in result.stderr, (name, result.stderr)
+    git("checkout", "-q", branch)
     p = repo / "Resources/Info.plist"
     data = plistlib.loads(p.read_bytes())
     data["CFBundleShortVersionString"] = "1.0.1"
