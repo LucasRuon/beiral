@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO="LucasRuon/beiral"
 # SHA-1 of the certificate that signs the releases. Only an app signed with it is installed.
-SIGNER="${BEIRAL_SIGNER-}"
+SIGNER="${BEIRAL_SIGNER-c1f134a223cca6ae9d857e9848a5dbb67e1c93a6}"
 DEST="${BEIRAL_DEST:-/Applications}"
 if [ -z "${BEIRAL_DEST:-}" ] && [ ! -e "$DEST/Beiral.app" ] && [ -d "$HOME/Applications/Beiral.app" ]; then
   DEST="$HOME/Applications"
