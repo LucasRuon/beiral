@@ -1,9 +1,8 @@
 import AppKit
 import Combine
 
-/// "Tocando agora" de qualquer player, pelo MediaRemote (ver `MediaRemoteBridge`).
-/// Se a ponte não funcionar, cai para Apple Events, só com Spotify e Apple Music já abertos
-/// (um `tell application` abriria o app).
+/// "Now Playing" from any player via MediaRemote (see `MediaRemoteBridge`). If the bridge fails, fall back to Apple
+/// Events, only for Spotify and Apple Music when already running (a `tell application` would launch the app).
 @MainActor
 final class NowPlayingService: ObservableObject {
     static let shared = NowPlayingService()
@@ -30,7 +29,7 @@ final class NowPlayingService: ObservableObject {
     @Published private(set) var isPlaying = false
     @Published private(set) var artwork: NSImage?
     @Published private(set) var source: Source?
-    /// Posição lida no último poll e quando foi lida; a view interpola entre polls.
+    /// Position from the last poll and when it was read; the view interpolates between polls.
     private var position: Double = 0
     private var positionDate = Date()
     private var rate: Double = 1
@@ -41,8 +40,8 @@ final class NowPlayingService: ObservableObject {
     private let runner = ScriptRunner()
     private var timer: Timer?
     private var fallbackOn = false
-    private var polling = false     // há um AppleScript em andamento: não empilha outro na fila
-    private var pollAgain = false   // pediram uma leitura durante a anterior
+    private var polling = false     // an AppleScript is running: do not queue another
+    private var pollAgain = false   // another read was requested during the previous one
     private var appObservers: [Any] = []
 
     var estimatedPosition: Double {
@@ -51,8 +50,8 @@ final class NowPlayingService: ObservableObject {
         return min(position + Date().timeIntervalSince(positionDate) * rate, end)
     }
 
-    /// Fonte escolhida nos Ajustes. Spotify e Music fixos usam só Apple Events: a ponte segue quem estiver
-    /// tocando no sistema, que pode ser outro app.
+    /// Source selected in Settings. Fixed Spotify and Music sources use only Apple Events: the bridge follows whichever
+    /// app is playing system-wide, which may be another app.
     private var chosen = Preferences.mediaSource
 
     func start() {
@@ -86,7 +85,8 @@ final class NowPlayingService: ObservableObject {
     private func connect() {
         if chosen == .system && MediaRemoteBridge.isAvailable {
             connectBridge()
-            // Se a ponte não responder, o Apple Events assume (e ela segue viva: volta a valer quando responder).
+            // If the bridge does not respond, Apple Events takes over (the bridge stays alive and takes over again on
+            // response).
             let id = bridgeID
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { MainActor.assumeIsolated {
                 if self.bridgeID == id && !self.bridgeActive { self.startFallback() }
@@ -98,7 +98,8 @@ final class NowPlayingService: ObservableObject {
 
     private var bridgeID = 0
     private var bridgeRetry = 0
-    /// A ponte já mostrou uma faixa. Antes disso, "nada tocando" pode ser só o MediaRemote bloqueado (ele responde vazio).
+    /// The bridge has already reported a track. Until then, "nothing playing" may just mean MediaRemote is blocked (it
+    /// returns empty data).
     private var bridgeProven = false
 
     private func connectBridge() {
@@ -107,14 +108,14 @@ final class NowPlayingService: ObservableObject {
         let id = bridgeID
         let b = MediaRemoteBridge { [weak self] event in
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                if let self, self.bridgeID == id { self.handle(event) }   // evento de uma ponte já trocada não vale
+                if let self, self.bridgeID == id { self.handle(event) }   // ignore events from a bridge that has already been replaced
             } }
         }
         bridge = b
         b.start()
     }
 
-    /// Espera antes de tentar a ponte de novo: 1, 2, 4… até 30 min.
+    /// Delay before retrying the bridge: 1, 2, 4… up to 30 min.
     nonisolated static func bridgeRetryDelay(_ attempt: Int) -> TimeInterval { min(60 * pow(2, Double(min(attempt, 10))), 1800) }
 
     private func scheduleBridgeRetry() {
@@ -126,13 +127,13 @@ final class NowPlayingService: ObservableObject {
         } }
     }
 
-    /// A ponte respondeu: ela passa a valer e o Apple Events para.
+    /// The bridge responded: use it and stop Apple Events.
     private func adoptBridge() {
         guard !bridgeActive else { return }
         bridgeActive = true
         bridgeRetry = 0
         stopFallback()
-        artworkKey = nil   // relê a capa pela ponte
+        artworkKey = nil   // reread artwork through the bridge
     }
 
     private func startFallback() {
@@ -147,7 +148,7 @@ final class NowPlayingService: ObservableObject {
         timer?.invalidate(); timer = nil
     }
 
-    /// Com o Spotify e o Music fechados o fallback não tem timer nenhum: é a abertura de um deles que o acorda.
+    /// With Spotify and Music closed, the fallback has no timer: launching either app wakes it up.
     private func observePlayers() {
         let center = NSWorkspace.shared.notificationCenter
         appObservers = [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification].map { name in
@@ -159,7 +160,7 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
-    /// Daqui a quanto tempo perguntar de novo aos players; `nil` = só quando um deles abrir.
+    /// Delay before querying players again; `nil` = only when one launches.
     nonisolated static func fallbackDelay(running: Bool, playing: Bool) -> TimeInterval? {
         running ? (playing ? 1 : 5) : nil
     }
@@ -185,7 +186,7 @@ final class NowPlayingService: ObservableObject {
             startFallback()
             scheduleBridgeRetry()
         case .nothing:
-            // Sem prova de que a ponte funciona, o Apple Events confere; a primeira faixa vinda da ponte o desliga.
+            // Until the bridge is proven to work, Apple Events checks; the first track from the bridge disables it.
             guard bridgeProven else { startFallback(); return }
             adoptBridge()
             clear()
@@ -217,7 +218,7 @@ final class NowPlayingService: ObservableObject {
         if source != src { source = src }
         rate = st.playing && st.rate == 0 ? 1 : st.rate
         position = st.elapsed
-        // O timestamp diz quando `elapsed` foi medido; sem ele, vale "agora".
+        // The timestamp says when `elapsed` was measured; without it, use "now".
         if let ts = st.timestamp, ts > 0, abs(Date().timeIntervalSince1970 - ts) < 3600 {
             positionDate = Date(timeIntervalSince1970: ts)
         } else { positionDate = Date() }
@@ -228,7 +229,7 @@ final class NowPlayingService: ObservableObject {
             actionState = nil
         }
         switch st.artwork {
-        case .unchanged: if artwork == nil { artwork = bridgeArtwork }   // faixa nova do mesmo álbum, ou volta do "nada tocando"
+        case .unchanged: if artwork == nil { artwork = bridgeArtwork }   // new track from the same album, or returning from "nothing playing"
         case .none: bridgeArtwork = nil; if artwork != nil { artwork = nil }
         case .base64(let b64):
             bridgeArtwork = Data(base64Encoded: b64).flatMap(NSImage.init(data:))
@@ -237,11 +238,11 @@ final class NowPlayingService: ObservableObject {
         updateSpectrum()
     }
 
-    /// Última capa que a ponte mandou (ela só repete quando muda).
+    /// Last artwork sent by the bridge (it only sends it again when it changes).
     private var bridgeArtwork: NSImage?
 
-    /// Só ouve o áudio enquanto há barras na tela: sem nenhuma, com o notch escondido por um app em tela cheia
-    /// ou com a tela bloqueada, para.
+    /// Listen to audio only while bars are visible: stop if none are shown, if a full-screen app hides the notch, or if
+    /// the screen is locked.
     func updateSpectrum() {
         SpectrumAnalyzer.shared.setActive(Self.capturesSpectrum(
             enabled: UserDefaults.standard.bool(forKey: Pref.realtimeSpectrum), playing: isPlaying,
@@ -253,7 +254,7 @@ final class NowPlayingService: ObservableObject {
         enabled && playing && !locked && allowed && bars > 0
     }
 
-    // MARK: Próximas (Apple Music)
+    // MARK: Up Next (Apple Music)
 
     struct Upcoming: Identifiable, Equatable {
         let id: Int
@@ -261,10 +262,10 @@ final class NowPlayingService: ObservableObject {
         let artist: String
     }
     @Published private(set) var upcoming: [Upcoming] = []
-    /// No aleatório o Music não diz qual vem depois.
+    /// In shuffle mode, Music does not report what comes next.
     @Published private(set) var upcomingShuffled = false
 
-    /// Lê as próximas faixas da playlist atual do Apple Music. Outros players não expõem a fila.
+    /// Read upcoming tracks from the current Apple Music playlist. Other players do not expose the queue.
     func refreshUpcoming() {
         guard source?.isAppleMusic == true, running(.music) else { upcoming = []; upcomingShuffled = false; return }
         let key = artworkKey
@@ -292,7 +293,7 @@ final class NowPlayingService: ObservableObject {
             for s in candidates {
                 if let snap = runner.snapshot(of: s) { results.append((s, snap)) }
             }
-            // Prefere quem está tocando; senão, o primeiro com faixa (pausado).
+            // Prefer the playing app; otherwise, the first with a track (paused).
             let pick = results.first(where: { $0.1.playing }) ?? results.first
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
@@ -300,7 +301,7 @@ final class NowPlayingService: ObservableObject {
                     let again = self.pollAgain
                     self.pollAgain = false
                     guard self.fallbackOn else { return }
-                    // A fonte mudou durante a leitura: o resultado é de outro app.
+                    // The source changed during the read: the result belongs to another app.
                     guard candidates.allSatisfy(self.chosen.candidates.contains) else { self.poll(); return }
                     self.apply(pick?.1, from: pick?.0)
                     if again { self.poll() }
@@ -360,14 +361,14 @@ final class NowPlayingService: ObservableObject {
         }
     }
 
-    // MARK: Controles
+    // MARK: Controls
 
     func playPause() {
         if bridgeActive { bridge?.send("toggle") } else { command("playpause") }
-        // Congela/retoma a posição no valor estimado de agora.
+        // Freeze/resume the position at the current estimated value.
         position = estimatedPosition; positionDate = Date()
         isPlaying.toggle()
-        rate = isPlaying ? 1 : 0   // a barra de progresso volta a andar na hora, sem esperar o próximo evento
+        rate = isPlaying ? 1 : 0   // the progress bar resumes immediately, without waiting for the next event
         updateSpectrum()
     }
     func next() { if bridgeActive { bridge?.send("next") } else { command("next track") } }
@@ -378,12 +379,12 @@ final class NowPlayingService: ObservableObject {
         position = seconds; positionDate = Date()
     }
 
-    // MARK: Ação extra do player (aleatório, repetir, curtir)
+    // MARK: Extra player action (shuffle, repeat, like)
 
-    /// `nil`: o player não oferece a ação escolhida (ou o macOS negou a Automação) e o botão some.
+    /// `nil`: the player does not support the selected action (or macOS denied Automation), so hide the button.
     @Published private(set) var actionState: PlayerActionState?
 
-    /// Só lê o estado quando a Automação já foi concedida: abrir o notch não pede permissão nenhuma.
+    /// Read state only when Automation is already granted: opening the notch never requests permission.
     func refreshAction() {
         let action = Preferences.playerAction
         guard let s = source, action.supports(s), running(s) else { setActionState(nil); return }
@@ -405,7 +406,7 @@ final class NowPlayingService: ObservableObject {
         if actionState != state { actionState = state }
     }
 
-    /// O clique é o que pede a Automação, se ainda não foi pedida.
+    /// Clicking requests Automation if it has not been requested yet.
     func performAction() {
         let action = Preferences.playerAction
         guard let s = source, action.supports(s), running(s),
@@ -425,7 +426,7 @@ final class NowPlayingService: ObservableObject {
     }
 
     private func command(_ cmd: String) {
-        // Só Spotify e Music aceitam Apple Events aqui; "tell application Music" com outra fonte abriria o Music.
+        // Only Spotify and Music accept Apple Events here; "tell application Music" with another source would open Music.
         guard let s = source, s == .spotify || s == .music, running(s) else { return }
         runner.run { [runner] in
             runner.execute("tell application \"\(s.appName)\" to \(cmd)")
@@ -434,7 +435,7 @@ final class NowPlayingService: ObservableObject {
     }
 }
 
-/// Executa AppleScript numa fila serial (NSAppleScript não é seguro entre threads e bloqueia).
+/// Runs AppleScript on a serial queue (NSAppleScript is not thread-safe and blocks).
 final class ScriptRunner: @unchecked Sendable {
     private let queue = DispatchQueue(label: "Beiral.applescript", qos: .userInitiated)
     private var compiled: [String: NSAppleScript] = [:]
@@ -472,13 +473,13 @@ final class ScriptRunner: @unchecked Sendable {
         guard let out = execute(src)?.stringValue, out != "stopped" else { return nil }
         let p = out.components(separatedBy: Self.sep)
         guard p.count >= 6 else { return nil }
-        // Números vêm no formato do sistema (vírgula decimal em pt-BR).
+        // Numbers use the system format (decimal comma in pt-BR).
         func num(_ x: String) -> Double { Double(x.replacingOccurrences(of: ",", with: ".")) ?? 0 }
         return .init(playing: p[0] == "playing", title: p[1], artist: p[2], album: p[3],
                      duration: num(p[4]), position: num(p[5]), artworkURL: p.count > 6 ? p[6] : nil)
     }
 
-    /// `nil` = aleatório ligado.
+    /// `nil` = shuffle enabled.
     func musicUpcoming(limit: Int) -> [NowPlayingService.Upcoming]? {
         let src = """
         set sep to (ASCII character 31)
@@ -511,7 +512,7 @@ final class ScriptRunner: @unchecked Sendable {
 
     enum Automation { case granted, notAsked, denied }
 
-    /// Pergunta ao macOS se o app já pode mandar Apple Events para `bundleID`, sem mostrar o pedido.
+    /// Asks macOS whether the app can send Apple Events to `bundleID`, without showing a prompt.
     static func automation(of bundleID: String) -> Automation {
         let target = NSAppleEventDescriptor(bundleIdentifier: bundleID)
         guard let desc = target.aeDesc else { return .denied }

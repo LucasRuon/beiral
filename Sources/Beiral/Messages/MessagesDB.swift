@@ -21,13 +21,13 @@ struct ChatMessage: Identifiable, Equatable {
     let text: String
     let fromMe: Bool
     let date: Date
-    /// Identificador de quem enviou (telefone ou e-mail), útil em grupos.
+    /// Sender identifier (phone number or email), useful in groups.
     let sender: String?
     var guid = ""
     var attachments: [MessageAttachment] = []
     var reactions: [Reaction] = []
     var replyTo: ReplyQuote? = nil
-    /// Saiu daqui e o Mensagens registrou erro de entrega.
+    /// Sent from here, with a delivery error recorded by Messages.
     var failed = false
 }
 
@@ -38,7 +38,7 @@ extension ChatMessage {
     }
 }
 
-/// Mensagem recém-chegada, para virar Live Activity.
+/// Newly received message to become a Live Activity.
 struct IncomingMessage {
     let rowID: Int64
     let chatGuid: String
@@ -48,17 +48,17 @@ struct IncomingMessage {
     var date = Date()
 }
 
-/// Leitura somente leitura do banco do app Mensagens (`~/Library/Messages/chat.db`).
-/// Exige "Acesso total ao disco" para o Beiral; sem ele, `open` falha e a interface pede a permissão.
+/// Read-only access to the Messages database (`~/Library/Messages/chat.db`). Requires "Full Disk Access" for
+/// Beiral; without it, `open` fails and the interface requests permission.
 final class MessagesDB: @unchecked Sendable {
-    /// `BEIRAL_MESSAGES_DB` (só com BEIRAL_DEBUG=1) aponta para um banco de teste com dados de mentira.
+    /// `BEIRAL_MESSAGES_DB` (only with BEIRAL_DEBUG=1) points to a test database with fake data.
     static let defaultPath: String = {
         let env = ProcessInfo.processInfo.environment
         if env["BEIRAL_DEBUG"] != nil, let p = env["BEIRAL_MESSAGES_DB"] { return p }
         return NSHomeDirectory() + "/Library/Messages/chat.db"
     }()
 
-    /// Banco de mentira em uso: nada é enviado nem gravado fora da pasta dele.
+    /// Fake database in use: nothing is sent or written outside its folder.
     static let isTestDatabase = defaultPath != NSHomeDirectory() + "/Library/Messages/chat.db"
 
     enum Failure: Error { case denied, sql(String) }
@@ -67,8 +67,8 @@ final class MessagesDB: @unchecked Sendable {
     private var db: OpaquePointer?
     /// Stands for a message whose only content is an attachment with nothing to show.
     var attachmentPlaceholder = String(localized: "Attachment")
-    /// Última mensagem já vista no notch, por conversa (o app Mensagens só marca como lida quando você lê nele).
-    /// Só é usado na fila do `MessagesStore`.
+    /// Last message seen in the notch, per conversation (Messages marks it as read only when read in that app). Used
+    /// only on the `MessagesStore` queue.
     var seen: [Int64: Int64] = [:]
 
     init(path: String = MessagesDB.defaultPath) { self.path = path }
@@ -84,7 +84,7 @@ final class MessagesDB: @unchecked Sendable {
             throw Failure.denied
         }
         sqlite3_busy_timeout(handle, 1000)
-        // O erro de permissão só aparece na primeira leitura de verdade.
+        // Permission errors appear only on the first actual read.
         var st: OpaquePointer?
         if sqlite3_prepare_v2(handle, "SELECT MAX(ROWID) FROM message", -1, &st, nil) != SQLITE_OK {
             sqlite3_finalize(st); sqlite3_close(handle)
@@ -96,9 +96,9 @@ final class MessagesDB: @unchecked Sendable {
 
     func close() { if let db { sqlite3_close(db) }; db = nil }
 
-    // MARK: Consultas
+    // MARK: Queries
 
-    /// Pasta do banco: os anexos ficam em `Attachments/` dentro dela.
+    /// Database folder: attachments are stored in its `Attachments/` subfolder.
     private var base: URL { URL(fileURLWithPath: path).deletingLastPathComponent() }
 
     func maxRowID() throws -> Int64 {
@@ -108,12 +108,11 @@ final class MessagesDB: @unchecked Sendable {
     private static let chatColumns = "c.ROWID, c.guid, c.chat_identifier, COALESCE(c.display_name,''), c.style, COALESCE(c.service_name,'')"
     private static let visible = "m.associated_message_type = 0 AND m.item_type = 0 AND m.is_system_message = 0"
 
-    /// Tem o que mostrar: texto, corpo rico ou anexo.
+    /// Has something to display: text, rich body, or attachment.
     private static let hasContent = "(COALESCE(m.text,'') <> '' OR m.attributedBody IS NOT NULL OR m.cache_has_attachments = 1)"
 
-    /// Conversas mais recentes, da mais nova para a mais antiga.
-    /// A última mensagem é procurada conversa por conversa (pelo índice de `chat_message_join`), então um grupo
-    /// movimentado não empurra as outras para fora da lista.
+    /// Most recent conversations, newest first. Look up the last message per conversation (using the
+    /// `chat_message_join` index), so a busy group does not push others out of the list.
     func conversations(limit: Int = 100) throws -> [ChatSummary] {
         // Conversations whose last item is just an attachment: their line is described from the message itself.
         var attachmentOnly: Set<Int64> = []
@@ -138,11 +137,11 @@ final class MessagesDB: @unchecked Sendable {
                 unread: 0, lastRowID: sqlite3_column_int64(st, 12))
         }
         guard !result.isEmpty else { return [] }
-        // Só anexo: diz o que é ("Foto", "Áudio").
+        // Attachment only: describe its type ("Photo", "Audio").
         for i in result.indices where attachmentOnly.contains(result[i].id) {
             if let last = try messages(chat: result[i].id, limit: 1).last { result[i].snippet = Self.summary(last.text, last.attachments, placeholder: attachmentPlaceholder) }
         }
-        // Raro: o corpo rico da última mensagem não tem texto legível. Usa a anterior que tiver.
+        // Rare case: the latest message's rich body has no readable text. Use the previous one that does.
         for i in result.indices where result[i].snippet.isEmpty {
             guard let last = try messages(chat: result[i].id, limit: 20).last else { continue }
             result[i].snippet = Self.summary(last.text, last.attachments, placeholder: attachmentPlaceholder); result[i].fromMe = last.fromMe; result[i].date = last.date
@@ -150,7 +149,7 @@ final class MessagesDB: @unchecked Sendable {
         result.removeAll { $0.snippet.isEmpty }
         let index = Dictionary(uniqueKeysWithValues: result.enumerated().map { ($1.id, $0) })
 
-        // Não lidas dos últimos 7 dias que ainda não foram vistas no notch.
+        // Unread messages from the last 7 days not yet seen in the notch.
         let cutoff = Date().addingTimeInterval(-7 * 86400)
         let unread: [(chat: Int64, row: Int64, date: Date)] = try query("""
             SELECT j.chat_id, m.ROWID, m.date FROM message m JOIN chat_message_join j ON j.message_id = m.ROWID
@@ -160,7 +159,7 @@ final class MessagesDB: @unchecked Sendable {
             if let i = index[u.chat] { result[i].unread += 1 }
         }
 
-        // Participantes (para o título de conversas sem nome e para resolver contatos).
+        // Participants (for unnamed conversation titles and contact resolution).
         let ids = result.map { String($0.id) }.joined(separator: ",")
         let parts: [(Int64, String)] = try query("""
             SELECT chj.chat_id, h.id FROM chat_handle_join chj JOIN handle h ON h.ROWID = chj.handle_id
@@ -172,7 +171,7 @@ final class MessagesDB: @unchecked Sendable {
         return result
     }
 
-    /// Últimas mensagens de uma conversa, em ordem cronológica, com anexos, reações e a que cada uma responde.
+    /// Latest messages in a conversation, chronologically, with attachments, reactions, and reply targets.
     func messages(chat: Int64, limit: Int = 60) throws -> [ChatMessage] {
         var files: Set<Int64> = []
         var replies: [Int64: String] = [:]
@@ -202,12 +201,12 @@ final class MessagesDB: @unchecked Sendable {
 
         let attached = try attachments(of: files)
         let quotes = try quotes(Set(replies.values))
-        // Reações só podem ser posteriores à mensagem: não precisa varrer a conversa inteira.
+        // Reactions can only follow the message: no need to scan the entire conversation.
         let reactions = ReactionEvent.summarize(try reactionEvents(chat: chat, since: oldest))
         for i in rows.indices {
             let id = rows[i].id
             rows[i].attachments = attached[id] ?? []
-            // Só havia anexo escondido (prévia de link) ou ele sumiu do banco.
+            // Only a hidden attachment (link preview) existed, or it disappeared from the database.
             if rows[i].text.isEmpty, rows[i].attachments.isEmpty { rows[i] = rows[i].with(text: attachmentPlaceholder) }
             rows[i].reactions = reactions[rows[i].guid] ?? []
             if let origin = replies[id] { rows[i].replyTo = quotes[origin] }
@@ -215,7 +214,7 @@ final class MessagesDB: @unchecked Sendable {
         return rows
     }
 
-    /// Anexos visíveis das mensagens pedidas. Os escondidos e as prévias de link ficam de fora.
+    /// Visible attachments for the requested messages. Excludes hidden attachments and link previews.
     private func attachments(of ids: Set<Int64>) throws -> [Int64: [MessageAttachment]] {
         guard !ids.isEmpty else { return [:] }
         let base = self.base, placeholder = attachmentPlaceholder
@@ -252,7 +251,7 @@ final class MessagesDB: @unchecked Sendable {
         }
     }
 
-    /// As mensagens respondidas, que podem ser bem mais antigas que o trecho mostrado.
+    /// Messages being replied to, which may be much older than the displayed range.
     private func quotes(_ guids: Set<String>) throws -> [String: ReplyQuote] {
         guard !guids.isEmpty else { return [:] }
         var files: [Int64: String] = [:]
@@ -275,7 +274,7 @@ final class MessagesDB: @unchecked Sendable {
         }, uniquingKeysWith: { a, _ in a })
     }
 
-    /// O que representa a mensagem numa linha só.
+    /// A one-line representation of the message.
     static func summary(_ text: String, _ attachments: [MessageAttachment],
                         placeholder: String = String(localized: "Attachment")) -> String {
         if !text.isEmpty, !(text == placeholder && !attachments.isEmpty) { return text }
@@ -283,7 +282,7 @@ final class MessagesDB: @unchecked Sendable {
         return attachments.count > 1 ? String(localized: "\(attachments.count) attachments") : first.kind.label
     }
 
-    /// O que identifica a conversa na lista de silenciadas do app Mensagens.
+    /// Identifier for the conversation in the Messages muted list.
     func muteInfo(chat: Int64) throws -> MutedChats.Info {
         try query("SELECT chat_identifier, guid, group_id, properties FROM chat WHERE ROWID = ?",
                   bind: { sqlite3_bind_int64($0, 1, chat) }) { st in
@@ -296,7 +295,7 @@ final class MessagesDB: @unchecked Sendable {
         }.first ?? MutedChats.Info()
     }
 
-    /// Tira as das conversas com "Ocultar Alertas". Se não der para conferir, a mensagem avisa como antes.
+    /// Exclude conversations with "Hide Alerts". If checking fails, notify as before.
     func audible(_ messages: [IncomingMessage], muted list: [String: Any]) -> [IncomingMessage] {
         var cache: [Int64: Bool] = [:]
         return messages.filter { m in
@@ -307,7 +306,7 @@ final class MessagesDB: @unchecked Sendable {
         }
     }
 
-    /// Mensagens recebidas depois de `rowID`.
+    /// Messages received after `rowID`.
     func incoming(after rowID: Int64) throws -> [IncomingMessage] {
         var files: Set<Int64> = []
         let rows: [IncomingMessage] = try query("""
@@ -353,32 +352,32 @@ final class MessagesDB: @unchecked Sendable {
         return out
     }
 
-    /// SQLite copia o texto na hora (SQLITE_TRANSIENT).
+    /// SQLite copies the text immediately (SQLITE_TRANSIENT).
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private static func str(_ st: OpaquePointer, _ i: Int32) -> String {
         sqlite3_column_text(st, i).map { String(cString: $0) } ?? ""
     }
 
-    /// Texto da mensagem: coluna `text` ou, quando vazia (macOS recente), o corpo em `attributedBody`.
+    /// Message text: the `text` column or, when empty (recent macOS), the body in `attributedBody`.
     private static func text(_ st: OpaquePointer, _ textCol: Int32, _ bodyCol: Int32) -> String {
         var t = str(st, textCol)
         if t.isEmpty, sqlite3_column_type(st, bodyCol) == SQLITE_BLOB, let p = sqlite3_column_blob(st, bodyCol) {
             let data = Data(bytes: p, count: Int(sqlite3_column_bytes(st, bodyCol)))
             t = decodeAttributedBody(data) ?? ""
         }
-        // U+FFFC marca onde há um anexo no meio do texto.
+        // U+FFFC marks an attachment within the text.
         return t.replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// Datas do Messages: nanossegundos desde 2001-01-01.
+    /// Messages dates: nanoseconds since 2001-01-01.
     private static func date(_ raw: Int64) -> Date {
         let seconds = raw > 10_000_000_000 ? Double(raw) / 1_000_000_000 : Double(raw)
         return Date(timeIntervalSinceReferenceDate: seconds)
     }
 
-    /// Extrai a string de um NSAttributedString serializado (typedstream): depois de "NSString" vem
-    /// um marcador `+` e o tamanho (1 byte, ou 0x81 + 2 bytes, ou 0x82 + 4 bytes) e depois o UTF-8.
+    /// Extract the string from a serialized NSAttributedString (typedstream): "NSString" is followed by a `+` marker
+    /// and length (1 byte, 0x81 + 2 bytes, or 0x82 + 4 bytes), then UTF-8.
     static func decodeAttributedBody(_ data: Data) -> String? {
         let b = [UInt8](data)
         let marker = Array("NSString".utf8)

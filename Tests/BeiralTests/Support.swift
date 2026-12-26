@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 @testable import Beiral
 
-/// Pasta temporária apagada no fim do teste. Nenhum teste toca nos arquivos reais do usuário.
+/// Temporary directory deleted at the end of the test. No test touches real user files.
 final class TempDir {
     let url: URL
     init() {
@@ -20,15 +20,15 @@ final class TempDir {
     }
 }
 
-/// Nome de preferências para um teste: um caminho na pasta temporária. Um nome de domínio comum deixaria um
-/// plist em ~/Library/Preferences a cada execução.
+/// Preferences suite name for a test: a path in the temporary directory. A normal domain name would leave a
+/// plist in ~/Library/Preferences on every run.
 func testSuiteName() -> String {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent("beiral-tests-prefs", isDirectory: true)
     try! FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     return dir.appendingPathComponent(UUID().uuidString).path
 }
 
-/// Chave do histórico só na memória: nenhum teste depende das Chaves de verdade.
+/// History key kept only in memory: no test depends on the real Keychain.
 final class MemoryKeys: ClipKeyStore {
     var key: SymmetricKey?
     var readStatus: OSStatus?

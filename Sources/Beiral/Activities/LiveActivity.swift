@@ -1,38 +1,38 @@
 import SwiftUI
 
-/// Uma Live Activity: algo em andamento (ou que acabou de acontecer) que o notch fechado mostra.
+/// A Live Activity: ongoing work or a recent event shown in the closed notch.
 struct LiveActivity: Identifiable, Equatable {
     enum Kind: String, CaseIterable {
         case battery, bluetooth, download, videoDownload, timer, timerDone, event, eventNow, agent, agentApproval, message, unlock, update, conversion, trayFiles, capture, recording
-        /// Preferência que liga/desliga a fonte (nil = sempre aparece).
+        /// Preference enabling the source (nil = always visible).
         var prefKey: String? {
             switch self {
             case .battery: Pref.laBattery
             case .bluetooth: Pref.laBluetooth
             case .download: Pref.laDownloads
-            // Você pediu o vídeo: o andamento aparece mesmo com os downloads dos navegadores desligados.
+            // User-requested video: show progress even with browser downloads disabled.
             case .videoDownload: nil
             case .timer: Pref.laTimer
-            // Você iniciou o timer: o fim aparece sempre (antes tocava o som sem mostrar de onde vinha).
+            // User-started timer: always show completion (previously the sound played without a visible source).
             case .timerDone: nil
             case .event, .eventNow: Pref.calendarCountdown
             case .agent: Pref.laAgents
-            // O cartão de aprovação segue só "Aprovar pelo notch": sem ele o hook ficaria esperando um cartão invisível.
+            // The approval card follows only "Approve from Notch": otherwise the hook would wait for an invisible card.
             case .agentApproval: Pref.agentApprovals
             case .message: Pref.laMessages
             case .unlock: Pref.unlockAnimation
             case .update: Pref.updateCheck
-            // Você pediu a conversão: aparece sempre.
+            // User-requested conversion: always visible.
             case .conversion: nil
             case .trayFiles: Pref.trayBeside
-            // Resposta à captura que você pediu.
+            // Feedback for a user-requested capture.
             case .capture: nil
-            // Gravar sem ver que está gravando não: aparece sempre.
+            // Always show recording status so recording cannot go unnoticed.
             case .recording: nil
             }
         }
 
-        /// O que decide se ela aparece por cima de um app em tela cheia.
+        /// Determines whether it appears over a full-screen app.
         var fullscreenItem: FullscreenItem {
             switch self {
             case .battery: .battery
@@ -52,7 +52,7 @@ struct LiveActivity: Identifiable, Equatable {
             }
         }
 
-        /// Resposta a algo que você pediu: aparece mesmo com a chave geral das atividades desligada.
+        /// Feedback for a user request: visible even with the activity master switch disabled.
         private var ignoresMasterSwitch: Bool {
             self == .agentApproval || self == .timerDone || self == .videoDownload || self == .conversion || self == .trayFiles || self == .capture || self == .recording
         }
@@ -62,19 +62,19 @@ struct LiveActivity: Identifiable, Equatable {
         }
     }
 
-    /// Cartão sob o notch fechado, além do texto das laterais.
+    /// Card below the closed notch, in addition to side text.
     enum Card: Equatable {
-        /// Download concluído.
+        /// Completed download.
         case download(URL, reveal: Bool)
-        /// Vídeo baixado de um link: miniatura, Copiar e Mostrar no Finder.
+        /// Video downloaded from a link: thumbnail, Copy and Show in Finder.
         case video(URL)
-        /// Fones que acabaram de conectar (nil = o macOS ainda não informou a bateria).
+        /// Headphones just connected (nil = macOS has not reported battery levels yet).
         case headset(AccessoryBattery.Headset?)
-        /// Versão nova: Atualizar, Lembrar, Pular.
+        /// New version: Update, Remind, Skip.
         case update(String)
-        /// Mensagem nova: foto, texto e Responder (os dados vêm em `notice`).
+        /// New message: photo, text and Reply (data comes from `notice`).
         case message
-        /// Fim de uma conversão ou de um ZIP (o resumo vem em `detail`).
+        /// Conversion or ZIP completion (summary comes from `detail`).
         case converted
     }
 
@@ -82,31 +82,31 @@ struct LiveActivity: Identifiable, Equatable {
     var kind: Kind
     var symbol: String
     var tint: Color = .white
-    /// Nome completo (cartão do fim do timer, rolagem).
+    /// Full name (timer completion card, scrolling).
     var title: String
-    /// Texto curto na lateral direita.
+    /// Short text on the right side.
     var detail: String
-    /// 0...1 desenha um anel de progresso no lugar do ícone solto.
+    /// 0...1 draws a progress ring instead of the standalone icon.
     var progress: Double?
-    /// Maior aparece primeiro; o segundo vira a bolha.
+    /// Higher priority appears first; the second becomes the bubble.
     var priority: Int
-    /// O que abrir ao clicar/abrir o notch (id da conversa, para mensagens).
+    /// What to open when clicking or opening the notch (conversation ID for messages).
     var target: String? = nil
-    /// Valor à direita no estilo Inline, onde o título já aparece à esquerda (nil = `detail`).
+    /// Right-side value in Inline style, where the title is already on the left (nil = `detail`).
     var inlineDetail: String? = nil
-    /// Tempo que falta, quando dá para estimar (downloads).
+    /// Estimated time remaining, when available (downloads).
     var eta: String? = nil
     var card: Card? = nil
-    /// Só nas mensagens.
+    /// Messages only.
     var notice: MessageNotice? = nil
 
-    /// Dispensar vale para este assunto neste estado: o timer que acaba volta a aparecer.
+    /// Dismissal applies to this subject in this state: a completed timer reappears.
     var dismissKey: String { "\(id)|\(kind.rawValue)" }
-    /// Um pedido de permissão não se dispensa (o agente fica parado esperando), nem a gravação em andamento.
+    /// Permission requests cannot be dismissed (the agent waits), nor can active recordings.
     var isDismissible: Bool { kind != .agentApproval && kind != .recording }
 }
 
-/// Reúne as atividades ativas, expira as passageiras e decide qual ocupa o notch e qual vira bolha.
+/// Collect active activities, expire transient ones, and choose which occupies the notch or becomes a bubble.
 @MainActor
 final class LiveActivityService: ObservableObject {
     static let shared = LiveActivityService()
@@ -116,7 +116,7 @@ final class LiveActivityService: ObservableObject {
     private var counter = 0
     private var expiry: [String: DispatchWorkItem] = [:]
     private var lifetime: [String: TimeInterval] = [:]
-    /// Quem está com o mouse sobre a atividade: enquanto houver alguém, ela não expira.
+    /// Hovering participants: the activity cannot expire while anyone is hovering.
     private var holders: [String: Set<ObjectIdentifier>] = [:]
 
     private init() {}
@@ -124,8 +124,8 @@ final class LiveActivityService: ObservableObject {
     private var prefsObserver: NSObjectProtocol?
     private var lastMonitorState: [Bool] = []
 
-    /// Liga e desliga cada monitor conforme as preferências (chave geral e a de cada tipo), na hora e sem reabrir o app.
-    /// Monitor desligado não faz nada nem pede permissão (Bluetooth e Downloads só pedem quando o tipo está ligado).
+    /// Toggle each monitor immediately based on master and per-type preferences, without reopening the app.
+    /// Disabled monitors do nothing and request no permission (Bluetooth and Downloads request only when enabled).
     func syncMonitors() {
         let on = Preferences.liveActivitiesEnabled
         let d = UserDefaults.standard
@@ -147,8 +147,8 @@ final class LiveActivityService: ObservableObject {
         if ProcessInfo.processInfo.environment["BEIRAL_DEBUG"] != nil { DebugActivities.install() }
     }
 
-    /// Atividades que passam pelas preferências, da mais importante para a menos.
-    /// Guardada pronta: é lida várias vezes a cada movimento do mouse.
+    /// Activities allowed by preferences, in descending priority.
+    /// Cached: read repeatedly on every mouse movement.
     @Published private(set) var visible: [LiveActivity] = []
 
     private func refreshVisible() {
@@ -157,11 +157,11 @@ final class LiveActivityService: ObservableObject {
         if new != visible { visible = new }
     }
 
-    /// Atividades que você mandou embora com um deslize para cima.
+    /// Activities dismissed with an upward swipe.
     private var dismissed = Set<String>()
     var hasDismissed: Bool { !dismissed.isEmpty }
 
-    /// Manda embora as atividades à vista. O fim do timer é encerrado de vez.
+    /// Dismiss visible activities. Timer completion is dismissed permanently.
     @discardableResult
     func dismiss(_ shown: [LiveActivity]) -> Bool {
         let gone = shown.filter(\.isDismissible)
@@ -178,7 +178,7 @@ final class LiveActivityService: ObservableObject {
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { refreshVisible() }
     }
 
-    /// Traz de volta uma atividade dispensada, sem mudar o lugar dela na fila.
+    /// Restore a dismissed activity without changing its queue position.
     func undismiss(_ id: String) {
         let kept = dismissed.filter { !$0.hasPrefix(id + "|") }
         guard kept != dismissed else { return }
@@ -186,17 +186,17 @@ final class LiveActivityService: ObservableObject {
         refreshVisible()
     }
 
-    /// Filtra e ordena: maior prioridade primeiro; no empate, a que chegou antes.
+    /// Filter and sort: highest priority first, then earliest arrival.
     nonisolated static func arrange(_ all: [LiveActivity], order: [String: Int], allowed: (LiveActivity) -> Bool) -> [LiveActivity] {
         all.filter(allowed).sorted { ($0.priority, order[$1.id] ?? 0) > ($1.priority, order[$0.id] ?? 0) }
     }
 
-    /// Publica (ou atualiza) uma atividade. `duration` faz ela sumir sozinha.
+    /// Publish or update an activity. `duration` makes it disappear automatically.
     func post(_ a: LiveActivity, duration: TimeInterval? = nil) {
         guard a.kind.prefKey.map(UserDefaults.standard.bool(forKey:)) ?? true else { return }
-        // Republicação idêntica (o timer posta 2×/s mas o texto muda 1×/s) não redesenha o notch nem recria a animação.
+        // Identical updates (timer posts twice per second, text changes once) neither redraw the notch nor restart animations.
         if duration == nil, expiry[a.id] == nil, all.first(where: { $0.id == a.id }) == a { return }
-        // Uma novidade passageira (outra mensagem da mesma conversa) volta a aparecer mesmo dispensada.
+        // New transient content (another message in the same conversation) reappears even after dismissal.
         if duration != nil, dismissed.remove(a.dismissKey) != nil { refreshVisible() }
         if order[a.id] == nil { counter += 1; order[a.id] = counter }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) {
@@ -214,7 +214,7 @@ final class LiveActivityService: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
-    /// O mouse entrou ou saiu de uma atividade passageira. Ao sair, ela ainda fica alguns segundos.
+    /// Pointer entered or left a transient activity. After leaving, it remains for a few seconds.
     func hold(_ id: String, by owner: AnyObject, _ on: Bool) {
         let who = ObjectIdentifier(owner)
         if on {
@@ -232,14 +232,14 @@ final class LiveActivityService: ObservableObject {
         lifetime[id] = nil
         holders[id] = nil
         order[id] = nil
-        // Acabou: a próxima com o mesmo nome é outra e aparece.
+        // Finished: the next activity with the same name is distinct and appears again.
         dismissed = dismissed.filter { !$0.hasPrefix(id + "|") }
         guard all.contains(where: { $0.id == id }) else { return }
         withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) { all.removeAll { $0.id == id } }
     }
 }
 
-/// Tamanhos do notch fechado com uma atividade.
+/// Closed notch sizes with an activity.
 enum ActivityLayout {
     static var compactExtra: CGFloat { Tunable.closedCompactExtra.value() }
     static var wing: CGFloat { 96 + compactExtra }
@@ -250,15 +250,15 @@ enum ActivityLayout {
     static let peekWidth: CGFloat = 340
     static let bubbleGap: CGFloat = 8
 
-    /// A atividade abre um cartão embaixo do notch. O de versão nova não cabe no estilo Inline: é sempre cartão.
+    /// Activity opens a card below the notch. New versions do not fit Inline style and always use a card.
     static func isCard(_ a: LiveActivity, style: ClosedStyle) -> Bool {
-        // Versão nova não cabe no Inline; na mensagem quem manda é o estilo escolhido para ela.
+        // New versions do not fit Inline; messages follow their selected style.
         if case .update = a.card { return true }
         if case .message = a.card { return true }
         return (a.card != nil && style == .compact) || isCard(a.kind, style: style)
     }
 
-    /// Só pelo tipo: pedido de permissão e, no Compacto, fim do timer e reunião.
+    /// Based only on type: permission requests, plus timer completion and meetings in Compact style.
     static func isCard(_ kind: LiveActivity.Kind, style: ClosedStyle) -> Bool {
         kind == .agentApproval || ((kind == .timerDone || kind == .eventNow) && style == .compact)
     }
@@ -283,7 +283,7 @@ enum ActivityLayout {
         return CGSize(width: notch.width + 2 * (style == .inline ? inlineSide(for: activity.kind) : wing), height: notch.height)
     }
 
-    /// Os que têm botões ou miniaturas não cabem num lado mais estreito que o de fábrica.
+    /// Activities with buttons or thumbnails cannot fit a side narrower than the default.
     static func inlineSide(for kind: LiveActivity.Kind) -> CGFloat {
         switch kind {
         case .timerDone, .eventNow, .recording, .trayFiles, .download: max(inlineWing, Tunable.closedInlineSide.standard)
@@ -294,8 +294,8 @@ enum ActivityLayout {
     static func bubbleDiameter(notch: CGSize) -> CGFloat { notch.height - 4 }
 }
 
-/// Atalhos para disparar atividades sem o evento real (só com BEIRAL_DEBUG=1 no ambiente).
-/// `notifyutil -p beiral.debug.<battery|bluetooth|download|timer|timerdone|clear>` (notificação Darwin)
+/// Shortcuts to trigger activities without real events (only with BEIRAL_DEBUG=1 in the environment).
+/// `notifyutil -p beiral.debug.<battery|bluetooth|download|timer|timerdone|clear>` (Darwin notification)
 @MainActor
 enum DebugActivities {
     private static let names = ["battery", "bluetooth", "download", "timer", "timerdone", "timers2", "timerpause", "pomodoro", "event", "eventnow", "agentinstall", "agentuninstall", "lock", "unlock", "lockscreen", "message", "messagecompact", "fullscreen", "headphones", "hud", "alldisplays", "downloaddone", "headsetcard", "updatecard", "batterylow", "clear", "tour", "news", "update", "menu", "notes", "todos", "droplink", "clipshelf", "tray"]
@@ -330,12 +330,12 @@ enum DebugActivities {
         case "agentinstall": for k in AgentKind.allCases { try? HookInstaller.install(k) }
         case "agentuninstall": for k in AgentKind.allCases { try? HookInstaller.uninstall(k) }
         case "clipshelf": ClipShelfController.shared.toggle()
-        // Liga e desliga o módulo, como nos Ajustes.
+        // Toggle the module as in Settings.
         case let n where n.hasPrefix("module-"):
             if let module = AppModule(rawValue: String(n.dropFirst("module-".count))) {
                 UserDefaults.standard.set(!module.isOn(), forKey: module.prefKey)
             }
-        // Abre a Bandeja já com o teclado, como depois de um clique num item.
+        // Open Tray with keyboard focus, as after clicking an item.
         case "tray":
             NotificationCenter.default.post(name: .beiralShowTray, object: nil)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NotchManager.current?.beginTyping() }
@@ -349,13 +349,13 @@ enum DebugActivities {
         case "lock": LockScreenService.shared.didLock()
         case "unlock": LockScreenService.shared.didLock(); LockScreenService.shared.didUnlock()
         case "lockscreen": LockScreenOverlay.shared.preview()
-        // Aviso de mentira, sem banco: confere o desenho, o X, o deslize e o Responder.
+        // Test notice without a database: check layout, close button, swipe and Reply.
         case "message", "messagecompact":
             s.post(MessagesStore.activity(title: String(localized: "Sample Ana"), text: String(localized: "Are you coming tonight? Bring the charger."), hidden: false,
                                           style: name == "message" ? .card : .compact,
                                           notice: MessageNotice(chat: -1, handle: "+5500000000000", more: 0)),
                    duration: MessageStyle.duration(UserDefaults.standard.integer(forKey: Pref.messageSeconds)))
-        // Lê a bateria de verdade do primeiro fone que o sistema conhece.
+        // Read the actual battery of the first headphones known to the system.
         case "headphones":
             if let h = AccessoryBattery.headsets().first { BluetoothMonitor.shared.announce(name: h.name, symbol: "airpods", battery: h) }
         case "downloaddone":
@@ -369,7 +369,7 @@ enum DebugActivities {
         case "hud": HUDService.shared.show(HUDEvent(kind: .volume, value: 0.62))
         case "fullscreen": FullscreenMonitor.shared.forced.toggle()
         case "tour": AppWindowController.showTour()
-        // Alterna "todas as telas": mostra que o notch já existente não é recriado.
+        // Toggle "all displays": demonstrate that the existing notch is not recreated.
         case "alldisplays":
             let all = Preferences.displays == .allScreens
             UserDefaults.standard.set((all ? DisplayChoice.notchScreen : .allScreens).rawValue, forKey: Pref.displays)
@@ -377,7 +377,7 @@ enum DebugActivities {
         case "news": AppWindowController.showNews()
         case "notes": AppWindowController.showNotes()
         case "todos": AppWindowController.showTodos()
-        // O mesmo caminho de soltar um link na bandeja, sem o arrasto.
+        // Same path as dropping a link into Tray, without dragging.
         case "droplink": TrayStore.shared.add(providers: [NSItemProvider(object: URL(string: "https://youtu.be/S2N3tsawsjE")! as NSURL)])
         case "update": UpdateChecker.shared.check(manual: true)
         case _ where name.hasPrefix("settings-"):

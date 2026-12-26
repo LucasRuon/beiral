@@ -1,12 +1,12 @@
 import AppKit
 
-/// Os módulos que ligam e desligam em Ajustes > Módulos. Desligado, um módulo não deixa timer, monitor nem
-/// atalho vivo, e nada dele pede permissão.
+/// Modules toggled in Settings > Modules. Disabled modules leave no timer, monitor, or shortcut active,
+/// and never request permissions.
 enum AppModule: String, CaseIterable, Identifiable {
     case tray, clipboard, capture, messages, agents
     var id: String { rawValue }
 
-    /// Mensagens, agentes e a área de transferência usam a chave que já tinham.
+    /// Messages, agents, and the clipboard keep their existing preference keys.
     var prefKey: String {
         switch self {
         case .tray: Pref.trayModule
@@ -49,7 +49,7 @@ enum AppModule: String, CaseIterable, Identifiable {
         }
     }
 
-    /// O que o macOS vai pedir, e quando. Ligar o módulo não pede nada.
+    /// What macOS will request, and when. Enabling the module requests nothing.
     var permissions: String {
         switch self {
         case .tray: String(localized: "No permission needed.")
@@ -61,7 +61,7 @@ enum AppModule: String, CaseIterable, Identifiable {
     }
 }
 
-/// Os apps que o Beiral substitui. Abertos, eles ficam com os atalhos deles; o Beiral nunca os encerra.
+/// Apps Beiral replaces. While running, they keep their shortcuts; Beiral never quits them.
 enum Rival: String, CaseIterable, Identifiable {
     case prancheta, printou, ledge, entalhe
     var id: String { rawValue }
@@ -101,18 +101,18 @@ enum Rival: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Os atalhos de fábrica de cada um (os que você trocou dentro deles o Beiral não lê).
+    /// Each app's default shortcuts (Beiral cannot read shortcuts customized within those apps).
     var shortcuts: Set<KeyShortcut> {
         switch self {
         case .prancheta: [KeyShortcut(code: 9, modifiers: KeyShortcut.shiftCommand),     // ⇧⌘V
                           KeyShortcut(code: 8, modifiers: KeyShortcut.shiftCommand)]     // ⇧⌘C
         case .printou: Set(ShortcutAction.allCases.filter { $0.captureAction != nil }.map(\.standard))
-        case .ledge: [KeyShortcut(code: 49, modifiers: KeyShortcut.controlOption)]       // ⌃⌥Espaço
+        case .ledge: [KeyShortcut(code: 49, modifiers: KeyShortcut.controlOption)]       // ⌃⌥Space
         case .entalhe: []
         }
     }
 
-    /// Os abertos, a partir dos identificadores dos apps em execução.
+    /// Running apps, identified by their bundle identifiers.
     static func running(in bundleIDs: Set<String>) -> [Rival] {
         allCases.filter { bundleIDs.contains($0.bundleID) }
     }
@@ -123,15 +123,15 @@ enum Rival: String, CaseIterable, Identifiable {
 
     @MainActor var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
 
-    /// Se o Beiral deve deixar este atalho sem registrar: com o Printou, todos os de captura; com os outros,
-    /// a combinação que eles usam.
-    /// `adopted`: as combinações que eram do macOS e passaram para cá; soltá-las deixaria as teclas sem função.
+    /// Whether Beiral should leave this shortcut unregistered: all capture shortcuts for a competing capture app;
+    /// for other apps, the combinations they use.
+    /// `adopted`: combinations transferred from macOS; releasing them would leave the keys without a function.
     static func claims(_ keys: KeyShortcut, action: ShortcutAction, running: [Rival], adopted: Set<KeyShortcut> = []) -> Bool {
         running.contains { $0 == .printou && action.captureAction != nil && !adopted.contains(keys) || $0.shortcuts.contains(keys) }
     }
 }
 
-/// Aplica o ligar e desligar dos módulos (o que não se resolve sozinho ao ler o ajuste) e avisa dos apps antigos.
+/// Apply module toggles that reading the setting alone cannot handle, and warn about older apps.
 @MainActor
 final class ModuleService {
     static let shared = ModuleService()
@@ -155,7 +155,7 @@ final class ModuleService {
         appWatcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.announceRivals() } }
         }
-        // Depois de o notch estar na tela.
+        // After the notch is onscreen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
             MainActor.assumeIsolated {
                 self?.announceRivals()
@@ -168,7 +168,7 @@ final class ModuleService {
         let now = Self.current
         let changed = AppModule.allCases.filter { now[$0] != applied[$0] }
         guard !changed.isEmpty else { return }
-        // Antes de aplicar: o que roda aqui pode gravar ajustes e voltar a este ponto.
+        // Before applying: code here may write settings and reenter this method.
         applied = now
         for module in changed { apply(module, on: now[module] == true) }
         TrayDoubleCopy.shared.sync()
@@ -184,38 +184,38 @@ final class ModuleService {
         switch module {
         case .tray:
             PocketController.shared.sync()
-            // Baixando, para: o único "Cancelar" mora na área que sai.
+            // Stop any download: its only "Cancel" button is in the area being removed.
             if !on {
                 if case .downloading = VideoDownloader.shared.job?.phase { VideoDownloader.shared.cancel() }
                 VideoDownloader.shared.dismiss()
             }
         case .capture:
-            // De volta, a gravação que ficou pela metade é oferecida.
+            // When reenabled, offer to recover the unfinished recording.
             if on { Task { await RecordingController.shared.offerRecovery() } }
             else { Self.stopCapture() }
         case .clipboard:
             if !on { ClipShelfController.shared.hide() }
-        // Mensagens e agentes já seguem o próprio ajuste.
+        // Messages and agents already follow their own settings.
         case .messages, .agents: break
         }
     }
 
-    /// Para o que estiver em andamento. Os editores abertos e as miniaturas ficam: têm coisas suas.
+    /// Stop anything in progress. Keep open editors and thumbnails: they contain the user's work.
     private static func stopCapture() {
         _ = CaptureCountdown.cancel()
         ScrollingCaptureSession.current?.cancel()
         AllInOneBar.close()
         SelectionSession.current?.finish(nil)
-        // Gravando, salva o que já foi gravado.
+        // If recording, save what has been recorded so far.
         Task { await RecordingController.shared.finishBeforeQuit() }
         PinWindow.closeAll()
         if DesktopIcons.shared.isHidden { DesktopIcons.shared.toggle() }
         AppWindowController.captureHistory.close()
-        // Sem o módulo, ⇧⌘3 a 5 ficariam sem dono.
+        // Without the module, ⇧⌘3 through 5 would have no handler.
         if SystemShortcuts.isAdopted(), !SystemShortcuts.giveBack() { SystemShortcuts.failed() }
     }
 
-    /// Um aviso no notch, uma vez por abertura, para cada app antigo aberto com o módulo dele ligado.
+    /// A notch notice once per launch for each older app running with its corresponding module enabled.
     /// "A, B, and C" / "A, B e C".
     static func list(_ names: [String], language: AppLanguage = .current) -> String {
         names.formatted(.list(type: .and).locale(language.locale))
@@ -231,7 +231,7 @@ final class ModuleService {
                     : String(localized: "\(Self.list(new.map(\.name))) are open (Settings > Modules)"))
     }
 
-    /// Duas cópias do Beiral dobram tudo (dois notches, dois históricos gravando).
+    /// Two copies of Beiral duplicate everything (two notches, two histories being recorded).
     private func announceDuplicate() {
         guard let id = Bundle.main.bundleIdentifier,
               NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 else { return }

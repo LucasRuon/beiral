@@ -1,10 +1,10 @@
 @preconcurrency import AVFoundation
 import Combine
 
-/// O estado de uma edição de vídeo, sem tela: cortes, zooms, o que exportar e o desfazer.
+/// Video editing state without UI: cuts, zooms, export settings, and undo.
 @MainActor
 final class VideoEditorModel: ObservableObject {
-    /// O que se desfaz.
+    /// What gets undone.
     struct Edit: Equatable {
         var timeline: EditTimeline
         var zoom: [ZoomSegment] = []
@@ -20,15 +20,15 @@ final class VideoEditorModel: ObservableObject {
     @Published var playhead = 0.0
     @Published var selectedPiece: UUID?
     @Published var selectedZoom: UUID?
-    /// O que está sendo exportado agora.
+    /// What is currently being exported.
     @Published var busy: String?
     @Published private(set) var message: String?
 
     private var undoStack: [Edit] = []
     private var redoStack: [Edit] = []
-    /// O que já saiu num arquivo: fechar sem nada além disso não pergunta.
+    /// What has already been exported: closing with no further changes needs no prompt.
     private var exported = Edit(timeline: EditTimeline(duration: 1))
-    /// Um gesto em andamento vale um passo de desfazer só.
+    /// An ongoing gesture counts as a single undo step.
     private var gesture: Edit?
 
     var timeline: EditTimeline { edit.timeline }
@@ -53,7 +53,7 @@ final class VideoEditorModel: ObservableObject {
         loaded = true
     }
 
-    // MARK: Desfazer
+    // MARK: Undo
 
     private func change(_ body: (inout Edit) -> Void) {
         var next = edit
@@ -88,7 +88,7 @@ final class VideoEditorModel: ObservableObject {
         edit = next
     }
 
-    // MARK: Cortes
+    // MARK: Cuts
 
     func split() {
         var id: UUID?
@@ -98,7 +98,7 @@ final class VideoEditorModel: ObservableObject {
         selectedZoom = nil
     }
 
-    /// O trecho escolhido ou, sem escolha, o que está sob o cursor.
+    /// The selected segment, or the one under the playhead if none is selected.
     var targetPiece: TimelinePiece? { timeline.piece(id: selectedPiece) ?? timeline.piece(at: playhead) }
 
     func toggleRemoved() {
@@ -157,7 +157,7 @@ final class VideoEditorModel: ObservableObject {
         }
     }
 
-    /// Move o zoom inteiro, ou uma das pontas, a partir de como ele estava no começo do arrasto.
+    /// Moves the entire zoom, or one edge, relative to its state at the start of the drag.
     func dragZoom(_ original: ZoomSegment, edge: ZoomEdge, by delta: Double) {
         updateZoom(original.id) {
             switch edge {
@@ -183,16 +183,16 @@ final class VideoEditorModel: ObservableObject {
         selectedZoom = nil
     }
 
-    // MARK: Exportar
+    // MARK: Export
 
     var recipe: VideoRecipe {
         VideoRecipe(source: url, ranges: timeline.keptRanges, resolution: resolution, muted: muted, zoom: zoom, events: events)
     }
 
-    /// Chamado depois que um vídeo ou GIF saiu com o que está na tela.
+    /// Called after exporting a video or GIF matching the current UI state.
     func markExported(_ edit: Edit) { exported = edit }
 
-    // MARK: Aviso
+    // MARK: Notification
 
     private var messageTask: Task<Void, Never>?
 

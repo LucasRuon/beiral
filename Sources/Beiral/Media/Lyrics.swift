@@ -5,9 +5,9 @@ struct LyricLine: Equatable, Sendable {
     let text: String
 }
 
-/// Letra no formato LRC ("[mm:ss.xx] texto"), sem dependências.
+/// Lyrics in LRC format ("[mm:ss.xx] text"), with no dependencies.
 enum LRC {
-    /// Linhas em ordem de tempo. Uma linha com vários carimbos se repete; metadados ("[ar:…]") são ignorados.
+    /// Lines in time order. A line with multiple timestamps is repeated; metadata ("[ar:…]") is ignored.
     static func parse(_ text: String) -> [LyricLine] {
         var out: [LyricLine] = []
         for raw in text.split(whereSeparator: \.isNewline) {
@@ -25,7 +25,7 @@ enum LRC {
         return out.sorted { $0.time < $1.time }
     }
 
-    /// Índice da linha que está sendo cantada em `position`; `nil` antes da primeira.
+    /// Index of the line being sung at `position`; `nil` before the first.
     static func index(at position: Double, in lines: [LyricLine]) -> Int? {
         var low = 0, high = lines.count
         while low < high {
@@ -36,8 +36,8 @@ enum LRC {
     }
 }
 
-/// Busca a letra sincronizada no LRCLIB (lrclib.net, base comunitária, sem conta nem chave). Só com a opção
-/// ligada e com o player à vista; vão apenas título, artista, álbum e duração.
+/// Fetch synced lyrics from LRCLIB (lrclib.net, community database, no account or key). Only when enabled and the
+/// player is visible; send only title, artist, album and duration.
 @MainActor
 final class LyricsService: ObservableObject {
     static let shared = LyricsService()
@@ -71,17 +71,17 @@ final class LyricsService: ObservableObject {
         "com.apple.Music", "com.spotify.client", "com.tidal.desktop", "com.deezer.deezer-desktop", "com.amazon.music",
     ]
 
-    /// Fora dos apps de música (navegadores, players de vídeo) só sai o que tem álbum: vídeo, aula ou gravação
-    /// de reunião não informam um, e o título não deve ir para fora.
+    /// Outside music apps (browsers, video players), only send tracks with an album: videos, lessons and meeting
+    /// recordings do not report one, and their titles must not leave the app.
     nonisolated static func mayLookUp(_ track: NowPlayingService.Track, from source: NowPlayingService.Source?) -> Bool {
         !track.album.trimmingCharacters(in: .whitespaces).isEmpty || source.map { musicApps.contains($0.rawValue) } == true
     }
 
-    /// A faixa que está à vista (`nil`: opção desligada ou nada tocando).
+    /// The visible track (`nil`: option disabled or nothing playing).
     func load(_ track: NowPlayingService.Track?, from source: NowPlayingService.Source?) {
         let q = track.flatMap { Self.mayLookUp($0, from: source) ? Query($0) : nil }
         guard q != query else {
-            if state == .failed, let q { start(q) }   // reabrir o notch tenta de novo
+            if state == .failed, let q { start(q) }   // reopening the notch retries
             return
         }
         query = q
@@ -94,7 +94,7 @@ final class LyricsService: ObservableObject {
         state = .loading
         task?.cancel()
         task = Task { [fetch] in
-            // Quem pula várias faixas seguidas não dispara uma busca por faixa.
+            // Skipping several tracks in a row must not trigger a lookup for each track.
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
             let result = await fetch(q)
@@ -110,7 +110,7 @@ final class LyricsService: ObservableObject {
     nonisolated static func url(_ path: String, _ items: [(String, String)]) -> URL? {
         var c = URLComponents(string: "https://lrclib.net/api/\(path)")
         c?.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
-        // "+" numa query é lido como espaço pelo servidor.
+        // The server reads "+" in a query as a space.
         let plus = c?.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         c?.percentEncodedQuery = plus
         return c?.url
@@ -121,7 +121,7 @@ final class LyricsService: ObservableObject {
         let syncedLyrics: String?
     }
 
-    /// Da busca, a primeira com letra sincronizada e duração parecida (sem duração conhecida, a primeira com letra).
+    /// First search result with synced lyrics and a similar duration (if duration is unknown, the first with lyrics).
     nonisolated static func pick(search data: Data, duration: Int) -> [LyricLine]? {
         guard let list = try? JSONDecoder().decode([Entry].self, from: data) else { return nil }
         for e in list where duration == 0 || abs((e.duration ?? 0) - Double(duration)) <= 3 {
@@ -142,7 +142,7 @@ final class LyricsService: ObservableObject {
                 if !lines.isEmpty { return .found(lines) }
             }
             try Task.checkCancellation()
-            // Álbum ou duração diferentes dos da base: tenta só por título e artista.
+            // Album or duration differs from the database: retry with title and artist only.
             guard let u = url("search", [("track_name", q.title), ("artist_name", q.artist)]),
                   let (data, code) = try await get(u), code == 200,
                   let lines = pick(search: data, duration: q.duration) else { return .failed }
@@ -150,12 +150,12 @@ final class LyricsService: ObservableObject {
         } catch { return .failed }
     }
 
-    /// Sem cache em disco: a URL leva o nome da música.
+    /// No disk cache: the URL contains the song name.
     private nonisolated static let session = URLSession(configuration: .ephemeral)
 
     private nonisolated static func get(_ url: URL) async throws -> (Data, Int)? {
         var r = URLRequest(url: url, timeoutInterval: 10)
-        // Nome genérico: o padrão do URLSession levaria o nome do app e a versão do sistema.
+        // Generic name: URLSession's default would include the app name and system version.
         r.setValue("lyrics-client", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: r)
         guard let code = (response as? HTTPURLResponse)?.statusCode else { return nil }

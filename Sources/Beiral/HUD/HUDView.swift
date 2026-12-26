@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Tamanhos do notch fechado enquanto o HUD aparece.
+/// Closed notch sizes while the HUD is visible.
 enum HUDLayout {
     static let wing: CGFloat = 104
     static let labeledWing: CGFloat = 148
@@ -87,7 +87,7 @@ private struct HUDPercent: View {
     }
 }
 
-/// HUD com o notch aberto: uma cápsula no cabeçalho, sem cobrir o que você está usando.
+/// HUD with the notch open: a capsule in the header that does not cover what you are using.
 struct HeaderHUD: View {
     let event: HUDEvent
     static let width: CGFloat = 132
@@ -110,7 +110,7 @@ struct HeaderHUD: View {
     }
 }
 
-/// A barra do HUD; no volume, colorida pelo nível (dá para desligar nos Ajustes).
+/// The HUD bar; volume is colored by level (can be disabled in Settings).
 private struct VolumeBar: View {
     let event: HUDEvent
     let segments: Int
@@ -122,19 +122,19 @@ private struct VolumeBar: View {
     }
 }
 
-/// Verde até onde é confortável, amarelo alto, vermelho no máximo.
+/// Green for comfortable levels, yellow for loud, red at maximum.
 enum HUDColor {
     static func volume(_ value: Double) -> Color { value <= 0.7 ? .green : value <= 0.9 ? .yellow : .red }
 }
 
-/// Barra dividida em pedaços, como o HUD clássico do macOS.
+/// A segmented bar, like the classic macOS HUD.
 struct SegmentedBar: View {
     let value: Double
     let segments: Int
     var color: Color = .white
 
     var body: some View {
-        // A parte acesa termina exatamente no valor, mesmo no meio de um pedaço.
+        // The lit portion ends at the exact value, even partway through a segment.
         ZStack {
             pieces(.white.opacity(0.22))
             pieces(color).mask(alignment: .leading) {

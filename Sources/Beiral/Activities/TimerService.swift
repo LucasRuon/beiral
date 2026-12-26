@@ -1,7 +1,7 @@
 import AppKit
 
-/// Os timers e cronômetros que vivem no notch. Cada um é uma atividade própria; ao terminar, abre um cartão
-/// com Parar e Repetir. A lista vai para `timers.json` e volta quando o app reabre.
+/// Timers and stopwatches in the notch. Each has its own activity; completion opens a card
+/// with Stop and Repeat. Save the list to `timers.json` and restore it when the app reopens.
 @MainActor
 final class TimerService: ObservableObject {
     static let shared = TimerService()
@@ -9,7 +9,7 @@ final class TimerService: ObservableObject {
     @Published private(set) var timers: [NotchTimer] = []
     private var ticker: Timer?
     private let directory: URL
-    /// Fins que aconteceram com o app fechado, para avisar quando as atividades estiverem de pé.
+    /// Completions missed while the app was closed, to announce once activities are ready.
     private var late: [UUID] = []
 
     init(directory: URL = JSONStore.directory) {
@@ -20,7 +20,7 @@ final class TimerService: ObservableObject {
 
     var isFull: Bool { timers.count >= NotchTimer.limit }
 
-    /// Na abertura do app.
+    /// On app launch.
     func restoreRunning() {
         if !late.isEmpty { AlarmSound.current.play() }
         late = []
@@ -43,7 +43,7 @@ final class TimerService: ObservableObject {
     func startStopwatch(name: String? = nil) -> UUID? { add(.stopwatch(name: name, now: Date())) }
 
     private func add(_ t: NotchTimer) -> UUID? {
-        // Cheio: um cartão de fim antigo cede o lugar.
+        // Full: an old completion card makes room.
         if isFull, let done = timers.first(where: \.isFinished) { cancel(done.id) }
         guard !isFull else { NSSound.beep(); return nil }
         timers.append(t)
@@ -56,7 +56,7 @@ final class TimerService: ObservableObject {
     }
 
     func restart(_ id: UUID) {
-        // O cartão de fim sai mesmo com a contagem desligada, quando nada toma o lugar dele.
+        // Remove the completion card even with countdowns disabled, when nothing replaces it.
         if timers.contains(where: { $0.id == id && $0.isFinished }) {
             LiveActivityService.shared.remove(Self.activityID(id))
         }
@@ -72,7 +72,7 @@ final class TimerService: ObservableObject {
 
     func cancelAll() { timers.map(\.id).forEach(cancel) }
 
-    /// Só para o teste com BEIRAL_DEBUG: faz o primeiro timer terminar agora.
+    /// BEIRAL_DEBUG test only: complete the first timer now.
     func finishFirst() {
         guard let i = timers.firstIndex(where: { !$0.isStopwatch && !$0.isFinished }) else { return }
         timers[i].anchor = Date()
@@ -82,7 +82,7 @@ final class TimerService: ObservableObject {
     private func update(_ id: UUID, _ change: (inout NotchTimer) -> Void) {
         guard let i = timers.firstIndex(where: { $0.id == id }) else { return }
         change(&timers[i])
-        // Uma atividade dispensada volta quando você mexe no timer.
+        // A dismissed activity returns when its timer changes.
         LiveActivityService.shared.undismiss(Self.activityID(id))
         changed(timers[i])
     }
@@ -95,7 +95,7 @@ final class TimerService: ObservableObject {
 
     private func save() { JSONStore.save(timers, as: "timers", in: directory) }
 
-    // MARK: Relógio
+    // MARK: Clock
 
     private func syncTicker() {
         let needed = timers.contains { $0.isRunning || $0.isFinished }
@@ -113,7 +113,7 @@ final class TimerService: ObservableObject {
         let now = Date()
         var finished = false
         for i in timers.indices {
-            // Numa cópia: escrever no array publicado sem mudança redesenharia quem o observa.
+            // Work on a copy: writing an unchanged published array would redraw observers.
             var due = timers[i]
             if due.finishIfDue(now: now) {
                 timers[i] = due
@@ -124,7 +124,7 @@ final class TimerService: ObservableObject {
             }
         }
         if finished { AlarmSound.current.play(); save() }
-        // O cartão de fim já saiu do notch: o timer sai da lista.
+        // Completion card has left the notch: remove the timer from the list.
         for t in timers where t.finishedAt.map({ now.timeIntervalSince($0) >= NotchTimer.linger }) ?? false { cancel(t.id) }
     }
 
@@ -136,7 +136,7 @@ final class TimerService: ObservableObject {
                 detail: String(localized: "Time’s up"), progress: nil, priority: 70), duration: max(NotchTimer.linger - now.timeIntervalSince(done), 1))
             return
         }
-        // Pausado há mais de um minuto sai do notch, para não ficar no caminho do topo da tela.
+        // Hide timers paused for over a minute so they do not obstruct the top of the screen.
         let left = t.pausedAt.map { NotchTimer.linger - now.timeIntervalSince($0) }
         if let left, left <= 0 { return }
         LiveActivityService.shared.post(LiveActivity(
@@ -145,7 +145,7 @@ final class TimerService: ObservableObject {
             duration: left)
     }
 
-    // MARK: Atividades
+    // MARK: Activities
 
     nonisolated static func activityID(_ id: UUID) -> String { "timer.\(id.uuidString)" }
 
@@ -156,14 +156,14 @@ final class TimerService: ObservableObject {
     nonisolated static func clock(_ s: TimeInterval) -> String { TimerDuration.clock(s) }
 }
 
-/// Pausar, retomar e cancelar o que uma atividade do notch mostra (timer, cronômetro ou Pomodoro).
+/// Pause, resume and cancel the timer, stopwatch or Pomodoro shown by a notch activity.
 @MainActor
 enum ActivityControls {
-    /// `nil` = a atividade não tem controles.
+    /// `nil` = activity has no controls.
     static func isRunning(_ activity: LiveActivity) -> Bool? {
         guard activity.kind == .timer else { return nil }
         if activity.id == "pomodoro" {
-            // O aviso de fim de fase não tem anel nem o que pausar.
+            // Stage completion notices have neither a ring nor anything to pause.
             return activity.progress == nil ? nil : PomodoroService.shared.isRunning
         }
         guard let id = TimerService.timerID(activity: activity.id) else { return nil }
@@ -189,7 +189,7 @@ enum ActivityControls {
     }
 }
 
-/// Submenu "Timer" da barra de menus.
+/// Menu bar "Timer" submenu.
 @MainActor
 enum TimerMenu {
     static func make(target: AppDelegate) -> NSMenu {

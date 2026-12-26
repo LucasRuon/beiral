@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Janela flutuante do Prompter: pode ir para outra tela e ficar perto da câmera, por cima dos outros apps.
+/// Prompter floating window: can move to another display and stay near the camera, above other apps.
 @MainActor
 final class PrompterWindowController: NSObject, NSWindowDelegate {
     static let shared = PrompterWindowController()
@@ -30,7 +30,7 @@ final class PrompterWindowController: NSObject, NSWindowDelegate {
             host.sizingOptions = []
             w.contentView = host
             w.delegate = self
-            // Lembra onde você deixou; na primeira vez, no alto da tela, junto da câmera.
+            // Remember its last position; on first use, place it at the top of the display near the camera.
             if !w.setFrameUsingName("prompterWindow"), let screen = NSScreen.main {
                 let v = screen.visibleFrame
                 w.setFrameOrigin(NSPoint(x: v.midX - w.frame.width / 2, y: v.maxY - w.frame.height))
@@ -53,7 +53,7 @@ final class PrompterWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// Espaço dá play e pausa; setas voltam e avançam 10 palavras. Os atalhos do Prompter também valem.
+/// Space plays and pauses; arrows move back and forward 10 words. Prompter shortcuts also apply.
 private final class PrompterPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
@@ -65,7 +65,7 @@ private final class PrompterPanel: NSPanel {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        // O AppKit oferece o atalho também a janelas sem o teclado (a de Roteiros usa ⇧setas para selecionar).
+        // AppKit also offers shortcuts to windows without keyboard focus (Scripts uses ⇧arrows to select).
         (isKeyWindow && handle(event)) || super.performKeyEquivalent(with: event)
     }
 

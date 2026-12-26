@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tipos de dado sensível reconhecidos (portado da Prancheta).
+/// Recognized types of sensitive data.
 enum SensitiveKind: String, CaseIterable {
     case password, apiKey, card, cpf, cnpj
 
@@ -15,7 +15,7 @@ enum SensitiveKind: String, CaseIterable {
     }
 }
 
-/// O que procurar (Ajustes > Área de transferência).
+/// What to detect (Settings > Clipboard).
 struct SensitiveCategories {
     var passwords = true
     var tokens = true
@@ -24,7 +24,7 @@ struct SensitiveCategories {
 
     static let all = SensitiveCategories()
 
-    /// O que você deixou ligado em Ajustes > Área de transferência.
+    /// What the user enabled in Settings > Clipboard.
     static func current(_ d: UserDefaults = .standard) -> SensitiveCategories {
         func on(_ key: String) -> Bool { d.object(forKey: key) as? Bool ?? true }
         return SensitiveCategories(passwords: on(Pref.clipboardDetectPasswords), tokens: on(Pref.clipboardDetectTokens),
@@ -32,16 +32,17 @@ struct SensitiveCategories {
     }
 }
 
-/// Reconhece senhas, chaves de API, cartões, CPF e CNPJ num texto copiado.
+/// Detect passwords, API keys, cards, CPF, and CNPJ in copied text.
 enum SensitiveDetector {
     static func detect(_ text: String, categories: SensitiveCategories = .all) -> SensitiveKind? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
-        // Chaves conhecidas contam mesmo no meio de um texto maior.
+        // Known keys count even within a longer text.
         if categories.tokens, containsKnownSecret(trimmed) { return .apiKey }
 
-        // O resto só conta quando o item inteiro é o dado (um texto longo que cita um CPF não some por isso).
+        // Other types count only when the entire item is the sensitive value (a long text mentioning a CPF is not
+        // removed).
         guard trimmed.count <= 256 else { return nil }
         if categories.documents, isCPF(trimmed) { return .cpf }
         if categories.documents, isCNPJ(trimmed) { return .cnpj }
@@ -51,7 +52,7 @@ enum SensitiveDetector {
         return nil
     }
 
-    /// O que aparece no lugar do texto, com o fim quando ajuda a reconhecer.
+    /// The replacement text, including the ending when it helps identify the value.
     static func masked(_ text: String, kind: SensitiveKind) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let digits = trimmed.filter(\.isNumber)
@@ -70,10 +71,10 @@ enum SensitiveDetector {
         }
     }
 
-    // MARK: - Chaves e tokens
+    // MARK: - Keys and tokens
 
     private static let secretPatterns: [NSRegularExpression] = [
-        #"-----BEGIN [A-Z ]*PRIVATE KEY-----"#,                     // chave privada
+        #"-----BEGIN [A-Z ]*PRIVATE KEY-----"#,                     // private key
         #"\bsk-(?:proj-|ant-[a-z0-9]+-)?[A-Za-z0-9_\-]{20,}"#,     // OpenAI, Anthropic
         #"\b[spr]k_(?:live|test)_[A-Za-z0-9]{16,}"#,               // Stripe
         #"\bgh[pousr]_[A-Za-z0-9]{30,}"#,                          // GitHub
@@ -87,7 +88,7 @@ enum SensitiveDetector {
         #"\bnpm_[A-Za-z0-9]{36}\b"#,                               // npm
         #"\bhf_[A-Za-z0-9]{30,}"#,                                 // Hugging Face
         #"\beyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}"#, // JWT
-        #"(?i)\bbearer\s+[A-Za-z0-9_\-\.=]{20,}"#,                 // cabeçalho Authorization
+        #"(?i)\bbearer\s+[A-Za-z0-9_\-\.=]{20,}"#,                 // Authorization header
     ].compactMap { try? NSRegularExpression(pattern: $0) }
 
     static func containsKnownSecret(_ text: String) -> Bool {
@@ -95,7 +96,7 @@ enum SensitiveDetector {
         return secretPatterns.contains { $0.firstMatch(in: text, range: range) != nil }
     }
 
-    /// Sequência longa e aleatória (maiúsculas, minúsculas e números), típica de token. Hash do Git e UUID ficam de fora.
+    /// A long random sequence (uppercase, lowercase, and digits), typical of tokens. Exclude Git hashes and UUIDs.
     static func isGenericToken(_ text: String) -> Bool {
         guard text.count >= 32, !text.contains("://"), !text.hasPrefix("/") else { return false }
         let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-.=+/"))
@@ -104,12 +105,12 @@ enum SensitiveDetector {
             && text.contains(where: \.isNumber)
     }
 
-    // MARK: - Senhas
+    // MARK: - Passwords
 
-    /// Pontuação comum em nomes de arquivo, domínios e código: não conta como símbolo de senha.
+    /// Punctuation common in filenames, domains, and code: does not count as a password symbol.
     private static let neutralSymbols: Set<Character> = [".", "-", "_", "/"]
 
-    /// Uma palavra só, de 8 a 64 caracteres, com 3 tipos entre maiúsculas, minúsculas, números e símbolos, e 3 letras.
+    /// A single word, 8 to 64 characters, with 3 types among uppercase, lowercase, digits, and symbols, and 3 letters.
     static func looksLikePassword(_ text: String) -> Bool {
         guard (8...64).contains(text.count),
               !text.contains(where: \.isWhitespace),
@@ -131,9 +132,9 @@ enum SensitiveDetector {
         text.range(of: #"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}\.?$"#, options: .regularExpression) != nil
     }
 
-    // MARK: - Documentos
+    // MARK: - Documents
 
-    /// Só dígitos e a pontuação de sempre (". - /" e espaço).
+    /// Only digits and standard punctuation (". - /" and spaces).
     private static func onlyDocumentCharacters(_ text: String, allowLetters: Bool = false) -> Bool {
         text.allSatisfy { $0.isNumber || ".-/ ".contains($0) || (allowLetters && $0.isASCII && $0.isLetter) }
     }
@@ -152,8 +153,8 @@ enum SensitiveDetector {
             && checkDigit(digits[0..<10], startWeight: 11) == digits[10]
     }
 
-    /// CNPJ numérico e alfanumérico (desde julho de 2026): 12 caracteres de 0–9/A–Z e 2 dígitos. O valor de cada
-    /// um é o código ASCII menos 48, o que mantém a conta antiga para números.
+    /// Numeric and alphanumeric CNPJ (since July 2026): 12 characters from 0–9/A–Z and 2 digits. Each character's value
+    /// is its ASCII code minus 48, preserving the old calculation for numbers.
     static func isCNPJ(_ text: String) -> Bool {
         guard onlyDocumentCharacters(text.uppercased(), allowLetters: true) else { return false }
         let characters = text.uppercased().filter { $0.isNumber || ($0.isASCII && $0.isLetter) }
@@ -173,7 +174,7 @@ enum SensitiveDetector {
         return checkDigit(values[0..<12]) == values[12] && checkDigit(values[0..<13]) == values[13]
     }
 
-    /// 13 a 19 dígitos (com espaços ou traços), bandeira conhecida e dígito de Luhn certo.
+    /// 13 to 19 digits (with spaces or dashes), a known card network, and a valid Luhn check digit.
     static func isCardNumber(_ text: String) -> Bool {
         guard text.allSatisfy({ $0.isNumber || $0 == " " || $0 == "-" }) else { return false }
         let digits = text.compactMap(\.wholeNumberValue)

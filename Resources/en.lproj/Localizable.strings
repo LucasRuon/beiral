@@ -277,6 +277,7 @@
 "Artist" = "Artist";
 "Artwork and lyrics side by side" = "Artwork and lyrics side by side";
 "Artwork corners" = "Artwork corners";
+"Artwork, controls and a progress bar for whatever is playing on the Mac." = "Artwork, controls and a progress bar for whatever is playing on the Mac.";
 "Artwork, controls and progress bar in Home, with whatever is playing on the Mac. Synced lyrics are optional: turned on in Settings > Music, they send title, artist, album and duration to LRCLIB." = "Artwork, controls and progress bar in Home, with whatever is playing on the Mac. Synced lyrics are optional: turned on in Settings > Music, they send title, artist, album and duration to LRCLIB.";
 "Ask for Changes" = "Ask for Changes";
 "Ask for the name when saving" = "Ask for the name when saving";
@@ -322,7 +323,8 @@
 "Behavior" = "Behavior";
 "Beiral %@ available" = "Beiral %@ available";
 "Beiral collects no usage data and has no account or server. To see this tour again: Settings > Permissions." = "Beiral collects no usage data and has no account or server. To see this tour again: Settings > Permissions.";
-"Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you." = "Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.";
+"Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics and the previews of the links you copy (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you." = "Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics and the previews of the links you copy (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.";
+"Beiral follows your Mac’s language, or you can choose one in Settings > General." = "Beiral follows your Mac’s language, or you can choose one in Settings > General.";
 "Beiral is still opening. Try again." = "Beiral is still opening. Try again.";
 "Beiral Item" = "Beiral Item";
 "Beiral Settings" = "Beiral Settings";
@@ -352,6 +354,7 @@
 "Calendar access still needs to be allowed." = "Calendar access still needs to be allowed.";
 "Calendar and Reminders ask for macOS permission when you click to allow it in the widget; Mirror asks for the Camera the first time you turn the mirror on." = "Calendar and Reminders ask for macOS permission when you click to allow it in the widget; Mirror asks for the Camera the first time you turn the mirror on.";
 "Calendar area in the menu" = "Calendar area in the menu";
+"Calendar, notes, to-dos, Pomodoro, timers, Mirror, Prompter, Terminal and more." = "Calendar, notes, to-dos, Pomodoro, timers, Mirror, Prompter, Terminal and more.";
 "Calendar: show and create events." = "Calendar: show and create events.";
 "Calendar: show, create and complete reminders." = "Calendar: show, create and complete reminders.";
 "Calendars to show" = "Calendars to show";
@@ -738,6 +741,7 @@
 "End the name with @2x on Retina displays" = "End the name with @2x on Retina displays";
 "end.noun" = "End";
 "English" = "English";
+"English and Portuguese" = "English and Portuguese";
 "Entalhe is open: both occupy the notch." = "Entalhe is open: both occupy the notch.";
 "Event" = "Event";
 "Event not found." = "Event not found.";
@@ -1014,6 +1018,7 @@
 "Keep a copy in the Shelf" = "Keep a copy in the Shelf";
 "Keep a history of what I copy" = "Keep a history of what I copy";
 "Keep Clipboard" = "Keep Clipboard";
+"Keep files, links and text on the Shelf, or shake what you are dragging to open a Basket near the pointer." = "Keep files, links and text on the Shelf, or shake what you are dragging to open a Basket near the pointer.";
 "Keep images for" = "Keep images for";
 "Keep in Shelf" = "Keep in Shelf";
 "Keep in the Shelf" = "Keep in the Shelf";
@@ -1046,6 +1051,7 @@
 "Launch at Login" = "Launch at Login";
 "Ledge is open: when you drag a file, both shelves appear." = "Ledge is open: when you drag a file, both shelves appear.";
 "Left" = "Left";
+"License" = "License";
 "Light Blue" = "Light Blue";
 "Light rain" = "Light rain";
 "Like" = "Like";
@@ -1125,6 +1131,7 @@
 "Merging" = "Merging";
 "Message" = "Message";
 "Messages" = "Messages";
+"Messages and AI agents" = "Messages and AI agents";
 "Messages app conversations and their notices." = "Messages app conversations and their notices.";
 "Messages is off" = "Messages is off";
 "Messages: names instead of numbers." = "Messages: names instead of numbers.";
@@ -1165,6 +1172,7 @@
 "Music and widgets on the lock screen" = "Music and widgets on the lock screen";
 "Music area in the menu" = "Music area in the menu";
 "Music bars" = "Music bars";
+"Music in the notch" = "Music in the notch";
 "Music on the closed notch" = "Music on the closed notch";
 "Music playing" = "Music playing";
 "Music playing on the closed notch" = "Music playing on the closed notch";
@@ -1590,6 +1598,7 @@
 "Reply and continue…" = "Reply and continue…";
 "Reply in Terminal" = "Reply in Terminal";
 "Reply to Ana" = "Reply to Ana";
+"Reply to conversations from the Messages app and follow Claude Code, Codex and other agents from the notch." = "Reply to conversations from the Messages app and follow Claude Code, Codex and other agents from the notch.";
 "reply.noun" = "Reply";
 "Reply…" = "Reply…";
 "report.pdf" = "report.pdf";
@@ -1674,6 +1683,7 @@
 "Screen Recording on the first capture; Microphone and Camera only if you turn them on while recording." = "Screen Recording on the first capture; Microphone and Camera only if you turn them on while recording.";
 "Screen sharing" = "Screen sharing";
 "Screenshot" = "Screenshot";
+"Screenshots with an editor, scrolling capture, text from the screen and screen recording as video or GIF." = "Screenshots with an editor, scrolling capture, text from the screen and screen recording as video or GIF.";
 "Script" = "Script";
 "Script close to the camera" = "Script close to the camera";
 "Scripts" = "Scripts";
@@ -1699,6 +1709,7 @@
 "Search scripts" = "Search scripts";
 "Search Settings" = "Search Settings";
 "Search to-dos" = "Search to-dos";
+"Search what you copied and paste it into the app you were in. It stays in memory unless you turn on saving." = "Search what you copied and paste it into the app you were in. It stays in memory unless you turn on saving.";
 "Searching %@" = "Searching %@";
 "Searching the web" = "Searching the web";
 "Searching…" = "Searching…";
@@ -1738,6 +1749,7 @@
 "Share the selected" = "Share the selected";
 "Share…" = "Share…";
 "Shelf" = "Shelf";
+"Shelf and Basket" = "Shelf and Basket";
 "Shelf files next to the notch" = "Shelf files next to the notch";
 "Shelf width" = "Shelf width";
 "Shelf, %@" = "Shelf, %@";
@@ -1837,6 +1849,7 @@
 "Sound when copying" = "Sound when copying";
 "Sound when storing a copy" = "Sound when storing a copy";
 "Source App" = "Source App";
+"Source Code on GitHub" = "Source Code on GitHub";
 "Space" = "Space";
 "Space limit" = "Space limit";
 "Space or Esc closes" = "Space or Esc closes";
@@ -2225,6 +2238,7 @@
 "Weather" = "Weather";
 "Weather: location or city, unit, air quality" = "Weather: location or city, unit, air quality";
 "Weather: the forecast where you are, with an approximate position." = "Weather: the forecast where you are, with an approximate position.";
+"Website" = "Website";
 "WED" = "WED";
 "Week" = "Week";
 "Welcome to Beiral" = "Welcome to Beiral";

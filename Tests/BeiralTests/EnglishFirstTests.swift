@@ -367,6 +367,44 @@ private final class PortugueseMac: UserDefaults {
     #expect(item.sourceName == "iPhone or iPad")
 }
 
+@Test func releaseNotesStartAtOneZero() throws {
+    #expect(ReleaseNote.all.map(\.version) == ["1.0.0"])
+    let dated = ReleaseNote(version: "1.0.0", date: DateComponents(year: 2026, month: 3, day: 9), items: [])
+    #expect(dated.dateText(.english) == "March 9, 2026")
+    #expect(dated.dateText(.portuguese) == "9 de março de 2026")
+    #expect(ReleaseNote.all.allSatisfy { !$0.dateText(.english).isEmpty })
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .deletingLastPathComponent()
+    func table(_ language: String) throws -> [String: String] {
+        let data = try Data(contentsOf: root.appendingPathComponent("Resources/\(language).lproj/Localizable.strings"))
+        return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
+    }
+    let english = try table("en"), portuguese = try table("pt")
+    let news = try #require(ReleaseNote.all.first).items.flatMap { [$0.title, $0.text] }
+    // The main features (AC 44), by the words a reader would look for.
+    for feature in ["Music", "Shelf", "Basket", "Clipboard", "Capture", "recording", "Messages", "agents", "Widgets",
+                    "Portuguese"] {
+        #expect(news.contains { $0.contains(feature) }, "\(feature)")
+    }
+    let about = ["A handy area in the notch for files, notes and the day’s activities.", "License", "Website",
+                 "Source Code on GitHub"]
+    // Words that are the same in both languages.
+    let shared: Set<String> = ["Widgets"]
+    for text in news + about {
+        #expect(english[text] == text, "\(text)")
+        let translated = try #require(portuguese[text], "\(text)")
+        #expect(translated != text || shared.contains(text), "\(text)")
+        // The first name is assembled: clean-check.sh rejects it written out.
+        for other in ["Notch" + "Nook", "Prancheta", "Printou", "Ledge", "Entalhe"] {
+            #expect(!text.contains(other) && !translated.contains(other), "\(text)")
+        }
+    }
+    let license = try String(contentsOf: root.appendingPathComponent("LICENSE"), encoding: .utf8)
+    #expect(license.hasPrefix("\(AboutInfo.license) License"))
+    #expect(AboutInfo.website.absoluteString == "https://lucasruon.github.io/beiral/")
+    #expect(AboutInfo.repository.absoluteString == "https://github.com/LucasRuon/beiral")
+}
+
 @Test func imageSizesHaveNoThousandsSeparator() {
     #expect(ClipItem(kind: .image, width: 1920, height: 1080, digest: "a").stackTitle == "Image 1920×1080")
 }

@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Quanto é preciso balançar o mouse para o Pocket aparecer.
+/// How much mouse shaking is needed to show the Basket.
 enum ShakeSensitivity: String, CaseIterable, Identifiable {
     case low, normal, high
     var id: String { rawValue }
@@ -13,7 +13,7 @@ enum ShakeSensitivity: String, CaseIterable, Identifiable {
         case .high: String(localized: "High")
         }
     }
-    /// Inversões de sentido e o tamanho mínimo de cada uma.
+    /// Direction reversals and the minimum distance of each.
     nonisolated var reversals: Int { self == .low ? 4 : (self == .normal ? 3 : 2) }
     nonisolated var distance: CGFloat { self == .low ? 50 : (self == .normal ? 35 : 25) }
 
@@ -22,18 +22,18 @@ enum ShakeSensitivity: String, CaseIterable, Identifiable {
     }
 }
 
-/// Arquivos esperando um formato no cartão de conversão.
+/// Files awaiting a format in the conversion card.
 struct PocketConversion: Equatable {
     var paths: [String]
     var working = false
     var error: String?
 }
 
-/// O que a janela de um Pocket mostra.
+/// What a Basket window displays.
 enum PocketMode: Equatable {
-    /// Quadrado: vazio, ou a miniatura com a contagem.
+    /// Square: empty, or a thumbnail with a count.
     case compact
-    /// Grade ou lista, com seleção.
+    /// Grid or list, with selection.
     case expanded
     case convert(PocketConversion)
 
@@ -46,7 +46,7 @@ enum PocketMode: Equatable {
     }
 }
 
-/// Abre os Pockets (sacudida, atalho, menu) e mantém uma janela para cada um que está à vista.
+/// Opens Baskets (shake, shortcut, menu) and maintains a window for each visible one.
 @MainActor
 final class PocketController: ObservableObject {
     static let shared = PocketController()
@@ -55,16 +55,16 @@ final class PocketController: ObservableObject {
     private var panels: [UUID: NSPanel] = [:]
     private var watch: AnyCancellable?
     private var points: [(x: CGFloat, t: TimeInterval)] = []
-    /// O arrasto em que o Pocket instantâneo já apareceu.
+    /// The drag during which the instant Basket has already appeared.
     private var instantChange = -1
     private var emptyWork: DispatchWorkItem?
-    /// Pockets com um arquivo solto que o provedor ainda não entregou, e até quando esperar por ele.
+    /// Baskets with a dropped file the provider has not yet delivered, and how long to wait for it.
     private var receiving: [UUID: Date] = [:]
     private var moveWatch: [UUID: NSObjectProtocol] = [:]
     private var idleWork: [UUID: DispatchWorkItem] = [:]
     private var hovered: Set<UUID> = []
     @Published private(set) var modes: [UUID: PocketMode] = [:]
-    /// Pockets vazios abertos no meio de um arrasto: mostram os três alvos.
+    /// Empty Baskets opened during a drag: they show the three targets.
     @Published private(set) var offering: Set<UUID> = []
 
     nonisolated static let compactSize = CGSize(width: 196, height: 220)
@@ -76,26 +76,26 @@ final class PocketController: ObservableObject {
         store.sweep()
         store.prune()
         watch = store.$pockets.sink { [weak self] pockets in
-            // O valor novo só vale depois deste ciclo.
+            // The new value takes effect only after this cycle.
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.sync() } }
         }
     }
 
-    /// Um provedor lento (Fotos, imagem grande do navegador) pode levar mais que o prazo do Pocket vazio.
+    /// A slow provider (Photos, a large browser image) may take longer than the empty Basket timeout.
     func expect(_ id: UUID) { receiving[id] = Date().addingTimeInterval(120) }
     func received(_ id: UUID) { receiving[id] = nil }
 
-    /// O Pocket vazio que está esperando um arquivo.
+    /// The empty Basket waiting for a file.
     private var waiting: UUID? {
         store.pockets.first { $0.paths.isEmpty && panels[$0.id] != nil && !converting($0.id) }?.id
     }
-    /// Um Pocket que só tem o cartão de conversão aberto.
+    /// A Basket with only the conversion card open.
     private var converter: UUID? { store.pockets.first { $0.paths.isEmpty && panels[$0.id] != nil && converting($0.id) }?.id }
     private func converting(_ id: UUID) -> Bool { if case .convert = mode(of: id) { true } else { false } }
 
-    // MARK: Arrasto
+    // MARK: Dragging
 
-    /// Chamado a cada evento de arrasto (coordenadas globais).
+    /// Called for every drag event (global coordinates).
     func track(_ p: NSPoint) {
         follow(p)
         let d = UserDefaults.standard
@@ -108,7 +108,7 @@ final class PocketController: ObservableObject {
             let change = NSPasteboard(name: .drag).changeCount
             guard change != instantChange else { return }
             instantChange = change
-            // Um Pocket já à vista não pula para o cursor a cada arrasto.
+            // An already visible Basket does not jump to the cursor on every drag.
             if d.bool(forKey: Pref.pocketMultiple) || (converter == nil && !store.filled.contains(where: { !$0.minimized })) { summon(at: p, dragging: true) }
             return
         }
@@ -121,7 +121,7 @@ final class PocketController: ObservableObject {
         }
     }
 
-    /// Sacudida ou atalho: um Pocket novo, ou o que já existe quando vários estão desligados.
+    /// Shake or shortcut: a new Basket, or the existing one when multiple Baskets are disabled.
     func summon(at p: NSPoint, dragging: Bool = false) {
         NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
         let multiple = UserDefaults.standard.bool(forKey: Pref.pocketMultiple)
@@ -141,7 +141,7 @@ final class PocketController: ObservableObject {
             return
         }
         var corner = Self.corner(near: p)
-        // Um Pocket novo não nasce em cima de outro: vai para o lado.
+        // A new Basket appears beside existing ones, without overlapping them.
         let taken = store.filled.filter { !$0.minimized }.map { CGPoint(x: $0.x, y: $0.y) }
         let screen = NSScreen.screens.first { $0.frame.contains(p) }?.visibleFrame
         corner = Self.beside(corner, taken: taken, within: screen.map { $0.minX...$0.maxX })
@@ -154,7 +154,7 @@ final class PocketController: ObservableObject {
         if on { offering.insert(id) } else { offering.remove(id) }
     }
 
-    /// Levou o arquivo para outra tela: o Pocket vazio vai junto.
+    /// When the file moves to another screen, the empty Basket follows.
     private func follow(_ p: NSPoint) {
         guard let id = waiting, let panel = panels[id], Self.dragHasFiles else { return }
         let frames = NSScreen.screens.map(\.frame)
@@ -164,12 +164,12 @@ final class PocketController: ObservableObject {
         place(id)
     }
 
-    /// Soltou o botão: o Pocket que ninguém usou sai, e o que perdeu arquivos se atualiza.
+    /// On button release, an unused Basket closes, and one that lost files refreshes.
     func mouseReleased(afterDrag: Bool) {
-        // Um clique qualquer (focar o Finder, escolher os arquivos) não encurta o prazo do Pocket vazio.
+        // An ordinary click (focusing Finder, choosing files) does not shorten the empty Basket timeout.
         if afterDrag, waiting != nil { expireEmpty(after: 1.2) }
         guard !store.pockets.isEmpty else { return }
-        // O destino ainda pode estar movendo o arquivo.
+        // The destination may still be moving the file.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             MainActor.assumeIsolated { self?.store.prune() }
         }
@@ -180,7 +180,7 @@ final class PocketController: ObservableObject {
         let w = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, let id = self.waiting else { return }
-                // Com o botão ainda apertado o arrasto segue: não some no meio dele.
+                // With the button still held, the drag continues: do not disappear midway.
                 if NSEvent.pressedMouseButtons & 1 != 0 || self.hovered.contains(id) || (self.receiving[id].map { $0 > Date() } ?? false) {
                     self.expireEmpty(after: 2); return
                 }
@@ -191,9 +191,9 @@ final class PocketController: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: w)
     }
 
-    // MARK: Atalho e menu
+    // MARK: Shortcut and menu
 
-    /// ⌃⌘8: esconde os Pockets à vista; sem nenhum, traz os minimizados ou abre um novo.
+    /// ⌃⌘8: hides visible Baskets; if none are visible, restores minimized ones or opens a new one.
     func toggle() {
         guard AppModule.tray.isOn() else { return }
         store.prune()
@@ -218,7 +218,7 @@ final class PocketController: ObservableObject {
 
     func showAll() { for p in store.filled { show(p.id) } }
 
-    // MARK: Modos e conversão
+    // MARK: Modes and conversion
 
     func setMode(_ mode: PocketMode, _ id: UUID) {
         guard store[id] != nil else { return }
@@ -226,22 +226,22 @@ final class PocketController: ObservableObject {
         sync()
     }
 
-    /// Abre o cartão de formatos. Sem formato em comum ele ainda oferece o ZIP.
+    /// Opens the format card. ZIP is still offered when there is no common format.
     func offerConversion(_ urls: [URL], in id: UUID) {
         guard !urls.isEmpty else { return }
         var paths = urls.map(\.path)
         if case .convert(let c) = mode(of: id) {
-            // Um atrasado do mesmo arrasto não reinicia a conversão em andamento: fica no Pocket.
+            // A late arrival from the same drag does not restart an ongoing conversion: it stays in the Basket.
             guard !c.working else { add(urls, to: id); return }
             paths = c.paths + paths.filter { !c.paths.contains($0) }
         }
         setMode(.convert(PocketConversion(paths: paths)), id)
     }
 
-    /// Sai do cartão. `keep` guarda no Pocket o que esperava formato; sem isso, o Pocket que ficar vazio fecha.
+    /// Leaves the card. `keep` retains files awaiting a format in the Basket; otherwise, a Basket left empty closes.
     func leaveConversion(_ id: UUID, keep: Bool) {
         guard case .convert(let c) = mode(of: id) else { return }
-        // Quem veio da grade volta para ela.
+        // Returns to the grid if that is where it came from.
         let cameFromItems = store[id]?.paths.isEmpty == false
         if keep { add(c.paths.map { URL(fileURLWithPath: $0) }, to: id) }
         else { store.discard(c.paths, in: id) }
@@ -249,10 +249,10 @@ final class PocketController: ObservableObject {
         if store[id]?.paths.isEmpty == true { store.close(id) }
     }
 
-    /// Põe no Pocket e, com "Copiar para o Tray" ligado, copia só o que ainda não estava nele.
+    /// Adds to the Basket and, with "Copy to Shelf" enabled, copies only files not already there.
     func add(_ urls: [URL], to id: UUID) {
         let before = Set(store[id]?.paths ?? [])
-        // O mesmo arquivo pode estar guardado por outro caminho (/tmp e /private/tmp): não entra duas vezes.
+        // The same file may be stored under another path (/tmp and /private/tmp): do not add it twice.
         let known = Set((store[id]?.urls ?? []).map(\.standardizedFileURL.path))
         store.add(urls.filter { !known.contains($0.standardizedFileURL.path) }, to: id)
         let new = (store[id]?.urls ?? []).filter { !before.contains($0.path) }
@@ -267,8 +267,8 @@ final class PocketController: ObservableObject {
         job { [weak self] made, failures in self?.converted(id, made, failures) }
     }
 
-    /// Os resultados entram no Pocket; se ele foi fechado no meio, vão para o Tray.
-    /// A pasta temporária só é apagada quando tudo o que saiu dela foi guardado.
+    /// Results enter the Basket; if it closed during conversion, they go to the Shelf. The temporary folder is deleted
+    /// only after all its output has been saved.
     private func converted(_ id: UUID, _ made: [URL], _ failures: [String]) {
         let staging = Set(made.map { $0.deletingLastPathComponent() })
         func clean() { staging.forEach { try? FileManager.default.removeItem(at: $0) } }
@@ -290,14 +290,14 @@ final class PocketController: ObservableObject {
             c.error = failures.first ?? String(localized: "Couldn’t save the result")
             setMode(.convert(c), id)
         }
-        // Ocultado no meio da conversão, volta com o resultado ou com o erro.
+        // If hidden during conversion, reappears with the result or error.
         show(id)
     }
 
-    // MARK: Janelas
+    // MARK: Windows
 
     func sync() {
-        // Com a Bandeja desligada as janelas saem; o que está guardado nos Pockets fica.
+        // Disabling the Shelf removes the windows; stored Basket contents remain.
         let visible = AppModule.tray.isOn() ? store.pockets.filter { !$0.minimized } : []
         if visible.isEmpty { emptyWork?.cancel() }
         for id in modes.keys where store[id] == nil { modes[id] = nil }
@@ -340,7 +340,7 @@ final class PocketController: ObservableObject {
         let host = NotchHostingView(rootView: PocketView(id: p.id))
         host.sizingOptions = []
         panel.contentView = host
-        // Arrastada pelo cabeçalho (só com o botão apertado: o app também move a janela sozinho).
+        // Dragged by the header (only with the button held: the app also moves the window itself).
         let id = p.id
         moveWatch[id] = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -350,7 +350,7 @@ final class PocketController: ObservableObject {
         return panel
     }
 
-    /// Põe a janela no lugar guardado, no tamanho do modo, sempre dentro de uma tela.
+    /// Positions the window at its saved location, sized for its mode, always within a screen.
     private func place(_ id: UUID) {
         guard let panel = panels[id], let p = store[id] else { return }
         let size = mode(of: id).size
@@ -366,13 +366,13 @@ final class PocketController: ObservableObject {
         store.move(id, to: CGPoint(x: f.midX - Self.compactSize.width / 2, y: f.maxY))
     }
 
-    /// "Ocultar automaticamente": parado e sem o mouse em cima, o Pocket se minimiza.
+    /// "Automatically hide": minimizes the Basket when idle and the mouse is not over it.
     func hover(_ id: UUID, _ on: Bool) {
         if on { hovered.insert(id) } else { hovered.remove(id) }
         idle(id)
     }
 
-    /// Ligado ou desligado nos Ajustes: vale já para os que estão na tela.
+    /// Enabling or disabling in Settings immediately applies to Baskets already on screen.
     func autoHideChanged() { panels.keys.forEach(idle) }
 
     private func idle(_ id: UUID) {
@@ -390,9 +390,9 @@ final class PocketController: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: w)
     }
 
-    // MARK: Geometria
+    // MARK: Geometry
 
-    /// Abaixo do cursor, na tela dele; sem espaço embaixo, acima, para não ficar debaixo do ponteiro.
+    /// Below the cursor on its screen; if there is no room below, above it to avoid covering the pointer.
     nonisolated static func origin(near p: CGPoint, size: CGSize, screens: [(frame: CGRect, visible: CGRect)]) -> CGPoint {
         var origin = CGPoint(x: p.x - size.width / 2, y: p.y - size.height - 40)
         guard let i = ScreenPick.index(of: p, in: screens.map(\.frame)) else { return origin }
@@ -403,21 +403,21 @@ final class PocketController: ObservableObject {
         return origin
     }
 
-    /// O lugar guardado é o canto superior esquerdo do quadrado; os outros tamanhos abrem centrados nele.
+    /// The saved position is the square's top-left corner; other sizes open centered on it.
     nonisolated static func frame(anchor: CGPoint, size: CGSize) -> CGRect {
         CGRect(x: anchor.x + (compactSize.width - size.width) / 2, y: anchor.y - size.height, width: size.width, height: size.height)
     }
 
-    /// O canto superior esquerdo para uma janela que vai aparecer perto de `p`.
+    /// The top-left corner for a window that will appear near `p`.
     private static func corner(near p: CGPoint) -> CGPoint {
         let size = compactSize
         let o = origin(near: p, size: size, screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) })
         return CGPoint(x: o.x, y: o.y + size.height)
     }
 
-    /// Ao lado dos que já estão à vista: para a direita e, sem espaço na tela, para a esquerda.
+    /// Beside those already visible: to the right, or to the left if there is no room on screen.
     nonisolated static func beside(_ corner: CGPoint, taken: [CGPoint], within: ClosedRange<CGFloat>? = nil) -> CGPoint {
-        // Primeiro todas as vagas à direita; só depois as da esquerda.
+        // Try all available positions on the right before those on the left.
         let steps = (0...taken.count).map { $0 } + (0...taken.count).dropFirst().map { -$0 }
         let width = compactSize.width
         for step in steps {
@@ -428,7 +428,7 @@ final class PocketController: ObservableObject {
         return corner
     }
 
-    /// Um canto guardado num monitor que saiu volta para dentro da tela mais próxima.
+    /// A saved corner on a disconnected monitor is moved inside the nearest screen.
     nonisolated static func clamp(_ origin: CGPoint, size: CGSize, screens: [CGRect]) -> CGPoint {
         let rect = CGRect(origin: origin, size: size)
         func overlap(_ s: CGRect) -> CGFloat { let i = s.intersection(rect); return i.isNull ? 0 : i.width * i.height }
@@ -439,7 +439,7 @@ final class PocketController: ObservableObject {
                        y: min(max(origin.y, f.minY + 8), f.maxY - size.height - 8))
     }
 
-    /// Sacudir = inversões de sentido suficientes, cada uma com um tamanho mínimo, em 0,7 s.
+    /// Shake = enough direction reversals, each covering a minimum distance, within 0.7 s.
     nonisolated static func isShake(_ pts: [(x: CGFloat, t: TimeInterval)], sensitivity: ShakeSensitivity = .normal) -> Bool {
         guard pts.count > sensitivity.reversals + 1 else { return false }
         let far = sensitivity.distance
@@ -455,27 +455,27 @@ final class PocketController: ObservableObject {
         return reversals >= sensitivity.reversals
     }
 
-    // MARK: A pasteboard de arrasto
+    // MARK: Drag pasteboard
 
-    /// Arrastando um item tirado de um Pocket: balançar não abre outro.
+    /// Dragging an item from a Basket: shaking does not open another.
     static var draggingFromPocket = false
 
-    /// A pasteboard de arrasto guarda o conteúdo do ÚLTIMO arrasto mesmo depois que ele acaba. Só vale como
-    /// arrasto em andamento se ela mudou desde o último soltar do mouse (senão selecionar texto ou mover
-    /// janela, depois de um arrasto de arquivo qualquer, seria lido como arrasto de arquivo).
+    /// The drag pasteboard retains the LAST drag's contents even after it ends. It represents an active drag only if it
+    /// changed since the last mouse release (otherwise selecting text or moving a window after a file drag would be
+    /// mistaken for a file drag).
     private static var settledCount = NSPasteboard(name: .drag).changeCount
     static func dragEnded() {
         settledCount = NSPasteboard(name: .drag).changeCount
         draggingFromPocket = false
     }
 
-    /// Arquivos ou links.
+    /// Files or links.
     private static var dragHasFiles: Bool {
         let pb = NSPasteboard(name: .drag)
         return pb.changeCount != settledCount && pb.canReadObject(forClasses: [NSURL.self, NSFilePromiseReceiver.self], options: nil)
     }
 
-    /// Algo que o Tray sabe guardar: arquivo, link ou texto.
+    /// Something the Shelf can store: a file, link, or text.
     static var dragHasContent: Bool {
         let pb = NSPasteboard(name: .drag)
         return pb.changeCount != settledCount && pb.canReadObject(forClasses: [NSURL.self, NSString.self, NSFilePromiseReceiver.self], options: nil)

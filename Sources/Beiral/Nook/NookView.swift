@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// O Nook: uma fileira de widgets lado a lado. No modo de edição os widgets não respondem e dá para arrastá-los.
+/// Home: a row of widgets side by side. In edit mode, widgets ignore input and can be dragged.
 struct NookView: View {
     @EnvironmentObject var model: NotchModel
     @ObservedObject private var store = NookStore.shared
 
     var body: some View {
         let items = model.nookRow
-        // A largura vem do modelo, não de um GeometryReader: durante a animação de abrir ela mudaria a cada quadro.
+        // Width comes from the model, not a GeometryReader: it would change every frame during the opening animation.
         let available = model.openWidth(for: .nook) - NookLayout.margins
         if items.isEmpty {
             VStack(spacing: 8) {
@@ -22,7 +22,7 @@ struct NookView: View {
         } else if NookLayout.scrolls(items, available: available) {
             ScrollView(.horizontal, showsIndicators: false) { tiles(items, stretch: 1, scrolls: true) }
         } else {
-            // Mais estreito que a fileira, ela encolhe inteira em vez de cortar o último widget.
+            // When space is narrower than the row, shrink the entire row instead of clipping the last widget.
             let scale = NookLayout.scale(for: items, available: available)
             GeometryReader { g in
                 tiles(items, stretch: NookLayout.stretch(for: items, available: available / scale), scrolls: false)
@@ -45,7 +45,7 @@ struct NookView: View {
                 }
                 let width = (item.width * stretch).rounded(.down)
                 Group {
-                    // O que ainda não está no Nook só nasce ao soltar: passar por cima não liga câmera nem localização.
+                    // Items outside Home are only created on drop: hovering does not activate the camera or location services.
                     if store.visible.contains(item) {
                         NookTile(item: item, width: width, scrolls: scrolls)
                     } else {
@@ -60,11 +60,11 @@ struct NookView: View {
     }
 }
 
-/// Um widget da fileira, na largura dele.
+/// A row widget at its own width.
 private struct NookTile: View {
     let item: NookItem
     let width: CGFloat
-    /// A fileira rola de lado: o deslizar sobre a música não troca de faixa.
+    /// The row scrolls horizontally: swiping over music does not change tracks.
     let scrolls: Bool
 
     var body: some View {
@@ -101,7 +101,7 @@ private struct NookTile: View {
     }
 }
 
-/// Player na fileira do Nook ou na área Música; "Próximas", a letra e a saída de áudio entram no lugar dele.
+/// Player in the Home row or Music area; Up Next, lyrics, and audio output replace it.
 struct MediaTile: View {
     let compact: Bool
     let swipeToSkip: Bool
@@ -140,6 +140,6 @@ private struct BackToPlayer: ViewModifier {
 }
 
 extension String {
-    /// Só a primeira letra maiúscula ("dezembro de 2026" → "Dezembro de 2026").
+    /// Capitalize only the first letter ("december 2026" → "December 2026").
     var firstUpper: String { prefix(1).uppercased() + dropFirst() }
 }

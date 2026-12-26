@@ -1,9 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// A troca de nome (fase 65): o MeuNotch virou Beiral. Na primeira abertura, o que era dele é copiado para os
-/// lugares novos; nada é movido nem apagado, então o app antigo continua abrindo com os dados de antes.
-/// Aqui, e só aqui, o nome antigo aparece de propósito.
+/// Rename migration: MeuNotch became Beiral. On first launch, copy its data to the new locations;
+/// nothing is moved or deleted, so the old app can still open with its original data.
+/// The old name appears intentionally here, and only here.
 struct Rename {
     static let oldName = "MeuNotch"
     static let oldBundleID = "com.lucasruon.MeuNotch"
@@ -11,7 +11,7 @@ struct Rename {
     static let done = "migratedFromMeuNotch"
     static let noticePending = "renameNoticePending"
 
-    /// Uma pasta antiga e para onde ela vai.
+    /// An old folder and its destination.
     struct Folder: Equatable {
         var old: URL
         var new: URL
@@ -22,13 +22,13 @@ struct Rename {
     var pictures: Folder
     var oldDomain: String
     var defaults: UserDefaults = .standard
-    /// Os testes usam outra marca: rodar o app com dados de mentira não desliga a migração de verdade.
+    /// Tests use a separate marker: running with test data does not disable the real migration.
     var doneKey = Rename.done
-    /// O que a tentativa em curso criou.
+    /// What the current attempt created.
     static let journal = "renameCopied"
 
-    /// Os lugares de verdade. Com `BEIRAL_DEBUG` e uma pasta de dados de teste, só há migração se a pasta antiga
-    /// e o domínio antigo também forem de teste: um teste nunca lê os dados reais.
+    /// Real locations. With `BEIRAL_DEBUG` and a test data folder, migrate only if the old folder
+    /// and domain are also for testing: tests never read real data.
     static func current(environment env: [String: String] = ProcessInfo.processInfo.environment) -> Rename? {
         let fm = FileManager.default
         func folder(_ directory: FileManager.SearchPathDirectory) -> Folder {
@@ -50,14 +50,14 @@ struct Rename {
 
     private var oldPreferences: [String: Any] { defaults.persistentDomain(forName: oldDomain) ?? [:] }
 
-    /// Há o que trazer e ainda não foi trazido.
+    /// There is data to import that has not been imported yet.
     var isPending: Bool {
         !defaults.bool(forKey: doneKey)
             && (FileManager.default.fileExists(atPath: support.old.path) || !oldPreferences.isEmpty)
     }
 
-    /// Copia tudo ou nada: se falhar (ou o app for encerrado no meio), o que a tentativa criou é apagado, para a
-    /// próxima não ficar com dados velhos (o MeuNotch pode ter sido usado nesse meio-tempo).
+    /// Copy all or nothing: on failure (or quitting midway), delete what this attempt created so the next
+    /// attempt does not retain stale data (MeuNotch may have been used in the meantime).
     func migrate() throws {
         discardAttempt()
         do { try copyEverything() } catch {
@@ -67,7 +67,7 @@ struct Rename {
         defaults.removeObject(forKey: Self.journal)
     }
 
-    /// Só apaga o que está anotado como criado aqui; o que já existia no destino nunca entra na lista.
+    /// Delete only items recorded as created here; existing destination items never enter the list.
     private func discardAttempt() {
         for path in defaults.stringArray(forKey: Self.journal) ?? [] { Self.remove(URL(fileURLWithPath: path)) }
         defaults.removeObject(forKey: Self.journal)
@@ -75,7 +75,7 @@ struct Rename {
 
     private static func remove(_ url: URL) {
         let fm = FileManager.default
-        // Um arquivo "Bloqueado" no Finder não sai sem ser destravado.
+        // A file marked "Locked" in Finder must be unlocked before removal.
         setLocked(false, url)
         for case let child as URL in fm.enumerator(at: url, includingPropertiesForKeys: nil) ?? .init() { setLocked(false, child) }
         try? fm.removeItem(at: url)
@@ -95,7 +95,7 @@ struct Rename {
     private func copyEverything() throws {
         let old = oldPreferences
         var folders = [support, caches]
-        // Pasta de capturas escolhida por você continua onde está; só a de fábrica muda de nome.
+        // A user-selected capture folder stays in place; only the default folder is renamed.
         let chosen = old[Pref.captureFolder] as? String ?? ""
         if chosen.isEmpty || chosen == pictures.old.path { folders.append(pictures) }
         var created: [String] = []
@@ -105,7 +105,7 @@ struct Rename {
                 defaults.set(created, forKey: Self.journal)
             }
         }
-        // Só o que o app escreveu com caminhos dentro; arquivos seus (Bandeja, notas) não são tocados.
+        // Only app-written files containing paths; user files (Shelf, notes) are untouched.
         for file in ["Pockets/pockets.json", "quick-actions.json", "video-history.json"] {
             try Self.rewritePaths(in: support.new.appendingPathComponent(file), folders)
         }
@@ -116,8 +116,8 @@ struct Rename {
         defaults.set(true, forKey: doneKey)
     }
 
-    /// Junta `old` em `new` sem sobrescrever. Cada item é copiado com outro nome e só então recebe o definitivo:
-    /// uma cópia interrompida nunca fica com cara de pronta. No mesmo disco a cópia é um clone do APFS.
+    /// Merge `old` into `new` without overwriting. Copy each item under a temporary name, then rename it:
+    /// an interrupted copy never looks complete. On the same disk, copying uses an APFS clone.
     static func copy(_ old: URL, into new: URL, created: (URL) -> Void = { _ in }) throws {
         let fm = FileManager.default
         guard let names = try? fm.contentsOfDirectory(atPath: old.path) else {
@@ -130,18 +130,18 @@ struct Rename {
         for name in names {
             let from = old.appendingPathComponent(name), to = new.appendingPathComponent(name)
             let type = try fm.attributesOfItem(atPath: from.path)[.type] as? FileAttributeType
-            // O socket dos agentes (e o que mais não for arquivo) é recriado pelo app.
+            // The app recreates the agent socket and other non-file items.
             guard type == .typeRegular || type == .typeDirectory || type == .typeSymbolicLink else { continue }
             var isDirectory: ObjCBool = false
             if fm.fileExists(atPath: to.path, isDirectory: &isDirectory) {
                 if isDirectory.boolValue, type == .typeDirectory { try copy(from, into: to, created: created) }
                 continue
             }
-            // Nome curto: somado ao do arquivo, um nome comprido passaria do limite.
+            // Keep the name short: combined with the filename, a long name would exceed the limit.
             let partial = new.appendingPathComponent(".migrando-" + UUID().uuidString)
             created(partial)
             try fm.copyItem(at: from, to: partial)
-            // Um arquivo "Bloqueado" não pode ser renomeado: destrava, renomeia e trava de novo.
+            // A "Locked" file cannot be renamed: unlock, rename, then lock it again.
             let locked = type != .typeSymbolicLink && isLocked(partial)
             if locked { setLocked(false, partial) }
             created(to)
@@ -150,7 +150,7 @@ struct Rename {
         }
     }
 
-    /// Troca o começo de um caminho que apontava para uma pasta antiga.
+    /// Replace the prefix of a path pointing to an old folder.
     static func rewrite(_ value: Any, _ folders: [Folder]) -> Any {
         switch value {
         case let text as String:
@@ -175,10 +175,10 @@ struct Rename {
         if let mode { try? FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: file.path) }
     }
 
-    // MARK: Hooks dos agentes
+    // MARK: Agent hooks
 
-    /// Os hooks e a barra de status instalados chamam os scripts na pasta antiga. Em vez de mexer na configuração
-    /// dos agentes, os scripts antigos passam a chamar os novos; "Atualizar" em Ajustes > Agentes troca o caminho.
+    /// Installed hooks and the status bar call scripts in the old folder. Rather than changing agent settings,
+    /// make old scripts call the new ones; "Update" in Settings > Agents replaces the path.
     func forwardScripts() {
         let fm = FileManager.default
         for name in ["agent-hook.sh", "statusline.sh"] {
@@ -186,7 +186,7 @@ struct Rename {
             guard fm.fileExists(atPath: old.path), fm.fileExists(atPath: new.path) else { continue }
             if name == "agent-hook.sh" { HookInstaller.refreshScript(at: new.path) }
             else { HookInstaller.refreshStatusline(at: new.path) }
-            // Sem o novo, o hook ainda responde o JSON que alguns agentes exigem e sai com sucesso.
+            // Without the new script, the hook still returns the JSON some agents require and exits successfully.
             let answer = name == "agent-hook.sh"
                 ? #"case "$1:$3" in cursor:*|antigravity:*|codex:Stop|codex:SubagentStop) echo '{}' ;; esac"# : ""
             let script = """
@@ -204,9 +204,9 @@ struct Rename {
         }
     }
 
-    // MARK: Menu PDF
+    // MARK: PDF menu
 
-    /// O atalho "MeuNotch" do menu PDF vira "Beiral". Só o que aponta para o app antigo é tocado.
+    /// Rename the PDF menu's "MeuNotch" shortcut to "Beiral". Only entries pointing to the old app are changed.
     static func renamePDFService(_ service: PDFService = PDFService()) {
         let fm = FileManager.default
         let old = service.folder.appendingPathComponent(oldName)
@@ -216,9 +216,9 @@ struct Rename {
         try? fm.removeItem(at: old)
     }
 
-    // MARK: Na abertura
+    // MARK: At launch
 
-    /// Antes de tudo (nada leu nem gravou ainda). Pode encerrar o app, a pedido.
+    /// Before anything else (nothing has read or written yet). May quit the app on request.
     @MainActor static func runAtLaunch() {
         guard let rename = current() else { return }
         let real = rename.oldDomain == oldBundleID
@@ -249,7 +249,7 @@ struct Rename {
         NSRunningApplication.runningApplications(withBundleIdentifier: oldBundleID)
     }
 
-    /// Os dois juntos são dois notches, e os dados mudariam no meio da cópia. `false` = desistir de abrir.
+    /// Running both means two notches, and data could change during copying. `false` = cancel launch.
     @MainActor private static func closeOldApp(copying: Bool) -> Bool {
         guard !oldApps.isEmpty else { return true }
         let alert = NSAlert()
@@ -261,34 +261,34 @@ struct Rename {
         NSApp.activate(ignoringOtherApps: true)
         while alert.runModal() == .alertFirstButtonReturn {
             oldApps.forEach { $0.terminate() }
-            // Gravando, ele salva antes de sair.
+            // If recording, it saves before quitting.
             for _ in 0..<150 where !oldApps.allSatisfy(\.isTerminated) {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.2))
             }
             if oldApps.allSatisfy(\.isTerminated) { return true }
-            // Ele pode estar perguntando se salva uma edição: espera a resposta em vez de sumir.
+            // It may be asking whether to save an edit: wait for the answer instead of disappearing.
             alert.messageText = String(localized: "\(Rename.oldName) is still open")
             alert.informativeText = String(localized: "Answer what it asks (saving an edit, for example) and try again.")
         }
         return false
     }
 
-    // MARK: Caminhos guardados
+    // MARK: Saved paths
 
-    /// Um arquivo que estava nas pastas antigas, na cópia nova (se ela existe).
+    /// A file from the old folders, in the new copy (if it exists).
     static func relocated(_ path: String, _ folders: [Folder]) -> String {
         let new = rewrite(path, folders) as? String ?? path
         return new != path && FileManager.default.fileExists(atPath: new) ? new : path
     }
 
-    /// Para o histórico cifrado, que só pode ser ajustado depois de aberto.
+    /// For encrypted history, which can only be updated after opening it.
     static func relocated(_ path: String) -> String {
         guard let rename = current(), rename.defaults.bool(forKey: rename.doneKey) else { return path }
         return relocated(path, [rename.support, rename.pictures])
     }
 }
 
-/// O aviso da primeira abertura com o nome novo.
+/// The notice on first launch with the new name.
 struct RenameNoticeView: View {
     static let oldAppURL = URL(fileURLWithPath: "/Applications/MeuNotch.app")
     @State private var hasOldApp = Bundle(url: oldAppURL)?.bundleIdentifier == Rename.oldBundleID
@@ -328,7 +328,7 @@ struct RenameNoticeView: View {
             }
         }
         .padding(24)
-        // Sem largura fixa a janela mede o texto em uma coluna estreita e fica altíssima.
+        // Without a fixed width, the window measures text in a narrow column and becomes extremely tall.
         .frame(width: 560)
         .fixedSize(horizontal: false, vertical: true)
     }

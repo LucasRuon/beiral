@@ -1,10 +1,10 @@
 import AppKit
 import ImageIO
 
-// Backup do histórico num .zip, no formato da Prancheta (portado dela): o que ela exporta entra aqui sem que o
-// banco dela seja lido ou alterado.
+// History backup in a compatible .zip format: imports exported content without reading or changing the source
+// database.
 
-/// O `manifest.json` de dentro do .zip.
+/// The `manifest.json` inside the .zip.
 struct ClipBackupManifest: Codable {
     var format = "beiral-backup"
     var version = 1
@@ -34,14 +34,14 @@ struct ClipBackupManifest: Codable {
         var linkTitle: String?
         var ocrText: String?
         var sensitiveKind: String?
-        /// Caminhos dos anexos dentro do .zip ("anexos/<uuid>-imagem").
+        /// Attachment paths inside the .zip ("anexos/<uuid>-imagem").
         var imageFile: String?
         var rtfFile: String?
         var htmlFile: String?
         var linkImageFile: String?
     }
 
-    /// Datas ISO 8601 com milésimos, como a Prancheta grava: itens copiados no mesmo segundo não trocam de ordem.
+    /// ISO 8601 dates with milliseconds preserve the order of items copied within the same second.
     static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -78,14 +78,14 @@ enum ClipBackupError: LocalizedError, Equatable {
     }
 }
 
-/// Regras para ler um backup sem confiar no que vem nele.
+/// Rules for reading a backup without trusting its contents.
 enum ClipBackupSafety {
-    /// Maior anexo aceito: uma imagem (até 25 MB na captura) com folga.
+    /// Largest accepted attachment: enough for an image (up to 25 MB at capture), with room to spare.
     static let maxAttachmentBytes = 32 * 1024 * 1024
     static let maxManifestBytes = 200 * 1024 * 1024
 
     private static func attributes(_ url: URL) -> [FileAttributeKey: Any]? {
-        // Sem seguir links: olha o próprio arquivo.
+        // Inspects the file itself without following links.
         try? FileManager.default.attributesOfItem(atPath: url.path)
     }
 
@@ -97,8 +97,8 @@ enum ClipBackupSafety {
         return size <= max
     }
 
-    /// Um anexo, só se estiver mesmo dentro do backup: "anexos/<nome>", arquivo comum (não link) de tamanho
-    /// razoável. Um manifest adulterado poderia apontar para um arquivo do Mac, que entraria no histórico.
+    /// Accepts an attachment only inside the backup: "anexos/<nome>", a reasonably sized regular file, not a link. A
+    /// tampered manifest could reference a Mac file and add it to history.
     static func attachment(_ relative: String?, in root: URL) -> URL? {
         guard let relative else { return nil }
         let parts = relative.split(separator: "/", omittingEmptySubsequences: false)
@@ -117,7 +117,7 @@ enum ClipBackup {
         "Beiral-\(language == .portuguese ? "historico" : "history")-\(date.formatted(.iso8601.year().month().day())).zip"
     }
 
-    /// `ditto` é o que o Finder usa para criar e abrir .zip.
+    /// `ditto` is what Finder uses to create and open .zip files.
     static func ditto(_ arguments: [String]) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
@@ -133,30 +133,30 @@ enum ClipBackup {
         }
     }
 
-    /// Põe o arquivo pronto no destino, trocando o que houver. `replaceItemAt` não atravessa volumes (pen drive,
-    /// HD externo): o arquivo passa antes por uma pasta no volume de destino.
+    /// Moves the completed file to its destination, replacing any existing file. `replaceItemAt` cannot cross volumes
+    /// (USB drives, external disks), so the file first goes through a folder on the destination volume.
     static func move(_ file: URL, to destination: URL) throws {
         let fm = FileManager.default
         guard fm.fileExists(atPath: destination.path) else { return try fm.moveItem(at: file, to: destination) }
         let near = try fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination, create: true)
         let staged = near.appendingPathComponent(destination.lastPathComponent)
-        // Só limpa a pasta quando o único exemplar não está mais dentro dela.
+        // Cleans up the folder only when it no longer contains the sole copy.
         defer { if !fm.fileExists(atPath: staged.path) { try? fm.removeItem(at: near) } }
         try fm.moveItem(at: file, to: staged)
         do { _ = try fm.replaceItemAt(destination, withItemAt: staged) }
         catch {
-            // Destino bloqueado, por exemplo: o arquivo volta para onde estava.
+            // If the destination is blocked, for example, returns the file to its original location.
             try? fm.moveItem(at: staged, to: file)
             throw error
         }
     }
 
     private static let workPrefix = "Beiral-backup-"
-    /// Sobras do tempo do nome antigo também estão em claro.
+    /// Leftovers from the old app name are also plaintext.
     private static let workPrefixes = [workPrefix, "\(Rename.oldName)-backup-"]
 
-    /// Apaga o que sobrou de uma exportação ou importação interrompida (saída ou queda no meio): está em claro.
-    /// O nome leva o processo que criou; o de outra cópia ainda aberta fica.
+    /// Deletes plaintext leftovers from an interrupted export or import (quit or crash). Names include the creating
+    /// process; files from another running instance are kept.
     static func purge(includingOwn: Bool = false, in temporary: URL = FileManager.default.temporaryDirectory) {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: temporary.path)) ?? []
         for name in names {
@@ -169,7 +169,7 @@ enum ClipBackup {
         }
     }
 
-    /// Pasta de trabalho só do usuário: o que passa por ela está em claro.
+    /// User-only working folder: its contents are plaintext.
     static func workFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(workPrefix)\(getpid())-\(UUID().uuidString)", isDirectory: true)
@@ -185,7 +185,7 @@ enum ClipBackup {
         func close() { try? FileManager.default.removeItem(at: folder) }
     }
 
-    /// Extrai e lê o manifest. Quem chama apaga a pasta com `close()`.
+    /// Extracts and reads the manifest. The caller removes the folder with `close()`.
     static func open(_ zip: URL) throws -> Opened {
         let folder = try workFolder()
         do {
@@ -206,7 +206,7 @@ enum ClipBackup {
     }
 }
 
-// MARK: - Juntar ao histórico
+// MARK: - Merge into history
 
 struct ClipImportRules {
     var limit: Int
@@ -220,13 +220,13 @@ struct ClipImportRules {
 struct ClipImportSummary: Equatable {
     var added = 0
     var alreadyPresent = 0
-    /// Não caberiam no tamanho, no prazo ou no espaço escolhidos.
+    /// Would exceed the chosen size, retention, or storage limits.
     var outsideLimits = 0
-    /// Dado sensível com "Não salvar".
+    /// Sensitive data with "Do not save" selected.
     var skippedSensitive = 0
-    /// Anexo faltando ou ilegível.
+    /// Missing or unreadable attachment.
     var failed = 0
-    /// Os favoritos e os de pinboard passam do limite de espaço: ele foi desligado.
+    /// Favorites and pinboard items exceed the storage limit, so it has been disabled.
     var spaceUnlimited = false
 
     var text: String {
@@ -241,8 +241,8 @@ struct ClipImportSummary: Equatable {
 }
 
 extension ClipLibrary {
-    /// Junta o que veio de um backup, do mais novo para o mais antigo, sem tirar nada do que já está aqui: o que
-    /// não couber nos limites é que fica de fora. Pinboards de mesmo nome são um só.
+    /// Merges a backup from newest to oldest without removing existing items: only incoming items exceeding the limits
+    /// are excluded. Pinboards with the same name are merged.
     mutating func merge(_ incoming: [ClipItem], pinboards theirs: [ClipPinboard], rules: ClipImportRules)
         -> (added: Set<UUID>, alreadyPresent: Int, outside: Set<UUID>, unlimitSpace: Bool) {
         var map: [UUID: UUID] = [:]
@@ -294,17 +294,17 @@ extension ClipLibrary {
     }
 }
 
-// MARK: - Exportar e importar
+// MARK: - Export and import
 
-/// Um item do backup já convertido, com os anexos ainda por gravar.
+/// A converted backup item whose attachments have yet to be written.
 private struct Candidate {
     var item: ClipItem
-    /// Nome no histórico e de onde vem.
+    /// Name in history and content source.
     var files: [(name: String, load: @Sendable () -> Data?)] = []
 }
 
 extension ClipboardHistory {
-    /// Grava o histórico num .zip em claro. Devolve quantos foram e quantos sensíveis ficaram de fora.
+    /// Writes history to a plaintext .zip. Returns the number exported and the number of sensitive items excluded.
     func exportBackup(to destination: URL, includeSensitive: Bool) async throws -> (items: Int, skippedSensitive: Int) {
         guard locked == nil else { throw ClipBackupError.locked }
         let work = try ClipBackup.workFolder()
@@ -314,10 +314,10 @@ extension ClipboardHistory {
         try FileManager.default.createDirectory(at: attachments, withIntermediateDirectories: true)
 
         let snapshot = library, read = attachmentReader
-        // Ler, decifrar e gravar centenas de imagens não pode engasgar a interface.
+        // Reading, decrypting, and writing hundreds of images must not stall the interface.
         return try await Task.detached(priority: .utility) {
             let done = try Self.write(snapshot, attachments: read, includeSensitive: includeSensitive, into: root)
-            // Primeiro dentro da pasta privada: o destino só muda quando o .zip está pronto.
+            // Builds in the private folder first: the destination changes only when the .zip is ready.
             let zip = work.appendingPathComponent("backup.zip")
             try ClipBackup.ditto(["-c", "-k", "--keepParent", root.path, zip.path])
             try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: zip.path)
@@ -349,7 +349,7 @@ extension ClipboardHistory {
                 imageFile: try save(item.imageFile.flatMap(read), "imagem"), rtfFile: try save(formatting?.rtf, "formatacao.rtf"),
                 htmlFile: try save(formatting?.html, "formatacao.html"),
                 linkImageFile: try save(item.linkImage.flatMap(read), "previa-link"))
-            // A imagem sumiu do disco: o item não serve sem ela.
+            // The image is missing from disk: the item is unusable without it.
             if item.kind == .image, entry.imageFile == nil { continue }
             out.append(entry)
         }
@@ -361,8 +361,8 @@ extension ClipboardHistory {
         return (out.count, skipped)
     }
 
-    /// Junta um backup da Prancheta ou do Beiral. Só com o histórico salvo em disco: senão o importado sumiria
-    /// ao sair. Importar de novo o mesmo arquivo não duplica.
+    /// Merges a compatible history backup. Requires history saved on disk; otherwise imported items would vanish on
+    /// quit. Importing the same file again creates no duplicates.
     func importBackup(_ zip: URL, progress: @escaping (Double) -> Void = { _ in }) async throws -> ClipImportSummary {
         guard locked == nil else { throw ClipBackupError.locked }
         guard enabled, isPersisting else { throw ClipBackupError.needsDisk }
@@ -393,7 +393,7 @@ extension ClipboardHistory {
         }
         guard asked == generation else { return ClipImportSummary() }
 
-        // Só grava os anexos de quem vai entrar.
+        // Writes attachments only for items that will be imported.
         var preview = library
         let plan = preview.merge(candidates.map(\.item), pinboards: boards.map(\.1), rules: importRules)
         var written: Set<UUID> = []
@@ -409,10 +409,10 @@ extension ClipboardHistory {
             if !ok { summary.failed += 1 } else if plan.added.contains(candidate.item.id) { written.insert(candidate.item.id) }
             if index % 20 == 0 { progress(0.5 + Double(index) / Double(total) * 0.5) }
         }
-        // Limpar o histórico (ou desligar o disco) no meio cancela.
+        // Clearing history or disabling disk storage midway cancels the import.
         guard asked == generation, isPersisting else { return ClipImportSummary() }
-        // Além deles, os repetidos de quem está no histórico ou acabou de ser gravado: nunca um que o plano deixou
-        // de fora (os anexos dele não existem).
+        // Also includes duplicates of items already in history or just written, never items excluded by the plan (their
+        // attachments do not exist).
         let have = library.items + candidates.map(\.item).filter { written.contains($0.id) }
         let digests = Set(have.map(\.digest)), known = Set(have.map(\.id))
         let accepted = candidates.map(\.item).filter {
@@ -470,7 +470,7 @@ extension ClipboardHistory {
         item.pinboards = entry.pinboardIDs.compactMap { boards[$0] }
         if let image { (item.imageFile, item.width, item.height) = (image.file, image.width, image.height) }
 
-        // As regras de dado sensível valem também para o que vem de fora.
+        // Sensitive data rules also apply to imported content.
         if item.kind == .text || item.kind == .link {
             var kind = entry.sensitiveKind.flatMap(SensitiveKind.init(rawValue:))
             if kind == nil, let categories = rules.categories { kind = SensitiveDetector.detect(item.text, categories: categories) }

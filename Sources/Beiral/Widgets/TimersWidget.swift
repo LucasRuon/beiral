@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Widget Timers: vários timers e cronômetros com nome, duração digitada ou escolhida na régua.
+/// Timers widget: multiple named timers and stopwatches, with duration entered or selected on the ruler.
 struct TimersWidget: View {
     @ObservedObject private var service = TimerService.shared
     @State private var creating = false
     @State private var name = ""
-    /// A duração como está escrita; a régua escreve aqui.
+    /// Duration as written; the ruler writes here.
     @State private var text = "5:00"
 
     private var duration: TimeInterval? { TimerDuration.parse(text) }

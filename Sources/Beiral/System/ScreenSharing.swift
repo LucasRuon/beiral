@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Tira a janela das capturas enquanto a vista está nela (o histórico dentro do notch).
+/// Exclude the window from captures while the view is inside it (history within the notch).
 private struct SharingGuard: NSViewRepresentable {
     let hidden: Bool
 
@@ -11,7 +11,7 @@ private struct SharingGuard: NSViewRepresentable {
 
     final class GuardView: NSView {
         var conceals = false { didSet { apply() } }
-        /// Quantas vistas escondem cada janela: a última a sair devolve.
+        /// How many views hide each window: the last to leave restores it.
         private static var holders: [ObjectIdentifier: Int] = [:]
         private weak var held: NSWindow?
 

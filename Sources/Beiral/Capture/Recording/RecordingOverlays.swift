@@ -3,7 +3,7 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Borda tracejada em volta da área gravada. É do Beiral, então não sai no vídeo.
+/// A dashed border around the recording area. Belongs to Beiral, so it is excluded from the video.
 @MainActor
 final class AreaBorderWindow: CaptureChromePanel {
     init(cocoaRect: CGRect) {
@@ -35,7 +35,7 @@ final class AreaBorderWindow: CaptureChromePanel {
     }
 }
 
-/// Escuta teclas sem alterá-las. Pede Monitoramento de Entrada (ou Acessibilidade).
+/// Listens for keystrokes without changing them. Requires Input Monitoring (or Accessibility).
 @MainActor
 final class KeyTap {
     private var tap: CFMachPort?
@@ -51,7 +51,7 @@ final class KeyTap {
             eventsOfInterest: CGEventMask(1 << CGEventType.keyDown.rawValue),
             callback: { _, type, event, refcon in
                 guard let refcon else { return Unmanaged.passUnretained(event) }
-                // A fonte está no laço principal: o retorno já chega na thread principal.
+                // The source is on the main run loop: the callback already runs on the main thread.
                 nonisolated(unsafe) let pressed = event
                 MainActor.assumeIsolated {
                     let me = Unmanaged<KeyTap>.fromOpaque(refcon).takeUnretainedValue()
@@ -76,14 +76,14 @@ final class KeyTap {
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
-            CFMachPortInvalidate(tap) // sem isto cada gravação deixaria uma porta para trás
+            CFMachPortInvalidate(tap) // without this, each recording would leak a port
         }
         tap = nil
         source = nil
     }
 }
 
-/// Como uma tecla aparece no vídeo.
+/// How a keystroke appears in the video.
 enum KeystrokeFormatter {
     struct Stroke: Equatable {
         var text: String
@@ -98,14 +98,14 @@ enum KeystrokeFormatter {
         kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
     ]
 
-    /// `name` é a tecla sem modificadores (para os atalhos); `typed`, o que ela escreveu.
+    /// `name` is the unmodified key (for shortcuts); `typed` is the text it produced.
     static func format(code: Int, flags: CGEventFlags, name: String, typed: String) -> Stroke? {
         var mods = ""
         if flags.contains(.maskControl) { mods += "⌃" }
         if flags.contains(.maskAlternate) { mods += "⌥" }
         if flags.contains(.maskShift) { mods += "⇧" }
         if flags.contains(.maskCommand) { mods += "⌘" }
-        // ⌥ sozinho também digita (acentos, símbolos): só ⌘ e ⌃ fazem um atalho.
+        // ⌥ alone also types characters (accents, symbols): only ⌘ and ⌃ make a shortcut.
         let isShortcut = flags.contains(.maskCommand) || flags.contains(.maskControl)
         if let s = special[code] { return Stroke(text: mods + s, isShortcut: !mods.isEmpty || s.hasPrefix("F")) }
         if isShortcut { return name.isEmpty ? nil : Stroke(text: mods + name, isShortcut: true) }
@@ -143,7 +143,7 @@ final class InputOverlayModel: ObservableObject {
         }
     }
 
-    /// O texto digitado vai se juntando; um atalho aparece sozinho.
+    /// Typed text accumulates; a shortcut appears on its own.
     func add(_ stroke: KeystrokeFormatter.Stroke, mode: KeystrokeMode) {
         guard mode == .all || (mode == .shortcuts && stroke.isShortcut) else { return }
         keys = !stroke.isShortcut && lastWasTyping && keysVisible ? String((keys + stroke.text).suffix(32)) : stroke.text
@@ -158,7 +158,7 @@ final class InputOverlayModel: ObservableObject {
     }
 }
 
-/// Janela transparente sobre a tela gravada, com os cliques e as teclas. Entra no vídeo.
+/// Transparent window over the recorded screen, showing clicks and keystrokes. Included in the video.
 @MainActor
 final class InputOverlayWindow: NSWindow {
     let model = InputOverlayModel()
@@ -166,7 +166,7 @@ final class InputOverlayWindow: NSWindow {
     private var mouseMonitor: Any?
     private let screenFrame: CGRect
 
-    /// `area`, em pontos a partir do alto da tela: as teclas saem no pé dela.
+    /// `area` is in points from the top of the screen: keystrokes appear at its bottom.
     init(screen: NSScreen, area: CGRect) {
         screenFrame = screen.frame
         super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -181,7 +181,7 @@ final class InputOverlayWindow: NSWindow {
         contentView = NSHostingView(rootView: InputOverlayView(model: model, area: area))
     }
 
-    /// `false` quando as teclas foram pedidas e não há permissão.
+    /// `false` when keystrokes were requested but permission is missing.
     func startListening(clicks: Bool, keys: KeystrokeMode) -> Bool {
         if clicks {
             mouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
@@ -248,13 +248,13 @@ private struct ClickRipple: View {
     }
 }
 
-/// A sua imagem numa bolha, que entra no vídeo. Arraste para mover; role para mudar o tamanho.
+/// Your camera image in a bubble, included in the video. Drag to move; scroll to resize.
 @MainActor
 final class CameraWindow: NSPanel {
     private let session: AVCaptureSession?
     private var diameter: CGFloat = 200
 
-    /// Sem `device` (só na gravação de mentira), um desenho no lugar da imagem.
+    /// Without `device` (fake recording only), shows a drawing instead of the camera image.
     init?(near cocoaRect: CGRect, deviceID: String, fake: Bool) {
         if fake {
             session = nil

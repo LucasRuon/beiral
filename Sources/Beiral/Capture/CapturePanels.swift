@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Contagem grande no meio da tela. Clicar nela (ou pedir outra captura) cancela. Portado do Printou.
+/// A large countdown in the center of the screen. Clicking it (or requesting another capture) cancels it.
 @MainActor
 enum CaptureCountdown {
     private static var counting: Task<Void, Error>?
 
-    /// `true` quando havia uma contagem, que foi cancelada.
+    /// `true` if a countdown was running and was canceled.
     @discardableResult
     static func cancel() -> Bool {
         guard let task = counting else { return false }
@@ -15,7 +15,7 @@ enum CaptureCountdown {
         return true
     }
 
-    /// `false` quando cancelaram: não é para capturar.
+    /// `false` if canceled: do not capture.
     static func run(seconds: Int) async -> Bool {
         guard seconds > 0, let screen = NSScreen.underMouse() else { return true }
         let model = Model(value: seconds)
@@ -41,7 +41,7 @@ enum CaptureCountdown {
         let finished = (try? await task.value) != nil
         counting = nil
         panel.orderOut(nil)
-        if finished { try? await Task.sleep(for: .milliseconds(120)) } // o painel sai da tela antes da foto
+        if finished { try? await Task.sleep(for: .milliseconds(120)) } // the panel leaves the screen before the screenshot
         return finished
     }
 
@@ -68,16 +68,16 @@ enum CaptureCountdown {
     }
 }
 
-/// Depois de escolher a área no "Tudo em um", uma barra com as ações. As fases seguintes acrescentam as delas.
+/// An action bar shown after selecting an area in "All in One".
 @MainActor
 enum AllInOneBar {
     private static var backdrop: Backdrop?
     private static var panel: CaptureChromePanel?
-    /// O app que volta para a frente quando a barra fecha.
+    /// The app brought back to the front when the bar closes.
     private static var previous: NSRunningApplication?
 
     enum Choice {
-        /// `nil`: o que os Ajustes pedem.
+        /// `nil`: use the Settings choices.
         case deliver(AfterCapture?)
         case text, scroll
     }
@@ -131,7 +131,7 @@ enum AllInOneBar {
         previous = nil
     }
 
-    /// A tela congelada escurecida fora da seleção. Esc, botão direito ou clique fora cancelam.
+    /// The frozen screen, dimmed outside the selection. Esc, right-click, or a click outside cancels.
     private final class Backdrop: CaptureChromePanel {
         init(screen: NSScreen, selection: CGRect, frozen: CGImage?) {
             super.init(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -187,7 +187,7 @@ enum AllInOneBar {
 
         override func keyDown(with event: NSEvent) {
             if event.keyCode == 53 { AllInOneBar.close() } else if event.keyCode == 36 || event.keyCode == 76 {
-                // ↩ é a ação principal.
+                // ↩ triggers the primary action.
                 AllInOneBar.confirm()
             } else { super.keyDown(with: event) }
         }

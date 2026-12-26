@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Área Tray do notch aberto: arquivos guardados, soltar, AirDrop, Converter e baixar vídeo.
+/// Shelf area in the open notch: saved files, drops, AirDrop, Convert, and video downloads.
 struct TrayView: View {
     @ObservedObject private var store = TrayStore.shared
     @ObservedObject private var video = VideoDownloader.shared
@@ -41,7 +41,7 @@ struct TrayView: View {
             }
             .frame(width: 168)
         }
-        // Arquivos mexidos por fora (Finder) aparecem na próxima abertura.
+        // Files changed externally (Finder) appear the next time it opens.
         .onAppear { store.reload() }
     }
 
@@ -172,7 +172,7 @@ private struct ActionButton: View {
     }
 }
 
-/// A bandeja na fileira do Nook: os arquivos guardados, AirDrop e o atalho para a área Tray.
+/// The Shelf in the Home row: saved files, AirDrop, and a shortcut to the Shelf area.
 struct NookTrayWidget: View {
     @EnvironmentObject var model: NotchModel
     @ObservedObject private var store = TrayStore.shared
@@ -203,7 +203,7 @@ struct NookTrayWidget: View {
             .padding([.horizontal, .bottom], 6)
         }
         .background(.white.opacity(targeted ? 0.16 : 0.05), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        // Soltar aqui guarda sem sair do Nook.
+        // Dropping here saves without leaving Home.
         .onDrop(of: TrayDrop.shelfTypes, isTargeted: $targeted) { providers in
             store.add(providers: providers)
             return true
@@ -230,7 +230,7 @@ struct NookTrayWidget: View {
     }
 }
 
-/// O nome mostrado: a primeira linha do texto, o endereço do link ou o nome do arquivo.
+/// Display name: the first line of text, the link address, or the filename.
 @MainActor private func title(_ entry: TrayStore.Entry, _ face: TrayFace) -> String {
     if entry.isStack { return String(localized: "\(entry.items.count) items") }
     switch face {
@@ -241,7 +241,7 @@ struct NookTrayWidget: View {
     }
 }
 
-/// Um arquivo ou pilha do Tray: miniatura, nome, seleção por clique, arrastar para fora, remover.
+/// A Shelf file or stack: thumbnail, name, click to select, drag out, remove.
 private struct TrayTile: View {
     let entry: TrayStore.Entry
     @ObservedObject private var store = TrayStore.shared
@@ -300,7 +300,7 @@ private struct TrayTile: View {
     }
 }
 
-/// O mesmo arquivo na visão em lista.
+/// The same file in list view.
 private struct TrayRow: View {
     let entry: TrayStore.Entry
     @ObservedObject private var store = TrayStore.shared
@@ -343,7 +343,7 @@ private struct TrayRow: View {
         }
     }
 
-    /// Pasta não tem tamanho pronto: fica sem.
+    /// Folder size is not readily available: leave it blank.
     private var size: String {
         let sizes = entry.items.compactMap { (try? $0.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize }
         return sizes.isEmpty ? "" : Int64(sizes.reduce(0, +)).formatted(.byteCount(style: .file))
@@ -397,7 +397,7 @@ private struct RenameField: View {
 }
 
 private extension View {
-    /// Para o VoiceOver o quadro é um botão com as ações do menu.
+    /// For VoiceOver, the tile is a button with the menu actions.
     @MainActor func trayAccessibility(_ entry: TrayStore.Entry, _ title: String) -> some View {
         accessibilityElement(children: .contain)
             .accessibilityLabel([title, entry.isStack ? String(localized: "stack") : nil, entry.pinned ? String(localized: "pinned") : nil]
@@ -413,7 +413,7 @@ private extension View {
     }
 }
 
-/// O que se faz com um quadro do Tray: clique, duplo clique e botão direito.
+/// Shelf tile interactions: click, double-click, and right-click.
 @MainActor private enum TrayActions {
     static func toggle(_ entry: TrayStore.Entry) {
         let store = TrayStore.shared
@@ -426,9 +426,9 @@ private extension View {
         if entry.isStack { TrayStore.shared.split(entry) } else { TrayQuickLook.shared.show(entry.items.map(\.url)) }
     }
 
-    /// O que entra na Bandeja sem arrastar: a área de transferência e a câmera do iPhone ou iPad.
+    /// Add to the Shelf without dragging: the clipboard and the iPhone or iPad camera.
     static func showAddMenu() {
-        // "Importar do iPhone" entrega à janela com o teclado; o notch fica aberto enquanto se fotografa.
+        // "Import from iPhone" delivers to the key window; keep the notch open while taking the photo.
         NotchManager.current?.beginTyping()
         let menu = NSMenu()
         var pasted = false
@@ -436,15 +436,15 @@ private extension View {
             pasted = true
             if !TrayIntake.add(from: ClipboardHistory.defaultPasteboard) { NSSound.beep() }
         })
-        // O macOS preenche este com os aparelhos por perto.
+        // macOS populates this with nearby devices.
         let device = NSMenuItem(title: String(localized: "Import from iPhone or iPad"), action: nil, keyEquivalent: "")
         device.identifier = NSMenuItem.importFromDeviceIdentifier
         menu.addItem(device)
-        // Preso a uma vista da janela, o AppKit sobe por ela até achar quem receba a foto do iPhone.
+        // Attached to a window view, AppKit walks up the view hierarchy to find a recipient for the iPhone photo.
         let view = NSApp.keyWindow?.contentView
         let point = view.flatMap { v in v.window.map { v.convert($0.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil) } }
         let chose = menu.popUp(positioning: nil, at: point ?? NSEvent.mouseLocation, in: view)
-        // Só a importação do iPhone continua segurando o notch aberto.
+        // Only iPhone import keeps holding the notch open.
         if !chose || pasted { NotchManager.current?.endTyping() }
     }
 
@@ -500,7 +500,7 @@ private extension View {
     }
 }
 
-/// Camada AppKit sobre o quadro: o `onDrag` do SwiftUI leva um item só, e uma pilha sai inteira.
+/// AppKit layer over the tile: SwiftUI's `onDrag` carries only one item, but a stack must leave as a whole.
 private struct TrayDragHandle: NSViewRepresentable {
     let entry: TrayStore.Entry
 
@@ -511,7 +511,7 @@ private struct TrayDragHandle: NSViewRepresentable {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         private var forced = false
 
-        /// Pressionar com força (Force Touch) mostra o item, como no Finder; numa pilha, separa.
+        /// A firm press (Force Touch) previews the item, as in Finder; on a stack, it unstacks it.
         override func pressureChange(with event: NSEvent) {
             guard event.stage == 2, !forced, down != nil, let entry else { return }
             forced = true
@@ -522,14 +522,14 @@ private struct TrayDragHandle: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             forced = false
             down = event.locationInWindow
-            // Depois de um clique, Espaço, setas, ⌘C e companhia valem na Bandeja.
+            // After a click, Space, arrow keys, ⌘C, and other shortcuts work on the Shelf.
             NotchManager.current?.takeKeyboard()
         }
 
         override func mouseUp(with event: NSEvent) {
             guard down != nil, let entry else { return }
             down = nil
-            // No duplo clique o primeiro já selecionou: o segundo desfaz e abre.
+            // On double-click, the first click already selected it: the second undoes selection and opens it.
             TrayActions.toggle(entry)
             if event.clickCount == 2 { TrayActions.open(entry) }
         }
@@ -552,7 +552,7 @@ private struct TrayDragHandle: NSViewRepresentable {
             beginDraggingSession(with: drags, event: event, source: self)
         }
 
-        /// Sem `.move`: o Finder levaria embora a cópia do Tray, com o fixado e a pilha.
+        /// No `.move`: Finder would take away the Shelf copy, along with its pin and stack membership.
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
             [.copy, .link]
         }
@@ -567,7 +567,7 @@ private struct TrayDragHandle: NSViewRepresentable {
     func updateNSView(_ view: Handle, context: Context) { view.entry = entry }
 }
 
-/// Cartão do download de vídeo (substitui as ações enquanto houver oferta ou download).
+/// Video download card (replaces actions while a download is offered or running).
 private struct VideoCard: View {
     let job: VideoDownloader.Job
     @ObservedObject private var video = VideoDownloader.shared

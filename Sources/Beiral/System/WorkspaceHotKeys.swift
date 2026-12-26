@@ -2,8 +2,8 @@ import AppKit
 import Carbon.HIToolbox
 import Foundation
 
-/// Os atalhos globais (ver `ShortcutAction`): áreas do notch, área de transferência e Pocket.
-/// Usa o registro de atalhos do Carbon, que não pede Acessibilidade nem lê outras teclas.
+/// Global shortcuts (see `ShortcutAction`): notch areas, clipboard, and Basket.
+/// Uses Carbon hotkey registration, which neither requests Accessibility nor reads other keys.
 @MainActor
 final class WorkspaceHotKeys {
     static let shared = WorkspaceHotKeys()
@@ -13,17 +13,17 @@ final class WorkspaceHotKeys {
     var onPocket: (() -> Void)?
     var onStack: (() -> Void)?
     var onCapture: ((CaptureAction) -> Void)?
-    /// Toque duplo e toque longo no atalho da Bandeja.
+    /// Double-tap and long press on the Shelf shortcut.
     var onTrayDoubleTap: (() -> Void)?
     var onTrayLongPress: (() -> Void)?
     private let trayGesture = HotkeyGesture()
     private var appWatcher: NSKeyValueObservation?
     private var registered: [ShortcutAction: (ref: EventHotKeyRef, keys: KeyShortcut)] = [:]
-    /// Outro app já tem a combinação.
+    /// Another app already owns the combination.
     private(set) var failed: Set<ShortcutAction> = []
     private var handler: EventHandlerRef?
     private var observer: Any?
-    /// Enquanto o gravador escuta, nenhum atalho dispara (senão ele não receberia a tecla).
+    /// No shortcuts fire while the shortcut recorder listens; otherwise it would not receive the key.
     var isSuspended = false { didSet { sync() } }
 
     private init() {}
@@ -31,7 +31,7 @@ final class WorkspaceHotKeys {
     private var escape: (ref: EventHotKeyRef, action: () -> Void)?
     private static let escapeID: UInt32 = 10_000
 
-    /// Esc global enquanto durar algo que não fica com o teclado (a captura com rolagem). `nil` solta.
+    /// Global Esc while an operation without keyboard focus runs (scrolling capture). `nil` releases it.
     func captureEscape(_ action: (() -> Void)?) {
         if let escape { UnregisterEventHotKey(escape.ref) }
         escape = nil
@@ -49,8 +49,8 @@ final class WorkspaceHotKeys {
         observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.sync() }
         }
-        // Abrir ou fechar um app antigo solta ou devolve os atalhos dele.
-        // As notificações de abrir e fechar não saem para apps de barra de menus, como o Printou: a lista sim.
+        // Opening or closing an older app releases or restores its shortcuts.
+        // Launch and quit notifications skip menu bar apps; observing the list catches them.
         appWatcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { self?.sync() } }
         }
@@ -65,7 +65,7 @@ final class WorkspaceHotKeys {
                   !Rival.claims(keys, action: action, running: rivals, adopted: adopted) else { return nil }
             return keys
         }
-        // Primeiro solta tudo o que mudou: uma ação pode estar pegando a combinação que outra ainda segura.
+        // Release all changed shortcuts first: an action may need a combination another action still holds.
         for (action, old) in registered where old.keys != wanted(action) {
             UnregisterEventHotKey(old.ref)
             registered[action] = nil
@@ -78,7 +78,7 @@ final class WorkspaceHotKeys {
             installHandler()
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: Self.signature, id: UInt32(index))
-            // Falha quando outro app já usa o atalho: os demais continuam valendo.
+            // Fails when another app already uses the shortcut: the others remain active.
             if RegisterEventHotKey(UInt32(want.code), UInt32(want.modifiers), id, GetApplicationEventTarget(), 0, &ref) == noErr, let ref {
                 registered[action] = (ref, want)
                 failed.remove(action)
@@ -100,7 +100,7 @@ final class WorkspaceHotKeys {
                                   nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
                 let index = Int(id.id)
                 let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
-                // A hora em que a tecla desceu ou subiu, mesmo com a fila atrasada.
+                // The time the key went down or up, even if the queue is delayed.
                 let time = GetEventTime(event)
                 MainActor.assumeIsolated { WorkspaceHotKeys.shared.handle(index, released: released, at: time) }
                 return noErr

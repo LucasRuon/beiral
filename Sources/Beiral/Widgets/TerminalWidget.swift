@@ -2,7 +2,7 @@ import AppKit
 import SwiftTerm
 import SwiftUI
 
-/// Cores do Terminal: fundo, texto, cursor e as 16 cores ANSI (0xRRGGBB).
+/// Terminal colors: background, text, cursor, and the 16 ANSI colors (0xRRGGBB).
 struct TerminalTheme: Identifiable, Equatable {
     let id: String
     let name: String
@@ -27,14 +27,14 @@ struct TerminalTheme: Identifiable, Equatable {
                              0x2F6B38, 0xFF8F82, 0x74FF8C, 0xE2FF85, 0x66DDB0, 0xB6F5C2, 0x9CFFD8, 0xE6FFE9]),
     ]
 
-    /// A paleta publicada do Solarized (Ethan Schoonover), na ordem ANSI.
+    /// The published Solarized palette (Ethan Schoonover), in ANSI order.
     private static let solarized: [UInt32] = [0x073642, 0xDC322F, 0x859900, 0xB58900, 0x268BD2, 0xD33682, 0x2AA198, 0xEEE8D5,
                                               0x002B36, 0xCB4B16, 0x586E75, 0x657B83, 0x839496, 0x6C71C4, 0x93A1A1, 0xFDF6E3]
 
     static func named(_ id: String?) -> TerminalTheme { all.first { $0.id == id } ?? all[0] }
 }
 
-/// Fonte do Terminal: uma família de largura fixa instalada, ou a do sistema (nome vazio).
+/// Terminal font: an installed monospaced family, or the system font (empty name).
 enum TerminalFont {
     static let sizes = 8...20
     static func families() -> [String] {
@@ -70,7 +70,7 @@ enum TerminalCursor: String, CaseIterable, Identifiable {
 }
 
 enum TerminalFolder {
-    /// A pasta em que o shell começa: a escolhida, se ainda existir; senão a pessoal.
+    /// The shell's starting directory: the selected folder if it still exists, otherwise the home directory.
     static func resolve(_ saved: String, home: String = NSHomeDirectory()) -> String {
         let path = saved.trimmingCharacters(in: .whitespaces)
         guard !path.isEmpty else { return home }
@@ -80,7 +80,7 @@ enum TerminalFolder {
     }
 }
 
-/// Terminal no menu de áreas: só com o widget ligado.
+/// Terminal in the area menu: only when the widget is enabled.
 enum TerminalMenu {
     static func isOn(_ d: UserDefaults = .standard) -> Bool {
         d.bool(forKey: Pref.terminalInMenu) && d.bool(forKey: WidgetKind.terminal.prefKey)
@@ -93,19 +93,19 @@ extension NSColor {
     }
 }
 
-/// Sessão de shell única do widget Terminal. Fica viva enquanto o app roda, então trocar de
-/// widget ou fechar o notch não encerra o que estiver em execução.
+/// Single shell session for the Terminal widget. Lives for the app's lifetime, so switching widgets or closing the
+/// notch does not terminate running commands.
 @MainActor
 final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalViewDelegate {
     static let shared = TerminalSession()
-    /// Já existe uma sessão? Perguntar por `shared` criaria a tela do terminal à toa.
+    /// Does a session already exist? Accessing `shared` would create the terminal view unnecessarily.
     private(set) static var exists = false
 
     @Published private(set) var title = "zsh"
     @Published private(set) var exited = false
     let view: LocalProcessTerminalView
     private var started = false
-    /// Tema, família e tamanho em uso: as preferências avisam de qualquer mudança, e reaplicar redimensiona o shell.
+    /// Current theme, family, and size: preferences notify on any change, and reapplying them resizes the shell.
     private var applied = ""
 
     private override init() {
@@ -114,7 +114,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
         Self.exists = true
         view.processDelegate = self
         applyAppearance()
-        // A sessão vive enquanto o app roda: não há o que remover.
+        // The session lives for the app's lifetime: nothing to remove.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.applyAppearance() }
         }
@@ -142,21 +142,21 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
     }
 
     func startIfNeeded() {
-        // Pediram a sessão enquanto a anterior ainda saía: sobe quando ela morrer.
+        // Session requested while the previous one was still exiting: start after it terminates.
         if ending { startAfterEnd = true; return }
         guard !started else { return }
         started = true
         exited = false
-        // Depois de um reset (assíncrono no SwiftTerm), o cursor volta ao padrão: aplica a aparência de novo.
+        // After a reset (asynchronous in SwiftTerm), the cursor returns to its default: reapply the appearance.
         applied = ""
         applyAppearance()
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         var env = Terminal.getEnvironmentVariables(termName: "xterm-256color")
-        // O SwiftTerm já põe um LANG; troca por idioma_REGIÃO.UTF-8 (o identificador cru pode vir com "@rg=…").
+        // SwiftTerm already sets LANG; replace it with language_REGION.UTF-8 (the raw identifier may include "@rg=…").
         let lang = Locale.current.language.languageCode?.identifier ?? "en"
         let region = Locale.current.region?.identifier ?? "US"
         env.removeAll { $0.hasPrefix("LANG=") }
-        // Só usa o locale se o macOS o conhece (pt_US, por exemplo, não existe); senão en_US.
+        // Use the locale only if macOS recognizes it (pt_US, for example, does not exist); otherwise use en_US.
         let candidate = "\(lang)_\(region)"
         env.append("LANG=\(Locale.availableIdentifiers.contains(candidate) ? candidate : "en_US").UTF-8")
         view.startProcess(executable: shell, args: ["-l"], environment: env,
@@ -169,7 +169,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
     private var ending = false
     private var startAfterEnd = false
 
-    /// Com "manter aberto" desligado, fechar o notch encerra o shell e o que estiver rodando nele.
+    /// With "keep open" disabled, closing the notch terminates the shell and anything running in it.
     func notchClosed() {
         guard !UserDefaults.standard.bool(forKey: Pref.terminalKeepOpen) else { return }
         if started && !exited {
@@ -181,7 +181,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
         }
     }
 
-    /// Tela limpa e sem histórico, para a próxima sessão.
+    /// Clear the screen and history for the next session.
     private func clear() {
         started = false
         exited = false
@@ -189,8 +189,8 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
         view.resetToInitialState()
     }
 
-    /// Shell interativo ignora SIGTERM (o do `terminate()`): sai com SIGHUP, e com SIGKILL se ainda assim continuar.
-    /// O novo sobe quando o antigo de fato morrer (em `processTerminated`).
+    /// Interactive shells ignore SIGTERM (sent by `terminate()`): use SIGHUP, then SIGKILL if still running. Start the
+    /// new shell only after the old one actually exits (in `processTerminated`).
     func restart() {
         if started && !exited {
             restartPending = true
@@ -207,7 +207,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
         kill(pid, SIGHUP)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
             MainActor.assumeIsolated {
-                // O PID só continua o mesmo enquanto aquele shell não saiu.
+                // The PID stays the same only while that shell has not exited.
                 if let self, self.restartPending || self.ending, self.view.process.shellPid == pid { kill(pid, SIGKILL) }
             }
         }
@@ -227,7 +227,7 @@ final class TerminalSession: NSObject, ObservableObject, LocalProcessTerminalVie
             if self.ending {
                 self.ending = false; self.restartPending = false
                 self.clear()
-                // O reset é só enfileirado: o shell novo (que reaplica o cursor) sobe depois dele.
+                // The reset is only queued: start the new shell (which reapplies the cursor) after it.
                 if self.startAfterEnd {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { MainActor.assumeIsolated {
                         if self.startAfterEnd { self.startAfterEnd = false; self.startIfNeeded() }
@@ -254,7 +254,7 @@ private struct TerminalHost: NSViewRepresentable {
     func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
-/// Terminal embutido (SwiftTerm) rodando o shell de login do usuário.
+/// Embedded terminal (SwiftTerm) running the user's login shell.
 struct TerminalWidget: View {
     @ObservedObject private var session = TerminalSession.shared
 

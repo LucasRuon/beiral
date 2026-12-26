@@ -4,13 +4,13 @@ import Testing
 @testable import Beiral
 
 @Suite struct Phase20MediaTests {
-    @Test func fallbackNaoAcordaComOsPlayersFechados() {
+    @Test func fallbackStaysAsleepWhenPlayersAreClosed() {
         #expect(NowPlayingService.fallbackDelay(running: false, playing: false) == nil)
         #expect(NowPlayingService.fallbackDelay(running: true, playing: false) == 5)
         #expect(NowPlayingService.fallbackDelay(running: true, playing: true) == 1)
     }
 
-    @Test func espectroPrecisaDeBarrasNaTela() {
+    @Test func spectrumRequiresVisibleBars() {
         func captures(bars: Int, locked: Bool = false, playing: Bool = true) -> Bool {
             NowPlayingService.capturesSpectrum(enabled: true, playing: playing, locked: locked, allowed: true, bars: bars)
         }
@@ -20,29 +20,29 @@ import Testing
         #expect(!captures(bars: 1, playing: false))
     }
 
-    @Test func soAParadaDoUsuarioSeguraACaptura() {
+    @Test func onlyUserStopPausesCapture() {
         func error(_ code: SCStreamError.Code) -> Error { NSError(domain: SCStreamErrorDomain, code: code.rawValue) }
         #expect(SpectrumAnalyzer.isUserStop(error(.userStopped)))
         #expect(!SpectrumAnalyzer.isUserStop(error(.failedToStart)))
     }
 
-    @Test func proximasNoAleatorio() {
+    @Test func shuffleProvidesUpcomingTracks() {
         #expect(ScriptRunner.parseUpcoming("shuffle") == nil)
         #expect(ScriptRunner.parseUpcoming("") == [])
         #expect(ScriptRunner.parseUpcoming("Faixa\u{1F}Artista\u{1E}") == [.init(id: 0, title: "Faixa", artist: "Artista")])
     }
 
-    @Test func historicoAntigoNaoViraAviso() {
+    @Test func legacyHistoryDoesNotBecomeANotice() {
         let now = Date()
         let launch = now.addingTimeInterval(-86_400)
-        // Chegou há uma hora, com o Mac dormindo: avisa.
+        // Arrived an hour ago while the Mac was asleep: notify.
         #expect(MessagesStore.isFresh(now.addingTimeInterval(-3600), since: launch, now: now))
         #expect(!MessagesStore.isFresh(now.addingTimeInterval(-13 * 3600), since: launch, now: now))
-        // Histórico de antes de o app abrir.
+        // History from before the app launched.
         #expect(!MessagesStore.isFresh(now.addingTimeInterval(-3600), since: now.addingTimeInterval(-60), now: now))
     }
 
-    @Test @MainActor func presencaSegueAJanela() async throws {
+    @Test @MainActor func presenceFollowsTheWindow() async throws {
         var seen: [Bool] = []
         let probe = WindowPresence.Probe()
         probe.onChange = { seen.append($0) }

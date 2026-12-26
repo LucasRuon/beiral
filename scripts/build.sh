@@ -8,7 +8,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The constant values let appintentsmetadataprocessor describe the Shortcuts actions (Xcode does this by itself).
-# Ported from Ledge.
 SWIFT_FLAGS=(-Xswiftc -emit-const-values -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
              -Xswiftc -Xfrontend -Xswiftc "$PWD/scripts/appintents-protocols.json")
 swift build -c release --arch arm64 "${SWIFT_FLAGS[@]}"
@@ -22,6 +21,8 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 # Translations: macOS picks en.lproj or pt.lproj from AppleLanguages or the system list.
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
+# The licenses ask for their notices in every copy.
+cp LICENSE THIRD-PARTY-LICENSES.md "$APP/Contents/Resources/"
 
 # MediaRemote bridge: dylib + perl script (Apple's perl is what loads the dylib).
 BRIDGE="$APP/Contents/Resources/mediabridge"
@@ -54,7 +55,7 @@ make_intents_metadata() {
 }
 make_intents_metadata || echo "WARNING: the Shortcuts app will not list Beiral actions." >&2
 
-# Share extension: Contents/PlugIns/BeiralShare.appex, sandboxed, signed before the app. Ported from Ledge.
+# Share extension: Contents/PlugIns/BeiralShare.appex, sandboxed, signed before the app.
 APPEX="$APP/Contents/PlugIns/BeiralShare.appex"
 mkdir -p "$APPEX/Contents/MacOS"
 cp "$(dirname "$BIN")/BeiralShare" "$APPEX/Contents/MacOS/BeiralShare"

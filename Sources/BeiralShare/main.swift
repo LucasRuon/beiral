@@ -1,6 +1,6 @@
 import Foundation
 
-// Uma extensão começa em NSExtensionMain, que carrega a classe principal do Info.plist.
+// An extension starts in NSExtensionMain, which loads the principal class from Info.plist.
 @_silgen_name("NSExtensionMain")
 func NSExtensionMain(_ argc: Int32, _ argv: UnsafeMutablePointer<UnsafeMutablePointer<CChar>?>) -> Int32
 

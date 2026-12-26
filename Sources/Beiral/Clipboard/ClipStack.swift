@@ -2,12 +2,12 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// A fila da Pilha: os itens na ordem em que vão ser colados.
+/// The Stack queue: items in the order they will be pasted.
 struct ClipStackQueue: Equatable {
     private(set) var ids: [UUID] = []
     var head: UUID? { ids.first }
 
-    /// Quem já está na fila não entra de novo.
+    /// Items already in the queue are not added again.
     mutating func add(_ id: UUID) { if !ids.contains(id) { ids.append(id) } }
     mutating func remove(_ id: UUID) { ids.removeAll { $0 == id } }
     mutating func keep(_ existing: Set<UUID>) { ids.removeAll { !existing.contains($0) } }
@@ -15,9 +15,9 @@ struct ClipStackQueue: Equatable {
     mutating func clear() { ids = [] }
 }
 
-/// A Pilha, portada da Prancheta: com ela ligada, cada cópia entra no fim da fila e a área de transferência
-/// fica sempre com o primeiro. Cada ⌘V, em qualquer app, cola esse primeiro e passa ao seguinte. Ver o ⌘V
-/// pede Acessibilidade; sem ela, o botão "próximo" da janela faz o mesmo à mão.
+/// With Stack enabled, each copy joins the end of the queue and the clipboard always holds the first item. Each ⌘V
+/// in any app pastes that item and advances to the next. Detecting ⌘V requires Accessibility; without it, the
+/// window's "next" button does the same manually.
 @MainActor
 final class ClipStackController: ObservableObject {
     static let shared = ClipStackController()
@@ -27,7 +27,7 @@ final class ClipStackController: ObservableObject {
     @Published private(set) var canWatchPaste = false
 
     let history: ClipboardHistory
-    /// A contagem da área de transferência logo depois de a Pilha escrever o primeiro.
+    /// The clipboard change count immediately after Stack writes the first item.
     private var written: Int?
     private var advancing = false
     private var monitor: Any?
@@ -53,7 +53,7 @@ final class ClipStackController: ObservableObject {
         isActive = true
         history.onCapture = { [weak self] in self?.captured($0) }
         history.held = { [weak self] in Set(self?.queue.ids ?? []) }
-        // Item apagado ou vencido sai da fila; se era o primeiro, o seguinte assume.
+        // Deleted or expired items leave the queue; if the first item leaves, the next takes over.
         history.$library.dropFirst().receive(on: RunLoop.main).sink { [weak self] _ in
             MainActor.assumeIsolated { self?.reconcile() }
         }.store(in: &observers)
@@ -83,7 +83,7 @@ final class ClipStackController: ObservableObject {
         panel = nil
     }
 
-    /// Põe no fim da fila, ligando a Pilha se preciso.
+    /// Append to the queue, enabling Stack if needed.
     func add(_ new: [ClipItem]) {
         activate()
         guard isActive else { return }
@@ -93,7 +93,7 @@ final class ClipStackController: ObservableObject {
         layoutPanel()
     }
 
-    /// Uma cópia nova: entra na fila e a área de transferência volta a ter o primeiro.
+    /// A new copy joins the queue, then the clipboard is restored to the first item.
     private func captured(_ item: ClipItem) {
         queue.add(item.id)
         loadHead()
@@ -113,20 +113,20 @@ final class ClipStackController: ObservableObject {
         layoutPanel()
     }
 
-    /// Reescreve o primeiro (depois de a prateleira colar outra coisa).
+    /// Rewrite the first item (after the Clipboard panel pastes something else).
     func reload() { if isActive { loadHead() } }
 
     private func reconcile() {
         guard isActive else { return }
         let head = queue.head
-        // Só reescreve se a área de transferência ainda é a que a Pilha deixou: uma senha copiada depois fica.
+        // Rewrite only if the clipboard still holds what Stack left: preserve a password copied afterward.
         let holding = written == history.boardCount
         queue.keep(Set(history.entries.map(\.id)))
         if queue.head != head, holding { loadHead() }
         layoutPanel()
     }
 
-    /// Põe o primeiro na área de transferência; o que não dá para copiar (arquivo apagado) sai da fila.
+    /// Put the first item on the clipboard; remove items that cannot be copied (deleted files) from the queue.
     private func loadHead() {
         written = nil
         while let head = items.first {
@@ -138,15 +138,15 @@ final class ClipStackController: ObservableObject {
         }
     }
 
-    // MARK: - ⌘V nos outros apps
+    // MARK: - ⌘V in other apps
 
-    /// Houve um ⌘V. Só avança se a área de transferência ainda tem o que a Pilha pôs: senão o que foi colado é
-    /// outra coisa (uma senha, um item da prateleira). Um ⌘V repetido antes da troca cola o mesmo item de
-    /// novo, sem pular o seguinte.
+    /// A ⌘V occurred. Advance only if the clipboard still holds what Stack put there; otherwise, something else was
+    /// pasted (a password, a Clipboard panel item). Repeating ⌘V before the switch pastes the same item again without
+    /// skipping the next one.
     func sawPaste(delay: TimeInterval = 0.25) {
         guard isActive, !advancing, written == history.boardCount else { return }
         advancing = true
-        // O app de destino lê a área de transferência antes da troca.
+        // Let the target app read the clipboard before switching.
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             guard let self else { return }
             self.advancing = false
@@ -154,7 +154,7 @@ final class ClipStackController: ObservableObject {
         }
     }
 
-    /// Passa ao seguinte; no fim da fila a Pilha fecha.
+    /// Advance to the next item; close Stack at the end of the queue.
     func advance() {
         guard isActive, queue.head != nil else { return }
         queue.advance()
@@ -163,7 +163,7 @@ final class ClipStackController: ObservableObject {
         layoutPanel()
     }
 
-    /// Só observa as teclas, sem mudar nada.
+    /// Only observe keys, without changing anything.
     private func watchPaste() {
         canWatchPaste = HUDService.hasAccessibility
         guard canWatchPaste, monitor == nil, showsPanel else { return }
@@ -174,7 +174,7 @@ final class ClipStackController: ObservableObject {
             MainActor.assumeIsolated { self?.sawPaste() }
         }
         monitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: saw)
-        // O global não vê o ⌘V nas janelas do próprio Beiral (terminal, notas).
+        // The global monitor misses ⌘V in Beiral's own windows (terminal, notes).
         ownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { saw($0); return $0 }
     }
 
@@ -183,7 +183,7 @@ final class ClipStackController: ObservableObject {
         layoutPanel()
     }
 
-    // MARK: - Janela
+    // MARK: - Window
 
     static let width: CGFloat = 290
     static let rowHeight: CGFloat = 32
@@ -215,7 +215,7 @@ final class ClipStackController: ObservableObject {
         panel.orderFrontRegardless()
     }
 
-    /// A altura segue a quantidade de itens, presa no alto à direita.
+    /// Height follows the item count, anchored at the top right.
     private func layoutPanel() {
         guard let panel else { return }
         let mouse = NSEvent.mouseLocation
@@ -226,7 +226,7 @@ final class ClipStackController: ObservableObject {
     }
 }
 
-/// Nunca pega o teclado: você continua digitando no seu app.
+/// Never take keyboard focus: the user keeps typing in their app.
 private final class StackPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -315,7 +315,7 @@ private struct ClipStackView: View {
 }
 
 extension ClipItem {
-    /// Uma linha que descreve o item, sem mostrar o que está escondido.
+    /// One line describing the item without revealing hidden content.
     var stackTitle: String {
         switch kind {
         case .image: String(localized: "Image \(String(width))×\(String(height))")

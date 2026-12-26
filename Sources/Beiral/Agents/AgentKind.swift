@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Os agentes que o notch acompanha. Só entra aqui o que cada um permite por hooks documentados.
+/// Agents tracked by the notch. Only capabilities exposed through documented hooks belong here.
 enum AgentKind: String, CaseIterable, Identifiable, Sendable {
     case claude, codex, cursor, copilot, antigravity, grok
     var id: String { rawValue }
@@ -38,14 +38,14 @@ enum AgentKind: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Só estes pedem permissão por um hook que aceita a decisão. Os outros não têm evento de "vou perguntar a você":
-    /// os hooks deles rodam antes de toda ferramenta, e responder por ali liberaria o que você nem seria perguntado.
+    /// Only these request permission through a hook that accepts the decision. The others have no "ask the user" event:
+    /// their hooks run before every tool, so replying there would allow actions that would never have prompted you.
     var supportsApprovals: Bool { self == .claude || self == .codex || self == .copilot }
 
-    /// Só estes registram tokens em arquivos locais documentados o bastante para somar uso e custo.
+    /// Only these log tokens in local files documented well enough to total usage and cost.
     static let withUsage: [AgentKind] = [.claude, .codex]
 
-    /// O agente principal primeiro; os outros na ordem de sempre.
+    /// The primary agent first; the others in their usual order.
     static func ordered(_ kinds: [AgentKind], primary: String) -> [AgentKind] {
         kinds.filter { $0.rawValue == primary } + kinds.filter { $0.rawValue != primary }
     }

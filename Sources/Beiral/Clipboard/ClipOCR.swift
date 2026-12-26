@@ -1,20 +1,20 @@
 import Foundation
 import Vision
 
-/// Lê o texto de uma imagem com o Vision (o mesmo motor do Texto ao Vivo). Roda no Mac; nada vai à internet.
+/// Reads image text with Vision (the Live Text engine). Runs on the Mac; nothing goes online.
 enum ClipOCR {
-    /// Texto maior que isto é cortado: o índice é cifrado e regravado inteiro a cada mudança.
+    /// Text beyond this limit is truncated: the entire index is encrypted and rewritten on every change.
     static let maxCharacters = 20_000
 
-    /// O Vision e o codificador HEIC bloqueiam a thread enquanto esperam: numa thread do pool cooperativo do
-    /// Swift isso pode travar tudo. Trabalho pesado de imagem roda nesta fila, um de cada vez.
+    /// Vision and the HEIC encoder block their thread while waiting, which could stall Swift's cooperative pool. Heavy
+    /// image work runs serially on this queue.
     nonisolated static func offMain<T: Sendable>(on target: DispatchQueue? = nil,
                                                  _ work: @escaping @Sendable () -> T) async -> T {
         await withCheckedContinuation { continuation in
             (target ?? conversion).async { continuation.resume(returning: work()) }
         }
     }
-    /// Filas separadas: converter a cópia nova não espera a leitura de outra imagem.
+    /// Separate queues: converting newly copied content does not wait for another image's text recognition.
     private static let conversion = DispatchQueue(label: "com.lucasruon.Beiral.imagem", qos: .userInitiated)
     static let reading = DispatchQueue(label: "com.lucasruon.Beiral.ocr", qos: .utility)
 
@@ -30,15 +30,15 @@ enum ClipOCR {
         return text.isEmpty ? nil : String(text.prefix(maxCharacters))
     }
 
-    /// Print com senha, chave, cartão ou documento: o texto lido não é guardado (a imagem fica).
+    /// Screenshot with a password, key, card, or identity document: recognized text is discarded (the image stays).
     static func containsSensitive(_ text: String, categories: SensitiveCategories) -> Bool {
-        // "Parece senha" erraria demais em código e em capturas de tela: senha só conta com o rótulo.
+        // "Looks like a password" would misclassify too much code and too many screenshots: passwords require a label.
         if categories.passwords, text.range(of: #"\b(senha|password|passwd|pwd|passcode)\b\s*[:=]\s*\S{3,}"#,
                                             options: [.regularExpression, .caseInsensitive]) != nil { return true }
         var categories = categories
         categories.passwords = false
         if categories.tokens, SensitiveDetector.containsKnownSecret(text) { return true }
-        // Linha a linha, e também o número no meio da linha ("CPF: 529.982.247-25").
+        // Checks each line and numbers within it ("CPF: 529.982.247-25").
         return text.split(whereSeparator: \.isNewline).contains { line in
             let line = String(line)
             return SensitiveDetector.detect(line, categories: categories) != nil
@@ -46,7 +46,7 @@ enum ClipOCR {
         }
     }
 
-    /// Trechos com cara de CNPJ, CPF ou cartão.
+    /// Segments resembling a CNPJ, CPF, or card number.
     private static func numbers(in line: String) -> [String] {
         let pattern = #"\d{2}\.?\d{3}\.?\d{3}/\d{4}-?\d{2}|\d{3}\.\d{3}\.\d{3}-\d{2}|\d(?:[ -]?\d){10,18}"#
         var found: [String] = []

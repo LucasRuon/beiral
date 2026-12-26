@@ -7,7 +7,7 @@ struct ClipSearch: Equatable {
     var types: [String] = []
     var categories: [String] = []
     var dates: [Range<Date>] = []
-    /// Palavras e frases; todas precisam aparecer. Já sem acento e em minúsculas.
+    /// Words and phrases; all must appear. Already lowercase with accents removed.
     var terms: [[UInt8]] = []
 
     var isEmpty: Bool { apps.isEmpty && types.isEmpty && categories.isEmpty && dates.isEmpty && terms.isEmpty }
@@ -39,12 +39,12 @@ struct ClipSearch: Equatable {
         "semana": "semana", "week": "semana", "mes": "mes", "month": "mes",
     ]
 
-    /// Minúsculas e sem acento.
+    /// Lowercase with accents removed.
     static func fold(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
     }
 
-    /// Separa em palavras, mantendo juntas as partes entre aspas (`app:"Google Chrome"`).
+    /// Splits into words, keeping quoted parts together (`app:"Google Chrome"`).
     static func tokenize(_ input: String) -> [String] {
         var tokens: [String] = []
         var current = ""
@@ -63,7 +63,7 @@ struct ClipSearch: Equatable {
         return tokens
     }
 
-    /// Só para chaves conhecidas: "https://…" e "10:30" continuam sendo palavras.
+    /// Only for known keys: "https://…" and "10:30" remain words.
     private static func split(_ token: String) -> (Key, String)? {
         guard let colon = token.firstIndex(of: ":") else { return nil }
         let name = fold(String(token[..<colon]))
@@ -80,7 +80,7 @@ struct ClipSearch: Equatable {
         }
         for token in Self.tokenize(input) {
             guard let (key, value) = Self.split(token) else { term(token); continue }
-            // "app:" ainda sem valor, enquanto se digita.
+            // "app:" has no value yet while typing.
             if value.isEmpty { continue }
             switch key {
             case .app: apps.append(Self.fold(value))
@@ -141,7 +141,7 @@ struct ClipSearch: Equatable {
         return start..<end
     }
 
-    /// Busca de bytes com `memmem`: não trata acento e caixa a cada tecla.
+    /// Byte search with `memmem`: avoids processing accents and case on every keystroke.
     func matchesTerms(_ index: String) -> Bool {
         var haystack = index
         return haystack.withUTF8 { buffer in
@@ -170,10 +170,10 @@ struct ClipSearch: Equatable {
         return terms.isEmpty || matchesTerms(ClipSearchIndex.shared.text(for: item))
     }
 
-    // MARK: - Sugestões enquanto se digita
+    // MARK: - Suggestions while typing
 
     struct Suggestions: Equatable {
-        /// O fim da busca que será trocado ("app:sa").
+        /// The search suffix to replace ("app:sa").
         let replacing: String
         let options: [String]
 
@@ -206,7 +206,7 @@ struct ClipSearch: Equatable {
         let typedFolded = fold(typed)
         let open = candidates.filter { fold($0) != typedFolded }
         let starting = open.filter { typedFolded.isEmpty || fold($0).hasPrefix(typedFolded) }
-        // De duas letras em diante, também quem contém ("chr" acha "Google Chrome").
+        // From two letters onward, also matches substrings ("chr" finds "Google Chrome").
         let containing = typedFolded.count >= 2
             ? open.filter { !fold($0).hasPrefix(typedFolded) && fold($0).contains(typedFolded) } : []
         let name = switch key {
@@ -222,7 +222,7 @@ struct ClipSearch: Equatable {
 }
 
 extension ClipKind {
-    /// O nome do tipo na busca.
+    /// Type name used in search.
     var searchName: String {
         switch self {
         case .text: "texto"
@@ -234,7 +234,7 @@ extension ClipKind {
     }
 }
 
-/// O texto de cada item já sem acento e em minúsculas, montado uma vez. Só na memória.
+/// Each item's text, lowercased with accents removed, built once. Memory only.
 final class ClipSearchIndex {
     static let shared = ClipSearchIndex()
     private struct Source: Equatable {
@@ -244,7 +244,7 @@ final class ClipSearchIndex {
     private let lock = NSLock()
 
     func text(for item: ClipItem) -> String {
-        // O texto escondido não entra na busca: acharia por adivinhação o que não se mostra.
+        // Hidden text is excluded from search: otherwise guessing could reveal undisplayed content.
         let hidden = item.sensitiveKind
         let source = Source(fields: [hidden == nil ? item.text : hidden?.label, item.paths.isEmpty ? nil : item.fileNames,
                                      item.sourceName, item.kind.title, item.title, hidden == nil ? item.ocr : nil,
@@ -257,6 +257,6 @@ final class ClipSearchIndex {
         return index
     }
 
-    /// Esquece os que saíram do histórico.
+    /// Forgets items removed from history.
     func keep(_ ids: Set<UUID>) { lock.withLock { cache = cache.filter { ids.contains($0.key) } } }
 }

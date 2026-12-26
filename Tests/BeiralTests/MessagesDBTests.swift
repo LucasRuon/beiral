@@ -3,7 +3,7 @@ import SQLite3
 import Testing
 @testable import Beiral
 
-/// Banco de mentira com as colunas do `chat.db` que o app lê.
+/// Fake database with the `chat.db` columns read by the app.
 final class FakeDB {
     let dir = TempDir()
     private var db: OpaquePointer?
@@ -72,7 +72,7 @@ final class FakeDB {
 }
 
 @Suite struct MessagesDBTests {
-    @Test func grupoMovimentadoNaoEscondeAsOutrasConversas() throws {
+    @Test func activeGroupDoesNotHideOtherConversations() throws {
         let f = FakeDB()
         f.chat(1, handles: ["+5511987654321"]); f.chat(2, group: true, handles: ["a\u{40}x.com", "b\u{40}x.com"])
         f.message(1, "oi", ago: 5000, read: false)
@@ -85,12 +85,12 @@ final class FakeDB {
         #expect(chats[1].participants == ["+5511987654321"])
     }
 
-    @Test func ordenaPelaDataENaoPelaOrdemDeChegadaAoBanco() throws {
+    @Test func sortingUsesDateRatherThanDatabaseArrivalOrder() throws {
         let f = FakeDB()
         f.chat(1); f.chat(2)
         f.message(1, "nova", ago: 10)
         f.message(2, "recente", ago: 100)
-        // Sincronizada do iCloud depois, mas antiga.
+        // Synced from iCloud later, but old.
         let last = f.message(1, "antiga", ago: 90_000)
         let db = try f.open()
         let chats = try db.conversations()
@@ -100,7 +100,7 @@ final class FakeDB {
         #expect(try db.messages(chat: 1).map(\.text) == ["antiga", "nova"])
     }
 
-    @Test func naoLidasIgnoramVistasAntigasEReacoes() throws {
+    @Test func unreadCountsIgnoreOldViewsAndReactions() throws {
         let f = FakeDB()
         f.chat(1)
         f.message(1, "velha", ago: 8 * 86400, read: false)
@@ -116,7 +116,7 @@ final class FakeDB {
         #expect(c.snippet == "minha" && c.fromMe)
     }
 
-    @Test func anexoECorpoIlegivel() throws {
+    @Test func attachmentAndUnreadableBodyAreHandled() throws {
         let f = FakeDB()
         f.chat(1); f.chat(2); f.chat(3)
         f.message(1, nil, ago: 10, attachment: true)
@@ -128,7 +128,7 @@ final class FakeDB {
         #expect(chats.map(\.snippet) == ["Attachment", "legível"])
     }
 
-    @Test func anexosReacoesRespostasEFalha() throws {
+    @Test func attachmentsReactionsRepliesAndFailuresAreHandled() throws {
         let f = FakeDB()
         f.chat(1); f.chat(2)
         let photo = f.message(1, nil, ago: 500)
@@ -142,7 +142,7 @@ final class FakeDB {
         f.run("UPDATE message SET error = 22 WHERE ROWID = \(failed)")
         let love = f.message(1, "Amou uma foto", ago: 100, reaction: true)
         f.run("UPDATE message SET associated_message_guid = 'p:0/G\(photo)' WHERE ROWID = \(love)")
-        // Uma nota de voz é a última mensagem da outra conversa, seguida de uma reação.
+        // A voice note is the other conversation's last message, followed by a reaction.
         let voice = f.message(2, nil, ago: 60)
         f.attach(voice, "Audio Message.caf", mime: "", uti: "com.apple.coreaudio-format")
         f.message(2, "Gostou", ago: 50, reaction: true)
@@ -161,7 +161,7 @@ final class FakeDB {
         #expect(try db.incoming(after: 0).first?.text == "Photo")
     }
 
-    @Test func recebidasDepoisDeUmaLinha() throws {
+    @Test func incomingMessagesFollowARow() throws {
         let f = FakeDB()
         f.chat(1)
         let a = f.message(1, "a", ago: 30)
@@ -172,17 +172,17 @@ final class FakeDB {
         #expect(try db.maxRowID() == 3)
     }
 
-    @Test func limiteDaLista() throws {
+    @Test func listLimitIsApplied() throws {
         let f = FakeDB()
         for i in 1...12 { f.chat(Int64(i)); f.message(Int64(i), "x", ago: Double(i)) }
         #expect(try f.open().conversations(limit: 5).map(\.id) == [1, 2, 3, 4, 5])
     }
 
-    @Test func bancoAusenteEhNegado() {
+    @Test func missingDatabaseIsDenied() {
         #expect(throws: MessagesDB.Failure.self) { try MessagesDB(path: "/nao/existe.db").open() }
     }
 
-    @Test func corpoRico() {
+    @Test func richBodyIsDecoded() {
         func body(_ s: String) -> Data {
             let u = Data(s.utf8)
             var d = Data("streamtyped..NSString".utf8) + Data([0x01, 0x94, 0x84, 0x01, 0x2B])
@@ -198,15 +198,15 @@ final class FakeDB {
     }
 }
 
-/// Conferência no banco real, somente leitura e só com contagens: BEIRAL_BENCH=1 swift test --filter MessagesReal
+/// Read-only check of the real database, counts only: BEIRAL_BENCH=1 swift test --filter MessagesReal
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["BEIRAL_BENCH"] != nil)) struct MessagesRealTests {
-    @Test func bancoReal() throws {
+    @Test func realDatabaseIsReadable() throws {
         let db = MessagesDB()
         try db.open()
         for limit in [100, 10_000] {
             let t = Date()
             let chats = try db.conversations(limit: limit)
-            print("limite \(limit): \(chats.count) conversas, \(chats.reduce(0) { $0 + $1.unread }) não lidas, \(Date().timeIntervalSince(t)) s")
+            print("limit \(limit): \(chats.count) conversations, \(chats.reduce(0) { $0 + $1.unread }) unread, \(Date().timeIntervalSince(t)) s")
             #expect(zip(chats, chats.dropFirst()).allSatisfy { $0.date >= $1.date })
             #expect(chats.allSatisfy { !$0.snippet.isEmpty && !$0.participants.isEmpty })
         }
@@ -220,6 +220,6 @@ final class FakeDB {
                 quotes += m.replyTo == nil ? 0 : 1
             }
         }
-        print("anexos: \(files) (\(found) no disco), reações: \(reactions), respostas: \(quotes), \(Date().timeIntervalSince(t)) s")
+        print("attachments: \(files) (\(found) on disk), reactions: \(reactions), replies: \(quotes), \(Date().timeIntervalSince(t)) s")
     }
 }

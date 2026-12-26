@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Os apps antigos que estão abertos, acompanhando abrir e fechar.
+/// Track running legacy apps as they open and close.
 @MainActor
 final class RivalWatch: ObservableObject {
     @Published private(set) var running: [Rival] = Rival.running
@@ -13,9 +13,9 @@ final class RivalWatch: ObservableObject {
     }
 }
 
-/// Uma linha por módulo: liga e desliga, o que ele faz, o que pede e se o app antigo está aberto.
+/// One row per module: toggle, purpose, requirements, and whether the legacy app is running.
 struct ModuleRows: View {
-    /// No tour fica só o essencial.
+    /// Show only the essentials in the tour.
     var compact = false
     var modules = AppModule.allCases
     @StateObject private var rivals = RivalWatch()

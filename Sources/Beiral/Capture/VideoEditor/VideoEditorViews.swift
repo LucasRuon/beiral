@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// O que a janela pede ao controlador.
+/// What the window requests from the controller.
 struct VideoEditorActions {
     var playPause: () -> Void
     var seek: (Double) -> Void
@@ -15,7 +15,7 @@ private func clock(_ t: Double) -> String {
     return String(format: "%02d:%04.1f", Int(t) / 60, t.truncatingRemainder(dividingBy: 60))
 }
 
-/// A barra de cima: tamanho, som e as saídas.
+/// The top bar: size, sound, and output options.
 struct VideoEditorTopBar: View {
     @ObservedObject var model: VideoEditorModel
     let actions: VideoEditorActions
@@ -52,7 +52,7 @@ struct VideoEditorTopBar: View {
     }
 }
 
-/// Embaixo do vídeo: transporte, cortes e zoom.
+/// Below the video: playback controls, cuts, and zoom.
 struct VideoEditorTimeline: View {
     @ObservedObject var model: VideoEditorModel
     let playing: Bool
@@ -123,14 +123,14 @@ private struct Playhead: View {
     }
 }
 
-/// Os trechos, o que fica de fora do aparo e as duas alças.
+/// Segments, trimmed-out regions, and the two handles.
 private struct CutTrack: View {
     @ObservedObject var model: VideoEditorModel
     let seek: (Double) -> Void
 
     var body: some View {
         GeometryReader { geo in
-            let pps = geo.size.width / CGFloat(max(0.1, model.duration)) // pontos por segundo
+            let pps = geo.size.width / CGFloat(max(0.1, model.duration)) // points per second
             ZStack(alignment: .leading) {
                 ForEach(model.timeline.pieces) { p in
                     let selected = p.id == model.selectedPiece

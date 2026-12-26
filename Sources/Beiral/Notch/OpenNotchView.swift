@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Notch aberto: cabeçalho na altura do notch (menu de áreas à esquerda, ações à direita) e o conteúdo da área.
+/// Open notch: header at notch height (area menu on the left, actions on the right) and area content.
 struct OpenNotchView: View {
     @EnvironmentObject var model: NotchModel
     @AppStorage(Pref.roundButtons) private var round = false
@@ -19,7 +19,7 @@ struct OpenNotchView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(.white)
-        // Soltar arquivos (inclusive prometidos) em qualquer ponto do notch aberto leva para o Tray.
+        // Dropping files (including promised files) anywhere on the open notch leads to the Shelf.
         .onDrop(of: TrayDrop.notchTypes, isTargeted: nil) { providers in
             guard AppModule.tray.isOn() else { return false }
             TrayStore.shared.add(providers: providers)
@@ -31,7 +31,7 @@ struct OpenNotchView: View {
     private var header: some View {
         HStack {
             if showMenu && menuStyle == MenuStyle.notch.rawValue {
-                // No tamanho próprio e medido: o notch não estreita além do que o menu pede.
+                // Use its measured intrinsic size: the notch cannot shrink below the menu's required width.
                 WorkspaceMenu()
                     .fixedSize()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { model.headerMenuWidth = $0 }
@@ -84,7 +84,7 @@ struct OpenNotchView: View {
     }
 }
 
-/// O menu fora do notch, numa cápsula preta.
+/// The menu outside the notch, in a black capsule.
 private struct FloatingMenuBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
@@ -106,7 +106,7 @@ struct FloatingMenu: View {
     }
 }
 
-/// Ícones (ou pontos) das áreas, nos quatro estilos.
+/// Area icons (or dots), in all four styles.
 struct WorkspaceMenu: View {
     var style = MenuStyle.notch
     @EnvironmentObject var model: NotchModel
@@ -116,7 +116,7 @@ struct WorkspaceMenu: View {
     @ObservedObject private var messages = MessagesStore.shared
     @ObservedObject private var nook = NookStore.shared
     @AppStorage(Pref.widgetsRevision) private var revision = 0
-    // Ligar ou desligar uma área nos Ajustes redesenha o menu na hora.
+    // Enabling or disabling an area in Settings redraws the menu immediately.
     @AppStorage(Pref.musicArea) private var musicArea = true
     @AppStorage(Pref.calendarArea) private var calendarArea = true
     @AppStorage(Pref.captureArea) private var captureArea = true
@@ -125,7 +125,7 @@ struct WorkspaceMenu: View {
     @AppStorage(Pref.messages) private var messagesModule = true
     @AppStorage(Pref.agents) private var agentsModule = true
 
-    /// A área Widgets só aparece quando há widget ligado fora da fileira do Nook.
+    /// Widgets appears only when an enabled widget is outside the Home row.
     private var areas: [Workspace] {
         _ = (revision, musicArea, calendarArea, captureArea, trayModule, captureModule, messagesModule, agentsModule)
         return Workspace.allCases.filter {

@@ -8,7 +8,7 @@ if CommandLine.arguments.contains(LanguageProbe.flag) {
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
-    // A troca de nome copia os dados antes de qualquer coisa os ler.
+    // The rename copies data before anything reads it.
     Rename.runAtLaunch()
     let delegate = AppDelegate()
     app.delegate = delegate

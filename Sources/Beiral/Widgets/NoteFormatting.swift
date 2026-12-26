@@ -1,7 +1,7 @@
 import AppKit
 
-/// Formatação das notas: negrito, itálico, sublinhado, riscado, título e listas. Tudo passa por aqui para a nota
-/// ter sempre a mesma fonte e a mesma cor, venha o texto do arquivo ou de uma colagem.
+/// Note formatting: bold, italic, underline, strikethrough, headings, and lists. Everything goes through here so
+/// notes always use the same font and color, whether text comes from a file or the clipboard.
 enum NoteFormatting {
     static let bodySize: CGFloat = 13
     static let headingSize: CGFloat = 17
@@ -16,12 +16,12 @@ enum NoteFormatting {
         [.font: font(heading: false, bold: false, italic: false), .foregroundColor: NSColor.white]
     }
 
-    /// Só o título da própria nota (17 pt em negrito): texto colado em letra grande continua sendo texto.
+    /// Only the note's own heading (17 pt bold): pasted text in a large font remains body text.
     static func isHeading(_ f: NSFont?) -> Bool { abs((f?.pointSize ?? 0) - headingSize) < 0.5 && isBold(f) }
     static func isBold(_ f: NSFont?) -> Bool { f?.fontDescriptor.symbolicTraits.contains(.bold) ?? false }
     static func isItalic(_ f: NSFont?) -> Bool { f?.fontDescriptor.symbolicTraits.contains(.italic) ?? false }
 
-    /// Mantém só o que a nota sabe mostrar; fontes, cores, fundos, links e anexos de fora são descartados.
+    /// Keep only what notes can display; discard external fonts, colors, backgrounds, links, and attachments.
     static func normalize(_ source: NSAttributedString) -> NSAttributedString {
         let out = NSMutableAttributedString()
         source.enumerateAttributes(in: NSRange(location: 0, length: source.length)) { attrs, range, _ in
@@ -29,7 +29,7 @@ enum NoteFormatting {
             let old = attrs[.font] as? NSFont
             let heading = isHeading(old)
             var new: [NSAttributedString.Key: Any] = [.foregroundColor: NSColor.white]
-            // Título já sai em negrito: só guarda o negrito pedido fora dele.
+            // Headings are already bold: preserve explicitly requested bold only outside headings.
             new[.font] = font(heading: heading, bold: !heading && isBold(old), italic: isItalic(old))
             for key in [NSAttributedString.Key.underlineStyle, .strikethroughStyle] {
                 if (attrs[key] as? Int ?? 0) != 0 { new[key] = NSUnderlineStyle.single.rawValue }
@@ -43,13 +43,13 @@ enum NoteFormatting {
         s.rtf(from: NSRange(location: 0, length: s.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
     }
 
-    /// O texto da nota pronto para o editor: do RTF, ou do texto puro (notas antigas).
+    /// Note text ready for the editor: from RTF, or plain text for older notes.
     static func attributed(text: String, rtf: Data?) -> NSAttributedString {
         if let rtf, let s = NSAttributedString(rtf: rtf, documentAttributes: nil) { return normalize(s) }
         return NSAttributedString(string: text, attributes: baseAttributes)
     }
 
-    // MARK: Listas
+    // MARK: Lists
 
     enum ListKind: Equatable {
         case bullet, check
@@ -57,15 +57,15 @@ enum NoteFormatting {
     }
     static let checked = "☑ "
 
-    /// A lista a que a linha pertence, pelo marcador no começo.
+    /// The list a line belongs to, based on its leading marker.
     static func listKind(of line: String) -> ListKind? {
         if line.hasPrefix(ListKind.bullet.marker) { return .bullet }
         if line.hasPrefix(ListKind.check.marker) || line.hasPrefix(checked) { return .check }
         return nil
     }
 
-    /// O que trocar no começo de cada linha ao apertar o botão de lista: se todas já são do tipo, tira;
-    /// senão, todas passam a ser. Devolve, por linha, quantos caracteres sair e o que entra no lugar.
+    /// Changes at the start of each line when the list button is pressed: remove markers if all lines already have that
+    /// type; otherwise, apply it to all. Return the character count to remove and replacement text per line.
     static func toggle(_ kind: ListKind, lines: [String]) -> [(remove: Int, insert: String)] {
         let all = lines.allSatisfy { listKind(of: $0) == kind }
         return lines.map { line in
@@ -76,7 +76,7 @@ enum NoteFormatting {
         }
     }
 
-    /// Título da nota: a primeira linha com texto, sem o marcador de lista.
+    /// Note title: the first nonempty text line, without the list marker.
     static func title(of text: String) -> String {
         for line in text.split(whereSeparator: \.isNewline) {
             var l = line.trimmingCharacters(in: .whitespaces)

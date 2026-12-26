@@ -2,8 +2,8 @@ import Foundation
 import IOKit.ps
 import SwiftUI
 
-/// Avisa quando o carregador é ligado/desligado, quando a carga chega a 100% e quando fica baixa
-/// (cada aviso se liga sozinho; o limite da bateria fraca é ajustável).
+/// Notify when the charger connects or disconnects, when the battery reaches 100%, and when it runs low
+/// (each notice is enabled separately; the low battery threshold is adjustable).
 @MainActor
 final class BatteryMonitor {
     static let shared = BatteryMonitor()
@@ -15,7 +15,7 @@ final class BatteryMonitor {
 
     func start() {
         guard source == nil else { return }
-        // Sem bateria (desktop) não há o que observar.
+        // No battery (desktop): nothing to observe.
         guard Self.read() != nil else { return }
         last = Self.read().map { Reading(percent: $0.percent, onAC: $0.onAC, full: $0.full) }
         let ctx = Unmanaged.passUnretained(self).toOpaque()
@@ -50,20 +50,20 @@ final class BatteryMonitor {
 
     struct Reading: Equatable { var percent: Int; var onAC: Bool; var full = false }
 
-    /// O que a mudança de `prev` para `now` pede para avisar. `warned` evita repetir o aviso de bateria fraca.
+    /// Notices triggered by the change from `prev` to `now`. `warned` prevents repeated low battery notices.
     nonisolated static func event(from prev: Reading, to now: Reading, low: Int, warned: inout Bool) -> Event? {
         if now.onAC || now.percent > low + 5 { warned = false }
         let weak = !now.onAC && now.percent <= low && !warned
         if weak { warned = true }
         if now.onAC != prev.onAC {
-            // Desconectar já abaixo do limite avisa a bateria fraca, que diz mais que "Na bateria".
+            // Disconnecting below the threshold shows the more informative low battery notice instead of "On Battery".
             return now.onAC ? .pluggedIn : weak ? .low : .unplugged
         }
         if now.onAC, now.full || now.percent >= 100, prev.percent < 100 { return .full }
         return weak ? .low : nil
     }
 
-    /// Você pediu este aviso.
+    /// This notice was requested.
     nonisolated static func isOn(_ e: Event, _ d: UserDefaults = .standard) -> Bool {
         let key = switch e {
         case .pluggedIn: Pref.batteryPlugged
@@ -80,7 +80,7 @@ final class BatteryMonitor {
         defer { last = reading }
         guard let prev = last,
               var e = Self.event(from: prev, to: reading, low: Preferences.batteryLow, warned: &lowWarned) else { return }
-        // Com o aviso de bateria fraca desligado, desconectar continua avisando.
+        // With low battery notices disabled, disconnecting still shows a notice.
         if e == .low, !Self.isOn(.low), prev.onAC != reading.onAC { e = .unplugged }
         if Self.isOn(e) { announce(e, percent: e == .full ? 100 : now.percent) }
     }

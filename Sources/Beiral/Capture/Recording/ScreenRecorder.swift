@@ -2,25 +2,25 @@
 import AppKit
 import ScreenCaptureKit
 
-/// Um trecho de gravação: começa, para e grava um MP4. Cada pausa fecha um trecho.
+/// One recording segment: starts, stops, and writes an MP4. Each pause closes a segment.
 @MainActor
 protocol SegmentRecorder: AnyObject {
-    /// Chamado se a gravação parar sozinha (tela desconectada, disco cheio, o macOS encerrou).
+    /// Called if recording stops unexpectedly (screen disconnected, disk full, or macOS stopped it).
     var onFailure: ((Error) -> Void)? { get set }
     func start() async throws
-    /// Fecha o arquivo. Lança quando ele pode ter ficado incompleto.
+    /// Closes the file. Throws if it may be incomplete.
     func stop() async throws
-    /// Janelas do Beiral que devem sair no vídeo (cliques, teclas, câmera).
+    /// Beiral windows to include in the video (clicks, keys, camera).
     func include(_ windows: Set<CGWindowID>) async
 }
 
-/// Onde e como gravar. `rect` em pontos a partir do alto da tela; `nil` é a tela toda.
+/// Where and how to record. `rect` is in points from the screen top; `nil` means the entire screen.
 struct RecordingTarget {
     var screen: NSScreen
     var rect: CGRect?
 }
 
-/// Grava com o ScreenCaptureKit (`SCRecordingOutput`). Portado do Printou.
+/// Records with ScreenCaptureKit (`SCRecordingOutput`).
 @MainActor
 final class ScreenRecorder: NSObject, SegmentRecorder {
     var onFailure: ((Error) -> Void)?
@@ -38,7 +38,7 @@ final class ScreenRecorder: NSObject, SegmentRecorder {
         included = include
     }
 
-    /// Fora tudo do Beiral (notch, barras, borda), menos o que foi pedido para aparecer.
+    /// Excludes all Beiral UI (notch, bars, border) except what was requested for inclusion.
     private func filter(_ content: SCShareableContent) throws -> SCContentFilter {
         guard let display = content.displays.first(where: { $0.displayID == target.screen.displayID }) else {
             throw CaptureError.displayNotFound
@@ -49,7 +49,7 @@ final class ScreenRecorder: NSObject, SegmentRecorder {
     }
 
     func start() async throws {
-        try await Task.sleep(for: .milliseconds(150)) // janelas recém-abertas entram na lista do sistema
+        try await Task.sleep(for: .milliseconds(150)) // allow newly opened windows to enter the system list
         let filter = try filter(try await ScreenCapture.content())
         let area = target.rect ?? CGRect(origin: .zero, size: filter.contentRect.size)
         let size = options.pixelSize(area: area.size, pointScale: CGFloat(filter.pointPixelScale))
@@ -74,7 +74,7 @@ final class ScreenRecorder: NSObject, SegmentRecorder {
         let events = StreamEvents()
         events.onFailure = { [weak self] error in self?.onFailure?(error) }
         let stream = SCStream(filter: filter, configuration: config, delegate: events)
-        // Saídas vazias evitam os avisos de quadro descartado do ScreenCaptureKit.
+        // Empty outputs prevent ScreenCaptureKit dropped-frame warnings.
         try stream.addStreamOutput(events, type: .screen, sampleHandlerQueue: events.queue)
         if options.systemAudio { try stream.addStreamOutput(events, type: .audio, sampleHandlerQueue: events.queue) }
         if options.microphone { try stream.addStreamOutput(events, type: .microphone, sampleHandlerQueue: events.queue) }
@@ -98,10 +98,10 @@ final class ScreenRecorder: NSObject, SegmentRecorder {
     }
 }
 
-/// Os avisos do ScreenCaptureKit chegam fora da thread principal; aqui viram uma resposta só.
+/// ScreenCaptureKit notifications arrive off the main thread; they become a single response here.
 private final class StreamEvents: NSObject, SCStreamDelegate, SCRecordingOutputDelegate, SCStreamOutput, @unchecked Sendable {
     let queue = DispatchQueue(label: "com.lucasruon.Beiral.gravacao")
-    /// Lidos e escritos só na thread principal.
+    /// Read and written only on the main thread.
     var onFailure: (@MainActor (Error) -> Void)?
     private var waiting: CheckedContinuation<Void, Error>?
     private var failure: Error?
@@ -110,7 +110,7 @@ private final class StreamEvents: NSObject, SCStreamDelegate, SCRecordingOutputD
     @MainActor func finish(_ stream: SCStream) async throws {
         try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
             if finished {
-                // O arquivo falhou mas o stream pode seguir capturando tela e microfone.
+                // The file failed, but the stream may still be capturing the screen and microphone.
                 Task { @MainActor in
                     try? await stream.stopCapture()
                     self.complete(c)
@@ -121,7 +121,7 @@ private final class StreamEvents: NSObject, SCStreamDelegate, SCRecordingOutputD
             Task { @MainActor in
                 do { try await stream.stopCapture() } catch { self.done(error) }
             }
-            // Se o macOS não avisar que fechou o arquivo, não fica esperando para sempre.
+            // Avoids waiting forever if macOS never reports that the file closed.
             DispatchQueue.main.asyncAfter(deadline: .now() + 10) { MainActor.assumeIsolated { self.done(nil) } }
         }
     }
@@ -141,7 +141,7 @@ private final class StreamEvents: NSObject, SCStreamDelegate, SCRecordingOutputD
     private func report(_ error: Error?) {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                // Sem alguém esperando o fim, é uma parada que ninguém pediu.
+                // If nobody is waiting for completion, this is an unrequested stop.
                 let unexpected = self.waiting == nil && !self.finished
                 self.done(error)
                 if unexpected, let error { self.onFailure?(error) }
@@ -155,8 +155,8 @@ private final class StreamEvents: NSObject, SCStreamDelegate, SCRecordingOutputD
     func recordingOutput(_ recordingOutput: SCRecordingOutput, didFailWithError error: Error) { report(error) }
 }
 
-/// Só com `BEIRAL_DEBUG` e `BEIRAL_FAKE_SCREEN` (e nos testes): grava um MP4 de verdade com desenhos de mentira,
-/// sem fotografar nada e sem a permissão de Gravação de Tela.
+/// Only with `BEIRAL_DEBUG` and `BEIRAL_FAKE_SCREEN` (and in tests): records a real MP4 with fake drawings, without
+/// capturing anything or requiring Screen Recording permission.
 @MainActor
 final class FakeRecorder: SegmentRecorder {
     var onFailure: ((Error) -> Void)?
@@ -172,7 +172,7 @@ final class FakeRecorder: SegmentRecorder {
 
     init(url: URL, area: CGSize, fps: Int = 30) {
         self.url = url
-        // Pequeno de propósito: o teste quer o fluxo, não a imagem.
+        // Small by design: the test checks the workflow, not image quality.
         let k = min(1, 640 / max(area.width, area.height, 1))
         size = (max(2, Int(area.width * k) / 2 * 2), max(2, Int(area.height * k) / 2 * 2))
         self.fps = min(fps, 15)

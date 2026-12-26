@@ -3,7 +3,7 @@ import IOBluetooth
 import CoreBluetooth
 import SwiftUI
 
-/// Mostra no notch quando fones, AirPods ou outros acessórios Bluetooth conectam.
+/// Show headphone, AirPods and other Bluetooth accessory connections in the notch.
 @MainActor
 final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
     static let shared = BluetoothMonitor()
@@ -13,9 +13,9 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
 
     private var central: CBCentralManager?
 
-    /// Registrar no IOBluetooth antes de o macOS ter a resposta da permissão trava a thread
-    /// principal no aviso do sistema. Por isso só registra com a permissão concedida; sem
-    /// resposta ainda, pede pelo CoreBluetooth (assíncrono) e registra quando chegar.
+    /// Registering with IOBluetooth before macOS resolves permission blocks the main
+    /// thread in the system prompt. Register only after permission is granted; while
+    /// undecided, request through CoreBluetooth asynchronously and register after the response.
     func start() {
         guard connectToken == nil else { return }
         switch CBManager.authorization {
@@ -42,9 +42,9 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
         connectToken = IOBluetoothDevice.register(forConnectNotifications: self, selector: #selector(connected(_:device:)))
     }
 
-    /// O IOBluetooth avisa numa fila dele, não na principal: aqui só se lê o aparelho, e o resto passa para a principal.
+    /// IOBluetooth notifies on its own queue: read only the device here, then dispatch the rest to the main queue.
     @objc private nonisolated func connected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
-        // Teclados, mouses e trackpads reconectam sozinhos ao acordar do repouso: não avisa periféricos de entrada.
+        // Keyboards, mice and trackpads reconnect automatically after sleep: skip input peripherals.
         if device.deviceClassMajor == kBluetoothDeviceClassMajorPeripheral { return }
         let name = device.name
         let isAudio = device.deviceClassMajor == kBluetoothDeviceClassMajorAudio
@@ -54,32 +54,32 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
 
     struct Arrival: Sendable { var address, name, symbol: String; var isAudio: Bool }
 
-    /// Pode ser chamada de qualquer fila.
+    /// May be called from any queue.
     nonisolated func arrived(_ a: Arrival) {
-        // A hora é a da chegada: a principal ocupada não pode fazer a rajada do registro parecer conexão nova.
+        // Use arrival time: a busy main queue must not make the registration burst look like a new connection.
         let now = Date()
         DispatchQueue.main.async { MainActor.assumeIsolated { self.handle(a, now: now) } }
     }
 
     private func handle(_ a: Arrival, now: Date) {
-        // O sistema reenvia os dispositivos já conectados ao registrar: ignora a primeira rajada.
+        // The system resends connected devices on registration: ignore the initial burst.
         guard now.timeIntervalSince(startedAt) > 3 else { return }
-        // Só avisa pelo mesmo dispositivo a cada 60 s.
+        // Notify about the same device at most once every 60 s.
         if let last = lastAnnounced[a.address], now.timeIntervalSince(last) < 60 { return }
         lastAnnounced[a.address] = now
         connected(name: a.name, symbol: a.symbol, isAudio: a.isAudio)
     }
 
-    /// Quando o aparelho foi anunciado pela última vez (para os testes).
+    /// When the device was last announced (for tests).
     func announced(_ address: String) -> Date? { lastAnnounced[address] }
 
     private var batteryLookup: Task<Void, Never>?
 
-    /// Segundos que o cartão dos fones fica aberto antes de recolher para os lados do notch.
+    /// Seconds the headphones card stays open before collapsing to the sides of the notch.
     static let cardSeconds = 4
 
-    /// Avisa na hora e completa com a bateria quando o macOS a informar (os fones levam alguns segundos).
-    /// Fones ganham um cartão, que depois recolhe.
+    /// Notify immediately, then add battery levels when macOS reports them (headphones take a few seconds).
+    /// Headphones get a card that later collapses.
     private func connected(name: String, symbol: String, isAudio: Bool) {
         batteryLookup?.cancel()
         let known = AccessoryBattery.headset(named: name)
@@ -93,7 +93,7 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
                 let now = AccessoryBattery.headset(named: name) ?? shown
                 let collapses = card && second == Self.cardSeconds
                 guard now != shown || collapses else { continue }
-                // Você mandou embora (ou já sumiu): só volta na primeira leitura, para a bateria não ficar sem ser vista.
+                // Dismissed or already hidden: reopen only on the first reading so the battery level is seen.
                 if (shown != nil || collapses), !LiveActivityService.shared.visible.contains(where: { $0.id == "bluetooth" }) { return }
                 shown = now
                 announce(name: name, symbol: symbol, battery: now, card: card && second < Self.cardSeconds)
@@ -107,11 +107,11 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
         LiveActivityService.shared.post(
             LiveActivity(id: "bluetooth", kind: .bluetooth, symbol: symbol,
                          tint: level.map(Self.tint) ?? .white, title: name,
-                         detail: battery?.summary ?? name,   // só a bateria: com o nome antes, o letreiro não chegava nela a tempo
+                         detail: battery?.summary ?? name,   // Battery only: showing the name first kept the marquee from reaching the battery in time.
                          progress: level.map { Double($0) / 100 }, priority: 50,
                          inlineDetail: battery?.summary ?? String(localized: "Connected"),
                          card: card ? .headset(battery) : nil),
-            // O cartão é recolhido pelo relógio de `connected`; a sobra é só a rede de segurança.
+            // The `connected` clock collapses the card; the extra time is just a safety net.
             duration: card ? TimeInterval(Self.cardSeconds) + 1 : battery == nil ? 4.5 : 6)
     }
 

@@ -2,7 +2,7 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Opções da captura de tela. Os valores moram nas preferências do app (`Preferences.factory` traz os de fábrica).
+/// Screenshot options. Values live in app preferences (`Preferences.factory` provides the defaults).
 protocol CaptureOption: RawRepresentable, CaseIterable, Identifiable, Hashable where RawValue == String, AllCases: RandomAccessCollection {
     var title: String { get }
 }
@@ -38,7 +38,7 @@ enum CaptureShutter: String, CaptureOption {
 
     private static let folder = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/"
 
-    /// Sons que já vêm no macOS.
+    /// Sounds bundled with macOS.
     @MainActor func play() {
         let sound: NSSound? = switch self {
         case .system: NSSound(contentsOfFile: Self.folder + "Screen Capture.aif", byReference: true)
@@ -51,7 +51,7 @@ enum CaptureShutter: String, CaptureOption {
     }
 }
 
-/// O que fica atrás de uma janela capturada.
+/// What appears behind a captured window.
 enum WindowBackground: String, CaptureOption {
     case transparent, wallpaper, sunset, ocean, forest, graphite
     var title: String {
@@ -66,7 +66,7 @@ enum WindowBackground: String, CaptureOption {
     }
 }
 
-/// Idioma da leitura de texto.
+/// Text recognition language.
 enum CaptureTextLanguage: String, CaptureOption {
     case auto, portuguese, english
     var title: String {
@@ -101,18 +101,18 @@ enum QuickAccessTimeout: String, CaptureOption {
     }
 }
 
-/// O que fazer com a captura; `fromSettings` é o que os Ajustes pedem.
+/// What to do with the capture; `fromSettings` uses the Settings choices.
 struct AfterCapture: Equatable {
-    /// Só copiar não precisa de arquivo: nada fica no disco.
+    /// Copying alone needs no file: nothing is left on disk.
     var needsFile: Bool { quickAccess || save || tray || annotate || pin || !copy }
 
     var quickAccess = false
     var copy = false
     var save = false
     var tray = false
-    /// Abrir o editor, no lugar da miniatura.
+    /// Open the editor instead of the thumbnail.
     var annotate = false
-    /// Fixar na tela.
+    /// Pin on screen.
     var pin = false
 
     static func fromSettings(_ d: UserDefaults = .standard) -> AfterCapture {
@@ -120,7 +120,7 @@ struct AfterCapture: Equatable {
                      save: d.bool(forKey: Pref.captureSave), tray: d.bool(forKey: Pref.captureToTray), annotate: d.bool(forKey: Pref.captureAnnotate))
     }
 
-    /// Frase do aviso no notch, para quando não há miniatura na tela.
+    /// Notice text in the notch when no thumbnail is on screen.
     var summary: String {
         var done: [String] = []
         if copy { done.append(String(localized: "copied.capture", defaultValue: "copied")) }
@@ -134,7 +134,7 @@ private extension String {
     var capitalizingFirst: String { prefix(1).uppercased() + dropFirst() }
 }
 
-/// Onde as capturas são gravadas.
+/// Where captures are written.
 enum CaptureFolders {
     private static var testDirectory: URL? {
         let env = ProcessInfo.processInfo.environment
@@ -142,7 +142,7 @@ enum CaptureFolders {
         return URL(fileURLWithPath: p, isDirectory: true)
     }
 
-    /// `~/Pictures/Beiral`, que não pede permissão de pasta como a Mesa pediria.
+    /// `~/Pictures/Beiral`, which does not require folder permission as Desktop would.
     static var standard: URL {
         if let testDirectory { return testDirectory.appendingPathComponent("Capturas", isDirectory: true) }
         return FileManager.default.urls(for: .picturesDirectory, in: .userDomainMask)[0]
@@ -156,8 +156,8 @@ enum CaptureFolders {
         return standard
     }
 
-    /// Capturas que não foram salvas: existem para dar para arrastar e salvar depois.
-    /// A captura ainda não foi salva: o arquivo vai ser apagado depois de alguns dias.
+    /// Unsaved captures: kept so they can be dragged and saved later. The capture is not saved yet: its file will be
+    /// deleted after a few days.
     static func isTemporary(_ url: URL, in folder: URL = temporary) -> Bool {
         url.resolvingSymlinksInPath().path.hasPrefix(folder.resolvingSymlinksInPath().path + "/")
     }
@@ -168,7 +168,7 @@ enum CaptureFolders {
             .appendingPathComponent("Beiral/Capturas", isDirectory: true)
     }
 
-    /// Apaga as temporárias com mais de `days` dias.
+    /// Deletes temporary files older than `days` days.
     static func cleanTemporary(in folder: URL = temporary, days: Int = 3, now: Date = Date()) {
         let fm = FileManager.default
         let files = (try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []

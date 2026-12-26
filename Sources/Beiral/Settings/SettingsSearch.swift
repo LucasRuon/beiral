@@ -1,10 +1,10 @@
 import Foundation
 
-/// Busca nos Ajustes: o que cada página tem, com as palavras que a pessoa procuraria.
+/// Settings search: each page's contents, using words people would search for.
 enum SettingsIndex {
     struct Match: Identifiable, Equatable {
         let page: SettingsPage
-        /// Opções da página que batem com a busca (vazio: só o título da página bateu).
+        /// Page options matching the search (empty means only the page title matched).
         let hits: [String]
         var id: SettingsPage { page }
     }
@@ -50,7 +50,7 @@ enum SettingsIndex {
                        "What the session shows: speed, tokens, duration, model", "Main agent: agent order",
                        "Completion card: 3, 6 or 10 s", "Thinking icon", "Task effect", "Particles in the chart"]
         case .permissions: ["macOS permissions", "Accessibility", "Camera", "Screen recording", "Welcome tour"]
-        case .about: ["Version", "What’s New", "Updates", "Privacy"]
+        case .about: ["Version", "What’s New", "License", "Website", "Source Code on GitHub", "Updates", "Privacy"]
         }
     }
 
@@ -58,7 +58,7 @@ enum SettingsIndex {
         s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "pt_BR"))
     }
 
-    /// Todas as palavras da busca precisam aparecer na mesma opção (ou no título da página).
+    /// All search words must appear in the same option or in the page title.
     static func search(_ query: String, table: [String: String]? = nil) -> [Match] {
         let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return SettingsPage.allCases.map { Match(page: $0, hits: []) } }

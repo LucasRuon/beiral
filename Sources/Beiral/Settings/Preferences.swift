@@ -6,22 +6,22 @@ enum NotchStyle: String, CaseIterable, Identifiable {
     var title: String { self == .classic ? String(localized: "Classic") : String(localized: "Glass") }
 }
 
-/// O que aparece no notch fechado (atividades e música): Compacto usa ícone e texto curto; Inline põe nome e valor
-/// nas laterais, tudo na altura da câmera.
+/// Closed notch content (activities and music): Compact uses an icon and short text; Inline places names and values
+/// on the sides, all at camera height.
 enum ClosedStyle: String, CaseIterable, Identifiable {
     case compact, inline
     var id: String { rawValue }
     var title: String { self == .compact ? String(localized: "Compact") : String(localized: "Inline") }
 }
 
-/// Como os arquivos do Tray aparecem ao lado do notch fechado.
+/// How Shelf files appear beside the closed notch.
 enum TrayBesideStyle: String, CaseIterable, Identifiable {
     case count, thumbnails
     var id: String { rawValue }
     var title: String { self == .count ? String(localized: "Icon and counter") : String(localized: "Thumbnails") }
 }
 
-/// Som ao mudar o volume pelas teclas, quando o Beiral substitui o HUD do macOS.
+/// Sound when changing volume with the keys while Beiral replaces the macOS HUD.
 enum VolumeSound: String, CaseIterable, Identifiable {
     case system, always, never
     var id: String { rawValue }
@@ -33,7 +33,7 @@ enum VolumeSound: String, CaseIterable, Identifiable {
         }
     }
 
-    /// ⇧ inverte a escolha naquele toque, como o macOS faz.
+    /// ⇧ reverses the choice for that keypress, as macOS does.
     func plays(systemFeedback: Bool, shift: Bool) -> Bool {
         let base = switch self {
         case .system: systemFeedback
@@ -44,12 +44,12 @@ enum VolumeSound: String, CaseIterable, Identifiable {
     }
 }
 
-/// O que ainda aparece com um app em tela cheia (só vale com "Esconder o notch em tela cheia" ligado).
+/// What remains visible with a full-screen app (only applies when "Hide notch in full screen" is enabled).
 enum FullscreenItem: String, CaseIterable, Identifiable {
     case hud, timerDone, timer, calendar, music, battery, bluetooth, downloads, messages, agents, approvals, unlock, updates, conversion, trayFiles, recording
     var id: String { rawValue }
     var prefKey: String { "fullscreen." + rawValue }
-    /// De fábrica só o que você acabou de pedir: a tecla de volume e o timer que você iniciou.
+    /// By default, only what you just requested: the volume key and the timer you started.
     var defaultValue: Bool { self == .hud || self == .timerDone || self == .recording }
     var title: String {
         switch self {
@@ -74,7 +74,7 @@ enum FullscreenItem: String, CaseIterable, Identifiable {
     func isOn(_ d: UserDefaults = .standard) -> Bool { d.bool(forKey: prefKey) }
 }
 
-/// Forma do notch fechado: o recorte da câmera ou uma ilha flutuante com cantos redondos.
+/// Closed notch shape: the camera cutout or a floating island with rounded corners.
 enum IslandMode: String, CaseIterable, Identifiable {
     case auto, always, never
     var id: String { rawValue }
@@ -100,7 +100,7 @@ enum DisplayChoice: String, CaseIterable, Identifiable {
     }
 }
 
-/// Chaves do UserDefaults. As views usam @AppStorage com as mesmas chaves.
+/// UserDefaults keys. Views use @AppStorage with the same keys.
 enum Pref {
     static let style = "style"
     static let closedStyle = "closedStyle"
@@ -110,7 +110,7 @@ enum Pref {
     static let closeDelay = "closeDelay"
     static let displays = "displays"
     static let chosenDisplays = "chosenDisplays"
-    /// Antes da fase 34; hoje só serve para migrar para `fullscreenMode`.
+    /// Legacy key used only to migrate to `fullscreenMode`.
     static let hideInFullscreen = "hideInFullscreen"
     static let islandMode = "islandMode"
     static let unlockSound = "unlockSound"
@@ -163,9 +163,9 @@ enum Pref {
     static let secondBubble = "secondBubble"
     static let downloadStyle = "downloadStyle"
     static let downloadCard = "downloadCard"
-    /// Clicar no cartão do download mostra o arquivo no Finder.
+    /// Clicking the download card reveals the file in Finder.
     static let downloadReveal = "downloadReveal"
-    /// Limite (%) do aviso de bateria fraca.
+    /// Low battery warning threshold (%).
     static let batteryLow = "batteryLow"
     static let batteryLowWarn = "batteryLowWarn"
     static let batteryPlugged = "batteryPlugged"
@@ -174,7 +174,7 @@ enum Pref {
     static let bluetoothCard = "bluetoothCard"
     static let hudAllScreens = "hudAllScreens"
     static let hudColors = "hudColors"
-    /// Visualização da música no notch fechado (ver `MusicVisual`).
+    /// Music visualization in the closed notch (see `MusicVisual`).
     static let musicVisual = "musicVisual"
     static let visualColors = "visualColors"
     static let artworkRadius = "artworkRadius"
@@ -193,7 +193,7 @@ enum Pref {
     static let agentAntigravity = "agentAntigravity"
     static let agentGrok = "agentGrok"
     static let agentCopilotApprovals = "agentCopilotApprovals"
-    /// Segundos que uma sessão concluída espera pela sua resposta (0 = desligado).
+    /// Seconds a completed session waits for your reply (0 = off).
     static let agentReplyWindow = "agentReplyWindow"
     static let agentSound = "agentSound"
     static let agentPrivacy = "agentPrivacy"
@@ -228,9 +228,9 @@ enum Pref {
     static let clipboardHistory = "clipboardHistory"
     static let clipboardCapture = "clipboardCapture"
     static let clipboardShortcut = "clipboardShortcut"
-    /// Salvar o histórico em disco (desligado: só na memória).
+    /// Save history to disk (off: memory only).
     static let clipboardPersist = "clipboardPersist"
-    /// Quantos itens não fixados ficam (0 = sem limite).
+    /// Number of unpinned items to keep (0 = unlimited).
     static let clipboardLimit = "clipboardLimit"
     static let clipboardKeep = "clipboardKeep"
     static let clipboardClearOnQuit = "clipboardClearOnQuit"
@@ -254,7 +254,7 @@ enum Pref {
     static let clipboardPlainText = "clipboardPlainText"
     static let clipboardOCR = "clipboardOCR"
     static let clipboardLinkPreviews = "clipboardLinkPreviews"
-    /// Sem valor de fábrica: a prévia interativa pergunta na primeira vez.
+    /// No default value: the interactive preview asks on first use.
     static let clipboardLinkInteractive = "clipboardLinkInteractive"
     static let clipboardImageQuality = "clipboardImageQuality"
     static let clipboardKeepImages = "clipboardKeepImages"
@@ -262,7 +262,7 @@ enum Pref {
     static let clipboardStackShortcut = "clipboardStackShortcut"
     static let captureArea = "captureArea"
     static let urlAPI = "urlAPI"
-    /// O que havia antes de o Beiral pegar ⇧⌘3, ⇧⌘4 e ⇧⌘5 (sem valor de fábrica).
+    /// Previous assignments before Beiral took ⇧⌘3, ⇧⌘4, and ⇧⌘5 (no default value).
     static let systemShortcutsBackup = "systemShortcutsBackup"
     static let captureHideIcons = "captureHideIcons"
     static let captureTextLanguage = "captureTextLanguage"
@@ -323,11 +323,11 @@ enum Pref {
     static let recordGIFWidth = "recordGIFWidth"
     static let recordCopy = "recordCopy"
     static let recordToTray = "recordToTray"
-    // O que o app guarda sozinho (sem valor de fábrica).
+    // Values the app stores automatically (no default value).
     static let captureLastDisplay = "captureLastDisplay"
     static let captureLastRect = "captureLastRect"
     static let captureRecent = "captureRecent"
-    /// Fim da pausa por tempo, em segundos desde 1970.
+    /// End of the timed pause, in seconds since 1970.
     static let clipboardPausedUntil = "clipboardPausedUntil"
     static let migratedClipboard = "migratedClipboard"
     static let pomoFocus = "pomoFocus"
@@ -368,11 +368,11 @@ enum Pref {
     static let updateSkipped = "updateSkipped"
     static let updateRemindAt = "updateRemindAt"
     static let screenAudioAsked = "screenAudioAsked"
-    /// Ordem da fileira do Nook (ver `NookStore`).
+    /// Home row order (see `NookStore`).
     static let nookItems = "nookItems"
     static let nookDividers = "nookDividers"
     static let nookWidth = "nookWidth"
-    /// Área mostrada ao abrir o notch: `lastWorkspace` ou o nome de uma `Workspace`.
+    /// Area shown when opening the notch: `lastWorkspace` or a `Workspace` name.
     static let openWorkspace = "openWorkspace"
     static let lastWorkspace = "last"
     static let openClipboard = "clipboard"
@@ -380,36 +380,36 @@ enum Pref {
     static let gesturesHorizontal = "gesturesHorizontal"
     static let gesturesInvert = "gesturesInvert"
     static let lockWhileTyping = "lockWhileTyping"
-    /// Passar o mouse nas abas do notch fechado mostra informação em vez de abrir.
+    /// Hovering over closed notch tabs shows information instead of opening it.
     static let hoverPeek = "hoverPeek"
     static let songPeek = "songPeek"
     static let autoUnhide = "autoUnhide"
     static let hideMusicWhenFront = "hideMusicWhenFront"
-    /// Segundos que a música pausada continua no notch fechado.
+    /// Seconds paused music remains in the closed notch.
     static let inactivityTimeout = "inactivityTimeout"
-    /// De onde vem o "Tocando agora" (ver `MediaSource`).
+    /// Source of "Now Playing" (see `MediaSource`).
     static let mediaSource = "mediaSource"
-    /// Botão extra do player (ver `PlayerAction`).
+    /// Extra player button (see `PlayerAction`).
     static let playerAction = "playerAction"
     static let playerLayout = "playerLayout"
-    /// Áreas Música e Calendário no menu.
+    /// Music and Calendar areas in the menu.
     static let musicArea = "musicArea"
     static let calendarArea = "calendarArea"
     static let lyrics = "lyrics"
-    /// Contagem até o próximo evento no notch fechado.
+    /// Countdown to the next event in the closed notch.
     static let calendarCountdown = "calendarCountdown"
-    /// Minutos antes do evento.
+    /// Minutes before the event.
     static let calendarLead = "calendarLead"
     static let calendarOnlyMeetings = "calendarOnlyMeetings"
     static let calendarElapsed = "calendarElapsed"
-    /// Calendários desmarcados, por identificador.
+    /// Deselected calendars, by identifier.
     static let calendarHidden = "calendarHidden"
     static let calendarDaysBack = "calendarDaysBack"
     static let calendarDaysAhead = "calendarDaysAhead"
     static let calendarAllDay = "calendarAllDay"
     static let calendarPast = "calendarPast"
     static let calendarMultiDay = "calendarMultiDay"
-    /// Volume por app, por identificador (0 a 1; só entra quem não está em 100%).
+    /// Per-app volume, by identifier (0 to 1; only apps below 100% are included).
     static let appVolumes = "appVolumes"
     static let menuStyle = "menuStyle"
     static let showWorkspaceMenu = "showWorkspaceMenu"
@@ -419,12 +419,12 @@ enum Pref {
     static let handleTransparent = "handleTransparent"
     static let handleOnHover = "handleOnHover"
     static let fullscreenMode = "fullscreenMode"
-    /// ⌃⌘6 abre o histórico no notch em vez da prateleira.
+    /// ⌃⌘6 opens history in the notch instead of the Clipboard panel.
     static let clipboardInNotch = "clipboardInNotch"
     static let migratedAppearance = "migratedAppearance"
     static let migratedNook = "migratedNook"
     static let migratedAgentStyles = "migratedAgentStyles"
-    /// Segundos do cartão de conclusão.
+    /// Completion card duration in seconds.
     static let agentDoneSeconds = "agentDoneSeconds"
     static let agentThinkingIcon = "agentThinkingIcon"
     static let agentTaskEffect = "agentTaskEffect"
@@ -432,8 +432,8 @@ enum Pref {
 }
 
 enum Preferences {
-    /// Downloads e Bluetooth nascem desligados porque ligar faz o macOS pedir permissão: o aviso só aparece quando
-    /// você liga. Quem já usava o app antes disso (há preferências gravadas ou a pasta de dados) continua com os dois ligados.
+    /// Downloads and Bluetooth default to off because enabling them triggers a macOS permission prompt: ask only when
+    /// enabled. Existing users (stored preferences or a data folder) keep both enabled.
     static func migrate(_ d: UserDefaults, domain: String, hasData: Bool) {
         guard !d.bool(forKey: Pref.migratedPermissions) else { return }
         let saved = d.persistentDomain(forName: domain) ?? [:]
@@ -443,8 +443,8 @@ enum Preferences {
         d.set(true, forKey: Pref.migratedPermissions)
     }
 
-    /// Quem já usava o app continua vendo o que via: menu no cabeçalho, notch inteiro nas telas sem recorte,
-    /// botões em cápsula e a escolha antiga de tela cheia. Quem chega agora recebe os padrões do original.
+    /// Existing users retain their appearance: header menu, full notch on displays without a cutout, capsule buttons,
+    /// and the previous full-screen choice. New users get the defaults.
     static func migrateAppearance(_ d: UserDefaults, existing: Bool) {
         guard !d.bool(forKey: Pref.migratedAppearance) else { return }
         if existing {
@@ -457,8 +457,8 @@ enum Preferences {
         d.set(true, forKey: Pref.migratedAppearance)
     }
 
-    /// O Nook de fábrica mudou: quem já usava sem ter mexido na fileira fica com a ordem antiga, agora gravada.
-    /// A marca sobrevive a "Redefinir todos os ajustes", para a redefinição levar ao Nook de fábrica atual.
+    /// Home defaults changed: existing users who never edited the row keep the old order, now saved. The marker
+    /// survives "Reset All Settings" so resetting uses the current Home defaults.
     static func migrateNook(_ d: UserDefaults, existing: Bool) {
         guard !d.bool(forKey: Pref.migratedNook) else { return }
         if existing && d.object(forKey: Pref.nookItems) == nil {
@@ -467,7 +467,7 @@ enum Preferences {
         d.set(true, forKey: Pref.migratedNook)
     }
 
-    /// O cartão de conclusão durava 6 s e o ícone era o arco: quem já usava continua assim.
+    /// The completion card lasted 6 s and used the arc icon: preserve this for existing users.
     static func migrateAgentStyles(_ d: UserDefaults, existing: Bool) {
         guard !d.bool(forKey: Pref.migratedAgentStyles) else { return }
         if existing {
@@ -477,7 +477,7 @@ enum Preferences {
         d.set(true, forKey: Pref.migratedAgentStyles)
     }
 
-    /// Ao lado do notch passou a valer o ícone com a contagem: quem já tinha ligado fica com as miniaturas.
+    /// The default beside the notch is now an icon with a count: users who already enabled it keep thumbnails.
     static func migrateTrayBeside(_ d: UserDefaults) {
         guard !d.bool(forKey: Pref.migratedTrayBeside) else { return }
         if d.bool(forKey: Pref.trayBeside) && d.object(forKey: Pref.trayBesideStyle) == nil {
@@ -486,34 +486,34 @@ enum Preferences {
         d.set(true, forKey: Pref.migratedTrayBeside)
     }
 
-    /// Gerenciadores de senha que nascem na lista de apps ignorados.
+    /// Password managers included in the default ignored apps list.
     static let defaultClipboardIgnored = [
         "com.apple.keychainaccess", "com.apple.Passwords", "com.1password.1password", "com.agilebits.onepassword7",
         "com.bitwarden.desktop", "org.keepassxc.keepassxc", "com.lastpass.LastPass", "com.dashlane.dashlanephonefinal",
         "me.proton.pass.electron",
     ]
 
-    /// Antes, desligar o widget Clipboard também parava o histórico. Agora ele tem chave própria: quem tinha
-    /// desligado continua sem histórico.
+    /// Previously, disabling the Clipboard widget also stopped history. It now has its own toggle: users who disabled
+    /// it keep history off.
     static func migrateClipboard(_ d: UserDefaults) {
         guard !d.bool(forKey: Pref.migratedClipboard) else { return }
         if d.object(forKey: WidgetKind.clipboard.prefKey) as? Bool == false { d.set(false, forKey: Pref.clipboardHistory) }
         d.set(true, forKey: Pref.migratedClipboard)
     }
 
-    /// Nunca usado neste Mac: sem preferências gravadas e sem a pasta de dados. Só vale antes de `registerDefaults`.
+    /// Never used on this Mac: no stored preferences or data folder. Only valid before `registerDefaults`.
     static func isFirstRun(_ d: UserDefaults, domain: String, hasData: Bool) -> Bool {
         !hasData && (d.persistentDomain(forName: domain) ?? [:]).isEmpty
     }
 
-    /// Os tempos do original.
+    /// The original timings.
     static let defaultOpenDelay = 0.0
     static let defaultCloseDelay = 0.18
 
     static func registerDefaults() {
         if let id = Bundle.main.bundleIdentifier {
             let hasData = FileManager.default.fileExists(atPath: AgentPaths.support)
-            // Antes das outras migrações, que já gravam chaves.
+            // Before the other migrations, which already write keys.
             let existing = !isFirstRun(.standard, domain: id, hasData: hasData)
             migrateAppearance(.standard, existing: existing)
             migrateNook(.standard, existing: existing)
@@ -521,12 +521,12 @@ enum Preferences {
             migrate(.standard, domain: id, hasData: hasData)
         }
         migrateClipboard(.standard)
-        // Antes do registro dos padrões: só enxerga o que foi gravado.
+        // Before registering defaults: only sees stored values.
         migrateTrayBeside(.standard)
         UserDefaults.standard.register(defaults: factory)
     }
 
-    /// Os valores de fábrica de todos os ajustes.
+    /// Factory defaults for all settings.
     static var factory: [String: Any] {
         var all: [String: Any] = [
             Pref.style: NotchStyle.classic.rawValue,
@@ -548,7 +548,7 @@ enum Preferences {
             Pref.islandMode: IslandMode.auto.rawValue,
             Pref.unlockSound: true,
             Pref.unlockAnimation: true,
-            // Desligado de fábrica: usa API privada e mostra coisas com o Mac bloqueado.
+            // Off by default: uses a private API and shows content while the Mac is locked.
             Pref.lockWidgets: false,
             Pref.lockMusic: true,
             Pref.lockBattery: true,
@@ -631,7 +631,7 @@ enum Preferences {
             Pref.batteryUnplugged: true,
             Pref.batteryFull: true,
             Pref.bluetoothCard: true,
-            // Como no original: o HUD segue as telas do notch, com cores.
+            // The HUD follows the notch displays, in color.
             Pref.hudAllScreens: false,
             Pref.hudColors: true,
             Pref.musicVisual: MusicVisual.bars.rawValue,
@@ -645,7 +645,7 @@ enum Preferences {
             Pref.convertQuality: FileConverter.Quality.high.rawValue,
             Pref.trayMenuBadge: true,
             Pref.trayList: false,
-            // Padrões do original.
+            // Default Shelf appearance.
             Pref.trayBeside: false,
             Pref.trayBesideStyle: TrayBesideStyle.count.rawValue,
             Pref.pocketInstant: false,
@@ -661,7 +661,7 @@ enum Preferences {
             Pref.clipboardHistory: true,
             Pref.clipboardCapture: true,
             Pref.clipboardShortcut: true,
-            // Desligado de fábrica: o que se copia costuma ser sensível.
+            // Off by default: copied content is often sensitive.
             Pref.clipboardPersist: false,
             Pref.clipboardLimit: 100,
             Pref.clipboardKeep: ClipRetention.forever.rawValue,
@@ -691,7 +691,7 @@ enum Preferences {
             Pref.clipboardSpaceMB: ClipSpace.defaultMB,
             Pref.clipboardStackShortcut: true,
             Pref.captureArea: true,
-            // Desligada de fábrica: qualquer app ou página pode abrir um link.
+            // Off by default: any app or web page can open a link.
             Pref.urlAPI: false,
             Pref.captureShortcuts: true,
             Pref.trayModule: true,
@@ -744,7 +744,7 @@ enum Preferences {
             Pref.recordClicks: true,
             Pref.recordKeys: KeystrokeMode.off.rawValue,
             Pref.recordSystemAudio: false,
-            // Microfone e câmera desligados de fábrica.
+            // Microphone and camera off by default.
             Pref.recordMicrophone: false,
             Pref.recordMicrophoneID: "",
             Pref.recordCamera: false,
@@ -757,7 +757,7 @@ enum Preferences {
             Pref.pomoShort: 5,
             Pref.pomoLong: 15,
             Pref.pomoAutoStart: false,
-            // Som contínuo só quando você escolhe: ninguém espera o Mac começar a chover sozinho.
+            // Continuous sound only by choice: no one expects the Mac to start playing rain on its own.
             Pref.pomoFocusSound: AmbientSound.off.rawValue,
             Pref.pomoBreakSound: AmbientSound.off.rawValue,
             Pref.ambientVolume: 0.5,
@@ -775,7 +775,7 @@ enum Preferences {
             Pref.terminalInMenu: false,
             Pref.mirrorCamera: "",
             Pref.mirrorShape: MirrorShape.wide.rawValue,
-            // Desligado de fábrica: ninguém espera a câmera acender só por abrir o notch.
+            // Off by default: no one expects the camera to turn on just by opening the notch.
             Pref.mirrorAutoStart: false,
             Pref.pulseStyle: PulseStyle.cards.rawValue,
             Pref.pulseInterval: 1,
@@ -799,9 +799,9 @@ enum Preferences {
             Pref.playerLayout: PlayerLayout.expanded.rawValue,
             Pref.musicArea: true,
             Pref.calendarArea: true,
-            // Desligado de fábrica: manda título e artista para um serviço de fora.
+            // Off by default: sends the title and artist to an external service.
             Pref.lyrics: false,
-            // Como no original: a contagem começa desligada.
+            // The countdown starts disabled.
             Pref.calendarCountdown: false,
             Pref.calendarLead: 15,
             Pref.calendarOnlyMeetings: false,
@@ -813,7 +813,7 @@ enum Preferences {
             Pref.calendarMultiDay: true,
         ]
         for i in FullscreenItem.allCases { all[i.prefKey] = i.defaultValue }
-        // O Clima nasce desligado: ele usa a internet e, se você quiser, a localização.
+        // Weather starts disabled: it uses the internet and, optionally, location.
         for k in WidgetKind.allCases { all[k.prefKey] = k != .weather }
         for t in Tunable.all { all[t.key] = t.standard }
         for a in ShortcutAction.allCases { all[a.prefKey] = a.standard.stored }
@@ -821,8 +821,8 @@ enum Preferences {
         return all
     }
 
-    /// O que "Redefinir todos os ajustes" não toca: desfazer estas escolhas apagaria histórico ou voltaria a
-    /// ler o que você mandou o app não ler.
+    /// Settings untouched by "Reset All Settings": undoing these choices would delete history or resume reading content
+    /// the user told the app not to read.
     static let keptOnReset: Set<String> = [
         Pref.clipboardHistory, Pref.clipboardCapture, Pref.clipboardPersist, Pref.clipboardLimit, Pref.clipboardKeep,
         Pref.clipboardClearOnQuit, Pref.clipboardIgnored, Pref.clipboardSensitive, Pref.clipboardSensitiveAction,
@@ -831,11 +831,11 @@ enum Preferences {
         Pref.agentClaude, Pref.agentCodex, Pref.agentCursor, Pref.agentCopilot, Pref.agentAntigravity, Pref.agentGrok,
         Pref.agentPrivacy, Pref.agentApprovals, Pref.agentCopilotApprovals, Pref.laMessages, Pref.trayVideoDownload,
         Pref.updateCheck, Pref.clipboardPausedUntil, Pref.trayModule, Pref.captureModule,
-        // Voltar ao padrão apagaria imagens acima de 1 GB e religaria a leitura do texto delas.
+        // Restoring defaults would delete images over 1 GB and reenable reading their text.
         Pref.clipboardSpaceMB, Pref.clipboardKeepImages, Pref.clipboardImageQuality, Pref.clipboardOCR,
     ]
 
-    /// Ajustes sem valor de fábrica registrado: o padrão é não haver nada gravado.
+    /// Settings without registered defaults: the default is to have no stored value.
     private static let unregistered = [
         Pref.nookItems, Pref.nookDividers, Pref.nookWidth, Pref.chosenDisplays, Pref.calendarHidden, Pref.appVolumes, Pref.hideInFullscreen,
         Pref.weatherCity, Pref.videoFolder,
@@ -843,7 +843,7 @@ enum Preferences {
         Pref.prompterLanguage,
     ]
 
-    /// Só preferências: notas, tarefas, roteiros, atalhos escolhidos e arquivos não passam por aqui.
+    /// Preferences only: notes, tasks, scripts, chosen shortcuts, and files are not affected.
     static func resetAll(_ d: UserDefaults = .standard) {
         for key in Set(factory.keys).union(unregistered).subtracting(keptOnReset) { d.removeObject(forKey: key) }
     }
@@ -901,11 +901,11 @@ enum Preferences {
     static func agentEnabled(_ k: AgentKind) -> Bool { d.bool(forKey: agentKey(k)) }
     static var agentCopilotApprovals: Bool { d.bool(forKey: Pref.agentCopilotApprovals) }
     static var agentReplyWindow: Int { d.integer(forKey: Pref.agentReplyWindow) }
-    /// `nil`: abre na última área usada.
+    /// `nil`: open the last used area.
     static var openWorkspace: Workspace? { Workspace(rawValue: d.string(forKey: Pref.openWorkspace) ?? "") }
 
-    /// "Abrir o notch em Área de transferência": o histórico é um widget, então a área é a que o mostra.
-    /// Deixa o widget escolhido na área Widgets; `nil` quando a opção não vale.
+    /// "Open notch in Clipboard": history is a widget, so use the area that displays it. Keep the widget selected in
+    /// Widgets; `nil` when the option does not apply.
     static func clipboardStart(_ d: UserDefaults = .standard, inRow: Bool) -> Workspace? {
         guard d.string(forKey: Pref.openWorkspace) == Pref.openClipboard,
               d.bool(forKey: Pref.clipboardHistory) else { return nil }

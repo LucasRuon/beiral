@@ -1,5 +1,5 @@
-// Gera Resources/AppIcon.icns, desenhado aqui: um beiral de telhas sobre a noite, com o notch pendurado nele.
-//   swift scripts/icone.swift
+// Generate Resources/AppIcon.icns: tiled eaves above the night, with the notch hanging below.
+//   swift scripts/make-icon.swift
 import AppKit
 
 func draw(_ size: CGFloat) -> Data {
@@ -14,13 +14,13 @@ func draw(_ size: CGFloat) -> Data {
     func color(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> NSColor {
         NSColor(srgbRed: r / 255, green: g / 255, blue: b / 255, alpha: a)
     }
-    // Grade de ícones do macOS: quadrado de 824 com folga em volta.
+    // macOS icon grid: an 824-point square with surrounding padding.
     let body = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 186, yRadius: 186)
     body.addClip()
     NSGradient(colors: [color(246, 176, 112), color(132, 82, 150), color(28, 32, 72)],
                atLocations: [0, 0.45, 1], colorSpace: .sRGB)!.draw(in: body.bounds, angle: 90)
 
-    // Telhado e telhas: meias-luas na borda de baixo.
+    // Roof and tiles: semicircles along the bottom edge.
     let roof = NSBezierPath(rect: NSRect(x: 100, y: 700, width: 824, height: 224))
     color(190, 84, 58).setFill()
     roof.fill()
@@ -40,7 +40,7 @@ func draw(_ size: CGFloat) -> Data {
         seam.stroke()
     }
 
-    // O notch, pendurado sob o beiral.
+    // The notch, hanging below the eaves.
     let notch = NSBezierPath()
     notch.move(to: NSPoint(x: 262, y: 704))
     notch.line(to: NSPoint(x: 762, y: 704))
@@ -58,7 +58,7 @@ func draw(_ size: CGFloat) -> Data {
     color(10, 10, 14).setFill()
     notch.fill()
     NSGraphicsContext.restoreGraphicsState()
-    // Uma luz acesa no notch.
+    // A light glowing in the notch.
     color(255, 204, 122).setFill()
     NSBezierPath(roundedRect: NSRect(x: 412, y: 534, width: 200, height: 40), xRadius: 20, yRadius: 20).fill()
 

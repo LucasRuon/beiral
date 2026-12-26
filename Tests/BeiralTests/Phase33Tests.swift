@@ -13,14 +13,14 @@ import Testing
         return url.standardizedFileURL
     }
 
-    @Test func doisPocketsVoltamAoReabrir() throws {
+    @Test func twoBasketsReturnAfterReopening() throws {
         let a = try file("a.txt"), b = try file("b.txt")
         let store = PocketStore(directory: pockets)
         let one = store.create(at: CGPoint(x: 10, y: 20)), two = store.create(at: .zero)
         store.add([a], to: one, isTemporary: { _ in false })
         store.add([b, b], to: two, isTemporary: { _ in false })
         store.setMinimized(true, two)
-        // Um vazio não vai para o disco.
+        // An empty one is not written to disk.
         _ = store.create(at: .zero)
         let again = PocketStore(directory: pockets)
         #expect(again.pockets.map(\.paths) == [[a.path], [b.path]])
@@ -28,7 +28,7 @@ import Testing
         #expect(again[one]?.x == 10)
     }
 
-    @Test func fecharNaoTocaNosOriginais() throws {
+    @Test func closingLeavesOriginalsUntouched() throws {
         let a = try file("a.txt")
         let store = PocketStore(directory: pockets)
         let id = store.create(at: .zero)
@@ -39,7 +39,7 @@ import Testing
         #expect(PocketStore(directory: pockets).pockets.isEmpty)
     }
 
-    @Test func temporarioGanhaCopiaERemovidoSaiDaLista() throws {
+    @Test func temporaryFileIsCopiedAndRemovedItemLeavesTheList() throws {
         let a = try file("foto.png"), b = try file("b.txt")
         let store = PocketStore(directory: pockets)
         let id = store.create(at: .zero)
@@ -49,17 +49,17 @@ import Testing
         #expect(copy.deletingLastPathComponent().path == store.folder(of: id).standardizedFileURL.path)
         try FileManager.default.removeItem(at: a)
         store.prune()
-        #expect(store[id]?.paths.count == 2)   // a cópia continua
+        #expect(store[id]?.paths.count == 2)   // copying continues
         try FileManager.default.removeItem(at: b)
         store.prune()
         #expect(store[id]?.paths == [copy.path])
-        // Disco desconectado: nem a pasta existe, então o item fica.
+        // Disconnected drive: even the folder is missing, so the item remains.
         store.add([URL(fileURLWithPath: "/Volumes/nao-existe-beiral/x.txt")], to: id, isTemporary: { _ in false })
         store.prune()
         #expect(store[id]?.paths.count == 2)
     }
 
-    @Test func oQueEDeOutroPocketGanhaCopia() throws {
+    @Test func contentFromAnotherBasketGetsACopy() throws {
         let store = PocketStore(directory: pockets)
         let a = store.create(at: .zero), b = store.create(at: .zero)
         store.add([try file("foto.png")], to: a, isTemporary: { _ in true })
@@ -70,7 +70,7 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: copy.path))
     }
 
-    @Test func oQueETemporario() {
+    @Test func temporaryContentIsIdentified() {
         #expect(PocketStore.isTemporary(URL(fileURLWithPath: "/var/folders/ab/xy/T/TemporaryItems/NSIRD/Captura.png")))
         #expect(!PocketStore.isTemporary(URL(fileURLWithPath: "/Users/x/Documents/a.png")))
     }
@@ -79,27 +79,27 @@ import Testing
 @Suite struct PocketGestureTests {
     private func points(_ xs: [CGFloat]) -> [(x: CGFloat, t: TimeInterval)] { xs.map { ($0, 0) } }
 
-    @Test func sensibilidade() {
+    @Test func sensitivityIsApplied() {
         let soft = points([0, 30, 0, 30, 0, 30, 0, 30])
         #expect(PocketController.isShake(soft, sensitivity: .high))
         #expect(!PocketController.isShake(soft, sensitivity: .normal))
-        let three = points([0, 40, 80, 40, 0, 40, 80, 40, 0, 40, 80])   // quatro inversões largas
+        let three = points([0, 40, 80, 40, 0, 40, 80, 40, 0, 40, 80])   // four wide reversals
         #expect(PocketController.isShake(three, sensitivity: .low))
         #expect(!PocketController.isShake(points([0, 60, 0, 60, 0, 30, 0]), sensitivity: .low))
     }
 
-    @Test func pocketNovoNaoNasceEmCimaDeOutro() {
+    @Test func newBasketDoesNotOverlapAnother() {
         let a = CGPoint(x: 100, y: 500)
         #expect(PocketController.beside(a, taken: []) == a)
         #expect(PocketController.beside(a, taken: [a]) == CGPoint(x: 306, y: 500))
         #expect(PocketController.beside(a, taken: [CGPoint(x: 306, y: 500), a]) == CGPoint(x: 512, y: 500))
         #expect(PocketController.beside(a, taken: [CGPoint(x: 900, y: 500)]) == a)
-        // Encostado à direita da tela, o próximo vai para a esquerda.
+        // At the screen's right edge, the next one goes to the left.
         let edge = CGPoint(x: 1100, y: 500)
         #expect(PocketController.beside(edge, taken: [edge], within: 0...1440) == CGPoint(x: 894, y: 500))
     }
 
-    @Test func janelaDeMonitorQueSaiuVoltaParaATela() {
+    @Test func windowFromADisconnectedMonitorReturnsOnscreen() {
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
         #expect(PocketController.clamp(CGPoint(x: 3000, y: -500), size: CGSize(width: 330, height: 176), screens: [screen])
             == CGPoint(x: 1102, y: 8))
@@ -109,14 +109,14 @@ import Testing
 @Suite struct TrayDropTests {
     let dir = TempDir()
 
-    @Test func linkViraAtalhoDaWeb() throws {
+    @Test func linkBecomesAWebShortcut() throws {
         let url = try #require(TrayDrop.write(text: " https://example.com/a?b=1 \n", into: dir.url))
         #expect(url.lastPathComponent == "example.com.webloc")
         let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: String]
         #expect(plist == ["URL": "https://example.com/a?b=1"])
     }
 
-    @Test func textoViraTxtSemSobrescrever() throws {
+    @Test func textBecomesTxtWithoutOverwriting() throws {
         let a = try #require(TrayDrop.write(text: "Lista/de: compras\nleite", into: dir.url))
         let b = try #require(TrayDrop.write(text: "Lista/de: compras\npão", into: dir.url))
         #expect(a.lastPathComponent == "Lista-de- compras.txt")
@@ -125,7 +125,7 @@ import Testing
         #expect(TrayDrop.write(text: "  \n ", into: dir.url) == nil)
     }
 
-    @Test func nomesELinks() {
+    @Test func namesAndLinksAreParsed() {
         #expect(TrayDrop.fileName("...oculto", fallback: "Texto") == "oculto")
         #expect(TrayDrop.fileName(nil, fallback: "Texto") == "Texto")
         #expect(TrayDrop.fileName(String(repeating: "a", count: 90), fallback: "x").count == 48)
@@ -143,7 +143,7 @@ import Testing
         return url
     }
 
-    @Test func renomearGuardaAExtensaoENaoSobrescreve() throws {
+    @Test func renamingPreservesExtensionAndAvoidsOverwriting() throws {
         let a = try file("a.txt", "um")
         _ = try file("b.txt", "dois")
         #expect(throws: Archive.RenameError.taken) { try Archive.rename(a, to: "b") }
@@ -158,14 +158,14 @@ import Testing
         #expect(try String(contentsOf: dir.url.appendingPathComponent("b.txt"), encoding: .utf8) == "dois")
     }
 
-    @Test func pontoNoNomeNaoTrocaAExtensao() throws {
+    @Test func dotInNameDoesNotChangeExtension() throws {
         let pdf = try file("relatorio.pdf")
         let dotted = try Archive.rename(pdf, to: "Relatório v1.2")
         #expect(dotted.lastPathComponent == "Relatório v1.2.pdf")
         #expect(try Archive.rename(dotted, to: "nota.txt").lastPathComponent == "nota.txt")
     }
 
-    @Test func zipDeUmEDeVarios() async throws {
+    @Test func singleAndMultipleItemsCanBeZipped() async throws {
         let a = try file("a.txt", "um"), b = try file("b.txt", "dois")
         let out = dir.url.appendingPathComponent("saida")
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
@@ -184,7 +184,7 @@ import Testing
     private let all: (String) -> URL? = { URL(fileURLWithPath: "/bin/\($0)") }
     private let none: (String) -> URL? = { _ in nil }
 
-    @Test func webpEGifSoComAFerramenta() {
+    @Test func webpAndGIFRequireTheTool() {
         #expect(FileConverter.external(for: urls("a.png", "b.heic"), find: all) == [.init(target: .webp)])
         #expect(FileConverter.external(for: urls("a.mov"), find: all) == [.init(target: .gif)])
         #expect(FileConverter.external(for: urls("a.webp"), find: all).isEmpty)
@@ -196,7 +196,7 @@ import Testing
             == [.init(target: .gif, missing: "install ffmpeg (brew install ffmpeg)")])
     }
 
-    @Test(.enabled(if: Tools.find("cwebp") != nil)) func converteParaWebP() async throws {
+    @Test(.enabled(if: Tools.find("cwebp") != nil)) func imageConvertsToWebP() async throws {
         let dir = TempDir()
         let src = dir.url.appendingPathComponent("foto.png")
         let ctx = try #require(CGContext(data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0,
@@ -213,7 +213,7 @@ import Testing
 @Suite struct AnimationConversionTests {
     let dir = TempDir()
 
-    @Test(.enabled(if: Tools.find("ffmpeg") != nil && Tools.find("gif2webp") != nil)) func videoViraGifQueViraWebP() async throws {
+    @Test(.enabled(if: Tools.find("ffmpeg") != nil && Tools.find("gif2webp") != nil)) func videoConvertsToGIFThenWebP() async throws {
         let video = dir.url.appendingPathComponent("clipe.mp4")
         try await Tools.run(try #require(Tools.find("ffmpeg")),
                             ["-loglevel", "error", "-f", "lavfi", "-i", "testsrc=size=160x90:rate=10", "-t", "1", "-pix_fmt", "yuv420p", video.path],
@@ -221,17 +221,17 @@ import Testing
         let gif = try await FileConverter.convert(video, to: .gif)[0]
         #expect(try Data(contentsOf: gif).prefix(3) == Data("GIF".utf8))
         let webp = try await FileConverter.convert(gif, to: .webp)[0]
-        // Continua animado.
+        // Remains animated.
         #expect(try Data(contentsOf: webp).range(of: Data("ANIM".utf8)) != nil)
     }
 }
 
 @Suite struct TrayActivityTests {
-    @Test @MainActor func atalhoDoTrayEConversao() {
+    @Test @MainActor func shelfShortcutAndConversionWork() {
         let one = TrayShortcut.activity(["/a"]), four = TrayShortcut.activity(["/a", "/b", "/c", "/d"])
         #expect(one.detail == "1 file" && four.detail == "4 files")
         #expect(one != four)
-        // Trocar um dos três primeiros redesenha; o quinto não muda nada.
+        // Changing one of the first three redraws; the fifth changes nothing.
         #expect(TrayShortcut.activity(["/a", "/b"]) != TrayShortcut.activity(["/a", "/x"]))
         let d = UserDefaults(suiteName: testSuiteName())!
         #expect(LiveActivity.Kind.conversion.isAllowed(master: false, d))

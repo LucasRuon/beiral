@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Arranjo da capa em tela cheia.
+/// Full-screen artwork layout.
 enum LockLayout: String, CaseIterable, Identifiable {
     case centered, coverLyrics
     var id: String { rawValue }
@@ -27,7 +27,7 @@ enum LockLyricsSize: String, CaseIterable, Identifiable {
     }
 }
 
-/// Quando impedir a tela de apagar sozinha com o Mac bloqueado.
+/// When to prevent the display from sleeping automatically while the Mac is locked.
 enum LockAwakeMode: String, CaseIterable, Identifiable {
     case never, playing, locked
     var id: String { rawValue }
@@ -49,7 +49,7 @@ enum LockAwakeMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// Os widgets pequenos da linha de status, na ordem em que aparecem.
+/// Small status row widgets, in display order.
 enum LockStatus: String, CaseIterable, Identifiable {
     case event, timer, aiUsage, audioBattery, macBattery, weather, sun, air
     var id: String { rawValue }
@@ -72,17 +72,17 @@ enum LockStatus: String, CaseIterable, Identifiable {
         case .aiUsage, .sun, .air: false
         }
     }
-    /// Lê só o que já foi buscado há pouco: previsão velha não aparece.
+    /// Only read recently fetched data: stale forecasts are hidden.
     static let weatherMaxAge: TimeInterval = 6 * 3600
     var needsWeather: Bool { self == .weather || self == .sun || self == .air }
 }
 
-/// Onde ficam as janelas sobre o bloqueio. Coordenadas do AppKit (origem embaixo).
+/// Window positions over the lock screen. AppKit coordinates (origin at the bottom).
 enum LockLayoutMath {
-    /// Distância do pé da tela aos cartões, em fração da altura. O mínimo deixa o campo da senha livre.
+    /// Distance from the screen bottom to the cards, as a fraction of height. The minimum clears the password field.
     static let positions: ClosedRange<Double> = 0.14...0.40
     static let defaultPosition = 0.22
-    /// Os cartões nunca passam desta altura: acima fica o relógio.
+    /// Cards never extend above this height: the clock is above it.
     static let ceiling: CGFloat = 0.82
     static let narrow: CGFloat = 360
     static let wide: CGFloat = 780
@@ -102,11 +102,11 @@ enum LockLayoutMath {
                width: edgeSize.width, height: edgeSize.height)
     }
 
-    /// Lado da capa em tela cheia.
+    /// Artwork side length in full-screen mode.
     static func cover(screenHeight: CGFloat) -> CGFloat { min(max((screenHeight * 0.26).rounded(), 160), 320) }
 }
 
-/// Sons do próprio macOS (nada vem no app).
+/// Built-in macOS sounds (nothing bundled with the app).
 enum SystemSounds {
     static let directory = URL(fileURLWithPath: "/System/Library/Sounds", isDirectory: true)
 
@@ -117,6 +117,6 @@ enum SystemSounds {
             .sorted()
     }
 
-    /// O que tocar ao bloquear ou desbloquear: nada com o som desligado ou com "Nenhum".
+    /// What to play on lock or unlock: nothing if sound is disabled or "None" is selected.
     static func wanted(_ name: String, enabled: Bool) -> String? { enabled && !name.isEmpty ? name : nil }
 }

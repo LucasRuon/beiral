@@ -1,8 +1,8 @@
 import AVFoundation
 import Foundation
 
-/// Gravação de nota de voz para enviar pelo Mensagens (AAC em .m4a, que o iPhone toca na própria conversa).
-/// Vai como arquivo de áudio: o AppleScript não cria a "mensagem de áudio" do app Mensagens.
+/// Record voice notes to send through Messages (AAC in .m4a, which iPhone plays inline in the conversation). Sent
+/// as an audio file: AppleScript cannot create a Messages "audio message".
 @MainActor
 final class VoiceRecorder: ObservableObject {
     static let shared = VoiceRecorder()
@@ -10,23 +10,23 @@ final class VoiceRecorder: ObservableObject {
 
     enum State: Equatable {
         case idle
-        /// Esperando a resposta do aviso de microfone.
+        /// Waiting for a response to the microphone prompt.
         case asking
         case recording(seconds: Int)
-        /// Parou no limite de tempo ou o envio falhou: esperando enviar ou descartar.
+        /// Stopped at the time limit or sending failed: waiting to send or discard.
         case ready(URL, seconds: Int)
-        /// O Mensagens está lendo o arquivo: ninguém o apaga.
+        /// Messages is reading the file: do not delete it.
         case sending(URL, seconds: Int)
         case failed(String)
     }
 
     @Published private(set) var state: State = .idle
-    /// Conversa para a qual se está gravando: a nota nunca vai para outra.
+    /// Conversation being recorded for: never send the note to another one.
     private(set) var chat: Int64?
     private var recorder: AVAudioRecorder?
     private var timer: Timer?
 
-    /// Gravando (ou pedindo o microfone): o notch fica aberto.
+    /// Recording (or requesting microphone access): keep the notch open.
     var holdsNotch: Bool {
         switch state {
         case .asking, .recording: true
@@ -34,7 +34,7 @@ final class VoiceRecorder: ObservableObject {
         }
     }
 
-    /// O app Mensagens roda em sandbox e só anexa arquivos de poucas pastas; ~/Pictures é uma delas.
+    /// Messages is sandboxed and only attaches files from a few folders; ~/Pictures is one of them.
     nonisolated static var folder: URL {
         if MessagesDB.isTestDatabase {
             return URL(fileURLWithPath: MessagesDB.defaultPath).deletingLastPathComponent().appendingPathComponent("Notas de voz")
@@ -42,8 +42,8 @@ final class VoiceRecorder: ObservableObject {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/Beiral")
     }
 
-    /// Apaga gravações antigas: o Mensagens já copiou as enviadas para a pasta dele.
-    /// As notas de voz que ficaram na pasta do nome antigo também são passageiras.
+    /// Delete old recordings: Messages has already copied sent ones to its own folder. Voice notes left in the folder
+    /// under the old name are temporary too.
     nonisolated static func sweepLegacy() {
         guard !MessagesDB.isTestDatabase else { return }
         sweep(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Pictures/\(Rename.oldName)"))
@@ -57,7 +57,7 @@ final class VoiceRecorder: ObservableObject {
             let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let date, Date().timeIntervalSince(date) > age { try? FileManager.default.removeItem(at: f) }
         }
-        // A pasta só existe enquanto há algo nela.
+        // The folder exists only while it contains something.
         if (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
             try? FileManager.default.removeItem(at: folder)
         }
@@ -75,7 +75,7 @@ final class VoiceRecorder: ObservableObject {
         language == .portuguese ? "Nota de voz " : "Voice note "
     }
 
-    /// Gravações paradas de outras conversas, esperando cada uma na sua.
+    /// Stopped recordings from other conversations, each waiting in its own conversation.
     private var parked: [Int64: (url: URL, seconds: Int)] = [:]
 
     private func park() {
@@ -85,7 +85,8 @@ final class VoiceRecorder: ObservableObject {
         state = .idle
     }
 
-    /// Trocou de conversa: para de gravar na anterior, guarda o que estava parado e traz o que é desta.
+    /// Conversation changed: stop recording in the previous one, save stopped recordings, and restore this one's
+    /// recording.
     func switchChat(to id: Int64?) {
         if case .sending = state { return }
         if chat == id, id != nil { return }
@@ -99,7 +100,7 @@ final class VoiceRecorder: ObservableObject {
         state = .ready(note.url, seconds: note.seconds)
     }
 
-    /// Mensagens desligadas: apaga tudo o que não foi enviado.
+    /// Messages disabled: delete everything unsent.
     func discardAll() {
         cancel()
         for note in parked.values { try? FileManager.default.removeItem(at: note.url) }
@@ -117,7 +118,7 @@ final class VoiceRecorder: ObservableObject {
             state = .asking
             AVCaptureDevice.requestAccess(for: .audio) { ok in
                 DispatchQueue.main.async { MainActor.assumeIsolated {
-                    // Cancelado enquanto o aviso estava na tela: não grava.
+                    // Canceled while the prompt was onscreen: do not record.
                     let r = VoiceRecorder.shared
                     guard r.state == .asking, r.chat == chat else { return }
                     if ok { r.record() } else { r.state = .failed(Self.denied) }
@@ -160,11 +161,11 @@ final class VoiceRecorder: ObservableObject {
             seconds = Int(r.currentTime)
             state = .recording(seconds: seconds)
         } else {
-            _ = stop()      // chegou ao limite
+            _ = stop()      // reached the limit
         }
     }
 
-    /// Encerra a gravação e devolve o arquivo (ou `nil` se não há nada que valha enviar).
+    /// Stop recording and return the file (or `nil` if nothing is worth sending).
     @discardableResult
     func stop() -> URL? {
         if case .ready(let url, _) = state { return url }
@@ -181,12 +182,12 @@ final class VoiceRecorder: ObservableObject {
         return url
     }
 
-    /// A tela saiu: para de gravar. Uma gravação já parada (limite, envio que falhou) fica esperando na conversa.
+    /// View left: stop recording. A recording already stopped (time limit, failed send) waits in the conversation.
     func abandon() {
         if holdsNotch { cancel() }
     }
 
-    /// Descarta o que houver.
+    /// Discard whatever is present.
     func cancel() {
         if case .sending = state { return }
         if let r = recorder { r.stop(); r.deleteRecording() }
@@ -202,8 +203,8 @@ final class VoiceRecorder: ObservableObject {
         if case .ready(let url, let seconds) = state { state = .sending(url, seconds: seconds) }
     }
 
-    /// Deu certo: volta ao começo sem apagar o arquivo, que o Mensagens ainda pode estar copiando.
-    /// Falhou: a gravação volta a esperar.
+    /// Success: reset without deleting the file, which Messages may still be copying. Failure: the recording waits
+    /// again.
     func sendingEnded(ok: Bool) {
         guard case .sending(let url, let seconds) = state else { return }
         if ok { chat = nil; state = .idle } else { state = .ready(url, seconds: seconds) }
@@ -212,7 +213,7 @@ final class VoiceRecorder: ObservableObject {
     static func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
 }
 
-/// Toca uma nota de voz recebida (ou a que acabou de ser gravada). Uma por vez.
+/// Play a received voice note (or one just recorded). One at a time.
 @MainActor
 final class AudioPlayback: NSObject, ObservableObject, AVAudioPlayerDelegate {
     static let shared = AudioPlayback()

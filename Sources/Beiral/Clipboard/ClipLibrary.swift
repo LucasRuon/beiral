@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tipo de um item do histórico, para o filtro e a cor do cartão.
+/// History item type, used for filtering and card color.
 enum ClipKind: String, Codable, CaseIterable, Identifiable {
     case text, link, color, image, file
     var id: String { rawValue }
@@ -32,7 +32,7 @@ enum ClipKind: String, Codable, CaseIterable, Identifiable {
         }
     }
 
-    /// Texto copiado que é só um link ou só uma cor vira cartão próprio.
+    /// Copied text containing only a link or color gets its own card type.
     static func of(_ text: String) -> ClipKind {
         let s = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if RGBA(s) != nil { return .color }
@@ -44,7 +44,7 @@ enum ClipKind: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Cor escrita como `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()` ou `rgba()`.
+/// Color written as `#RGB`, `#RRGGBB`, `#RRGGBBAA`, `rgb()`, or `rgba()`.
 struct RGBA: Equatable {
     var r, g, b, a: Double
 
@@ -53,7 +53,7 @@ struct RGBA: Equatable {
             var hex = String(s.dropFirst())
             guard hex.allSatisfy(\.isHexDigit) else { return nil }
             if hex.count == 3 {
-                // "#123" costuma ser número de tarefa, não cor.
+                // "#123" is usually a task number, not a color.
                 guard hex.contains(where: \.isLetter) else { return nil }
                 hex = hex.map { "\($0)\($0)" }.joined()
             }
@@ -71,23 +71,23 @@ struct RGBA: Equatable {
         (r, g, b, a) = (v[0] / 255, v[1] / 255, v[2] / 255, v.count == 4 ? v[3] : 1)
     }
 
-    /// Escuro pede texto claro por cima.
+    /// Dark backgrounds need light text.
     var isDark: Bool { 0.299 * r + 0.587 * g + 0.114 * b < 0.55 }
 }
 
 struct ClipItem: Codable, Identifiable, Equatable {
     var id = UUID()
     var kind: ClipKind
-    /// Texto, link ou cor. Vazio em imagem e arquivo.
+    /// Text, link, or color. Empty for images and files.
     var text = ""
     var paths: [String] = []
-    /// Nome do arquivo da imagem (em disco quando o histórico é salvo, senão na memória).
+    /// Image filename (on disk when history is saved, otherwise in memory).
     var imageFile: String?
-    /// Arquivo com a formatação do texto (RTF e HTML), guardado junto das imagens.
+    /// Text formatting file (RTF and HTML), stored alongside images.
     var richFile: String?
     var width = 0
     var height = 0
-    /// Identifica o conteúdo: copiar de novo a mesma coisa não cria outro item.
+    /// Identifies content: copying the same content again does not create another item.
     var digest: String
     var app: String?
     var appName: String?
@@ -96,53 +96,53 @@ struct ClipItem: Codable, Identifiable, Equatable {
     var date = Date()
     var copies = 1
     var favorite = false
-    /// Formato até a 0.55 (uma categoria por item). Só é lido: vira pinboard em `ClipLibrary.init(from:)`.
+    /// Format through 0.55 (one category per item). Read only: converted to a pinboard in `ClipLibrary.init(from:)`.
     var category: UUID?
     var boards: [UUID]?
-    /// Nome dado por "Renomear".
+    /// Name set with "Rename".
     var title: String?
-    /// Texto lido da imagem (OCR), para a busca e a prévia.
+    /// Text read from the image (OCR), for search and preview.
     var ocr: String?
-    /// A imagem já foi lida (mesmo sem achar texto).
+    /// The image has already been scanned, even if no text was found.
     var ocrDone: Bool?
     var linkTitle: String?
-    /// Arquivo com a imagem da prévia do link.
+    /// File containing the link preview image.
     var linkImage: String?
     var linkDone: Bool?
-    /// Quanto os arquivos do item ocupam, para o limite de espaço.
+    /// Storage used by the item's files, for the storage limit.
     var bytes: Int?
-    /// `SensitiveKind` quando o texto é senha, chave, cartão ou documento: aparece escondido.
+    /// `SensitiveKind` for passwords, keys, cards, or identity documents: displayed hidden.
     var sensitive: String?
-    /// Quando um dado sensível se apaga sozinho.
+    /// When sensitive data is automatically deleted.
     var expiresAt: Date?
 
-    /// Dado sensível não se edita: o editor o mostraria em claro e o prazo de apagar se perderia.
+    /// Sensitive data cannot be edited: the editor would expose it and lose its deletion deadline.
     var isEditable: Bool { sensitive == nil && (kind == .text || kind == .link || kind == .color) }
     var sensitiveKind: SensitiveKind? { sensitive.flatMap(SensitiveKind.init(rawValue:)) }
-    /// O texto como pode ser mostrado na tela.
+    /// Text safe to display on screen.
     var shownText: String { sensitiveKind.map { SensitiveDetector.masked(text, kind: $0) } ?? text }
-    /// Os pinboards em que o item está.
+    /// Pinboards containing the item.
     var pinboards: [UUID] {
         get { boards ?? [] }
         set { boards = newValue.isEmpty ? nil : newValue }
     }
-    /// Favoritos e itens de um pinboard não saem pelos limites nem por "Limpar histórico".
+    /// Favorites and pinboard items survive limits and "Clear history".
     var pinned: Bool { favorite || boards != nil }
 
-    /// Os arquivos que o item tem fora do índice.
+    /// The item's files stored outside the index.
     var dataFiles: [String] { [imageFile, richFile, linkImage].compactMap { $0 } }
 
     var fileNames: String { paths.map { ($0 as NSString).lastPathComponent }.joined(separator: ", ") }
 }
 
-/// Uma coleção com nome e cor. Um item pode estar em várias.
+/// A named, colored collection. An item can belong to several.
 struct ClipPinboard: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
-    /// Sem cor escolhida (as antigas categorias), sai uma do identificador.
+    /// If no color was chosen (legacy categories), derives one from the identifier.
     var color: String?
 
-    /// As cores da Prancheta.
+    /// Pinboard colors.
     static let palette: [(hex: String, name: String)] = [
         ("#FF453A", String(localized: "Red")), ("#FF9F0A", String(localized: "Orange")), ("#FFD60A", String(localized: "Yellow")), ("#32D74B", String(localized: "Green")),
         ("#64D2FF", String(localized: "Light Blue")), ("#0A84FF", String(localized: "Blue")), ("#BF5AF2", String(localized: "Purple")), ("#FF375F", String(localized: "Pink")), ("#8E8E93", String(localized: "Gray")),
@@ -150,7 +150,7 @@ struct ClipPinboard: Codable, Identifiable, Equatable {
     var hex: String { color.flatMap { RGBA($0) == nil ? nil : $0 } ?? Self.palette[Int(id.uuid.0) % Self.palette.count].hex }
 }
 
-/// Quanto tempo um item não fixado fica.
+/// How long an unpinned item is kept.
 enum ClipRetention: String, CaseIterable, Identifiable {
     case day, week, month, forever
     var id: String { rawValue }
@@ -172,7 +172,7 @@ enum ClipRetention: String, CaseIterable, Identifiable {
     }
 }
 
-/// O que fazer quando o que se copia é um dado sensível.
+/// What to do when copied content is sensitive data.
 enum SensitiveAction: String, CaseIterable, Identifiable {
     case mask, expire, skip
     static let defaultSeconds = 300
@@ -186,7 +186,7 @@ enum SensitiveAction: String, CaseIterable, Identifiable {
     }
 }
 
-/// O histórico em si, sem tocar em disco nem na área de transferência.
+/// History itself, without accessing disk or the clipboard.
 struct ClipLibrary: Codable, Equatable {
     var items: [ClipItem] = []
     var pinboards: [ClipPinboard] = []
@@ -195,7 +195,7 @@ struct ClipLibrary: Codable, Equatable {
         (self.items, self.pinboards) = (items, pinboards)
     }
 
-    /// No disco os pinboards continuam em `categories`, o nome que tinham.
+    /// On disk, pinboards still use their old name, `categories`.
     private enum CodingKeys: String, CodingKey { case items, pinboards = "categories" }
 
     init(from decoder: Decoder) throws {
@@ -209,7 +209,7 @@ struct ClipLibrary: Codable, Equatable {
         }
     }
 
-    /// Junta ao salvo o que ficou só na memória: no conteúdo repetido, o que foi marcado dos dois lados vale.
+    /// Merges memory-only items into saved history: duplicate content keeps selections made on either side.
     mutating func unite(_ memory: ClipItem) {
         insert(memory)
         items[0].favorite = items[0].favorite || memory.favorite
@@ -218,7 +218,7 @@ struct ClipLibrary: Codable, Equatable {
         if items[0].pinned { items[0].expiresAt = nil }
     }
 
-    /// Põe na frente. Conteúdo repetido mantém a identidade, o nome, o favorito e os pinboards.
+    /// Moves to the front. Duplicate content keeps its identity, name, favorite status, and pinboards.
     mutating func insert(_ new: ClipItem) {
         var item = new
         if let i = items.firstIndex(where: { $0.digest == new.digest }) {
@@ -228,7 +228,7 @@ struct ClipLibrary: Codable, Equatable {
             item.boards = old.boards
             item.title = old.title
             item.imageFile = old.imageFile ?? new.imageFile
-            // O que já foi lido da imagem ou buscado do link continua valendo.
+            // Retains text already read from the image and metadata fetched for the link.
             if old.imageFile != nil { (item.width, item.height, item.bytes) = (old.width, old.height, old.bytes) }
             (item.ocr, item.ocrDone) = (old.ocr, old.ocrDone)
             if new.kind == .link {
@@ -241,7 +241,7 @@ struct ClipLibrary: Codable, Equatable {
         items.insert(item, at: 0)
     }
 
-    /// Volta a copiar um item que já está no histórico.
+    /// Copies an item already in history again.
     mutating func touch(_ id: UUID, now: Date = Date()) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         var item = items.remove(at: i)
@@ -253,20 +253,20 @@ struct ClipLibrary: Codable, Equatable {
     mutating func update(_ id: UUID, _ change: (inout ClipItem) -> Void) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         change(&items[i])
-        // Quem foi favoritado ou posto numa categoria não se apaga mais sozinho.
+        // Favoriting an item or adding it to a category stops automatic deletion.
         if items[i].pinned { items[i].expiresAt = nil }
     }
 
-    /// Esconde o que o detector reconhecer, sem marcar para apagar: é o que já estava salvo antes dele.
+    /// Hides content recognized by the detector without scheduling deletion: it was saved before the detector existed.
     mutating func maskSensitive(_ categories: SensitiveCategories = .all) {
         for i in items.indices where items[i].sensitive == nil && (items[i].kind == .text || items[i].kind == .link) {
             items[i].sensitive = SensitiveDetector.detect(items[i].text, categories: categories)?.rawValue
         }
     }
 
-    /// Aplica tamanho (0 = sem limite), prazo e teto de imagens. Só mexe no que não está fixado.
-    /// `held`: não saem pelos tetos de quantidade, só pelos prazos.
-    /// `imageMaxAge` é o prazo só das imagens; `maxBytes` (0 = sem limite), o teto dos arquivos guardados.
+    /// Applies count (0 = unlimited), retention, and image limits. Changes only unpinned items. `held`: exempt from
+    /// count limits, but not retention. `imageMaxAge` is image-only retention; `maxBytes` (0 = unlimited) limits stored
+    /// files.
     mutating func prune(limit: Int, maxImages: Int, maxAge: TimeInterval?, imageMaxAge: TimeInterval? = nil,
                         maxBytes: Int = 0, held: Set<UUID> = [], now: Date = Date()) {
         var count = 0, images = 0
@@ -286,8 +286,9 @@ struct ClipLibrary: Codable, Equatable {
         enforce(maxBytes: maxBytes, held: held)
     }
 
-    /// Acima do teto saem primeiro as imagens mais antigas; se não bastar, os outros itens perdem o anexo
-    /// (formatação, imagem da prévia), mas o texto fica. Os fixados contam e não mudam; o mais novo também não sai.
+    /// Above the limit, removes the oldest images first. If needed, removes attachments (formatting, preview images)
+    /// from other items but keeps their text. Pinned items count toward the limit and stay unchanged; the newest item
+    /// also stays.
     private mutating func enforce(maxBytes: Int, held: Set<UUID>) {
         var total = items.reduce(0) { $0 + ($1.bytes ?? 0) }
         guard maxBytes > 0, total > maxBytes else { return }
@@ -306,7 +307,7 @@ struct ClipLibrary: Codable, Equatable {
         items.removeAll { out.contains($0.id) }
     }
 
-    /// Muda o que foi descoberto sobre um item (texto lido, prévia), sem contar como escolha do usuário.
+    /// Updates discovered item metadata (recognized text, preview) without treating it as a user choice.
     mutating func edit(_ id: UUID, _ change: (inout ClipItem) -> Void) {
         guard let i = items.firstIndex(where: { $0.id == id }) else { return }
         change(&items[i])
@@ -319,7 +320,7 @@ struct ClipLibrary: Codable, Equatable {
         for i in items.indices { items[i].pinboards.removeAll { $0 == id } }
     }
 
-    /// Nome vazio não cria; repetido devolve o que já existe.
+    /// An empty name creates nothing; an existing name returns the existing pinboard.
     @discardableResult
     mutating func addPinboard(_ name: String, color: String? = nil) -> ClipPinboard? {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -330,7 +331,7 @@ struct ClipLibrary: Codable, Equatable {
         return board
     }
 
-    /// Põe ou tira um item de um pinboard.
+    /// Adds an item to a pinboard or removes it.
     mutating func pin(_ id: UUID, to board: UUID, _ on: Bool) {
         guard pinboards.contains(where: { $0.id == board }) else { return }
         update(id) {
@@ -339,14 +340,14 @@ struct ClipLibrary: Codable, Equatable {
         }
     }
 
-    /// Nome do item; vazio volta ao de sempre.
+    /// Item name; empty restores the default.
     mutating func rename(_ id: UUID, to name: String) {
         let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
         edit(id) { $0.title = name.isEmpty ? nil : name }
     }
 
-    /// Troca o texto de um item de texto, link ou cor. O que dependia do texto antigo (formatação, prévia,
-    /// marca de sensível) sai; quem chama põe a marca de novo.
+    /// Replaces text in a text, link, or color item. Removes data tied to the old text (formatting, preview, sensitive
+    /// flag); the caller reapplies the flag.
     mutating func setText(_ id: UUID, _ text: String) {
         edit(id) { item in
             guard item.kind == .text || item.kind == .link || item.kind == .color, item.text != text else { return }
@@ -359,7 +360,7 @@ struct ClipLibrary: Codable, Equatable {
     }
 }
 
-/// O que a prateleira mostra.
+/// What the Clipboard panel displays.
 struct ClipFilter: Equatable {
     var query = ""
     var kind: ClipKind?

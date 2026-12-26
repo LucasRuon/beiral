@@ -1,6 +1,6 @@
 import Foundation
 
-/// Como a mensagem nova aparece no notch fechado.
+/// How a new message appears in the closed notch.
 enum MessageStyle: String, CaseIterable, Identifiable {
     case card, compact
     var id: String { rawValue }
@@ -8,22 +8,22 @@ enum MessageStyle: String, CaseIterable, Identifiable {
 
     static let durations = [5, 10, 15]
 
-    /// Segundos no notch: só os três valores dos Ajustes.
+    /// Seconds in the notch: only the three values from Settings.
     static func duration(_ stored: Int) -> TimeInterval { TimeInterval(durations.contains(stored) ? stored : 10) }
 }
 
-/// O que o aviso de mensagem precisa além do título e do texto.
+/// What the message notice needs beyond the title and text.
 struct MessageNotice: Equatable {
     let chat: Int64
-    /// Quem enviou (telefone ou e-mail), para a foto dos Contatos.
+    /// Sender (phone number or email), for the Contacts photo.
     let handle: String
     var group = false
     var date = Date()
-    /// Outras mensagens que chegaram junto.
+    /// Other messages that arrived together.
     var more = 0
 }
 
-/// "Ocultar Alertas" do app Mensagens: a conversa silenciada lá não avisa aqui.
+/// "Hide Alerts" in Messages: conversations muted there do not trigger notices here.
 enum MutedChats {
     static let domain = "com.apple.MobileSMS.CKDNDList"
     static let key = "CKDNDListKey"
@@ -32,11 +32,11 @@ enum MutedChats {
         var identifier = ""
         var guid = ""
         var groupID = ""
-        /// `ignoreAlertsFlag` nas propriedades da conversa (versões antigas do macOS gravam ali).
+        /// `ignoreAlertsFlag` in conversation properties (older macOS versions store it there).
         var flag = false
     }
 
-    /// A lista guarda o identificador (ou o id do grupo) e até quando vale o silêncio.
+    /// The list stores the identifier (or group ID) and when muting expires.
     static func isMuted(_ chat: Info, list: [String: Any], now: Date = Date()) -> Bool {
         if chat.flag { return true }
         let wanted = Set([chat.identifier, chat.guid, chat.groupID].filter { !$0.isEmpty }.map { $0.lowercased() })
@@ -53,8 +53,8 @@ enum MutedChats {
         return (plist["ignoreAlertsFlag"] as? Bool) ?? false
     }
 
-    /// Relê a cada chamada (o app Mensagens grava quando você liga ou desliga). Com banco de teste,
-    /// o arquivo é `silenciadas.plist` ao lado dele.
+    /// Reread on every call (Messages writes when muting is toggled). With a test database, the file is
+    /// `silenciadas.plist` beside it.
     static func current() -> [String: Any] {
         if MessagesDB.isTestDatabase {
             let file = URL(fileURLWithPath: MessagesDB.defaultPath).deletingLastPathComponent().appendingPathComponent("silenciadas.plist")
@@ -65,19 +65,19 @@ enum MutedChats {
     }
 }
 
-/// Anexo escolhido por você. O app Mensagens só lê de poucas pastas (um arquivo de Downloads falharia calado):
-/// o envio sai de uma cópia em Imagens/Beiral, apagada depois de um dia como as notas de voz.
+/// User-selected attachment. Messages reads only a few folders (a file in Downloads would silently fail): send a
+/// copy from Pictures/Beiral, deleted after one day like voice notes.
 enum AttachmentStaging {
     static var folder: URL { VoiceRecorder.folder.appendingPathComponent("Anexos", isDirectory: true) }
 
-    /// Um arquivo que existe e dá para mandar (pasta e pacote não).
+    /// An existing file that can be sent (not a folder or package).
     static func isSendable(_ url: URL) -> Bool {
         var dir: ObjCBool = false
         return url.isFileURL && FileManager.default.fileExists(atPath: url.path, isDirectory: &dir) && !dir.boolValue
     }
 
     static func stage(_ url: URL, into folder: URL = folder) throws -> URL {
-        // Uma pasta por envio: o nome do arquivo chega inteiro a quem recebe.
+        // One folder per send: the recipient gets the full filename.
         let dir = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let copy = dir.appendingPathComponent(url.lastPathComponent)

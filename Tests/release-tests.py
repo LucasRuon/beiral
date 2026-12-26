@@ -62,6 +62,8 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         run("bash", "scripts/verify-signature.sh", str(app))
         # Independent assertions protect against a weakened publication verifier.
         signed_app = mount / "Beiral.app"
+        for name in ["LICENSE", "THIRD-PARTY-LICENSES.md"]:
+            assert (signed_app / "Contents/Resources" / name).read_text() == (ROOT / name).read_text(), name
         requirement = run("codesign", "-d", "-r-", str(signed_app)).stdout
         assert 'identifier "com.lucasruon.Beiral"' in requirement
         assert 'certificate leaf = H"' in requirement
@@ -318,7 +320,7 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     # Each file the disk image is built from counts on its own.
     branch = git("branch", "--show-current")
     for name in ["scripts/appintents-protocols.json", "Resources/en.lproj/Localizable.strings", "Helper/mediabridge.m",
-                 "Package.resolved", "scripts/dmg/background.swift"]:
+                 "Package.resolved", "scripts/dmg/background.swift", "scripts/make-icon.swift", "THIRD-PARTY-LICENSES.md"]:
         git("checkout", "-q", "-B", "single", base)
         single = repo / name
         single.parent.mkdir(parents=True, exist_ok=True)

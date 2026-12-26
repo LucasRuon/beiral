@@ -2,7 +2,8 @@ import AppKit
 import AVFoundation
 import SwiftUI
 
-/// Depois de escolher a área: microfone, áudio, câmera, cliques e teclas. ↩ grava vídeo, ⌥↩ grava GIF, Esc cancela.
+/// After selecting an area: microphone, audio, camera, clicks, and keys. ↩ records video, ⌥↩ records GIF, Esc
+/// cancels.
 @MainActor
 final class RecordingPrepPanel: CaptureChromePanel {
     private let onCancel: () -> Void
@@ -20,7 +21,7 @@ final class RecordingPrepPanel: CaptureChromePanel {
         let hosting = FirstMouseHostingView(rootView: PrepBar(preferGIF: preferGIF, start: start, cancel: cancel).padding(10))
         let size = hosting.fittingSize
         let visible = screen.visibleFrame
-        // Logo abaixo da área; se não couber, acima ou dentro da tela. Na tela toda, no meio.
+        // Just below the area; if it does not fit, above it or within the screen. Centered for full-screen recording.
         var origin = CGPoint(x: area.midX - size.width / 2, y: area.minY - size.height - 14)
         if area.width >= screen.frame.width, area.height >= screen.frame.height { origin.y = visible.midY - size.height / 2 }
         if origin.y < visible.minY + 8 { origin.y = area.maxY + 14 }
@@ -84,7 +85,7 @@ private struct PrepBar: View {
                 toggle("cursorarrow.click.2", on: clicks, String(localized: "Highlight Clicks")) { clicks.toggle() }
                 toggle("keyboard", on: keys != KeystrokeMode.off.rawValue, String(localized: "Show typed shortcuts")) {
                     keys = (keys == KeystrokeMode.off.rawValue ? KeystrokeMode.shortcuts : .off).rawValue
-                    // Pedida só quando você liga.
+                    // Permission is requested only when enabled.
                     if keys != KeystrokeMode.off.rawValue, !CaptureSource.isFake, !KeyTap.hasPermission { CGRequestListenEventAccess() }
                 }
             }

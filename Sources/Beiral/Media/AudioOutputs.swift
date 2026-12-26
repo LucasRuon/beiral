@@ -1,7 +1,7 @@
 import CoreAudio
 import Foundation
 
-/// Leituras do CoreAudio usadas pela saída de áudio e pelo volume por app.
+/// CoreAudio queries used by audio output and per-app volume.
 enum CoreAudioProperty {
     static func address(_ selector: AudioObjectPropertySelector,
                         scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> AudioObjectPropertyAddress {
@@ -34,7 +34,7 @@ enum CoreAudioProperty {
         return Array(list.prefix(Int(size) / MemoryLayout<AudioObjectID>.size))
     }
 
-    /// Vigia uma propriedade na fila principal; solte o objeto devolvido para parar.
+    /// Observe a property on the main queue; release the returned object to stop.
     static func listen(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
                        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
                        element: AudioObjectPropertyElement = kAudioObjectPropertyElementMain,
@@ -45,14 +45,14 @@ enum CoreAudioProperty {
     }
 }
 
-/// Um observador do CoreAudio que de fato sai. A variante com bloco (`…ListenerBlock`) não serve no Swift: cada
-/// passagem da closure vira um bloco novo, e o `Remove` não encontra o que foi registrado.
+/// A CoreAudio observer that can actually be removed. The block variant (`…ListenerBlock`) does not work in Swift:
+/// each closure conversion creates a new block, so `Remove` cannot find the registered one.
 final class AudioListener: @unchecked Sendable {
     private static let lock = NSLock()
     private nonisolated(unsafe) static var handlers: [Int: @MainActor () -> Void] = [:]
     private nonisolated(unsafe) static var last = 0
 
-    /// O CoreAudio chama numa thread dele e leva só o número: depois de solto, um aviso atrasado não acha ninguém.
+    /// CoreAudio calls on its own thread with only the number: after release, a late notification finds no recipient.
     private static let proc: AudioObjectPropertyListenerProc = { _, _, _, data in
         let token = Int(bitPattern: data)
         DispatchQueue.main.async {
@@ -104,12 +104,12 @@ struct AudioOutput: Identifiable, Equatable {
         }
     }
 
-    /// Os aparelhos agregados do volume por app são nossos e não aparecem na lista.
+    /// Our per-app volume aggregate devices are excluded from the list.
     static let privatePrefix = "com.lucasruon.Beiral.volume."
 }
 
-/// Saídas de áudio do Mac e a troca da saída padrão. Não precisa de permissão. O AirPlay só entra na lista quando
-/// o macOS já o expõe como aparelho (depois de escolhido uma vez no Centro de Controle).
+/// Mac audio outputs and default output switching. No permission required. AirPlay appears only once macOS exposes
+/// it as a device (after it has been selected once in Control Center).
 @MainActor
 final class AudioOutputs: ObservableObject {
     static let shared = AudioOutputs()

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Como um download em andamento aparece ao lado do notch.
+/// How an active download appears beside the notch.
 enum DownloadStyle: String, CaseIterable, Identifiable {
     case ring, file, bar
     var id: String { rawValue }
@@ -21,13 +21,13 @@ enum DownloadStyle: String, CaseIterable, Identifiable {
     }
 }
 
-/// Estimativa de quanto falta, pelo avanço dos últimos segundos.
+/// Estimated time remaining, based on progress over recent seconds.
 struct DownloadRate {
     private var samples: [(date: Date, fraction: Double)] = []
     static let window: TimeInterval = 15
 
     mutating func remaining(_ fraction: Double, at now: Date) -> TimeInterval? {
-        // Recomeçou (outro download com o mesmo nome): o histórico não vale mais.
+        // Restarted (another download with the same name): discard the old history.
         if let last = samples.last, fraction < last.fraction { samples = [] }
         samples.append((now, fraction))
         samples.removeAll { now.timeIntervalSince($0.date) > Self.window }
@@ -45,8 +45,8 @@ struct DownloadRate {
     }
 }
 
-/// Acompanha downloads em andamento na pasta Downloads (Safari, Chrome, Firefox, Arc, Edge…)
-/// pelos arquivos temporários que cada navegador cria.
+/// Track active downloads in Downloads (Safari, Chrome, Firefox, Arc, Edge…)
+/// using the temporary files each browser creates.
 @MainActor
 final class DownloadsMonitor {
     static let shared = DownloadsMonitor()
@@ -54,25 +54,25 @@ final class DownloadsMonitor {
 
     private var timer: Timer?
     private var watch: DispatchSourceFileSystemObject?
-    /// Parciais vistos andando: quando um some, procura o arquivo pronto. Vale para cada download, não só o da tela.
+    /// Partials observed progressing: when one disappears, find the completed file. Track every download, including hidden ones.
     private var tracked: [URL: Partial] = [:]
     private var rates: [String: DownloadRate] = [:]
     private var scanning = false
 
     nonisolated private static var downloadsDir: URL? { FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first }
 
-    /// Em repouso não há timer: uma fonte de eventos na pasta Downloads acorda a varredura quando entra ou sai um arquivo.
-    /// O ciclo de 1,5 s só roda enquanto há um download em andamento.
+    /// No timer while idle: a Downloads directory event source wakes the scan when a file arrives or leaves.
+    /// The 1.5 s loop runs only while a download is active.
     func start() {
         guard watch == nil, !opening, let dir = Self.downloadsDir else { return }
         opening = true
-        // O open() em ~/Downloads pode esperar o aviso de permissão do macOS: nunca na thread principal.
+        // open() on ~/Downloads can wait for the macOS permission prompt: never call it on the main thread.
         DispatchQueue.global(qos: .utility).async {
             let fd = open(dir.path, O_EVTONLY)
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 self.opening = false
                 guard fd >= 0 else { return }
-                // Foi desligado enquanto esperava a permissão: não monta a fonte.
+                // Disabled while waiting for permission: do not create the source.
                 guard Preferences.liveActivitiesEnabled, UserDefaults.standard.bool(forKey: Pref.laDownloads), self.watch == nil else { close(fd); return }
                 let src = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename, .delete, .extend], queue: .main)
                 src.setEventHandler { MainActor.assumeIsolated { DownloadsMonitor.shared.poll() } }
@@ -95,8 +95,8 @@ final class DownloadsMonitor {
         LiveActivityService.shared.remove("download-done")
     }
 
-    /// `interval` curto com download andando; longo enquanto só há um parcial parado (retomar
-    /// escreve num arquivo que já existe e não dispara o evento da pasta).
+    /// Short `interval` for active downloads; long while only a stalled partial remains (resuming
+    /// writes to an existing file and does not trigger a directory event).
     private func startTimer(every interval: TimeInterval = 1.5) {
         if timer?.timeInterval == interval { return }
         stopTimer()
@@ -112,15 +112,15 @@ final class DownloadsMonitor {
 
     struct Found: Equatable { var name: String; var bytes: Int64; var fraction: Double? }
 
-    /// Um temporário de navegador. Os números de arquivo (inode) sobrevivem ao "renomear para o nome final",
-    /// inclusive quando o nome muda por completo (o "Não confirmado 123.crdownload" do Chrome).
+    /// A browser temporary file. Inodes survive renaming to the final name,
+    /// even when it changes completely (Chrome’s "Unconfirmed 123.crdownload").
     struct Partial: Equatable { var url: URL; var name: String; var inodes: Set<UInt64> }
 
     private struct Scan { var found: Found?; var active: [Partial]; var gone: [URL]; var done: [URL]; var idle: TimeInterval? }
 
     private func poll() {
         guard Preferences.liveActivitiesEnabled, UserDefaults.standard.bool(forKey: Pref.laDownloads) else { return }
-        // Evento durante uma varredura: refaz ao terminar (senão um .crdownload novo ficaria sem aparecer).
+        // Event during a scan: scan again afterward so a new .crdownload is not missed.
         if scanning { rescan = true; return }
         scanning = true
         let known = Array(tracked.values)
@@ -137,7 +137,7 @@ final class DownloadsMonitor {
 
     private func apply(_ scan: Scan) {
         scanning = false
-        guard watch != nil else { return }   // desligado enquanto a varredura rodava
+        guard watch != nil else { return }   // Disabled while the scan was running.
         for url in scan.gone {
             if let name = tracked.removeValue(forKey: url)?.name { rates[name] = nil }
         }
@@ -156,20 +156,20 @@ final class DownloadsMonitor {
             service.post(activity)
         } else {
             service.remove("download")
-            // Inclui o parcial que já estava parado quando o app abriu.
+            // Include partials that were already stalled when the app opened.
             if let interval = scan.idle { startTimer(every: interval) } else { stopTimer() }
         }
-        // Só há "Concluído" quando o arquivo pronto existe: download cancelado some sem aviso falso.
+        // Show "Completed" only when the final file exists: canceled downloads disappear without a false notice.
         for url in scan.done { announceDone(url) }
-        // Só depois de atualizar `tracked`: antes, a nova varredura partia da lista velha (aviso perdido ou em dobro).
-        // Um parcial que sumiu enquanto esta rodava também pede outra, senão o aviso esperaria o próximo download.
+        // Update `tracked` first: otherwise, the next scan starts with the old list, losing or duplicating notices.
+        // A partial disappearing during this scan also requests another; otherwise its notice waits until the next download.
         if rescan || scan.active.contains(where: { !FileManager.default.fileExists(atPath: $0.url.path) }) {
             rescan = false
             poll()
         }
     }
 
-    /// Cartão com "Mostrar no Finder", ou só "Concluído" ao lado do notch.
+    /// Card with "Show in Finder", or just "Completed" beside the notch.
     func announceDone(_ url: URL) {
         let d = UserDefaults.standard
         let card = d.bool(forKey: Pref.downloadCard)
@@ -180,23 +180,23 @@ final class DownloadsMonitor {
             duration: card ? 7 : 4)
     }
 
-    /// Temporários andando agora (mexidos há menos de 20 s), de todos os navegadores.
+    /// Currently progressing temporary files (modified within 20 s), across all browsers.
     nonisolated static func partials(_ dir: URL, now: Date = Date()) -> [Partial] {
         items(dir).compactMap { url in
             guard now.timeIntervalSince(modified(url)) < 20 else { return nil }
             let name = url.deletingPathExtension().lastPathComponent
-            // O pacote .download do Safari guarda o arquivo dentro: é o de dentro que vai para a pasta.
+            // Safari’s .download package holds the file inside: the inner one is what Safari moves to the folder.
             let inodes = Set([url, url.appendingPathComponent(name)].compactMap(inode))
             return Partial(url: url, name: name, inodes: inodes)
         }
     }
 
-    /// O arquivo pronto de um temporário que sumiu: o mesmo arquivo com outro nome ou, na falta, o nome esperado.
+    /// Completed file for a vanished partial: the same inode under another name, or the expected name as a fallback.
     nonisolated static func finished(_ partial: Partial, in dir: URL) -> URL? {
         let all = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.fileSizeKey], options: [.skipsHiddenFiles])) ?? []
         let ready = all.filter { !exts.contains($0.pathExtension.lowercased()) }
         if let same = ready.first(where: { inode($0).map(partial.inodes.contains) ?? false }) { return same }
-        // Arquivo vazio com o nome certo é o lugar guardado pelo Firefox, não o download.
+        // An empty file with the correct name is Firefox’s placeholder, not the download.
         return ready.first { $0.lastPathComponent == partial.name && ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? nil) != 0 }
     }
 
@@ -211,20 +211,20 @@ final class DownloadsMonitor {
 
     nonisolated private static func modified(_ url: URL) -> Date {
         var date = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-        // Pacote .download do Safari: reescrever o Info.plist não muda a data da pasta.
+        // Safari .download package: rewriting Info.plist does not change the directory date.
         if let d = try? url.appendingPathComponent("Info.plist").resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate, d > date { date = d }
         return date
     }
 
-    /// Há um parcial mexido na última hora (o mais provável de ser retomado).
+    /// A partial was modified within the last hour (the most likely to resume).
     nonisolated static func idleInterval(_ dir: URL, now: Date = Date()) -> TimeInterval? {
         if hasPartials(dir, now: now) { return 8 }
-        // Parado há mais de uma hora ainda pode ser retomado, e retomar não dispara o evento da pasta.
+        // Downloads stalled for over an hour can still resume, without triggering a directory event.
         return items(dir).isEmpty ? nil : 60
     }
 
     nonisolated static func hasPartials(_ dir: URL, now: Date = Date()) -> Bool {
-        // A mesma data do `scan`: no Safari, um pacote antigo pode ter sido escrito há pouco.
+        // Use the `scan` date: an old Safari package may contain recently written data.
         items(dir).contains { now.timeIntervalSince(modified($0)) < 3600 }
     }
 
@@ -233,7 +233,7 @@ final class DownloadsMonitor {
                      title: name, detail: detail, progress: progress, priority: 20)
     }
 
-    /// Procura o arquivo temporário alterado mais recentemente (parado há mais de 20 s não conta).
+    /// Find the most recently modified temporary file (ignore those stalled for over 20 s).
     nonisolated static func scan(_ dir: URL, now: Date = Date()) -> Found? {
         var best: (url: URL, date: Date)?
         for url in items(dir) {
@@ -243,7 +243,7 @@ final class DownloadsMonitor {
         }
         guard let (url, _) = best else { return nil }
         let name = url.deletingPathExtension().lastPathComponent
-        // Safari guarda os totais no Info.plist do pacote .download.
+        // Safari stores totals in the .download package’s Info.plist.
         let plist = url.appendingPathComponent("Info.plist")
         if let data = try? Data(contentsOf: plist),
            let d = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],

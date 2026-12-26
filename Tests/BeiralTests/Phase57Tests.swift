@@ -4,7 +4,7 @@ import ImageIO
 import Testing
 @testable import Beiral
 
-/// Imagem de mentira: metade esquerda vermelha, direita azul.
+/// Fake image: red left half, blue right half.
 private func halves(_ w: Int = 40, _ h: Int = 20) -> CGImage {
     let ctx = makeTopLeftContext(width: w, height: h)!
     ctx.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1))
@@ -14,7 +14,7 @@ private func halves(_ w: Int = 40, _ h: Int = 20) -> CGImage {
     return ctx.makeImage()!
 }
 
-/// Cor do pixel, contando do alto.
+/// Pixel color, counting from the top.
 private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> [Int] {
     var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
     bytes.withUnsafeMutableBytes { raw in
@@ -27,7 +27,7 @@ private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> [Int] {
     return [Int(bytes[at]), Int(bytes[at + 1]), Int(bytes[at + 2])]
 }
 
-/// Os ajustes de fábrica da captura, gravados só na suíte do teste (`register` valeria para o processo todo).
+/// Capture factory defaults, written only to the test suite (`register` would apply process-wide).
 private func factoryDefaults() throws -> UserDefaults {
     let d = try #require(UserDefaults(suiteName: testSuiteName()))
     for (key, value) in Preferences.factory where key.hasPrefix("capture") { d.set(value, forKey: key) }
@@ -35,20 +35,20 @@ private func factoryDefaults() throws -> UserDefaults {
 }
 
 @Suite struct CaptureNameTests {
-    @Test func padraoComDataHoraEApp() {
+    @Test func defaultNameIncludesDateTimeAndApp() {
         let date = Date(timeIntervalSince1970: 0)
         let name = CaptureOutput.baseName(pattern: "{app} {data} {hora}", date: date, app: "Meu/App:1")
         #expect(name.hasPrefix("Meu-App.1 19"))
         #expect(!name.contains("{") && !name.contains("/") && !name.contains(":"))
     }
 
-    @Test func nomeVazioOuOcultoCaiNoPadrao() {
+    @Test func emptyOrHiddenNameUsesTheDefault() {
         #expect(CaptureOutput.baseName(pattern: "   ", app: "X").hasPrefix("Capture "))
         #expect(CaptureOutput.baseName(pattern: "...", app: "X").hasPrefix("Capture "))
         #expect(CaptureOutput.sanitized(".escondido") == "escondido")
     }
 
-    @MainActor @Test func gravaNosTresFormatosSemSobrescrever() throws {
+    @MainActor @Test func threeFormatsSaveWithoutOverwriting() throws {
         let dir = TempDir()
         for format in CaptureFormat.allCases {
             let first = try CaptureOutput.write(halves(), scale: 2, format: format, name: "a", retinaSuffix: true, in: dir.url)
@@ -60,17 +60,17 @@ private func factoryDefaults() throws -> UserDefaults {
         }
     }
 
-    @Test func umPorUmEContorno() {
+    @Test func capturesAreSequentialAndOutlined() {
         let (small, scale) = CaptureOutput.oneX(halves(), scale: 2)
         #expect(small.width == 20 && small.height == 10 && scale == 1)
         #expect(pixel(small, 2, 2) == [255, 0, 0])
-        // 1x não muda.
+        // 1x stays unchanged.
         #expect(CaptureOutput.oneX(halves(), scale: 1).0.width == 40)
         let framed = CaptureOutput.bordered(halves(), scale: 1)
         #expect(framed.width == 40 && pixel(framed, 0, 0)[0] < 255 && pixel(framed, 5, 5) == [255, 0, 0])
     }
 
-    @Test func copiaPNGETIFFEArquivoSoQuandoPedido() throws {
+    @Test func pngTiffAndFileAreCopiedOnlyWhenRequested() throws {
         let board = NSPasteboard(name: .init("beiral-test-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         CaptureOutput.copy(halves(), scale: 2, fileURL: nil, to: board)
@@ -82,13 +82,13 @@ private func factoryDefaults() throws -> UserDefaults {
 }
 
 @Suite struct CaptureReviewTests {
-    @Test func soCopiarNaoPrecisaDeArquivo() {
+    @Test func copyingAloneDoesNotRequireAFile() {
         #expect(!AfterCapture(copy: true).needsFile)
         #expect(AfterCapture(copy: true, tray: true).needsFile)
-        #expect(AfterCapture().needsFile)   // sem nada pedido, a miniatura aparece
+        #expect(AfterCapture().needsFile)   // with no action requested, the thumbnail appears
     }
 
-    @Test func temporariaNaoPassaPorSalva() {
+    @Test func temporaryCaptureIsNotTreatedAsSaved() {
         let dir = TempDir()
         let inside = dir.write("temp/a.png", "a"), outside = dir.write("salvas/a.png", "a")
         let folder = dir.url.appendingPathComponent("temp")
@@ -96,7 +96,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(!CaptureFolders.isTemporary(outside, in: folder))
     }
 
-    @Test func fotoComOrientacaoEntraEmPe() throws {
+    @Test func orientedPhotoAppearsUpright() throws {
         let data = NSMutableData()
         let dest = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
         CGImageDestinationAddImage(dest, halves(), [kCGImagePropertyOrientation: 6] as CFDictionary)
@@ -105,7 +105,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(read.0.width == 20 && read.0.height == 40)
     }
 
-    @MainActor @Test func miniaturaFechadaESolta() async throws {
+    @MainActor @Test func closedThumbnailIsDetached() async throws {
         let dir = TempDir()
         let quick = QuickAccess()
         quick.show(CaptureItem(image: halves(), fileURL: dir.write("a.png", "a"), scale: 1, isSaved: true))
@@ -120,7 +120,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(card == nil && item == nil)
     }
 
-    @MainActor @Test func contagemCancelada() async throws {
+    @MainActor @Test func countdownCanBeCancelled() async throws {
         #expect(!CaptureCountdown.cancel())
         let counting = Task { await CaptureCountdown.run(seconds: 30) }
         try await Task.sleep(for: .milliseconds(300))
@@ -130,8 +130,8 @@ private func factoryDefaults() throws -> UserDefaults {
 }
 
 @Suite struct CaptureImageTests {
-    @Test func recorteDaTelaCongeladaEmPontos() async throws {
-        // Tela de 20×10 pontos fotografada em 2x.
+    @Test func frozenScreenIsCroppedInPoints() async throws {
+        // A 20×10-point screen captured at 2x.
         let crop = try await ScreenCapture.selectionImage(initial: halves(), frame: CGRect(x: 0, y: 0, width: 20, height: 10),
                                                           freeze: true, rect: CGRect(x: 10, y: 2, width: 5, height: 4), cursor: nil) { _ in
             halves(2, 2)
@@ -140,7 +140,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(pixel(crop, 0, 0) == [0, 0, 255])
     }
 
-    @Test func semCongelarTiraOutraFoto() async throws {
+    @Test func unfrozenCaptureTakesAnotherPhoto() async throws {
         var asked: CGRect?
         let image = try await ScreenCapture.selectionImage(initial: halves(), frame: .zero, freeze: false,
                                                            rect: CGRect(x: 1, y: 1, width: 3, height: 3), cursor: nil) { rect in
@@ -150,7 +150,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(image.width == 6 && asked == CGRect(x: 1, y: 1, width: 3, height: 3))
     }
 
-    @Test func ponteiroDesenhadoSoNaTelaDele() async throws {
+    @Test func pointerIsDrawnOnlyOnItsOwnScreen() async throws {
         let dot = makeTopLeftContext(width: 4, height: 4)!
         dot.setFillColor(CGColor(srgbRed: 0, green: 1, blue: 0, alpha: 1))
         dot.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
@@ -164,17 +164,17 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(pixel(outside, 5, 5) == [255, 0, 0])
     }
 
-    @Test func fundoDaJanela() throws {
+    @Test func windowBackgroundIsApplied() throws {
         #expect(WindowBackdrop.compose(halves(), scale: 2, style: .transparent, padding: 10) == nil)
         let framed = try #require(WindowBackdrop.compose(halves(), scale: 2, style: .graphite, padding: 10))
         #expect(framed.width == 80 && framed.height == 60)
         #expect(pixel(framed, 21, 21) == [255, 0, 0])
         #expect(pixel(framed, 0, 0) != [255, 0, 0])
-        // Sem o arquivo do papel de parede, usa um degradê em vez de falhar.
+        // Without the wallpaper file, uses a gradient instead of failing.
         #expect(WindowBackdrop.compose(halves(), scale: 1, style: .wallpaper, padding: 4) != nil)
     }
 
-    @Test func listaDeJanelasDescartaDockBarraMinusculasENossas() {
+    @Test func windowListExcludesDockMenuBarTinyAndOwnWindows() {
         func entry(_ id: CGWindowID, layer: Int = 0, width: Double = 300, alpha: Double = 1) -> [String: Any] {
             [kCGWindowNumber as String: id, kCGWindowLayer as String: layer, kCGWindowAlpha as String: alpha,
              kCGWindowOwnerName as String: "App", kCGWindowBounds as String:
@@ -193,13 +193,13 @@ private func factoryDefaults() throws -> UserDefaults {
 }
 
 @Suite struct CaptureFlowTests {
-    @Test func permissaoPedidaUmaVezSo() {
+    @Test func permissionIsRequestedOnlyOnce() {
         #expect(CapturePermission.step(granted: true, asked: false) == .proceed)
         #expect(CapturePermission.step(granted: false, asked: false) == .request)
         #expect(CapturePermission.step(granted: false, asked: true) == .explain)
     }
 
-    @Test func depoisDeCapturarSegueOsAjustes() throws {
+    @Test func captureFollowsTheSettings() throws {
         let d = try factoryDefaults()
         #expect(AfterCapture.fromSettings(d) == AfterCapture(quickAccess: true, copy: false, save: true, tray: true))
         #expect(AfterCapture(copy: true, save: true).summary == "Copied, saved")
@@ -207,7 +207,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(AfterCapture().summary == "Captured")
     }
 
-    @Test func miniaturasEmpilhamDeBaixoParaCima() {
+    @Test func thumbnailsStackFromBottomToTop() {
         let screen = CGRect(x: 100, y: 0, width: 1000, height: 500)
         let size = CGSize(width: 200, height: 200)
         let left = QuickAccess.frames(sizes: [size, size, size], in: screen, left: true)
@@ -216,7 +216,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(QuickAccess.frames(sizes: [size], in: screen, left: false)[0]?.maxX == 1080)
     }
 
-    @Test func recentesSemRepetidosNemSumidos() throws {
+    @Test func recentItemsExcludeDuplicatesAndMissingFiles() throws {
         let d = try #require(UserDefaults(suiteName: testSuiteName()))
         let dir = TempDir()
         let a = dir.write("a.png", "a"), b = dir.write("b.png", "b"), c = dir.url.appendingPathComponent("c.png")
@@ -230,7 +230,7 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(CaptureRecents.list(d).map(\.lastPathComponent) == ["d.png"])
     }
 
-    @Test func temporariasVelhasSaem() {
+    @Test func oldTemporaryFilesAreRemoved() {
         let dir = TempDir()
         dir.write("velha.png", "x")
         CaptureFolders.cleanTemporary(in: dir.url, days: 3, now: Date())
@@ -239,12 +239,12 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(!FileManager.default.fileExists(atPath: dir.path("velha.png")))
     }
 
-    @Test func atalhosDaCapturaSaoOsDoPrintou() throws {
+    @Test func captureShortcutsMatchPrintou() throws {
         let area = ShortcutAction.shotArea.standard
         #expect(area.code == kVK_ANSI_4 && area.modifiers == controlKey | shiftKey)
         let all = ShortcutAction.allCases.map(\.standard)
         #expect(Set(all).count == all.count)
-        // Fixar e o histórico não têm atalho de fábrica.
+        // Pinning and history have no default shortcuts.
         for action in CaptureAction.allCases where ![.clipboardImage, .editor, .recordGIF, .pinArea, .pinImage, .pinClipboard,
                                                      .togglePins, .history].contains(action) {
             #expect(ShortcutAction.capture(action) != nil)
@@ -261,14 +261,14 @@ private func factoryDefaults() throws -> UserDefaults {
         #expect(!ShortcutAction.shotArea.isEnabled(d) && !ShortcutAction.capture.isEnabled(d))
     }
 
-    @Test func imagensAbremNoBeiralPeloFinder() throws {
+    @Test func finderOpensImagesInBeiral() throws {
         let plist = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("Resources/Info.plist")
         let info = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: plist), format: nil) as? [String: Any])
         let types = try #require(info["CFBundleDocumentTypes"] as? [[String: Any]])
         let images = types.first { $0["LSItemContentTypes"] as? [String] == ["public.image"] }
         #expect(images?["LSHandlerRank"] as? String == "Alternate")
-        // O projeto do Printou abre aqui, mas sem tomar o lugar do Printou.
+        // Opens the compatible project format without taking over its default app association.
         let printou = types.first { $0["LSItemContentTypes"] as? [String] == ["app.printou.project"] }
         #expect(printou?["LSHandlerRank"] as? String == "Alternate")
     }

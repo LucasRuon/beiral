@@ -1,13 +1,13 @@
 import AppKit
 
-/// Os links `beiral://`, para Atalhos, scripts e lançadores. Só valem com a opção ligada em Ajustes > Atalhos.
-/// Os nomes do Printou e do Ledge também são aceitos: quem os usava troca só o começo do link.
+/// `beiral://` links for Shortcuts, scripts, and launchers. Require the option in Settings > Shortcuts.
+/// Legacy action names are also accepted: existing users only need to change the start of the link.
 ///
-///     beiral://captureArea        beiral://recordScreen     beiral://openCaptureHistory
-///     beiral://toggle             beiral://add?text=Oi      beiral://add?path=/a&path=/b
+/// beiral://captureArea        beiral://recordScreen     beiral://openCaptureHistory
+/// beiral://toggle             beiral://add?text=Oi      beiral://add?path=/a&path=/b
 enum URLCommand: Equatable {
     static let scheme = "beiral"
-    /// Atalhos e scripts feitos com o nome antigo continuam valendo.
+    /// Shortcuts and scripts using the old name still work.
     static let schemes = [scheme, "meunotch"]
 
     case capture(CaptureAction)
@@ -34,7 +34,7 @@ enum URLCommand: Equatable {
                ["http", "https"].contains(parsed.scheme?.lowercased() ?? "") {
                 self = .addLink(parsed)
             } else if !values("path").isEmpty {
-                // Só o que existe, e nada de pasta inteira do sistema ou do usuário, nem do que é escondido (chaves).
+                // Only existing items; exclude entire system or home folders and hidden items (keys).
                 let files = values("path").map { URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath) }
                     .filter { exists($0) && Self.accepts($0) }
                 guard !files.isEmpty else { return nil }
@@ -50,10 +50,10 @@ enum URLCommand: Equatable {
         }
     }
 
-    /// Recusa `/`, as pastas do topo, a pasta pessoal e o que está acima dela, `~/Library`, um volume inteiro e
-    /// qualquer caminho com parte escondida. Os atalhos (symlinks) são seguidos antes.
+    /// Reject `/`, top-level folders, the home folder and its ancestors, `~/Library`, entire volumes,
+    /// and any path with a hidden component. Resolve symlinks first.
     static func accepts(_ file: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> Bool {
-        // Em minúsculas: o disco do Mac não distingue, e "~/library" é a mesma pasta.
+        // Lowercase: the Mac's disk is case-insensitive, so "~/library" is the same folder.
         let parts = file.standardizedFileURL.resolvingSymlinksInPath().pathComponents.map { $0.lowercased() }
         let homeParts = home.resolvingSymlinksInPath().pathComponents.map { $0.lowercased() }
         if parts.count <= 2 || homeParts.starts(with: parts) { return false }
@@ -62,7 +62,7 @@ enum URLCommand: Equatable {
         return !parts.contains { $0.hasPrefix(".") }
     }
 
-    /// Os que jogam fora o que está em andamento pedem um clique antes.
+    /// Commands that discard ongoing work require a click first.
     @MainActor private func confirmed() -> Bool {
         let title: String, button: String
         switch self {
@@ -73,14 +73,14 @@ enum URLCommand: Equatable {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = String(localized: "A beiral:// link asked for this. What leaves goes to the Trash.")
-        // Um ↩ de quem estava digitando não confirma.
+        // A ↩ from someone typing does not confirm.
         alert.addButton(withTitle: button).keyEquivalent = ""
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    /// Os nomes (em minúsculas) das ações: os daqui e os do Printou.
+    /// Lowercase action names, including legacy aliases.
     private static let commands: [String: URLCommand] = {
         var all: [String: URLCommand] = [:]
         for action in CaptureAction.allCases { all[action.rawValue.lowercased()] = .capture(action) }
@@ -101,7 +101,7 @@ enum URLCommand: Equatable {
         return all
     }()
 
-    /// O módulo que o link usa.
+    /// The module used by the link.
     var module: AppModule? {
         switch self {
         case .showTray, .toggleTray, .addClipboard, .restoreTray, .clearTray, .addText, .addLink, .addFiles: .tray
@@ -156,10 +156,10 @@ enum URLCommand: Equatable {
         Task { if await TrayIntake.add(text: text) { Self.showTray() } }
     }
 
-    /// Um link recebido do sistema. Desligada, a API só avisa.
+    /// A link received from the system. When disabled, the API only shows a notice.
     @MainActor static func handle(_ url: URL, _ d: UserDefaults = .standard) {
-        // O Compartilhar do macOS é um clique seu, não a API: vale com ela desligada. Só lê a área que a
-        // extensão preparou.
+        // macOS Share is an explicit user click, independent of the API: it works with the API disabled.
+        // Only read the area prepared by the extension.
         if let id = TrayShare.id(from: url) { return TrayShare.receive(id) }
         guard d.bool(forKey: Pref.urlAPI) else {
             return CaptureNotice.info(String(localized: "The URL API is off (Settings > Shortcuts)."))

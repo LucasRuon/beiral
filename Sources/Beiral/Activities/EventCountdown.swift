@@ -2,22 +2,22 @@ import AppKit
 @preconcurrency import EventKit
 import SwiftUI
 
-/// O que a contagem do próximo evento mostra agora, e quando isso muda. Só lógica, para testar.
+/// What the next event countdown shows now, and when it changes. Pure logic for testing.
 enum Countdown {
     struct Config: Equatable {
-        /// Quanto antes do começo a contagem aparece.
+        /// How long before the start to show the countdown.
         var lead: TimeInterval = 15 * 60
         var onlyMeetings = false
-        /// Continua no notch com o tempo decorrido enquanto o evento acontece.
+        /// Keep elapsed time in the notch while the event is in progress.
         var elapsed = false
         var hidden: Set<String> = []
     }
 
     enum Phase: Equatable {
         case soon(DayEvent)
-        /// Acabou de começar e tem link: cartão com Participar.
+        /// Just started with a link: show the Join card.
         case join(DayEvent)
-        /// Acabou de começar, sem link.
+        /// Just started without a link.
         case started(DayEvent)
         case running(DayEvent)
 
@@ -28,12 +28,12 @@ enum Countdown {
         }
     }
 
-    /// Por quanto tempo o cartão com Participar espera.
+    /// How long the Join card waits.
     static let joinWindow: TimeInterval = 5 * 60
-    /// Por quanto tempo o "Agora" fica, sem link.
+    /// How long "Now" remains visible without a link.
     static let startedWindow: TimeInterval = 60
 
-    /// Identifica a ocorrência: o mesmo evento amanhã é outro.
+    /// Identify the occurrence: the same event tomorrow is a different occurrence.
     static func key(_ e: DayEvent) -> String {
         "\(e.itemID ?? e.title)-\(Int(e.start?.timeIntervalSince1970 ?? 0))"
     }
@@ -46,7 +46,7 @@ enum Countdown {
         }
     }
 
-    /// `handled` são as chamadas em que você já clicou (Participar ou Dispensar).
+    /// `handled` contains calls already clicked (Join or Dismiss).
     static func phase(_ events: [DayEvent], now: Date, _ c: Config, handled: Set<String> = []) -> Phase? {
         let open = candidates(events, now: now, c)
         let begun = open.filter { $0.start! <= now }.sorted { $0.start! > $1.start! }
@@ -63,7 +63,7 @@ enum Countdown {
         return nil
     }
 
-    /// Segundos até a tela precisar mudar. Sem nada por perto, só volta para reler o calendário.
+    /// Seconds until the display needs to change. With nothing nearby, wake only to reread the calendar.
     static func delay(_ events: [DayEvent], now: Date, _ c: Config, handled: Set<String> = [], idle: TimeInterval = 300) -> TimeInterval {
         var next = idle
         for e in candidates(events, now: now, c) {
@@ -76,7 +76,7 @@ enum Countdown {
         switch phase(events, now: now, c, handled: handled) {
         case .soon(let e):
             let left = e.start!.timeIntervalSince(now)
-            // Minutos até o último minuto; aí, segundos.
+            // Minutes until the last minute, then seconds.
             next = min(next, left > 60 ? left - (ceil(left / 60) - 1) * 60 : left - (ceil(left) - 1))
         case .running(let e):
             let gone = now.timeIntervalSince(e.start!)
@@ -86,7 +86,7 @@ enum Countdown {
         return max(next, 0.05)
     }
 
-    /// "14 min" até faltar um minuto, depois "0:45".
+    /// "14 min" until one minute remains, then "0:45".
     static func left(_ seconds: TimeInterval) -> String {
         seconds > 60 ? String(localized: "\(Int(ceil(seconds / 60))) min") : TimerService.clock(seconds)
     }
@@ -94,7 +94,7 @@ enum Countdown {
     static func gone(_ seconds: TimeInterval, language: AppLanguage = .current) -> String {
         let m = Int(seconds) / 60
         if m < 60 { return String(localized: "\(m) min ago") }
-        // "há 1 h 05" pads the minutes; "1h 5m ago" does not.
+        // Portuguese elapsed-time formatting pads minutes; English does not.
         let rest = String(format: language == .portuguese ? "%02d" : "%d", m % 60)
         return String(localized: "\(m / 60)h \(rest)m ago")
     }
@@ -122,7 +122,7 @@ enum Countdown {
     }
 }
 
-/// Publica no notch a contagem até o próximo evento e, na hora, o cartão com Participar.
+/// Publish the next event countdown in the notch, followed by the Join card at the start.
 @MainActor
 final class EventCountdownService {
     static let shared = EventCountdownService()
@@ -130,7 +130,7 @@ final class EventCountdownService {
     private let store = EKEventStore()
     private let queue = DispatchQueue(label: "beiral.countdown", qos: .utility)
     private var events: [DayEvent] = []
-    /// Eventos de mentira do teste (BEIRAL_DEBUG), no lugar do calendário.
+    /// Test events (BEIRAL_DEBUG), replacing the calendar.
     private var fake: [DayEvent]?
     private var handled = Set<String>()
     private var shown: (id: String, event: DayEvent)?
@@ -166,7 +166,7 @@ final class EventCountdownService {
             center.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.load() }
             },
-            // Voltando dos Ajustes do Sistema com o acesso recém-permitido, sem o macOS reabrir o app.
+            // Returning from System Settings with access just granted, without macOS reopening the app.
             NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.sync() }
             },
@@ -177,7 +177,7 @@ final class EventCountdownService {
         sync()
     }
 
-    /// Liga, desliga ou refaz a conta quando os Ajustes (ou a permissão) mudam.
+    /// Enable, disable or recalculate when settings or permission change.
     func sync() {
         let on = wanted && (fake != nil || EKEventStore.authorizationStatus(for: .event) == .fullAccess)
         let new = Self.readConfig()
@@ -186,7 +186,7 @@ final class EventCountdownService {
         running = on
         config = new
         if on {
-            // Criado antes de a permissão existir, o store continuaria sem enxergar os calendários.
+            // A store created before permission was granted would still be unable to see calendars.
             if starting { store.reset() }
             load()
         } else {
@@ -205,7 +205,7 @@ final class EventCountdownService {
         nonisolated(unsafe) let store = self.store
         queue.async {
             let now = Date()
-            // Para trás: o evento em andamento. Para a frente: a próxima antecedência e folga.
+            // Look backward for the current event, forward for the next lead time and buffer.
             let found = store.events(matching: store.predicateForEvents(withStart: now.addingTimeInterval(-12 * 3600),
                                                                         end: now.addingTimeInterval(12 * 3600), calendars: nil))
                 .enumerated().map { DayEvent($1, id: $0) }
@@ -229,7 +229,7 @@ final class EventCountdownService {
         } else {
             clear()
         }
-        // A cada 5 minutos relê: o calendário pode ter mudado sem avisar, e a janela de 12 h anda.
+        // Reread every 5 minutes: calendars can change silently, and the 12 h window advances.
         let delay = Countdown.delay(events, now: now, config, handled: handled)
         let t = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -247,7 +247,7 @@ final class EventCountdownService {
         shown = nil
     }
 
-    /// "Participar": abre a chamada e fecha o cartão.
+    /// "Join": open the call and close the card.
     func join() {
         guard let e = shown?.event, let url = e.meeting else { return }
         NSWorkspace.shared.open(url)
@@ -261,7 +261,7 @@ final class EventCountdownService {
         tick()
     }
 
-    /// Para o teste com BEIRAL_DEBUG: um evento com link daqui a `seconds`, sem tocar no calendário.
+    /// BEIRAL_DEBUG test: an event with a link in `seconds`, without touching the calendar.
     func debugEvent(in seconds: TimeInterval) {
         let start = Date().addingTimeInterval(seconds)
         fake = [DayEvent(id: 0, title: String(localized: "Test meeting"), start: start, end: start.addingTimeInterval(1800), isAllDay: false,

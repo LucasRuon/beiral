@@ -1,7 +1,7 @@
 import SwiftUI
 import Charts
 
-// MARK: Uso
+// MARK: Usage
 
 enum UsageMetric: String, CaseIterable, Identifiable {
     // Raw values are what is saved in `agentUsageMetric`: they never change.
@@ -41,7 +41,7 @@ enum UsageFormat {
     static func percent(_ v: Double) -> String { "\(Int(v.rounded()))%" }
 }
 
-/// Barra fina de um limite; laranja perto do fim.
+/// A thin limit bar; orange near the end.
 struct LimitBar: View {
     let limit: UsageLimit
     let tint: Color
@@ -66,7 +66,7 @@ struct UsageView: View {
     @AppStorage("agentUsageStyle") private var styleRaw = UsageStyle.bars.rawValue
     private var style: UsageStyle { UsageStyle(rawValue: styleRaw) ?? .bars }
     @State private var selected: Date?
-    /// Fica `true` até as partículas terminarem de desenhar o gráfico, uma vez por abertura da página.
+    /// Stays `true` until the particles finish drawing the chart, once per page opening.
     @State private var drawing = true
     @AppStorage(Pref.agentChartParticles) private var particles = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -110,7 +110,7 @@ struct UsageView: View {
         }
     }
 
-    /// O dia sob o mouse; sem mouse, o total do período e a média por dia.
+    /// The day under the pointer; otherwise, the period's total and daily average.
     private var header: some View {
         Group {
             if let day = selectedDay {
@@ -186,7 +186,7 @@ struct UsageView: View {
                     }
                 }
             }
-            // O período inteiro, mesmo com dias sem uso.
+            // The entire period, including days without usage.
             .chartXScale(domain: domain)
             .chartXSelection(value: $selected)
             .chartYAxis {
@@ -201,14 +201,14 @@ struct UsageView: View {
         }
     }
 
-    /// Os pontos de cada curva dentro do gráfico. Na área, as séries se empilham.
+    /// Points of each curve within the chart. In the area chart, series are stacked.
     private func curves(_ proxy: ChartProxy, _ frame: CGRect) -> [ParticleCurve] {
         var below: [Date: Double] = [:]
         return kinds.compactMap { k in
             let points = filled.filter { $0.kind == k }.compactMap { d -> CGPoint? in
                 var v = metric == .cost ? d.cost : Double(d.tokens)
                 if style == .area { v += below[d.day, default: 0]; below[d.day] = v }
-                // O dado é desenhado no meio do dia.
+                // Draw the data point at midday.
                 let noon = Calendar.current.date(byAdding: .hour, value: 12, to: d.day) ?? d.day
                 guard let x = proxy.position(forX: noon), let y = proxy.position(forY: v) else { return nil }
                 return CGPoint(x: x, y: y)
@@ -217,7 +217,7 @@ struct UsageView: View {
         }
     }
 
-    /// Linha e área precisam de todos os dias: sem registro é zero, não um salto entre os vizinhos.
+    /// Line and area charts need every day: no log means zero, rather than a jump between neighboring days.
     private var filled: [DailyUsage] {
         let cal = Calendar.current, today = cal.startOfDay(for: Date())
         let present = Set(shown.map(\.kind))
@@ -235,7 +235,7 @@ struct UsageView: View {
     }
 }
 
-// MARK: Limites
+// MARK: Limits
 
 struct LimitsView: View {
     @ObservedObject private var usage = AgentUsage.shared
@@ -250,7 +250,7 @@ struct LimitsView: View {
             .padding(.vertical, 2)
         }
         .scrollIndicators(.hidden)
-        // Relê com a aba aberta: a primeira resposta da sessão pode chegar agora. O SwiftUI cancela ao sair.
+        // Reread while the tab is open: the session's first response may arrive now. SwiftUI cancels on exit.
         .task {
             hasStatusline = HookInstaller.statuslineInstalled()
             while !Task.isCancelled {
@@ -287,7 +287,7 @@ struct LimitsView: View {
                 Text("\(UsageFormat.percent(limit.usedPercent)) used").font(.system(size: 11, weight: .semibold).monospacedDigit())
             }
             LimitBar(limit: limit, tint: tint)
-            // Numa linha só quando cabe: as duas janelas precisam aparecer sem rolar.
+            // Use a single row when it fits: both windows must be visible without scrolling.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 4) { details(limit) }
                 VStack(alignment: .leading, spacing: 1) { details(limit) }
@@ -326,7 +326,7 @@ struct LimitsView: View {
     }
 }
 
-// MARK: Visão geral
+// MARK: Overview
 
 struct OverviewView: View {
     @ObservedObject private var usage = AgentUsage.shared
@@ -371,7 +371,7 @@ struct OverviewView: View {
         }
     }
 
-    /// O que resta na janela mais apertada.
+    /// What remains in the most constrained window.
     @ViewBuilder private func remaining(_ kind: AgentKind) -> some View {
         if let l = usage.limits(kind).max(by: { $0.usedPercent < $1.usedPercent }) {
             VStack(alignment: .leading, spacing: 2) {
@@ -384,9 +384,9 @@ struct OverviewView: View {
     }
 }
 
-// MARK: Sessões
+// MARK: Sessions
 
-/// Modelo, tokens, custo, velocidade, contexto e tempo de uma sessão.
+/// Model, tokens, cost, speed, context, and duration of a session.
 struct StatsLine: View {
     let stats: SessionStats
     let duration: TimeInterval
@@ -398,7 +398,7 @@ struct StatsLine: View {
     var body: some View {
         HStack(spacing: 6) {
             if showModel, let model = stats.model { Text(SessionStats.shortModel(model)).fontWeight(.semibold) }
-            // O custo é a conta dos tokens: os dois saem juntos.
+            // Cost is calculated from tokens: show or hide both together.
             if showTokens {
                 Text("\(UsageFormat.tokens(stats.tokens)) tokens")
                 Text(UsageFormat.money(stats.cost))

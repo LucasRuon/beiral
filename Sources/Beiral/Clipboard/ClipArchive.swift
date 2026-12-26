@@ -1,10 +1,10 @@
 import CryptoKit
 import Foundation
 
-/// O histórico em disco: uma pasta só do usuário (0700), com o índice e cada imagem em arquivos 0600, todos
-/// cifrados com a chave guardada nas Chaves.
+/// History on disk: a user-only folder (0700), with the index and each image in 0600 files, all encrypted with the
+/// key stored in Keychain.
 final class ClipArchive {
-    /// Por que o histórico salvo não pôde ser aberto. Em nenhum destes casos algo é sobrescrito ou apagado.
+    /// Why saved history could not be opened. None of these cases overwrites or deletes anything.
     enum Problem: Error, Equatable {
         case keyMissing
         case keyWrong
@@ -29,7 +29,7 @@ final class ClipArchive {
     private var index: URL { dir.appendingPathComponent("historico.cifrado") }
     private var backup: URL { dir.appendingPathComponent("historico.corrompido.cifrado") }
     private var images: URL { dir.appendingPathComponent("imagens-cifradas", isDirectory: true) }
-    // Formato anterior, em claro: só existe até a migração.
+    // Legacy plaintext format: exists only until migration.
     private var plainIndex: URL { dir.appendingPathComponent("historico.json") }
     private var plainBackup: URL { dir.appendingPathComponent("historico.corrompido.json") }
     private var plainImages: URL { dir.appendingPathComponent("imagens", isDirectory: true) }
@@ -46,8 +46,8 @@ final class ClipArchive {
 
     var isOpen: Bool { key != nil }
 
-    /// Pega a chave (cria uma só quando não há nada cifrado), converte o que ainda estiver em claro e devolve o
-    /// histórico salvo.
+    /// Gets the key (creating one only if nothing is encrypted), converts any remaining plaintext, and returns saved
+    /// history.
     func open() throws(Problem) -> ClipLibrary {
         key = nil
         let fm = FileManager.default
@@ -72,7 +72,7 @@ final class ClipArchive {
             if let saved = decode(ClipSealer.open(data, key: found)) {
                 library = saved
             } else {
-                // Estragado: guarda uma cópia antes que o próximo save escreva por cima.
+                // Corrupted: keeps a copy before the next save overwrites it.
                 try? fm.removeItem(at: backup)
                 try? fm.copyItem(at: index, to: backup)
                 NSLog("Beiral: the encrypted history couldn’t be read; copy at %@", backup.lastPathComponent)
@@ -85,7 +85,8 @@ final class ClipArchive {
         catch { key = nil; throw error }
     }
 
-    /// Junta o histórico em claro ao cifrado. O antigo só é apagado depois de o novo ser relido e conferido.
+    /// Merges plaintext history into encrypted history. Deletes the old copy only after rereading and verifying the new
+    /// one.
     private func migrate(into current: ClipLibrary) throws(Problem) -> ClipLibrary {
         let fm = FileManager.default
         guard [plainIndex, plainBackup, plainImages].contains(where: { fm.fileExists(atPath: $0.path) }) else { return current }
@@ -107,7 +108,7 @@ final class ClipArchive {
                 guard save(library), let sealed = try? Data(contentsOf: index),
                       decode(ClipSealer.open(sealed, key: key!)) == library else { throw .writeFailed }
             } else {
-                // Índice que não decodifica ainda tem o que foi copiado: vai cifrado, byte a byte.
+                // An index that cannot be decoded still contains copied content: encrypt it byte for byte.
                 try keepSealed(raw, as: "historico.ilegivel.cifrado")
             }
         }
@@ -142,7 +143,7 @@ final class ClipArchive {
         return write(sealed, to: images.appendingPathComponent(name))
     }
 
-    /// Lê e decifra anexos fora da thread principal.
+    /// Reads and decrypts attachments off the main thread.
     func reader() -> @Sendable (String) -> Data? {
         let folder = images, key = key
         return { name in
@@ -156,19 +157,19 @@ final class ClipArchive {
         return ClipSealer.open(data, key: key)
     }
 
-    /// O tamanho do que foi guardado, sem ler nem decifrar.
+    /// Stored size, without reading or decrypting the content.
     func imageSize(_ name: String) -> Int? {
         let path = images.appendingPathComponent(name).path
         guard let size = (try? FileManager.default.attributesOfItem(atPath: path))?[.size] as? Int else { return nil }
         return max(size - ClipSealer.overhead, 0)
     }
 
-    /// Índices que não puderam ser lidos, guardados cifrados.
+    /// Unreadable indexes, kept encrypted.
     private var keptIndexes: [URL] {
         [backup, dir.appendingPathComponent("historico.ilegivel.cifrado"), dir.appendingPathComponent("historico.antigo.cifrado")]
     }
 
-    /// Apaga as imagens que nenhum item usa mais. Com um índice ilegível guardado, nenhuma: podem ser as dele.
+    /// Deletes images no item uses. Keeps all images if an unreadable index is retained: they may belong to it.
     func sweep(keeping names: Set<String>) {
         guard isOpen, !keptIndexes.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return }
         for name in files(in: images) where !names.contains(name) {
@@ -176,7 +177,7 @@ final class ClipArchive {
         }
     }
 
-    /// As cópias guardadas de índices que não puderam ser lidos também têm o que foi copiado.
+    /// Retained copies of unreadable indexes also contain copied content.
     func removeBackups() {
         guard isOpen else { return }
         for url in keptIndexes { try? FileManager.default.removeItem(at: url) }
@@ -187,14 +188,14 @@ final class ClipArchive {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    /// A pasta inteira para a Lixeira: é o que se faz com um histórico que não abriu.
+    /// Moves the entire folder to the Trash when history cannot be opened.
     func setAside(trash: (URL) throws -> Void) -> Bool {
         key = nil
         guard FileManager.default.fileExists(atPath: dir.path) else { return true }
         return (try? trash(dir)) != nil
     }
 
-    /// Manda o cifrado que não abre para a Lixeira (a chave pode reaparecer), para começar outro.
+    /// Moves unreadable encrypted history to the Trash (the key may reappear) to start fresh.
     func discardSealed(trash: (URL) throws -> Void) -> Bool {
         key = nil
         for url in [index, backup, images] where FileManager.default.fileExists(atPath: url.path) {
@@ -203,14 +204,14 @@ final class ClipArchive {
         return true
     }
 
-    /// Nasce com 0600: em nenhum instante o conteúdo fica legível por outros.
+    /// Created with 0600 permissions: other users can never read the content.
     private func write(_ data: Data, to file: URL) -> Bool {
         let fm = FileManager.default
         for folder in [dir, file.deletingLastPathComponent()] {
             guard (try? fm.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else { return false }
             try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
         }
-        // O que se copiou não vai para o Time Machine.
+        // Copied content is excluded from Time Machine.
         var folder = dir
         var values = URLResourceValues()
         values.isExcludedFromBackup = true

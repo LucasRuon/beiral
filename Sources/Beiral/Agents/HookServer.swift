@@ -1,7 +1,7 @@
 import Foundation
 import Darwin
 
-/// Pedido HTTP recebido do script de hook (`POST /hook/<agente>[/<evento>]` com o JSON do evento no corpo).
+/// HTTP request received from the hook script (`POST /hook/<agente>[/<evento>]` with event JSON in the body).
 struct HookRequest: Sendable {
     let agent: String
     var event: String? = nil
@@ -9,7 +9,7 @@ struct HookRequest: Sendable {
     var terminal: TerminalRef? = nil
 }
 
-/// Resposta pendente de um pedido. Pode ser dada na hora ou depois (aprovações esperam o clique do usuário).
+/// A pending response to a request. Can be sent now or later (approvals wait for the user to click).
 final class HookResponder: @unchecked Sendable {
     private let lock = NSLock()
     private var fd: Int32
@@ -20,7 +20,7 @@ final class HookResponder: @unchecked Sendable {
 
     fileprivate func attach(source: DispatchSourceRead) { lock.lock(); self.source = source; lock.unlock() }
 
-    /// Chamado quando o cliente desiste (o Claude/Codex foi respondido no terminal e matou o hook).
+    /// Called when the client gives up (Claude/Codex received a reply in the terminal and killed the hook).
     func whenClosed(_ block: @escaping @Sendable () -> Void) {
         lock.lock()
         let closed = fd < 0
@@ -38,7 +38,7 @@ final class HookResponder: @unchecked Sendable {
         if wasOpen { close(); cb?() }
     }
 
-    /// Envia o corpo (vazio = sem decisão) e fecha. Só a primeira chamada vale.
+    /// Sends the body (empty = no decision) and closes. Only the first call takes effect.
     func send(_ body: Data = Data()) {
         lock.lock()
         let fd = self.fd
@@ -55,7 +55,7 @@ final class HookResponder: @unchecked Sendable {
             while off < raw.count {
                 let n = write(fd, raw.baseAddress!.advanced(by: off), raw.count - off)
                 if n > 0 { off += n; continue }
-                // Buffer cheio (8 KB): o socket não bloqueia, então espera o cliente ler o resto.
+                // Buffer full (8 KB): the socket is nonblocking, so wait for the client to read the rest.
                 guard n < 0, errno == EAGAIN || errno == EINTR else { break }
                 var ready = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
                 if poll(&ready, 1, 2000) == 0 { break }
@@ -64,7 +64,8 @@ final class HookResponder: @unchecked Sendable {
         Self.release(fd, src)
     }
 
-    /// O fd é fechado no cancel handler da fonte (nunca antes: o handler pode estar lendo e o número ser reaproveitado).
+    /// Close the fd in the source's cancel handler, never earlier: the handler may be reading while the number is
+    /// reused.
     private static func release(_ fd: Int32, _ src: DispatchSourceRead?) {
         if let src { src.cancel() } else { Darwin.close(fd) }
     }
@@ -80,7 +81,7 @@ final class HookResponder: @unchecked Sendable {
     }
 }
 
-/// Servidor HTTP mínimo num socket Unix (só o usuário acessa, permissão 0600).
+/// Minimal HTTP server on a Unix socket (accessible only to the user, permissions 0600).
 final class HookServer: @unchecked Sendable {
     let path: String
     private let queue = DispatchQueue(label: "beiral.hookserver")
@@ -101,7 +102,7 @@ final class HookServer: @unchecked Sendable {
             guard listenFD < 0 else { return true }
             let dir = (path as NSString).deletingLastPathComponent
             try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-            // Outra instância já ouvindo neste socket: não rouba (os hooks continuam indo para ela).
+            // Another instance is already listening on this socket: leave it alone (hooks keep going to that instance).
             if Self.someoneListening(path) { return false }
             unlink(path)
             let fd = socket(AF_UNIX, SOCK_STREAM, 0)
@@ -168,7 +169,7 @@ final class HookServer: @unchecked Sendable {
         }
     }
 
-    /// Lê o pedido; depois do corpo completo, continua vigiando só para perceber o cliente indo embora.
+    /// Read the request; after the full body arrives, keep watching only to detect the client disconnecting.
     private func serve(_ fd: Int32) {
         let responder = HookResponder(fd: fd)
         let src = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
@@ -177,7 +178,7 @@ final class HookServer: @unchecked Sendable {
         var buffer = Data()
         var delivered = false
         let handler = self.handler
-        // Conexão que abre e não completa o pedido não fica pendurada (cada uma gasta um descritor).
+        // Do not leave connections hanging if they never complete a request (each uses a descriptor).
         queue.asyncAfter(deadline: .now() + 10) { if !delivered { responder.send() } }
         src.setEventHandler {
             var chunk = [UInt8](repeating: 0, count: 65536)
@@ -191,12 +192,12 @@ final class HookServer: @unchecked Sendable {
                 } else if errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR {
                     break
                 } else {
-                    responder.peerClosed()  // ECONNRESET etc.: sem isto a fonte continuaria legível e o handler giraria
+                    responder.peerClosed()  // ECONNRESET etc.: without this, the source would stay readable and the handler would spin
                     return
                 }
             }
             guard !delivered, let req = Self.parse(buffer) else {
-                // Pedido incompleto demais (limite de 8 MB) ou lixo.
+                // Request too incomplete (8 MB limit) or invalid data.
                 if buffer.count > 8_000_000 { responder.send() }
                 return
             }
@@ -207,7 +208,7 @@ final class HookServer: @unchecked Sendable {
         src.resume()
     }
 
-    /// Devolve o pedido quando cabeçalhos e corpo (Content-Length) já chegaram por inteiro.
+    /// Returns the request once the headers and body (Content-Length) have arrived in full.
     static func parse(_ data: Data) -> HookRequest? {
         guard let sep = data.range(of: Data("\r\n\r\n".utf8)) else { return nil }
         let head = String(decoding: data[data.startIndex..<sep.lowerBound], as: UTF8.self)
@@ -220,7 +221,7 @@ final class HookServer: @unchecked Sendable {
             if kv.count == 2 { headers[kv[0].lowercased()] = kv[1].trimmingCharacters(in: .whitespaces) }
         }
         let length = headers["content-length"].flatMap { Int($0) } ?? 0
-        // Content-Length negativo daria um intervalo invertido (erro fatal); gigante nunca é entregue.
+        // A negative Content-Length would produce a reversed range (fatal error); oversized bodies are never delivered.
         guard length >= 0, length <= 8_000_000 else { return nil }
         let bodyStart = sep.upperBound
         guard data.count - (bodyStart - data.startIndex) >= length else { return nil }

@@ -3,7 +3,7 @@ import AppKit
 import Testing
 @testable import Beiral
 
-/// Gravação de tela, com o gravador de mentira: MP4 de verdade, sem fotografar nada.
+/// Screen recording with a mock recorder: a real MP4 without capturing anything.
 @MainActor
 struct Phase60Tests {
     private let root: URL
@@ -29,7 +29,7 @@ struct Phase60Tests {
 
     private func wait(_ seconds: Double = 0.5) async throws { try await Task.sleep(for: .seconds(seconds)) }
 
-    @Test func pausarRetomarEJuntarOsTrechos() async throws {
+    @Test func recordingPausesResumesAndJoinsSegments() async throws {
         let folder = try folder()
         let session = session(folder)
         let began = Date()
@@ -39,7 +39,7 @@ struct Phase60Tests {
         #expect(session.phase == .paused)
         let paused = session.elapsed
         try await wait(0.4)
-        #expect(session.elapsed == paused) // a pausa não conta
+        #expect(session.elapsed == paused) // paused time does not count
         try await session.resume()
         try await wait()
         await session.stop()
@@ -51,13 +51,13 @@ struct Phase60Tests {
         #expect(result.problem == nil)
         #expect(result.files.map(\.lastPathComponent) == ["Gravação.mp4"])
         let duration = await RecordingAssembly.duration(try #require(result.files.first))
-        // Medido contra o relógio, para valer também com o Mac carregado: a pausa de 0,4 s ficou de fora.
+        // Measured against wall time to work even under load: the 0.4 s pause is excluded.
         #expect(duration > 0.7 && duration < wall - 0.3, "duração \(duration) de \(wall)")
         folder.removeIfEmpty()
         #expect(!FileManager.default.fileExists(atPath: folder.url.path))
     }
 
-    @Test func pausarLogoDepoisDeRetomarNaoDeixaTrechoQuebrado() async throws {
+    @Test func pausingImmediatelyAfterResumingLeavesNoBrokenSegment() async throws {
         let folder = try folder()
         let session = session(folder)
         try await session.start()
@@ -70,7 +70,7 @@ struct Phase60Tests {
         for segment in folder.segments { #expect(await RecordingAssembly.isPlayable(segment)) }
     }
 
-    @Test func pedidosSeguidosNaoSeAtropelam() async throws {
+    @Test func consecutiveRequestsDoNotInterfere() async throws {
         let folder = try folder()
         let session = session(folder)
         try await session.start()
@@ -83,11 +83,11 @@ struct Phase60Tests {
         await session.stop()
         #expect(session.phase == .stopped)
         for segment in folder.segments { #expect(await RecordingAssembly.isPlayable(segment)) }
-        try await session.resume() // depois de parar, nada volta a gravar
+        try await session.resume() // recording cannot resume after stopping
         #expect(session.phase == .stopped)
     }
 
-    @Test func reiniciarMandaOGravadoParaALixeira() async throws {
+    @Test func restartingMovesRecordedContentToTrash() async throws {
         let folder = try folder()
         var trashed: [String] = []
         let session = session(folder) { trashed.append($0.lastPathComponent) }
@@ -101,7 +101,7 @@ struct Phase60Tests {
         #expect(folder.segments.map(\.lastPathComponent) == ["trecho-002.mp4"])
     }
 
-    @Test func semEspacoParaJuntarNadaSePerde() async throws {
+    @Test func insufficientJoiningSpaceLosesNothing() async throws {
         struct Full: Error {}
         let folder = try folder()
         let session = session(folder)
@@ -120,10 +120,10 @@ struct Phase60Tests {
         #expect(result.problem != nil)
         #expect(result.files.map(\.lastPathComponent) == ["Gravação (part 1).mp4", "Gravação (part 2).mp4"])
         for file in result.files { #expect(await RecordingAssembly.isPlayable(file)) }
-        #expect(try FileManager.default.contentsOfDirectory(atPath: out.path).count == 2) // o meio arquivo saiu
+        #expect(try FileManager.default.contentsOfDirectory(atPath: out.path).count == 2) // the partial file was removed
     }
 
-    @Test func semPastaDeDestinoOsTrechosFicam() async throws {
+    @Test func segmentsRemainWithoutADestinationFolder() async throws {
         let folder = try folder()
         let session = session(folder)
         try await session.start()
@@ -138,30 +138,30 @@ struct Phase60Tests {
         #expect(FileManager.default.fileExists(atPath: folder.url.path))
     }
 
-    @Test func gravacaoInterrompidaApareceNaRecuperacao() async throws {
-        let gravacoes = root.appendingPathComponent("Gravacoes")
+    @Test func interruptedRecordingAppearsInRecovery() async throws {
+        let recordings = root.appendingPathComponent("Gravacoes")
         let folder = try folder(gif: true)
         let first = FakeRecorder(url: folder.segmentURL(1), area: CGSize(width: 320, height: 200))
         try await first.start()
         try await wait()
         try await first.stop()
-        // O trecho que estava aberto quando o app caiu não tem índice.
+        // The segment open when the app crashed has no index.
         try Data(repeating: 7, count: 4096).write(to: folder.segmentURL(2))
 
-        let pending = RecordingFolder.pending(in: gravacoes)
+        let pending = RecordingFolder.pending(in: recordings)
         #expect(pending.map(\.url.lastPathComponent) == [folder.url.lastPathComponent])
         #expect(pending.first?.manifest.asGIF == true)
-        #expect(RecordingFolder.pending(in: gravacoes, excluding: folder.url).isEmpty)
+        #expect(RecordingFolder.pending(in: recordings, excluding: folder.url).isEmpty)
         #expect(await RecordingAssembly.isPlayable(folder.segmentURL(1)))
         #expect(!(await RecordingAssembly.isPlayable(folder.segmentURL(2))))
 
         let result = await RecordingAssembly.assemble(folder, name: "Gravação", into: root.appendingPathComponent("saida"))
         #expect(result.files.count == 1)
         #expect(result.problem != nil)
-        #expect(folder.segments.map(\.lastPathComponent) == ["trecho-002.mp4"]) // o incompleto não é apagado
+        #expect(folder.segments.map(\.lastPathComponent) == ["trecho-002.mp4"]) // the incomplete segment is not deleted
     }
 
-    @Test func gifSaiDoVideo() async throws {
+    @Test func videoProducesAGIF() async throws {
         let folder = try folder(gif: true)
         let session = session(folder)
         try await session.start()
@@ -177,11 +177,11 @@ struct Phase60Tests {
         #expect(GIFExporter.frameCount(duration: 121, fps: 15) > GIFExporter.maxFrames)
     }
 
-    @Test func opcoesDeFabricaESemSomNoGIF() throws {
+    @Test func factoryOptionsExcludeSoundFromGIFs() throws {
         let name = "beiral-teste-\(UUID().uuidString)"
         let d = try #require(UserDefaults(suiteName: name))
         defer { d.removePersistentDomain(forName: name) }
-        // Sem `register(defaults:)`, que vale para o processo inteiro: os padrões são gravados só nesta suíte.
+        // Avoid `register(defaults:)`, which applies process-wide: write defaults only to this suite.
         for (key, value) in Preferences.factory where key.hasPrefix("record") { d.set(value, forKey: key) }
         let factory = RecordingOptions.current(gif: false, d)
         #expect(!factory.microphone && !factory.systemAudio && factory.fps == 30)
@@ -194,7 +194,7 @@ struct Phase60Tests {
         #expect(!gif.microphone && !gif.systemAudio)
     }
 
-    @Test func gifGrandeEncolheParaCaberNaMemoria() throws {
+    @Test func largeGIFShrinksToFitMemory() throws {
         #expect(GIFExporter.fittedWidth(video: CGSize(width: 1600, height: 1000), maxWidth: 800, frames: 100) == 800)
         #expect(GIFExporter.fittedWidth(video: CGSize(width: 600, height: 400), maxWidth: 800, frames: 100) == 600)
         let width = try #require(GIFExporter.fittedWidth(video: CGSize(width: 1600, height: 1000), maxWidth: 1280, frames: 1800))
@@ -202,17 +202,17 @@ struct Phase60Tests {
         #expect(GIFExporter.fittedWidth(video: CGSize(width: 400, height: 1600), maxWidth: 800, frames: 1800) == nil)
     }
 
-    @Test func tamanhoDoVideoEPar() {
+    @Test func videoDimensionsAreEven() {
         var o = RecordingOptions()
         #expect(o.pixelSize(area: CGSize(width: 301, height: 201), pointScale: 2) == (602, 402))
         o.resolution = .oneX
         #expect(o.pixelSize(area: CGSize(width: 301, height: 201), pointScale: 2) == (300, 200))
         o.resolution = .p720
         #expect(o.pixelSize(area: CGSize(width: 1280, height: 720), pointScale: 2) == (1280, 720))
-        #expect(o.pixelSize(area: CGSize(width: 320, height: 200), pointScale: 2) == (640, 400)) // já é menor
+        #expect(o.pixelSize(area: CGSize(width: 320, height: 200), pointScale: 2) == (640, 400)) // already smaller
     }
 
-    @Test func espacoEmDisco() {
+    @Test func diskSpaceIsMeasured() {
         #expect(DiskSpace.level(nil) == .fine)
         #expect(DiskSpace.level(DiskSpace.critical - 1) == .critical)
         #expect(DiskSpace.level(DiskSpace.warning - 1) == .low)
@@ -220,25 +220,25 @@ struct Phase60Tests {
         #expect(DiskSpace.available(at: root.appendingPathComponent("que/nao/existe")) != nil)
     }
 
-    @Test func oNotchMostraTempoEEstado() {
+    @Test func notchShowsTimeAndState() {
         let a = RecordingController.activity(phase: .recording, elapsed: 75, gif: false)
         #expect(a.detail == "01:15" && a.title == "Recording" && !a.isDismissible)
-        #expect(a.kind.isAllowed(master: false)) // aparece mesmo com as atividades desligadas
+        #expect(a.kind.isAllowed(master: false)) // appears even with activities disabled
         #expect(RecordingController.activity(phase: .paused, elapsed: 3700, gif: true).detail == "1:01:40")
         #expect(RecordingController.activity(phase: .saving, elapsed: 0, gif: true).title == "Creating the GIF")
         #expect(FullscreenItem.recording.defaultValue)
     }
 
-    @Test func teclasQueAparecem() {
+    @Test func keysAreDisplayed() {
         let k: (Int, CGEventFlags, String, String) -> KeystrokeFormatter.Stroke? = KeystrokeFormatter.format(code:flags:name:typed:)
         #expect(k(8, .maskCommand, "C", "c") == .init(text: "⌘C", isShortcut: true))
         #expect(k(36, [], "", "\r") == .init(text: "↩", isShortcut: false))
         #expect(k(0, [], "A", "a") == .init(text: "a", isShortcut: false))
-        #expect(k(0, .maskAlternate, "A", "å")?.isShortcut == false) // ⌥ digita
+        #expect(k(0, .maskAlternate, "A", "å")?.isShortcut == false) // ⌥ types
 
         let model = InputOverlayModel()
         model.add(.init(text: "a", isShortcut: false), mode: .shortcuts)
-        #expect(!model.keysVisible) // no modo de atalhos, o que se digita não aparece
+        #expect(!model.keysVisible) // in shortcuts mode, typed text is hidden
         model.add(.init(text: "o", isShortcut: false), mode: .all)
         model.add(.init(text: "i", isShortcut: false), mode: .all)
         #expect(model.keys == "oi")
@@ -246,7 +246,7 @@ struct Phase60Tests {
         #expect(model.keys == "⌘S")
     }
 
-    @Test func nomeEAtalho() {
+    @Test func nameAndShortcutAreProvided() {
         let date = Date(timeIntervalSince1970: 0)
         #expect(RecordingController.baseName(pattern: nil, date: date, app: "Mac").hasPrefix("Recording "))
         #expect(RecordingController.baseName(pattern: "x {app}", date: date, app: "Mac") == "x Mac")

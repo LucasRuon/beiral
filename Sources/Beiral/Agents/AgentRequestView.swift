@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Um pedido ocupando a área inteira: o comando ou o diff, o plano, ou as perguntas.
+/// A request filling the entire area: the command or diff, the plan, or the questions.
 struct AgentRequestView: View {
     let approval: AgentApproval
-    /// Quantos pedidos há, e a posição deste.
+    /// The request count and this request's position.
     let position: Int
     let count: Int
     let next: () -> Void
     let showSessions: () -> Void
     @AppStorage(Pref.agentPrivacy) private var privacy = false
-    /// Com a privacidade ligada, o pedido só aparece quando você manda (a view é recriada a cada pedido).
+    /// With privacy enabled, the request appears only when you choose to reveal it (the view is recreated per request).
     @State private var revealed = false
 
     var body: some View {
@@ -44,12 +44,13 @@ struct AgentRequestView: View {
         }
         .padding(8)
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        // Religar a privacidade volta a esconder o que já tinha sido mostrado.
+        // Reenabling privacy hides previously revealed content again.
         .onChange(of: privacy) { revealed = false }
     }
 }
 
-/// Os botões do pedido só valem depois de um instante: um pedido que troca sob o mouse não leva o clique do anterior.
+/// Request buttons activate after a brief delay so a replacement request under the pointer cannot take the previous
+/// one's click.
 private struct Armed: ViewModifier {
     @State private var armed = false
     func body(content: Content) -> some View {
@@ -80,12 +81,12 @@ struct PillButton: View {
     }
 }
 
-/// Comando, diff ou plano, com Negar, Permitir e um campo para responder ao agente.
+/// Command, diff, or plan, with Deny, Allow, and a field for replying to the agent.
 private struct PermissionBody: View {
     let approval: AgentApproval
     @State private var reply = ""
     @State private var replying = false
-    /// O fim do pedido já passou pela tela.
+    /// The end of the request has appeared on screen.
     @State private var seenEnd = false
     @State private var copied = false
 
@@ -128,7 +129,7 @@ private struct PermissionBody: View {
                 }
             }
             .modifier(Armed())
-            // O que "Permitir sempre" libera fica escrito, não só na dica do mouse.
+            // What "Always allow" permits is written out, rather than shown only in a tooltip.
             if let rule = approval.always, !approval.unreadable, seenEnd {
                 Text("Always: \(rule.label)").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, alignment: .trailing).lineLimit(2)
@@ -143,7 +144,7 @@ private struct PermissionBody: View {
     }
 }
 
-/// As linhas do pedido, coloridas como um diff. `reachedEnd` avisa quando a última aparece.
+/// Request lines colored as a diff. `reachedEnd` signals when the last line appears.
 private struct DetailScroll: View {
     let lines: [DetailLine]
     let monospaced: Bool
@@ -194,7 +195,7 @@ private struct DetailScroll: View {
     }
 }
 
-/// As perguntas do `AskUserQuestion`: escolha nas opções ou escreva outra resposta.
+/// Questions from `AskUserQuestion`: choose an option or write another answer.
 private struct QuestionForm: View {
     let approval: AgentApproval
     @State private var chosen: [String: Set<String>] = [:]
@@ -203,7 +204,7 @@ private struct QuestionForm: View {
     @State private var contentHeight: CGFloat = 0
     @State private var visibleHeight: CGFloat = 0
 
-    /// O que não coube é pedido à área; o que sobrou é devolvido.
+    /// Request more space for content that did not fit; return unused space.
     private func fit() {
         guard contentHeight > 0, visibleHeight > 0 else { return }
         let wanted = min(max(0, model.agentsOverflow + contentHeight - visibleHeight), 440 - NotchGeometry.openHeight)
@@ -250,7 +251,7 @@ private struct QuestionForm: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(AgentText.flat(q.question)).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
             if q.multiSelect { Text("You can check more than one.").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)) }
-            // Em colunas: a área é larga e baixa.
+            // Use columns: the area is wide and short.
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 4, alignment: .top)], alignment: .leading, spacing: 4) {
             ForEach(q.options) { o in
                 let on = chosen[q.id]?.contains(o.label) == true
@@ -278,7 +279,7 @@ private struct QuestionForm: View {
                 get: { other[q.id] ?? "" },
                 set: {
                     other[q.id] = $0
-                    // Numa pergunta de escolha única, escrever desmarca a opção.
+                    // For a single-choice question, typing clears the selected option.
                     if !q.multiSelect, !$0.isEmpty { chosen[q.id] = [] }
                 }))
                 .textFieldStyle(.plain).font(.system(size: 11.5))

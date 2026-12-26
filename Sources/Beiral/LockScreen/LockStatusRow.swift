@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Um widget pequeno da linha de status.
+/// A small status row widget.
 struct LockStatusItem: Identifiable, Equatable {
     let id: LockStatus
     let symbol: String
@@ -8,7 +8,8 @@ struct LockStatusItem: Identifiable, Equatable {
     let help: String
 }
 
-/// O que a linha de status lê. Só mostra o que o app já tem: nada pede permissão nem chaves sobre o bloqueio.
+/// Data read by the status row. Only show what the app already has: never request permissions or keys on the lock
+/// screen.
 @MainActor
 final class LockStatusModel: ObservableObject {
     @Published private(set) var headset: Int?
@@ -19,11 +20,11 @@ final class LockStatusModel: ObservableObject {
     func start() {
         guard task == nil else { return }
         task = Task { [weak self] in
-            // A janela pode sumir sem o `onDisappear`: o laço acaba junto com o modelo.
+            // The window may disappear without `onDisappear`: the loop ends with the model.
             while !Task.isCancelled, self != nil {
                 if Self.isOn(.audioBattery) { self?.headset = AccessoryBattery.headsets().first?.level }
                 if Self.isOn(.aiUsage), Preferences.agentsEnabled { AgentUsage.shared.refreshIfOld() }
-                // Só com cidade escolhida: pela localização, o macOS poderia perguntar aqui.
+                // Only with a selected city: using location could trigger a macOS prompt here.
                 if LockStatus.allCases.contains(where: { $0.needsWeather && Self.isOn($0) }), WeatherService.shared.source == .city {
                     await WeatherService.shared.refresh()
                 }
@@ -59,10 +60,10 @@ final class LockStatusModel: ObservableObject {
             switch s {
             case .event:
                 guard let event, let start = event.start else { return nil }
-                // Sem o título: ele sairia no VoiceOver com a tela bloqueada.
+                // Omit the title: VoiceOver would read it while the screen is locked.
                 return item("calendar", NextEvent.when(start: start, now: now))
             case .timer:
-                // O que acaba primeiro.
+                // Whichever ends first.
                 guard let t = timers.filter({ $0.isRunning && !$0.isStopwatch && !$0.isFinished && $0.value(at: now) > 0 })
                     .min(by: { $0.value(at: now) < $1.value(at: now) }) else { return nil }
                 return item("timer", t.clock(at: now), t.name)
@@ -88,7 +89,7 @@ final class LockStatusModel: ObservableObject {
     }
 }
 
-/// Pílulas pequenas, quatro por linha.
+/// Small pills, four per row.
 struct LockStatusRow: View {
     let items: [LockStatusItem]
     static let perRow = 4
@@ -115,14 +116,14 @@ struct LockStatusRow: View {
     }
 }
 
-/// Quais sessões aparecem sobre o bloqueio. Só o nome do projeto e o estado: pedidos, comandos e respostas
-/// nunca saem na tela bloqueada.
+/// Sessions shown over the lock screen. Only project name and status: requests, commands and responses never appear
+/// on the lock screen.
 enum LockAgents {
     static let limit = 3
 
     static func shown(_ sessions: [AgentSession]) -> [AgentSession] {
         Array(sessions.filter { $0.state == .working || $0.state == .waiting }
-            // Quem espera você passa na frente.
+            // Sessions waiting for you come first.
             .sorted { ($0.state == .waiting ? 0 : 1, $1.lastEvent) < ($1.state == .waiting ? 0 : 1, $0.lastEvent) }
             .prefix(limit))
     }

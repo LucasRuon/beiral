@@ -2,21 +2,21 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Janelas sobre a tela de bloqueio: fundo da capa, cartões, controles nas bordas e o cadeado no notch.
-/// Só existem enquanto são mostradas, nunca recebem o teclado (a senha continua no campo do macOS) e somem
-/// ao desbloquear, ao apagar a tela ou ao trocar de usuário.
+/// Windows over the lock screen: artwork backdrop, cards, edge controls and the notch padlock. They exist only
+/// while visible, never receive keyboard input (the password stays in the macOS field), and disappear on unlock,
+/// display sleep or user switching.
 @MainActor
 final class LockScreenOverlay {
     static let shared = LockScreenOverlay()
 
-    /// A API privada respondeu: dá para mostrar.
+    /// The private API responded: the overlay can be shown.
     var isAvailable: Bool { SkyLightSpace.shared != nil }
 
     private var panels: [NSPanel] = []
-    /// As telas de quando as janelas foram criadas.
+    /// Screen frames when the windows were created.
     private var screenFrames: [CGRect] = []
     private var watchdog: Timer?
-    /// O sistema já confirmou o bloqueio atual: a partir daí, deixar de confirmar quer dizer desbloqueado.
+    /// The system has confirmed the current lock: from then on, a lack of confirmation means unlocked.
     private var confirmed = false
     private var previewEnd: DispatchWorkItem?
     private var screensAsleep = false
@@ -41,7 +41,7 @@ final class LockScreenOverlay {
         on(NSWorkspace.sessionDidResignActiveNotification, ws) { $0.sessionInactive = true; $0.update() }
         on(NSWorkspace.sessionDidBecomeActiveNotification, ws) { $0.sessionInactive = false; $0.update() }
         on(NSApplication.didChangeScreenParametersNotification, .default) {
-            // O brilho também dispara este aviso: recriar apagaria a barra no meio do arraste.
+            // Brightness also triggers this notification: recreating the bar would remove it mid-drag.
             if !$0.panels.isEmpty, $0.screenFrames != NSScreen.screens.map(\.frame) { $0.dismiss(); $0.update() }
         }
         playing = NowPlayingService.shared.$isPlaying.removeDuplicates().receive(on: DispatchQueue.main)
@@ -52,7 +52,7 @@ final class LockScreenOverlay {
         !asleep && !inactive && (preview || (enabled && locked))
     }
 
-    /// Mostra por alguns segundos, com a tela desbloqueada, para ver como fica.
+    /// Show for a few seconds while unlocked to preview the appearance.
     func preview(seconds: TimeInterval = 10) {
         previewEnd?.cancel()
         let end = DispatchWorkItem { [weak self] in
@@ -64,13 +64,13 @@ final class LockScreenOverlay {
         }
         previewEnd = end
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: end)
-        dismiss()   // recria com o aviso de prévia
+        dismiss()   // recreate with the preview notice
         update()
     }
 
     func update() {
         let locked = LockScreenService.shared.isLocked
-        // Bloqueou durante a prévia: vale o que está nos Ajustes.
+        // Locked during preview: use the Settings preferences.
         if locked, previewEnd != nil { previewEnd?.cancel(); previewEnd = nil; dismiss() }
         if !locked { confirmed = false }
         updateAwake()
@@ -89,7 +89,7 @@ final class LockScreenOverlay {
     }
 
     private func present() {
-        // Centrada na tela principal: é onde o macOS põe o campo da senha.
+        // Centered on the main screen: that is where macOS puts the password field.
         guard panels.isEmpty, let space = SkyLightSpace.shared, let screen = NSScreen.screens.first else { return }
         let d = UserDefaults.standard
         let preview = previewEnd != nil
@@ -102,7 +102,7 @@ final class LockScreenOverlay {
             let host = NotchHostingView(rootView: view.environment(\.colorScheme, .dark).environmentObject(media))
             host.sizingOptions = []
             p.contentView = host
-            // Só mexe quando é para ignorar: atribuir `false` desligaria o clique que atravessa o transparente.
+            // Only change this to ignore events: setting `false` would disable click-through in transparent areas.
             if !clicks { p.ignoresMouseEvents = true }
             p.setFrame(frame, display: true)
             panels.append(p)
@@ -110,7 +110,7 @@ final class LockScreenOverlay {
             space.add(p)
         }
 
-        // A ordem é a das camadas: o fundo primeiro.
+        // Use layer order: backdrop first.
         if artwork { show(screen.frame, clicks: false, LockBackdrop()) }
         let wide = artwork && d.bool(forKey: Pref.lockLyrics) && Preferences.lockLayout == .coverLyrics
         show(LockLayoutMath.cards(in: screen.frame, position: d.double(forKey: Pref.lockPosition), wide: wide),
@@ -149,10 +149,11 @@ final class LockScreenOverlay {
         panels = []
     }
 
-    /// Recuo para um aviso de desbloqueio perdido: as janelas ficam acima de tudo, então não podem sobrar na mesa.
+    /// Fallback for a missed unlock notification: these windows sit above everything and must not remain on the
+    /// desktop.
     private func watch() {
         guard previewEnd == nil, watchdog == nil else { return }
-        // Confirma já: um desbloqueio antes do primeiro disparo não pode passar sem registro.
+        // Confirm now: an unlock before the first tick must not go unrecorded.
         if LockScreenService.sessionIsLocked == true { confirmed = true }
         watchdog = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -168,7 +169,7 @@ final class LockScreenOverlay {
     }
 }
 
-/// Não vira janela ativa nem pega o teclado: um clique nos controles não tira o foco do campo da senha.
+/// Never becomes active or receives keyboard input: clicking controls keeps focus in the password field.
 private final class LockScreenPanel: NSPanel {
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)

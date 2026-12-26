@@ -7,19 +7,19 @@ import Testing
         ReactionEvent(target: target, type: type, emoji: emoji, sender: sender)
     }
 
-    @Test func umaPorPessoaValendoAUltima() {
+    @Test func latestReactionWinsPerPerson() {
         let r = ReactionEvent.summarize([ev(2000, "x"), ev(2001, "x"), ev(2001, ""), ev(2006, "y", emoji: "🔥")])["A"]
         #expect(r == [Reaction(emoji: "👍", count: 2, mine: true), Reaction(emoji: "🔥", count: 1, mine: false)])
     }
 
-    @Test func tirarSoValeParaAQueEstaPosta() {
+    @Test func removalAppliesOnlyToTheCurrentReaction() {
         #expect(ReactionEvent.summarize([ev(2000, "x"), ev(3000, "x")])["A"] == nil)
-        // Chegou fora de ordem a retirada de uma reação que já foi trocada.
+        // An out-of-order removal arrived for a reaction that had already been replaced.
         #expect(ReactionEvent.summarize([ev(2000, "x"), ev(2003, "x"), ev(3000, "x")])["A"]?.map(\.emoji) == ["😂"])
         #expect(ReactionEvent.summarize([ev(2007, "x")])["A"] == nil)
     }
 
-    @Test func alvo() {
+    @Test func recipientMatchesTheTarget() {
         #expect(ReactionEvent.target(from: "p:0/AB-12") == "AB-12")
         #expect(ReactionEvent.target(from: "p:2/AB-12") == "AB-12")
         #expect(ReactionEvent.target(from: "bp:AB-12") == "AB-12")
@@ -28,7 +28,7 @@ import Testing
 }
 
 @Suite struct AttachmentTests {
-    @Test func tipos() {
+    @Test func messageTypesAreRecognized() {
         #expect(MessageAttachment.kind(mime: "image/heic", uti: "public.heic", name: "a.heic") == .image)
         #expect(MessageAttachment.kind(mime: "video/quicktime", uti: "com.apple.quicktime-movie", name: "a.mov") == .video)
         #expect(MessageAttachment.kind(mime: "", uti: "com.apple.coreaudio-format", name: "Audio Message.caf") == .audio)
@@ -38,7 +38,7 @@ import Testing
         #expect(MessageAttachment.kind(mime: "", uti: "", name: "instalar.command") == .file)
     }
 
-    @Test func caminhoNaoSaiDaPastaDoMensagens() {
+    @Test func pathStaysInsideTheMessagesFolder() {
         let base = URL(fileURLWithPath: "/tmp/banco")
         #expect(MessageAttachment.resolve("~/Library/Messages/Attachments/ab/foto.jpg", base: base)?.path == "/tmp/banco/Attachments/ab/foto.jpg")
         #expect(MessageAttachment.resolve("/tmp/banco/x.png", base: base)?.path == "/tmp/banco/x.png")
@@ -49,14 +49,14 @@ import Testing
 }
 
 @Suite struct RecipientTests {
-    @Test func normaliza() {
+    @Test func valuesAreNormalized() {
         #expect(Recipient.normalize("(11) 98765-4321") == "+5511987654321")
         #expect(Recipient.normalize("011 3456-7890") == "+551134567890")
         #expect(Recipient.normalize("55 11 98765 4321") == "+5511987654321")
         #expect(Recipient.normalize("+1 (415) 555-0100") == "+14155550100")
         #expect(Recipient.normalize("29000") == "29000")
         #expect(Recipient.normalize(" Fulano\u{40}Exemplo.com ") == "fulano\u{40}exemplo.com")
-        // Sem DDD, nome solto, e-mail pela metade: não dá para saber para quem vai.
+        // No area code, bare name, partial email: the recipient cannot be determined.
         #expect(Recipient.normalize("98765-4321") == nil)
         #expect(Recipient.normalize("Maria") == nil)
         #expect(Recipient.normalize("a@b") == nil)
@@ -71,20 +71,20 @@ import Testing
                     participants: [identifier], snippet: "x", fromMe: false, date: Date(), unread: 0, lastRowID: id)
     }
 
-    @Test func numeroCurtoSoComConversa() {
+    @Test func shortNumberRequiresAConversation() {
         #expect(Recipient.resolve("9876", in: []) == nil)
         #expect(Recipient.resolve("29000", in: [chat(1, "29000")]) == "29000")
         #expect(Recipient.resolve("11 98765-4321", in: []) == "+5511987654321")
     }
 
-    @Test func achaAConversaExistente() {
+    @Test func existingConversationIsFound() {
         let chats = [chat(1, "+5511987654321", group: true), chat(2, "+551187654321"), chat(3, "ana\u{40}x.com"), chat(4, "+5521987654321")]
-        #expect(Recipient.existingChat("+5511987654321", in: chats)?.id == 2)     // sem o nono dígito, é o mesmo celular
+        #expect(Recipient.existingChat("+5511987654321", in: chats)?.id == 2)     // without the ninth digit, it is the same mobile number
         #expect(Recipient.existingChat("Ana\u{40}X.com".lowercased(), in: chats)?.id == 3)
-        #expect(Recipient.existingChat("+5531987654321", in: chats) == nil)       // outro DDD
+        #expect(Recipient.existingChat("+5531987654321", in: chats) == nil)       // different area code
     }
 
-    @Test func busca() {
+    @Test func searchFindsMatches() {
         var index = ContactIndex()
         index.add("+55 11 98765-4321", name: "João Árvore")
         index.add("11987654321", name: "João Árvore")
@@ -108,7 +108,7 @@ import Testing
         #expect(file.contains(#"send (POSIX file "/tmp/Nota de voz.m4a") to chat id "g""#))
     }
 
-    @Test func limpaSoGravacoesAntigas() throws {
+    @Test func onlyOldRecordingsAreCleaned() throws {
         let t = TempDir()
         let old = t.write("v/Nota de voz 2026-12-20 10.00.00.m4a", "a"), new = t.write("v/Nota de voz 2026-12-20 10.00.01.m4a", "b"), other = t.write("v/musica.m4a", "c")
         for f in [old, other] {

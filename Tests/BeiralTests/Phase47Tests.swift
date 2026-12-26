@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Beiral
 
-/// Dublê do `IOBluetoothDevice`: o seletor só manda estas três mensagens.
+/// Test double for `IOBluetoothDevice`: the selector sends only these three messages.
 private final class FakeDevice: NSObject, @unchecked Sendable {
     @objc var deviceClassMajor: UInt32 { 0 }
     @objc var addressString: String? { "fase47-teste" }
@@ -10,8 +10,8 @@ private final class FakeDevice: NSObject, @unchecked Sendable {
 }
 
 @Suite struct BluetoothArrivalTests {
-    /// O IOBluetooth chama este seletor fora da thread principal: isso derrubava o app quando um fone conectava.
-    @MainActor @Test func avisoDeOutraFilaNaoDerrubaOApp() async throws {
+    /// IOBluetooth calls this selector off the main thread: this used to crash the app when headphones connected.
+    @MainActor @Test func notificationFromAnotherQueueDoesNotCrashTheApp() async throws {
         let monitor = BluetoothMonitor()
         let selector = NSSelectorFromString("connected:device:")
         #expect(monitor.responds(to: selector))
@@ -24,7 +24,7 @@ private final class FakeDevice: NSObject, @unchecked Sendable {
 }
 
 @Suite struct PomodoroStopwatchTests {
-    @Test func soMostraOCronometroComecadoPeloPomodoro() {
+    @Test func onlyPomodoroStartedStopwatchIsShown() {
         let now = Date()
         let mine = NotchTimer.stopwatch(name: nil, now: now), other = NotchTimer.stopwatch(name: "Outro", now: now)
         let countdown = NotchTimer.countdown(60, name: nil, now: now)

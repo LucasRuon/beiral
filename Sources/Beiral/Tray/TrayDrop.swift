@@ -1,20 +1,19 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// O que chega num arrasto até o Tray ou um Pocket vira arquivo: o próprio arquivo, a cópia de um prometido,
-/// um `.webloc` para link ou um `.txt` para texto.
+/// Items dragged to the Shelf or a Basket become files: the file itself, a copy of a promised file, a `.webloc` for
+/// a link, or a `.txt` for text.
 enum TrayDrop {
-    /// Soltar em qualquer ponto do notch aberto. Texto puro fica de fora: arrastar uma seleção sobre as notas
-    /// não pode criar arquivo.
+    /// Drop anywhere on the open notch. Plain text is excluded: dragging a selection over notes must not create a file.
     nonisolated static let notchTypes: [UTType] = [.fileURL, .image, .movie, .audio, .pdf, .archive, .url] + FilePromises.dropTypes
-    /// A prateleira do Tray e o Pocket também aceitam texto.
+    /// The Shelf and the Basket also accept text.
     nonisolated static let shelfTypes: [UTType] = notchTypes + [.plainText]
 
     private static let fileTypes: [UTType] = [.image, .movie, .audio, .pdf, .archive]
 
-    /// Entrega cada item na thread principal. `made` = arquivo criado agora dentro de `directory`
-    /// (link, texto, prometido); `false` = arquivo que já existia e continua onde está. `promised` recebe de
-    /// uma vez os arquivos prometidos, para quem os empilha.
+    /// Delivers each item on the main thread. `made` = a file just created in `directory` (link, text, promised file);
+    /// `false` = an existing file that stays in place. `promised` receives promised files together for callers that
+    /// stack them.
     @MainActor
     static func receive(_ providers: [NSItemProvider], into directory: URL, pasteboard: NSPasteboard = NSPasteboard(name: .drag),
                         promised batch: (@MainActor @Sendable ([URL]) -> Void)? = nil,
@@ -24,7 +23,7 @@ enum TrayDrop {
             DispatchQueue.main.async { MainActor.assumeIsolated { deliver(url, made) } }
         }
         func has(_ p: NSItemProvider, _ t: UTType) -> Bool { p.hasItemConformingToTypeIdentifier(t.identifier) }
-        /// Arquivo prometido: o provedor gera uma cópia temporária, que o sistema apaga ao fim do bloco.
+        /// Promised file: the provider creates a temporary copy that the system deletes when the block ends.
         func promised(_ p: NSItemProvider, _ type: UTType) {
             let suggested = p.suggestedName
             p.loadFileRepresentation(forTypeIdentifier: type.identifier) { tmp, _ in
@@ -35,19 +34,19 @@ enum TrayDrop {
                 finish(TrayStore.place(name, in: directory) { TrayStore.copy(tmp, to: $0) }, made: true)
             }
         }
-        // Arquivos pela pasteboard do arrasto: com texto entre os tipos aceitos, o SwiftUI entrega um `.txt` arrastado
-        // só como texto, e o arquivo viraria uma cópia sem nome.
+        // Files from the drag pasteboard: with text among accepted types, SwiftUI delivers a dragged `.txt` only as text,
+        // which would turn the file into an unnamed copy.
         let files = Self.files(on: pasteboard)
         if !files.isEmpty {
             files.forEach { finish($0, made: false) }
             return
         }
-        // Arquivos que só existem depois de pedidos (Fotos, Mail): o provedor do SwiftUI não sabe pedi-los.
+        // Files that exist only after being requested (Photos, Mail): SwiftUI's provider cannot request them.
         if let promises = pasteboard.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver], !promises.isEmpty {
             FilePromises.receive(promises, into: directory, each: { deliver($0, true) }, all: batch)
             return
         }
-        // Texto formatado de um editor também traz uma imagem ou PDF dele; continua sendo texto.
+        // Rich text from an editor also includes an image or PDF of it; it is still text.
         if let text = styledText(on: pasteboard) {
             DispatchQueue.global(qos: .userInitiated).async { finish(write(text: text, into: directory), made: true) }
             return
@@ -84,7 +83,7 @@ enum TrayDrop {
         pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
     }
 
-    /// O texto de um arrasto formatado. `nil` se só há o marcador de um anexo (uma imagem arrastada de um documento).
+    /// Text from a rich-text drag. `nil` if it contains only an attachment marker (an image dragged from a document).
     nonisolated static func styledText(on pasteboard: NSPasteboard) -> String? {
         guard pasteboard.availableType(from: [.rtf, .rtfd]) != nil, let text = pasteboard.string(forType: .string),
               !text.replacingOccurrences(of: "\u{FFFC}", with: "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -92,7 +91,7 @@ enum TrayDrop {
         return text
     }
 
-    /// Texto que é só um endereço da web vira link, não arquivo de texto.
+    /// Text containing only a web address becomes a link, not a text file.
     nonisolated static func webLink(in text: String) -> URL? {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.contains(where: \.isWhitespace), let url = URL(string: t),
@@ -100,7 +99,7 @@ enum TrayDrop {
         return url
     }
 
-    /// Um nome de arquivo a partir de um título: sem separadores, sem ponto no começo (ficaria escondido) e curto.
+    /// A filename from a title: short, without separators or a leading dot (which would hide it).
     nonisolated static func fileName(_ title: String?, fallback: String) -> String {
         let line = (title ?? "").split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         var name = line.map { "/:".contains($0) ? "-" : String($0) }.joined()
@@ -114,7 +113,7 @@ enum TrayDrop {
         type == .pdf || NSImage.imageTypes.contains(type.rawValue)
     }
 
-    /// O que o iPhone mandou e o nome que o arquivo leva. Lê a área de transferência, sem gravar nada.
+    /// What the iPhone sent and the resulting filename. Reads the clipboard without writing anything.
     nonisolated static func captured(on pasteboard: NSPasteboard) -> (data: Data, type: UTType, name: String)? {
         let kinds: [(UTType, String)] = [(.pdf, String(localized: "Scan")), (.jpeg, String(localized: "Photo")), (.heic, String(localized: "Photo")), (.png, String(localized: "Photo")), (.tiff, String(localized: "Photo"))]
         for (type, name) in kinds {
@@ -123,8 +122,8 @@ enum TrayDrop {
         return nil
     }
 
-    /// Grava PDF, JPEG, HEIC ou PNG como vieram; TIFF vira PNG, menor e aberto em todo lugar. Fora da thread
-    /// principal: espera a fila de cópias da Bandeja.
+    /// Writes PDF, JPEG, HEIC, or PNG as received; converts TIFF to PNG, smaller and widely supported. Off the main
+    /// thread: waits for the Shelf copy queue.
     @discardableResult
     nonisolated static func write(captured: (data: Data, type: UTType, name: String), into directory: URL) -> URL? {
         var (data, kind, name) = captured

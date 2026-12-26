@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Formato extra oferecido junto de uma imagem arrastada para fora; quem recebe escolhe. Portado do Ledge.
+/// An extra format offered with an image dragged out; the receiver chooses.
 enum DragFormat: String, CaseIterable, Identifiable {
     case none, png, jpeg
     var id: String { rawValue }
@@ -21,25 +21,25 @@ enum DragFormat: String, CaseIterable, Identifiable {
         self == .jpeg ? NSPasteboard.PasteboardType(UTType.jpeg.identifier) : .png
     }
 
-    /// Só imagem que ainda não está no formato pedido.
+    /// Only images that are not already in the requested format.
     func applies(to url: URL) -> Bool {
         guard self != .none, let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) else { return false }
         return !type.conforms(to: self == .png ? .png : .jpeg)
     }
 
-    /// O que um item da Bandeja entrega ao ser arrastado.
+    /// What a Shelf item provides when dragged.
     func writer(for content: TrayContent) -> NSPasteboardWriting {
         guard case .file(let url) = content, applies(to: url) else { return content.writer }
         let item = NSPasteboardItem()
         item.setString(url.absoluteString, forType: .fileURL)
         let provider = DragFormatProvider(url: url, format: self)
         item.setDataProvider(provider, forTypes: [pasteboardType])
-        // O item não segura o provedor sozinho.
+        // The item does not retain the provider on its own.
         objc_setAssociatedObject(item, &providerKey, provider, .OBJC_ASSOCIATION_RETAIN)
         return item
     }
 
-    /// Converte só quando o destino pede, em tamanho cheio e com a orientação da foto aplicada.
+    /// Converts only when the destination requests it, at full size with the photo orientation applied.
     func convert(_ url: URL) -> Data? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]

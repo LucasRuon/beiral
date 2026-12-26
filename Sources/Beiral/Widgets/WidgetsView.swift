@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Os widgets da área Widgets do notch aberto.
+/// Widgets in the Widgets area of the open notch.
 enum WidgetKind: String, CaseIterable, Identifiable {
     case calendar, notes, todos, pomodoro, timers, clipboard, mirror, pulse, shortcuts, terminal, prompter, volume, usage, weather
     var id: String { rawValue }
@@ -45,25 +45,24 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     static var enabled: [WidgetKind] { allCases.filter(\.isEnabled) }
 }
 
-/// O que os widgets seguram fora da janela (câmera, amostrador, microfone). Para quando as janelas do notch são
-/// recriadas: nem sempre o SwiftUI chama o `onDisappear` das telas que saem.
+/// Resources held by widgets outside the window (camera, sampler, microphone). Stops them when notch windows are
+/// rebuilt: SwiftUI does not always call `onDisappear` on outgoing views.
 @MainActor
 enum WidgetResources {
     static func releaseAll() {
         MirrorSession.shared.releaseAll()
         PulseSampler.shared.releaseAll()
-        // A leitura na janela flutuante não depende do notch: continua.
+        // Reading in the floating window is independent of the notch and continues.
         if !PrompterService.shared.windowOpen { PrompterService.shared.pause() }
     }
 }
 
-/// Área Widgets: o que está ligado e não está na fileira do Nook. Trilho de ícones à esquerda e o widget escolhido
-/// ocupando o resto.
+/// Widgets area: enabled widgets outside the Home row. Icon rail on the left; selected widget fills the rest.
 struct WidgetsView: View {
     @AppStorage(Pref.widgetSelected) private var selectedRaw = WidgetKind.calendar.rawValue
     @AppStorage(Pref.widgetsRevision) private var revision = 0
     @ObservedObject private var nook = NookStore.shared
-    /// Com a área Calendário ligada, o widget não se repete aqui.
+    /// When the Calendar area is enabled, its widget is not repeated here.
     @AppStorage(Pref.calendarArea) private var calendarArea = true
 
     private var kinds: [WidgetKind] { _ = (revision, calendarArea); return nook.outside }
@@ -118,7 +117,7 @@ struct WidgetsView: View {
     }
 }
 
-/// Fundo comum dos cartões dos widgets.
+/// Shared background for widget cards.
 extension View {
     func widgetCard(padding: CGFloat = 10) -> some View {
         self.padding(padding)
@@ -126,9 +125,9 @@ extension View {
     }
 }
 
-/// Guarda uma lista Codable em `~/Library/Application Support/Beiral/<nome>.json`.
+/// Stores a Codable list in `~/Library/Application Support/Beiral/<nome>.json`.
 enum JSONStore {
-    /// `BEIRAL_DATA_DIR` (só com BEIRAL_DEBUG=1) troca a pasta, para testar sem tocar nos dados reais.
+    /// `BEIRAL_DATA_DIR` (only with BEIRAL_DEBUG=1) changes the folder for testing without touching real data.
     static let directory: URL = {
         let env = ProcessInfo.processInfo.environment
         if env["BEIRAL_DEBUG"] != nil, let p = env["BEIRAL_DATA_DIR"] { return URL(fileURLWithPath: p, isDirectory: true) }
@@ -140,8 +139,8 @@ enum JSONStore {
         let file = dir.appendingPathComponent("\(name).json")
         guard let data = try? Data(contentsOf: file) else { return nil }
         if let v = try? JSONDecoder().decode(T.self, from: data) { return v }
-        // Arquivo que existe mas não decodifica (corrompido ou de outro formato): guarda uma cópia
-        // antes que o próximo save o sobrescreva e apague os dados do usuário.
+        // If an existing file cannot decode (corrupt or a different format), saves a copy before the next save overwrites
+        // it and erases user data.
         let bak = file.deletingPathExtension().appendingPathExtension("corrompido.json")
         try? FileManager.default.removeItem(at: bak)
         try? FileManager.default.copyItem(at: file, to: bak)
@@ -155,8 +154,9 @@ enum JSONStore {
     }
 }
 
-/// Junta gravações seguidas do mesmo arquivo: digitar ou arrastar um slider grava uma vez, meio segundo depois
-/// da última mudança (e no máximo 2 s depois da primeira, para quem digita sem parar). `flush` grava na hora o que falta (chamado ao sair do app).
+/// Coalesces consecutive writes to the same file: typing or dragging a slider writes once, half a second after the
+/// last change (at most 2 s after the first for continuous typing). `flush` writes pending data immediately (called
+/// on app exit).
 @MainActor
 final class DelayedSaver {
     static let shared = DelayedSaver()

@@ -1,13 +1,13 @@
 import Foundation
 
-/// Uma linha do que o agente quer fazer, já sem caracteres que escondam ou invertam o texto.
+/// A line of what the agent wants to do, with characters that hide or reverse text already removed.
 struct DetailLine: Equatable, Identifiable, Sendable {
     enum Kind: Sendable { case plain, header, add, remove, context }
     let id: Int
     let kind: Kind
     let text: String
 
-    /// Como a linha vai para a área de transferência: com o sinal do diff.
+    /// How the line is copied to the clipboard: with its diff marker.
     var copied: String {
         switch kind {
         case .add: "+ " + text
@@ -18,21 +18,21 @@ struct DetailLine: Equatable, Identifiable, Sendable {
     }
 }
 
-/// O pedido inteiro: o comando, o diff, o plano ou todos os argumentos. É o que se lê antes de "Permitir".
+/// The entire request: command, diff, plan, or all arguments. Read this before choosing "Allow".
 struct ApprovalDetail: Equatable, Sendable {
     var lines: [DetailLine] = []
-    /// false = passou do limite e algo ficou de fora: não dá para permitir pelo notch.
+    /// false = exceeded the limit and omitted something: cannot allow through the notch.
     var complete = true
-    /// O comando, para "Copiar comando" (nil nos outros pedidos, que copiam o texto da tela).
+    /// The command for "Copy command" (nil for other requests, which copy the on-screen text).
     var command: String?
-    /// O resumo de uma linha já diz tudo (dá para decidir pelo cartão do notch fechado).
+    /// The one-line summary says everything (the collapsed notch card is enough to decide).
     var fitsSummary = true
 
     var text: String { command ?? lines.map(\.copied).joined(separator: "\n") }
 
     static let maxCharacters = 200_000
     static let maxLines = 4000
-    /// Linha maior que isto é quebrada em pedaços: um Text gigante trava a interface.
+    /// Split longer lines into chunks: a giant Text freezes the interface.
     private static let chunk = 500
 
     private var size = 0
@@ -60,8 +60,8 @@ struct ApprovalDetail: Equatable, Sendable {
         text.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
     }
 
-    /// Monta a partir dos argumentos da ferramenta. Nenhum campo fica de fora: o que não é
-    /// desenhado de um jeito próprio aparece como "chave=valor".
+    /// Build from the tool arguments. No field is omitted: anything without a dedicated rendering appears as
+    /// "key=value".
     static func make(tool: String, input: [String: Any], raw: String? = nil) -> ApprovalDetail {
         var d = ApprovalDetail()
         var rest = input
@@ -147,11 +147,11 @@ struct ApprovalDetail: Equatable, Sendable {
         case "ExitPlanMode":
             d.fitsSummary = false
             if let plan = take("plan") { d.add(.plain, plan) }
-            // O caminho do arquivo do plano não é parte do que se aprova.
+            // The plan file path is not part of what is being approved.
             rest["planFilePath"] = nil
 
         case "Task", "Agent":
-            // O resumo mostra só a descrição; o que o subagente vai fazer está no prompt.
+            // The summary shows only the description; the subagent's actual work is in the prompt.
             d.fitsSummary = false
             if let why = take("description") { d.add(.header, why) }
             if let p = take("prompt") { d.add(.plain, p) }
@@ -176,7 +176,8 @@ struct ApprovalDetail: Equatable, Sendable {
         }
     }
 
-    /// Diff por linhas, com as que não mudam como contexto. Em trechos muito grandes, sai tudo e entra tudo.
+    /// Line-by-line diff with unchanged lines as context. For very large sections, remove everything and insert
+    /// everything.
     private mutating func diff(_ old: String, _ new: String) {
         let a = Self.split(old), b = Self.split(new)
         guard a.count + b.count <= 3000 else {
@@ -201,21 +202,21 @@ struct ApprovalDetail: Equatable, Sendable {
     }
 }
 
-/// Uma pergunta do `AskUserQuestion` do Claude Code.
+/// A question from Claude Code's `AskUserQuestion`.
 struct AgentQuestion: Equatable, Sendable, Identifiable {
     struct Option: Equatable, Sendable, Identifiable {
         let label: String
         let detail: String
         var id: String { label }
     }
-    /// O texto original: é a chave da resposta.
+    /// The original text: used as the answer key.
     let question: String
     let header: String
     let options: [Option]
     let multiSelect: Bool
     var id: String { question }
 
-    /// nil quando o formato não é o documentado: aí a pergunta fica para o terminal.
+    /// nil for undocumented formats: leave the question to the terminal.
     static func parse(_ input: [String: Any]) -> [AgentQuestion]? {
         guard let list = input["questions"] as? [[String: Any]], !list.isEmpty else { return nil }
         let parsed = list.compactMap { q -> AgentQuestion? in
@@ -227,12 +228,12 @@ struct AgentQuestion: Equatable, Sendable, Identifiable {
             return AgentQuestion(question: text, header: q["header"] as? String ?? "", options: options,
                                  multiSelect: q["multiSelect"] as? Bool ?? false)
         }
-        // Duas perguntas iguais dividiriam a mesma resposta.
+        // Two identical questions would share the same answer.
         guard parsed.count == list.count, Set(parsed.map(\.question)).count == parsed.count else { return nil }
         return parsed
     }
 
-    /// O valor mandado de volta: as escolhas na ordem das opções (várias, separadas por vírgula) e o texto livre.
+    /// The returned value: selections in option order (comma-separated for multiple choices), plus free text.
     func answer(chosen: Set<String>, other: String) -> String? {
         let free = other.trimmingCharacters(in: .whitespacesAndNewlines)
         var parts = options.map(\.label).filter(chosen.contains)

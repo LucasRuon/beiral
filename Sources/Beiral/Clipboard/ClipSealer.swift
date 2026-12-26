@@ -2,15 +2,15 @@ import CryptoKit
 import Foundation
 import Security
 
-/// Cifra do histórico (AES-GCM de 256 bits), portada da Prancheta. Cada arquivo começa com a marca e com o
-/// identificador da chave: dá para saber que a chave é outra sem confundir com arquivo estragado.
+/// History encryption (256-bit AES-GCM). Each file starts with a marker and key identifier, distinguishing a
+/// different key from a corrupted file.
 enum ClipSealer {
     static let magic = Data("MNC1".utf8)
     private static let idLength = 8
-    /// O que a cifra acrescenta: marca, identificador da chave, nonce e selo.
+    /// Encryption overhead: marker, key identifier, nonce, and authentication tag.
     static let overhead = 4 + idLength + 12 + 16
 
-    /// Identifica a chave sem revelá-la.
+    /// Identifies the key without revealing it.
     static func keyID(_ key: SymmetricKey) -> Data {
         Data(HMAC<SHA256>.authenticationCode(for: Data("meunotch-historico".utf8), using: key).prefix(idLength))
     }
@@ -20,13 +20,13 @@ enum ClipSealer {
         return magic + keyID(key) + combined
     }
 
-    /// A chave que fechou este arquivo é outra.
+    /// This file was encrypted with a different key.
     static func isForeign(_ sealed: Data, key: SymmetricKey) -> Bool {
         sealed.starts(with: magic) && sealed.count >= magic.count + idLength
             && Data(sealed.dropFirst(magic.count).prefix(idLength)) != keyID(key)
     }
 
-    /// `nil` quando não é um arquivo cifrado, a chave é outra ou o conteúdo foi alterado.
+    /// `nil` if the file is not encrypted, the key differs, or the content was modified.
     static func open(_ sealed: Data, key: SymmetricKey) -> Data? {
         guard sealed.starts(with: magic), !isForeign(sealed, key: key),
               let box = try? AES.GCM.SealedBox(combined: Data(sealed.dropFirst(magic.count + idLength))) else { return nil }
@@ -40,21 +40,21 @@ enum ClipKeyRead {
     case failed(OSStatus)
 }
 
-/// Onde a chave do histórico mora.
+/// Where the history key is stored.
 protocol ClipKeyStore {
     func read() -> ClipKeyRead
     func add(_ key: SymmetricKey) -> OSStatus
 }
 
-/// A chave nas Chaves do macOS. Só o Beiral lê sem perguntar (o macOS o reconhece pela assinatura).
+/// Key in the macOS Keychain. Only Beiral reads it without prompting (macOS recognizes its signature).
 struct KeychainKeyStore: ClipKeyStore {
     static let service = "com.lucasruon.Beiral.historico"
     let account: String
-    /// A chave do tempo do nome antigo: copiada no primeiro uso, sem apagar a original.
+    /// Key from the old app name: copied on first use without deleting the original.
     var service = KeychainKeyStore.service
     var legacyService: String? = Rename.oldKeychainService
 
-    /// Uma pasta de teste (`BEIRAL_DATA_DIR`) usa outra chave: nunca toca na do histórico de verdade.
+    /// A test folder (`BEIRAL_DATA_DIR`) uses a separate key: never touches the real history key.
     static func account(for environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
         guard environment["BEIRAL_DEBUG"] != nil, let dir = environment["BEIRAL_DATA_DIR"] else { return "chave" }
         let digest = SHA256.hash(data: Data(URL(fileURLWithPath: dir).standardizedFileURL.path.utf8))
@@ -73,7 +73,7 @@ struct KeychainKeyStore: ClipKeyStore {
         var old = self
         old.service = legacyService
         old.legacyService = nil
-        // Negada no aviso das Chaves: é falha (nada é sobrescrito), e a próxima abertura tenta de novo.
+        // Denied at the Keychain prompt: treat as failure (nothing is overwritten), and retry on the next open.
         let found = old.readItem()
         if case .found(let key) = found {
             let status = add(key)

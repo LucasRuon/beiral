@@ -1,6 +1,6 @@
 import AppKit
 
-/// Submenu do ícone da barra montado na hora de abrir, para mostrar o estado atual.
+/// Build the menu bar icon's submenu when it opens to show the current state.
 @MainActor
 final class LazyMenu: NSMenu, NSMenuDelegate {
     private let build: @MainActor (NSMenu) -> Void
@@ -19,7 +19,7 @@ final class LazyMenu: NSMenu, NSMenuDelegate {
     }
 }
 
-/// O que o ícone da barra oferece da área de transferência (da Prancheta) e da Bandeja (do Ledge).
+/// Clipboard and Shelf actions offered by the menu bar icon.
 @MainActor
 enum ModuleMenus {
     static let recentCount = 8
@@ -44,7 +44,7 @@ enum ModuleMenus {
         }
     }
 
-    /// Uma linha curta; o que é sensível aparece mascarado, como na prateleira.
+    /// One short line; sensitive content is masked, as in the Clipboard panel.
     static func title(_ item: ClipItem) -> String {
         let raw: String = switch item.kind {
         case .image: item.title ?? String(localized: "Image \(String(item.width)) × \(String(item.height))")

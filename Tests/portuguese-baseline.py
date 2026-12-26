@@ -18,6 +18,9 @@ def changed(reason, texts):
 
 # Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
 CHANGED = {
+    **changed("0.66 left the link previews out of what uses the internet", {
+        'Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics and the previews of the links you copy (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.':
+            'O Beiral não coleta dados de uso e não tem servidor próprio. Ele só usa a internet para buscar a capa da música quando o player entrega apenas o endereço, baixar o vídeo que você pedir (yt-dlp), buscar a previsão do widget Clima no Open-Meteo (se você o ligar), a letra da música e a prévia dos links que você copia (se ligar) e conferir a versão nova no GitHub. O que os seus atalhos, scripts e o Terminal fizerem é por sua conta.'}),
     **changed("the language setting did not exist in 0.66", {
         "Relaunch Beiral to use the new language.": "Reabra o Beiral para usar o novo idioma.",
         "Relaunch Now": "Reabrir agora"}),
@@ -56,6 +59,33 @@ CHANGED = {
         "install anything.":
             "Uma vez por dia, o Beiral consulta a última versão pública no GitHub sem enviar dados de uso. Ele não baixa "
             "nem instala nada."}),
+    **changed("the About page states the license and links the site and the repository (AC 43)", {
+        "License": "Licença",
+        "Website": "Site",
+        "Source Code on GitHub": "Código-fonte no GitHub"}),
+    **changed("the news start at 1.0.0 and list the main features (AC 44)", {
+        "Music in the notch":
+            "Música no notch",
+        "Artwork, controls and a progress bar for whatever is playing on the Mac.":
+            "Capa, controles e barra de progresso do que estiver tocando no Mac.",
+        "Shelf and Basket":
+            "Bandeja e Cesta",
+        "Keep files, links and text on the Shelf, or shake what you are dragging to open a Basket near the pointer.":
+            "Guarde arquivos, links e texto na Bandeja ou balance o que está arrastando para abrir uma Cesta perto do cursor.",
+        "Search what you copied and paste it into the app you were in. It stays in memory unless you turn on saving.":
+            "Busque o que você copiou e cole no app em que estava. Fica só na memória, a menos que você ligue o salvamento.",
+        "Screenshots with an editor, scrolling capture, text from the screen and screen recording as video or GIF.":
+            "Capturas com editor, captura com rolagem, texto da tela e gravação da tela em vídeo ou GIF.",
+        "Messages and AI agents":
+            "Mensagens e agentes de IA",
+        "Reply to conversations from the Messages app and follow Claude Code, Codex and other agents from the notch.":
+            "Responda conversas do app Mensagens e acompanhe Claude Code, Codex e outros agentes pelo notch.",
+        "Calendar, notes, to-dos, Pomodoro, timers, Mirror, Prompter, Terminal and more.":
+            "Calendário, notas, tarefas, Pomodoro, timers, Mirror, Prompter, Terminal e mais.",
+        "English and Portuguese":
+            "Inglês e português",
+        "Beiral follows your Mac’s language, or you can choose one in Settings > General.":
+            "O Beiral segue o idioma do Mac ou você escolhe em Ajustes > Geral."}),
 }
 
 

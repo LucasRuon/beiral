@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Janela de To-dos: mês e filtros à esquerda; a lista com datas, foco, arrastar e arquivo à direita.
+/// To-dos window: month and filters on the left; list with dates, focus, dragging, and archive on the right.
 struct TodosWindowView: View {
     @ObservedObject private var store = TodoStore.shared
     @State private var filter = TodoFilter.all
@@ -22,7 +22,7 @@ struct TodosWindowView: View {
         }
     }
 
-    /// A data de quem é criado no filtro aberto.
+    /// Due date for items created in the active filter.
     private var newDue: Date? {
         switch filter {
         case .today: Date()
@@ -92,7 +92,7 @@ struct TodosWindowView: View {
                         Text(filter == .archived ? "Nothing archived." : "Nothing here.")
                             .foregroundStyle(.secondary).padding(.top, 30)
                     }
-                    // Soltar abaixo da última leva para o fim.
+                    // Dropping below the last item moves it to the end.
                     Color.clear.frame(height: 40)
                         .dropDestination(for: String.self) { ids, _ in drop(ids, onto: nil) }
                 }
@@ -133,7 +133,7 @@ private struct TodoWindowRow: View {
                     .onTapGesture(count: 2) { editing = item.text; focused = true }
             }
             Spacer(minLength: 8)
-            // Sempre à vista, e apagados: numa janela, o que só existe no hover não se descobre.
+            // Always visible and dimmed: hover-only controls are hard to discover in a window.
             if !item.isArchived && !item.done { FocusTimerButton(item: item) }
             Button { picking = true } label: {
                 if let due = item.due {
@@ -189,7 +189,7 @@ private struct TodoWindowRow: View {
     }
 }
 
-/// O mês: ponto nos dias com tarefa aberta, clique filtra o dia e soltar uma tarefa num dia muda a data dela.
+/// Month: dots mark days with open tasks; click to filter by day, or drop a task on a day to change its date.
 private struct TodoMonth: View {
     /// Sunday first, in the interface language.
     static func weekdayInitials(language: AppLanguage = .current) -> [String] {

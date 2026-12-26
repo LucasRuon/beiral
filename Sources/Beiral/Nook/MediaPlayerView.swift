@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// O que toma o lugar do player.
+/// What replaces the player.
 enum PlayerPanel { case upcoming, output, lyrics }
 
 struct MediaPlayerView: View {
@@ -10,10 +10,10 @@ struct MediaPlayerView: View {
     @AppStorage(Pref.playerAction) private var actionRaw = PlayerAction.shuffle.rawValue
     @AppStorage(Pref.playerLayout) private var layout = PlayerLayout.expanded.rawValue
     @Binding var panel: PlayerPanel?
-    /// Na fileira do Nook: capa e controles menores.
+    /// In the Home row: smaller artwork and controls.
     var compact = false
     var swipeToSkip = true
-    /// Deslocamento breve da capa e do título quando o gesto troca de faixa.
+    /// Brief shift of the artwork and title when a gesture changes tracks.
     @State private var nudge: CGFloat = 0
 
     var body: some View {
@@ -25,11 +25,11 @@ struct MediaPlayerView: View {
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .background(SwipeCatcher(onSwipe: swipe))
         .gesture(DragGesture(minimumDistance: 24).onEnded { v in
-            // Arrastar com o mouse também troca de faixa (só gestos mais horizontais que verticais).
+            // Mouse dragging also changes tracks (only gestures that are more horizontal than vertical).
             guard swipeToSkip, abs(v.translation.width) > 60, abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
             swipe(v.translation.width < 0 ? .next : .previous)
         })
-        // Só quem está à vista pergunta: a letra sai do Mac e o estado do botão extra usa Apple Events.
+        // Query only while visible: fetching lyrics sends data off the Mac, and the extra button state uses Apple Events.
         .onAppear { lyrics.load(lyricsOn ? media.track : nil, from: media.source) }
         .onChange(of: media.track) { _, t in lyrics.load(lyricsOn ? t : nil, from: media.source) }
         .onChange(of: lyricsOn) { _, on in lyrics.load(on ? media.track : nil, from: media.source) }
@@ -73,8 +73,8 @@ struct MediaPlayerView: View {
         }
     }
 
-    /// Tudo o que faz `NowPlayingService` esquecer o estado do botão (inclusive artista e álbum, que alguns
-    /// players publicam depois do título).
+    /// Everything that makes `NowPlayingService` forget the button state (including artist and album, which some
+    /// players publish after the title).
     private struct ActionKey: Equatable {
         var source: NowPlayingService.Source?
         var track: NowPlayingService.Track?
@@ -87,7 +87,7 @@ struct MediaPlayerView: View {
 
     private func swipe(_ dir: SwipeDirection) {
         guard swipeToSkip, Preferences.gesturesHorizontal, media.track != nil else { return }
-        // `dir` chega como se não houvesse inversão: dedos para a esquerda = avançar.
+        // `dir` arrives without inversion applied: fingers moving left = next.
         let dir: SwipeDirection = Preferences.gesturesInvert ? (dir == .next ? .previous : .next) : dir
         if dir == .next { media.next() } else { media.previous() }
         let push: CGFloat = dir == .next ? -14 : 14
@@ -98,12 +98,12 @@ struct MediaPlayerView: View {
 
 enum SwipeDirection { case next, previous }
 
-/// Sem nada tocando, o player vira o convite para abrir um.
+/// When nothing is playing, the player becomes an invitation to open one.
 struct OpenPlayerInvite: View {
     @AppStorage(Pref.mediaSource) private var sourceRaw = MediaSource.system.rawValue
 
     private var source: MediaSource { MediaSource(rawValue: sourceRaw) ?? .system }
-    /// Trocar a saída de áudio continua à mão antes de dar play.
+    /// Audio output switching remains available before playback starts.
     let onOutput: () -> Void
 
     var body: some View {
@@ -111,7 +111,7 @@ struct OpenPlayerInvite: View {
         VStack(spacing: 8) {
             VStack(spacing: 2) {
                 Text("Nothing playing").font(.system(size: 12)).foregroundStyle(.secondary)
-                // Fonte fixa num app que não está no Mac: não há o que oferecer.
+                // Source pinned to an app not installed on the Mac: nothing to offer.
                 Text(url != nil || source.invitesYouTube ? "Want to open one?" : "\(source.inviteApp.appName) isn’t installed")
                     .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
             }
@@ -166,7 +166,7 @@ private struct InviteButton<Label: View>: View {
     }
 }
 
-/// Detecta o gesto de deslizar com dois dedos no trackpad sobre a view (sem roubar cliques).
+/// Detect two-finger trackpad swipes over the view (without stealing clicks).
 private struct SwipeCatcher: NSViewRepresentable {
     let onSwipe: (SwipeDirection) -> Void
     func makeNSView(context: Context) -> CatcherView { CatcherView() }
@@ -200,25 +200,25 @@ private struct SwipeCatcher: NSViewRepresentable {
     }
 }
 
-/// Texto de uma linha que rola devagar quando não cabe, com as pontas esmaecidas.
+/// Single-line text that scrolls slowly when it does not fit, with faded edges.
 struct MarqueeText: View {
     let text: String
     let font: Font
     var color: Color = .primary
-    /// Onde o texto encosta quando cabe inteiro.
+    /// Text alignment when it fits in full.
     var alignment: Alignment = .leading
     @State private var textWidth: CGFloat = 0
     @State private var containerWidth: CGFloat = 0
     @State private var start = Date()
 
-    private let speed: Double = 32   // pontos por segundo
+    private let speed: Double = 32   // points per second
     private let pause: Double = 1.6
 
     var body: some View {
         let overflow = max(textWidth - containerWidth, 0)
         let scrolls = overflow > 1
         ZStack(alignment: .leading) {
-            // Medidor invisível: dá a altura de uma linha e a largura do texto.
+            // Invisible measurement: provides single-line height and text width.
             Text(text).font(font).lineLimit(1).fixedSize().hidden()
                 .background(GeometryReader { g in Color.clear.onAppear { textWidth = g.size.width }
                     .onChange(of: g.size.width) { _, w in textWidth = w } })
@@ -227,7 +227,7 @@ struct MarqueeText: View {
                     .offset(x: scrolls ? -Self.offset(ctx.date.timeIntervalSince(start), overflow: overflow, speed: speed, pause: pause) : 0)
             }
         }
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: scrolls ? .leading : alignment)   // minWidth 0: título comprido rola em vez de estourar o cartão
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: scrolls ? .leading : alignment)   // minWidth 0: long titles scroll instead of overflowing the card
         .background(GeometryReader { g in Color.clear.onAppear { containerWidth = g.size.width }
             .onChange(of: g.size.width) { _, w in containerWidth = w } })
         .clipped()
@@ -241,7 +241,7 @@ struct MarqueeText: View {
         .onChange(of: text) { _, _ in start = Date() }
     }
 
-    /// Ida e volta: pausa, rola até o fim, pausa, volta.
+    /// Back and forth: pause, scroll to the end, pause, return.
     static func offset(_ t: Double, overflow: CGFloat, speed: Double, pause: Double) -> CGFloat {
         let travel = Double(overflow) / speed
         let cycle = 2 * (pause + travel)
@@ -276,7 +276,7 @@ private struct SmallButton: View {
     }
 }
 
-/// A letra sincronizada, com a linha cantada em destaque.
+/// Synchronized lyrics with the currently sung line highlighted.
 struct LyricsView: View {
     @EnvironmentObject var media: NowPlayingService
     @ObservedObject private var lyrics = LyricsService.shared
@@ -332,7 +332,7 @@ private struct LyricLines: View {
     }
 }
 
-/// Lista das próximas faixas (Apple Music).
+/// Upcoming track list (Apple Music).
 struct UpcomingView: View {
     @EnvironmentObject var media: NowPlayingService
     var body: some View {
@@ -402,7 +402,7 @@ struct PlaybackControls: View {
     @AppStorage(Pref.playerAction) private var actionRaw = PlayerAction.shuffle.rawValue
     var spacing: CGFloat = 16
     var compact = false
-    /// `nil` (tela de bloqueio): só os três controles.
+    /// `nil` (lock screen): only the three controls.
     var onOutput: (() -> Void)?
 
     private var side: CGFloat { compact ? 22 : 28 }
@@ -410,7 +410,7 @@ struct PlaybackControls: View {
     var body: some View {
         HStack(spacing: spacing) {
             Spacer(minLength: 0)
-            // O lugar do botão extra fica guardado para o play não andar quando ele some.
+            // Reserve the extra button's space so the play button does not move when it disappears.
             if onOutput != nil {
                 let action = PlayerAction(rawValue: actionRaw) ?? .shuffle
                 if let state = media.actionState, action != .none {

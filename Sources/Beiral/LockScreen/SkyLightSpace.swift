@@ -1,11 +1,11 @@
 import AppKit
 
-/// Um Space do servidor de janelas acima da tela de bloqueio, pela API privada do SkyLight.
-/// É o único jeito de desenhar ali: o macOS não oferece API pública. Se a biblioteca ou qualquer função sumir
-/// numa versão nova, `shared` é `nil` e nada é mostrado.
+/// A window server Space above the lock screen, using the private SkyLight API. This is the only way to draw there:
+/// macOS provides no public API. If the library or any function disappears in a new version, `shared` is `nil` and
+/// nothing is shown.
 @MainActor
 final class SkyLightSpace {
-    /// `BEIRAL_NO_SKYLIGHT` (só com BEIRAL_DEBUG=1) finge que a API não existe.
+    /// `BEIRAL_NO_SKYLIGHT` (only with BEIRAL_DEBUG=1) pretends the API is unavailable.
     static let shared: SkyLightSpace? = {
         let env = ProcessInfo.processInfo.environment
         if env["BEIRAL_DEBUG"] != nil, env["BEIRAL_NO_SKYLIGHT"] != nil { return nil }
@@ -13,7 +13,7 @@ final class SkyLightSpace {
     }()
 
     nonisolated static let library = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight"
-    /// Nível absoluto do Space: acima da tela de bloqueio.
+    /// Absolute Space level: above the lock screen.
     private static let lockScreenLevel: Int32 = 400
 
     private typealias MainConnection = @convention(c) () -> Int32
@@ -26,7 +26,7 @@ final class SkyLightSpace {
     private let space: UInt64
     private let addWindows: AddWindows
 
-    /// `library` só muda nos testes.
+    /// `library` only changes in tests.
     init?(library: String = SkyLightSpace.library) {
         guard let handle = dlopen(library, RTLD_NOW) else { return nil }
         func symbol<T>(_ name: String, as: T.Type) -> T? {
@@ -45,9 +45,9 @@ final class SkyLightSpace {
         addWindows = add
     }
 
-    /// Move a janela (já na tela) para o Space acima do bloqueio.
+    /// Move the window (already on screen) to the Space above the lock screen.
     func add(_ window: NSWindow) {
-        // 7: tira a janela dos outros Spaces, de qualquer tipo.
+        // 7: remove the window from all other Spaces, regardless of type.
         addWindows(connection, space, [NSNumber(value: window.windowNumber)] as CFArray, 7)
     }
 }

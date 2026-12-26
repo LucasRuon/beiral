@@ -1,11 +1,11 @@
 import AppKit
 import AVFoundation
 
-/// Sons feitos em código (nada gravado vem no app): os avisos de fim e a chuva ou o ruído da pausa.
+/// Procedural sounds (no recordings bundled): completion notices and break rain or noise.
 enum SoundSynth {
     static let rate = 44_100
 
-    /// Gerador com semente: o mesmo som a cada vez.
+    /// Seeded generator: the same sound every time.
     struct Noise {
         var state: UInt64
         mutating func next() -> Float {
@@ -15,13 +15,13 @@ enum SoundSynth {
         mutating func unit() -> Float { (next() + 1) / 2 }
     }
 
-    /// Uma nota que decai: parciais (múltiplo da frequência, peso, velocidade do decaimento).
+    /// A decaying note: partials (frequency multiple, weight, decay rate).
     private static func add(_ out: inout [Float], at start: Double, frequency: Double, length: Double,
                             partials: [(Double, Float, Double)], gain: Float) {
         let first = Int(start * Double(rate)), count = Int(length * Double(rate))
         for i in 0..<count where first + i < out.count {
             let t = Double(i) / Double(rate)
-            // Ataque de 4 ms e saída de 20 ms, para não estalar.
+            // 4 ms attack and 20 ms release to avoid clicks.
             let envelope = Float(min(t / 0.004, 1) * min((length - t) / 0.02, 1))
             var v: Float = 0
             for (multiple, weight, decay) in partials {
@@ -31,7 +31,7 @@ enum SoundSynth {
         }
     }
 
-    /// `rising` falso toca as notas de cima para baixo (fim da pausa).
+    /// When `rising` is false, play notes in descending order (break completion).
     static func chime(_ sound: AlarmSound, rising: Bool = true) -> [Float] {
         let notes: [Double], step: Double, length: Double, partials: [(Double, Float, Double)], seconds: Double
         switch sound {
@@ -54,7 +54,7 @@ enum SoundSynth {
         return normalized(out, to: 0.7)
     }
 
-    /// Chuva: um chiado suave que ondula, mais pingos curtos espalhados. Emenda em laço sem estalo.
+    /// Rain: soft undulating hiss with scattered short drops. Loops without clicks.
     static func rain(seconds: Double, seed: UInt64 = 7) -> [Float] {
         let count = Int(seconds * Double(rate)), fade = rate / 2
         var noise = Noise(state: seed)
@@ -62,7 +62,7 @@ enum SoundSynth {
         var low: Float = 0, lower: Float = 0, swell: Float = 0
         for i in out.indices {
             let white = noise.next()
-            // Passa-faixa barato: tira o grave do ruído já abafado.
+            // Simple band-pass: remove bass from the already muffled noise.
             low += 0.22 * (white - low)
             lower += 0.02 * (low - lower)
             swell += 0.00008 * (noise.next() - swell)
@@ -80,7 +80,7 @@ enum SoundSynth {
         return normalized(looped(out, fade: fade), to: 0.5)
     }
 
-    /// Ruído marrom: grave e contínuo, para o foco.
+    /// Brown noise: low and continuous, for focus.
     static func brown(seconds: Double, seed: UInt64 = 11) -> [Float] {
         let count = Int(seconds * Double(rate)), fade = rate / 2
         var noise = Noise(state: seed)
@@ -93,7 +93,7 @@ enum SoundSynth {
         return normalized(looped(out, fade: fade), to: 0.5)
     }
 
-    /// Mistura a sobra do fim no começo (potência constante): a última amostra continua na primeira.
+    /// Crossfade the tail into the start with constant power: the last sample continues into the first.
     private static func looped(_ s: [Float], fade: Int) -> [Float] {
         let count = s.count - fade
         var out = Array(s[0..<count])
@@ -109,7 +109,7 @@ enum SoundSynth {
         return max > 0 ? s.map { $0 * peak / max } : s
     }
 
-    /// WAV mono de 16 bits.
+    /// 16-bit mono WAV.
     static func wav(_ samples: [Float]) -> Data {
         var data = Data(capacity: 44 + samples.count * 2)
         func text(_ s: String) { data.append(contentsOf: s.utf8) }
@@ -125,7 +125,7 @@ enum SoundSynth {
     }
 }
 
-/// O aviso de fim do timer e das fases do Pomodoro.
+/// Timer and Pomodoro stage completion sound.
 enum AlarmSound: String, CaseIterable, Identifiable {
     case bell, marimba, digital, system, none
     var id: String { rawValue }
@@ -154,7 +154,7 @@ enum AlarmSound: String, CaseIterable, Identifiable {
     }
 }
 
-/// Som contínuo de uma fase do Pomodoro.
+/// Continuous sound for a Pomodoro stage.
 enum AmbientSound: String, CaseIterable, Identifiable {
     case off, rain, brown
     var id: String { rawValue }
@@ -170,13 +170,13 @@ enum AmbientSound: String, CaseIterable, Identifiable {
         AmbientSound(rawValue: d.string(forKey: key) ?? "") ?? .off
     }
 
-    /// O que deve estar tocando: só com o Pomodoro rodando, e cada fase com o som dela.
+    /// Desired playback: only while Pomodoro runs, with the sound for each stage.
     static func wanted(running: Bool, focus: Bool, _ d: UserDefaults = .standard) -> AmbientSound {
         running ? saved(focus ? Pref.pomoFocusSound : Pref.pomoBreakSound, d) : .off
     }
 }
 
-/// Toca o som da fase em laço. O trecho é gerado uma vez, fora da thread principal.
+/// Loop the stage sound. Generate the audio once, off the main thread.
 @MainActor
 final class AmbientPlayer {
     static let shared = AmbientPlayer()
@@ -188,7 +188,7 @@ final class AmbientPlayer {
         let volume = Float(min(max(UserDefaults.standard.double(forKey: Pref.ambientVolume), 0), 1))
         guard sound != current else {
             player?.volume = volume
-            // Depois de o Mac dormir o laço pode ter parado.
+            // The loop may have stopped while the Mac slept.
             if let player, !player.isPlaying { player.play() }
             return
         }
@@ -203,7 +203,7 @@ final class AmbientPlayer {
     }
 
     private func start(_ data: Data, _ sound: AmbientSound) {
-        // Trocou ou parou enquanto o trecho era gerado.
+        // Changed or stopped while the clip was being generated.
         guard current == sound, player == nil, let p = try? AVAudioPlayer(data: data) else { return }
         p.numberOfLoops = -1
         p.volume = Float(UserDefaults.standard.double(forKey: Pref.ambientVolume))

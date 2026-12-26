@@ -2,7 +2,7 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-/// Ajustes do Prompter, na página "Nook e widgets".
+/// Prompter settings on the "Home and widgets" page.
 struct PrompterSettings: View {
     @AppStorage(Pref.prompterLanguage) private var language = PrompterLanguages.standard()
     @AppStorage(Pref.prompterCountdown) private var countdown = true
@@ -14,7 +14,7 @@ struct PrompterSettings: View {
             LabeledContent("Scripts") { Button("Open the Window…") { AppWindowController.showScripts() } }
             Toggle("3-second countdown before scrolling", isOn: $countdown)
             Picker("Voice mode language", selection: $language) {
-                // O escolhido aparece mesmo antes de a lista chegar, ou se o modelo dele sumiu do Mac.
+                // The selection appears before the list arrives, even if its model has been removed from the Mac.
                 if !languages.contains(where: { $0.id == language }) { Text(PrompterLanguages.name(language)).tag(language) }
                 ForEach(languages) { Text($0.name).tag($0.id) }
             }
@@ -77,7 +77,7 @@ struct MirrorSettings: View {
     @AppStorage(Pref.mirrorCamera) private var camera = ""
     @AppStorage(Pref.mirrorShape) private var shape = MirrorShape.wide.rawValue
     @AppStorage(Pref.mirrorAutoStart) private var autoStart = false
-    /// (identificador, nome). Listar não liga a câmera nem pede permissão.
+    /// (identifier, name). Listing cameras neither turns them on nor requests permission.
     @State private var cameras: [(id: String, name: String)] = []
 
     var body: some View {
@@ -126,7 +126,7 @@ struct PulseSettings: View {
                     })) {
                     Label(metric.title, systemImage: metric.symbol)
                 }
-                // Sem nenhuma medida o widget ficaria vazio.
+                // Without any metrics, the widget would be empty.
                 .disabled(chosen == [metric])
             }
             Text("In the Home row, the cards show the first four; rings and list show all. Shorter intervals react faster and use a bit more energy.")
@@ -167,7 +167,7 @@ struct WeatherSettings: View {
                 get: { sourceRaw },
                 set: {
                     let source = WeatherSource(rawValue: $0) ?? .none
-                    // Com o widget desligado nada usaria a posição: o pedido fica para quando ele for aberto.
+                    // With the widget disabled, nothing would use the location: defer the request until it opens.
                     if source == .current && WidgetKind.weather.isEnabled { LocationProvider.shared.requestAuthorization() }
                     service.use(source)
                 })) {

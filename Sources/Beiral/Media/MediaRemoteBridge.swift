@@ -1,9 +1,8 @@
 import Foundation
 
-/// Lê o "Tocando agora" do sistema (qualquer player) pelo MediaRemote.
-/// O framework é privado e, a partir do macOS 15.4, só processos da Apple o usam; por isso
-/// uma biblioteca nossa (Helper/mediabridge.m) roda dentro do /usr/bin/perl, que é da Apple.
-/// Este tipo sobe esse processo, lê as linhas JSON que ele imprime e envia os comandos.
+/// Read the system's "Now Playing" (any player) via MediaRemote. The framework is private and, since macOS 15.4,
+/// only Apple processes can use it; our library (Helper/mediabridge.m) therefore runs inside Apple's /usr/bin/perl.
+/// This type starts that process, reads its JSON output lines and sends commands.
 final class MediaRemoteBridge: @unchecked Sendable {
     struct State: Sendable {
         var bundleID: String?
@@ -18,8 +17,8 @@ final class MediaRemoteBridge: @unchecked Sendable {
 
     enum Event: Sendable {
         case state(State)
-        case nothing   // nada tocando (não pode se chamar `none`: num Optional viraria nil)
-        case failed    // a ponte não funciona (arquivos ausentes, MediaRemote bloqueado)
+        case nothing   // nothing playing (cannot be called `none`: in an Optional, that would become nil)
+        case failed    // the bridge is unavailable (missing files, MediaRemote blocked)
     }
 
     private let queue = DispatchQueue(label: "Beiral.mediabridge")
@@ -50,7 +49,7 @@ final class MediaRemoteBridge: @unchecked Sendable {
         }
     }
 
-    /// "play", "pause", "toggle", "next", "previous" ou "seek:<segundos>".
+    /// "play", "pause", "toggle", "next", "previous" or "seek:<seconds>".
     func send(_ command: String) {
         guard let d = Self.dir else { return }
         queue.async {

@@ -4,7 +4,7 @@ import ScreenCaptureKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// As ações de captura (botões, menu e atalhos).
+/// Capture actions (buttons, menu, and shortcuts).
 enum CaptureAction: String, CaseIterable, Identifiable {
     case area, window, fullscreen, previous, timer, allInOne, scroll, text, record, recordGIF, restore, clipboardImage, editor, desktopIcons
     case pinArea, pinImage, pinClipboard, togglePins, history
@@ -56,16 +56,16 @@ enum CaptureAction: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Só estas tiram foto da tela.
+    /// Only these take screenshots.
     var needsPermission: Bool {
         ![.restore, .clipboardImage, .editor, .desktopIcons, .pinImage, .pinClipboard, .togglePins, .history].contains(self)
     }
 
-    /// Os botões grandes da área Captura.
+    /// The large buttons in the Capture area.
     var isShot: Bool { needsPermission && self != .pinArea }
 }
 
-/// Permissão de Gravação de Tela: pedida só na primeira captura; depois disso o macOS não pergunta de novo.
+/// Screen Recording permission: requested only on the first capture; macOS does not ask again afterward.
 enum CapturePermission {
     enum Step: Equatable { case proceed, request, explain }
 
@@ -92,20 +92,21 @@ enum CapturePermission {
     }
 }
 
-/// Liga seleção, captura e entrega. Portado do Printou.
+/// Connects selection, capture, and delivery.
 @MainActor
 final class CaptureCoordinator: ObservableObject {
     static let shared = CaptureCoordinator()
 
     private var busy = false
     private var lastItem: CaptureItem?
-    /// Quem pediu uma captura para si (o editor) recebe a imagem no lugar da entrega normal; `nil` se não houve.
+    /// A caller requesting a capture for itself (the editor) receives the image instead of normal delivery; `nil` if
+    /// none.
     private var redirect: (((CGImage, CGFloat)?) -> Void)?
-    /// O app que estava na frente quando a captura foi pedida (vai no nome do arquivo).
+    /// The app in front when capture was requested (included in the filename).
     private var sourceApp = "Mac"
-    /// Muda quando entra uma captura: a área Captura relê a lista.
+    /// Changes when a capture arrives: the Capture area reloads the list.
     @Published private(set) var revision = 0
-    /// O link do último texto ou código QR lido, para abrir pela área Captura.
+    /// The link from the last text or QR code read, for opening from the Capture area.
     @Published private(set) var lastLink: URL?
 
     private var d: UserDefaults { .standard }
@@ -121,7 +122,7 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    /// Com o módulo desligado, avisa e não faz nada.
+    /// With the module off, show a message and do nothing.
     private var isOff: Bool {
         guard !AppModule.capture.isOn() else { return false }
         CaptureNotice.info(String(localized: "Capture is off (Settings > Modules)."))
@@ -130,11 +131,11 @@ final class CaptureCoordinator: ObservableObject {
 
     func perform(_ action: CaptureAction) {
         if isOff { return }
-        // Durante a contagem, pedir de novo cancela.
+        // Requesting again during the countdown cancels it.
         if CaptureCountdown.cancel() { return }
-        // Com uma rolagem em andamento, qualquer pedido conclui: o que já foi costurado não se perde.
+        // During a scrolling capture, any request finishes it: the content already stitched together is preserved.
         if let scrolling = ScrollingCaptureSession.current { return scrolling.finish() }
-        // Não é uma captura: o notch fica aberto.
+        // Not a capture: keep the notch open.
         if action == .togglePins { return PinWindow.toggleAll() }
         if action == .desktopIcons {
             DesktopIcons.shared.toggle()
@@ -161,14 +162,14 @@ final class CaptureCoordinator: ObservableObject {
         case .window: select(startInWindowMode: true)
         case .allInOne: select(purpose: .allInOne)
         case .fullscreen:
-            // Com uma tela só não há o que escolher.
+            // With only one screen, there is nothing to choose.
             if NSScreen.screens.count > 1 { select(pickScreen: true) } else { captureScreen() }
         case .timer: captureScreen(delay: max(1, d.integer(forKey: Pref.captureTimerSeconds)))
         case .previous: capturePrevious()
         }
     }
 
-    /// Uma captura de área que segue `after` no lugar dos Ajustes (os links `beiral://`).
+    /// An area capture that follows `after` instead of Settings (`beiral://` links).
     func captureArea(after: AfterCapture) {
         if isOff { return }
         if CaptureCountdown.cancel() { return }
@@ -178,17 +179,17 @@ final class CaptureCoordinator: ObservableObject {
         select(after: after)
     }
 
-    /// Uma captura de área (ou janela) para quem pediu. Chama `handler` sempre, com `nil` quando não saiu.
+    /// An area (or window) capture for the caller. Always calls `handler`, with `nil` if nothing was captured.
     func captureForEditor(_ handler: @escaping ((CGImage, CGFloat)?) -> Void) {
         if isOff { return handler(nil) }
         guard redirect == nil, !busy, ScrollingCaptureSession.current == nil else { return handler(nil) }
         redirect = handler
         select()
-        // Sem permissão, a captura nem começa.
+        // Without permission, capture never starts.
         if !busy { finishRedirect(nil) }
     }
 
-    /// Escolhe a área (ou a tela) de uma gravação.
+    /// Chooses the area (or screen) for a recording.
     func selectForRecording(gif: Bool) {
         AllInOneBar.close()
         select(purpose: .record, recordGIF: gif)
@@ -200,7 +201,7 @@ final class CaptureCoordinator: ObservableObject {
         handler?(shot)
     }
 
-    // MARK: Fluxos
+    // MARK: Flows
 
     private func run(_ work: @escaping () async throws -> Void) {
         guard !busy, CaptureSource.isFake || CapturePermission.ensure(d) else { return }
@@ -219,7 +220,7 @@ final class CaptureCoordinator: ObservableObject {
             let freeze = d.bool(forKey: Pref.captureFreeze)
             let showCursor = purpose == .screenshot && d.bool(forKey: Pref.captureShowCursor)
             let sRGB = d.bool(forKey: Pref.captureSRGB)
-            // Para ler texto os ícones não importam; a rolagem fotografa só a área que você escolher.
+            // Icons do not matter for text recognition; scrolling captures only the selected area.
             let hidIcons = purpose == .screenshot || purpose == .allInOne ? await DesktopIcons.shared.hideForCapture(d) : false
             defer { if hidIcons { DesktopIcons.shared.restoreAfterCapture() } }
             let source = try await CaptureSource.current(sRGB: sRGB)
@@ -230,7 +231,7 @@ final class CaptureCoordinator: ObservableObject {
                                            freeze: freeze, initialSelection: purpose == .allInOne ? lastArea : nil, pickScreen: pickScreen)
             let front = NSWorkspace.shared.frontmostApplication
             let result = await session.run()
-            // O seletor ativa o Beiral para receber o teclado: devolve a vez a quem estava na frente.
+            // The picker activates Beiral to receive keyboard input: return focus to the previous foreground app.
             let other = front?.processIdentifier != ProcessInfo.processInfo.processIdentifier ? front : nil
             other?.activate()
             guard let result else { return }
@@ -246,7 +247,7 @@ final class CaptureCoordinator: ObservableObject {
             func image(_ snap: ScreenSnapshot, _ rect: CGRect? = nil) async throws -> (CGImage, CGFloat) {
                 let image = try await ScreenCapture.selectionImage(initial: snap.image, frame: snap.screen.cgFrame, freeze: freeze,
                                                                    rect: rect, cursor: cursor) { sourceRect in
-                    try await Task.sleep(for: .milliseconds(80)) // o seletor some antes da foto
+                    try await Task.sleep(for: .milliseconds(80)) // the picker disappears before the screenshot
                     return try await source.screen(snap.screen, sourceRect, sourceRect == nil && showCursor)
                 }
                 return (image, freeze ? snap.scale : CGFloat(image.width) / (rect?.width ?? snap.screen.frame.width))
@@ -278,7 +279,7 @@ final class CaptureCoordinator: ObservableObject {
                 }
                 var (shot, scale) = try await source.window(info.id, d.bool(forKey: Pref.captureWindowShadow))
                 let style = WindowBackground(rawValue: d.string(forKey: Pref.captureWindowBackground) ?? "") ?? .transparent
-                // ⇧ ao clicar: sem o fundo.
+                // ⇧ when clicking: omit the background.
                 if !transparent {
                     shot = WindowBackdrop.compose(shot, scale: scale, style: style, padding: d.double(forKey: Pref.captureWindowPadding),
                                                   wallpaper: style == .wallpaper ? WindowBackdrop.wallpaper(for: snap.screen) : nil) ?? shot
@@ -320,7 +321,7 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    // MARK: Rolagem e texto
+    // MARK: Scrolling and text
 
     private func scroll(screen: NSScreen, rect: CGRect) {
         ScrollingCaptureSession(screen: screen, rect: rect, sRGB: d.bool(forKey: Pref.captureSRGB)) { [weak self] image, scale in
@@ -328,7 +329,7 @@ final class CaptureCoordinator: ObservableObject {
         }.start()
     }
 
-    /// Lê o texto e os códigos QR de uma captura e copia.
+    /// Reads and copies text and QR codes from a capture.
     func readText(_ image: CGImage) {
         Task { await copyText(image) }
     }
@@ -340,7 +341,7 @@ final class CaptureCoordinator: ObservableObject {
             let output = TextRecognizer.output(result, keepLineBreaks: d.bool(forKey: Pref.captureTextLineBreaks))
             guard !output.isEmpty else { return CaptureNotice.info(String(localized: "No text found in the area.")) }
             let sensitive = TextRecognizer.isSensitive(result, categories: SensitiveCategories.current(d))
-            // Com a proteção de dados sensíveis desligada, o texto entra no histórico como qualquer cópia.
+            // With sensitive data protection off, the text enters history like any other copy.
             let protect = d.object(forKey: Pref.clipboardSensitive) as? Bool ?? true
             TextRecognizer.write(output, hidden: sensitive && protect, to: ClipboardHistory.defaultPasteboard)
             lastLink = TextRecognizer.link(in: output)
@@ -353,9 +354,9 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    // MARK: Entrega
+    // MARK: Delivery
 
-    /// Grava, copia, guarda na Bandeja e mostra a miniatura, conforme `after` (ou os Ajustes).
+    /// Saves, copies, stores on the Shelf, and shows the thumbnail according to `after` (or Settings).
     func deliver(_ raw: CGImage, scale rawScale: CGFloat, after: AfterCapture? = nil) {
         if redirect != nil { return finishRedirect((raw, rawScale)) }
         var (image, scale) = d.bool(forKey: Pref.captureOneX) ? CaptureOutput.oneX(raw, scale: rawScale) : (raw, rawScale)
@@ -373,7 +374,7 @@ final class CaptureCoordinator: ObservableObject {
             CaptureNotice.info(after.summary)
             return
         }
-        // As temporárias velhas saem também com o app aberto há semanas.
+        // Remove old temporary files even if the app has been running for weeks.
         CaptureFolders.cleanTemporary()
         var saved = after.save
         do {
@@ -383,7 +384,7 @@ final class CaptureCoordinator: ObservableObject {
                                               in: after.save ? CaptureFolders.save(d) : CaptureFolders.temporary)
             } catch {
                 guard after.save else { throw error }
-                // A pasta escolhida não aceita: a captura fica na temporária, para você salvar pela miniatura.
+                // The selected folder cannot accept the file: keep the capture in the temporary folder to save from the thumbnail.
                 saved = false
                 url = try CaptureOutput.write(image, scale: scale, format: format, name: name, retinaSuffix: suffix,
                                               in: CaptureFolders.temporary)
@@ -428,13 +429,13 @@ final class CaptureCoordinator: ObservableObject {
         return response == .alertFirstButtonReturn && !name.isEmpty ? name : suggested
     }
 
-    // MARK: Vídeo e GIF
+    // MARK: Video and GIF
 
-    /// O que fazer com uma gravação já salva na pasta: GIF, recentes, cópia, Bandeja e miniatura.
+    /// How to handle a recording already saved in the folder: GIF, recents, copy, Shelf, and thumbnail.
     func deliverVideo(_ video: URL, scale: CGFloat, asGIF: Bool) async {
         var url = video
         let thumbnail = await RecordingThumbnail.make(for: video)
-        // Se o vídeo não saiu da pasta da gravação, fica vídeo: é de lá que ele volta a ser oferecido.
+        // If the video is still in the recording folder, keep it as video: that is where it is offered for recovery.
         if asGIF, !video.path.hasPrefix(RecordingFolder.root.path + "/") {
             let gif = TrayStore.freeURL(for: video.deletingPathExtension().lastPathComponent + ".gif",
                                         in: video.deletingLastPathComponent())
@@ -467,8 +468,7 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    /// Um vídeo ou GIF que saiu do editor de vídeo: entra nos recentes e segue os mesmos ajustes de uma gravação,
-    /// menos a conversão.
+    /// A video or GIF exported from the video editor: add to recents and follow recording settings, except conversion.
     func exported(_ url: URL, scale: CGFloat) {
         CaptureRecents.add(url, d)
         revision += 1
@@ -487,7 +487,7 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    // MARK: Reabrir e abrir imagens
+    // MARK: Reopening and opening images
 
     private func restoreLast() {
         if let item = lastItem, FileManager.default.fileExists(atPath: item.fileURL.path) {
@@ -499,10 +499,10 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
-    /// Os recentes mudaram por fora daqui (o editor salvou).
+    /// Recents changed elsewhere (the editor saved a file).
     func recentsChanged() { revision += 1 }
 
-    /// "Abrir no editor…": uma imagem ou um projeto do disco.
+    /// "Open in Editor…": an image or project from disk.
     private func chooseForEditor() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image, .mpeg4Movie, .quickTimeMovie, .beiralProject] + ["meunotch", "printou"].map { UTType(filenameExtension: $0) }.compactMap { $0 }
@@ -510,12 +510,12 @@ final class CaptureCoordinator: ObservableObject {
         if panel.runModal() == .OK, let url = panel.url { edit(url) }
     }
 
-    /// Abre no editor: o projeto como projeto; a imagem sem passar pela miniatura.
+    /// Opens in the editor: projects as projects; images bypass the thumbnail.
     func edit(_ url: URL, external: Bool = true) {
         if EditorProject.isProject(url) { return EditorWindowController.openProject(url) }
         switch CaptureItem.Kind(url) {
         case .video: return VideoEditorWindowController.open(url)
-        case .gif: return open(url, external: external) // nenhum dos editores abre GIF
+        case .gif: return open(url, external: external) // neither editor opens GIFs
         case .image: break
         }
         if let item = item(at: url, external: external) { EditorWindowController.open(item) }
@@ -529,8 +529,8 @@ final class CaptureCoordinator: ObservableObject {
         return CaptureItem(image: image, fileURL: url, scale: scale, isSaved: !CaptureFolders.isTemporary(url), isExternal: external)
     }
 
-    /// Uma imagem do disco como miniatura de acesso rápido ("Abrir com" no Finder e a lista de recentes).
-    /// Um projeto abre direto no editor.
+    /// An image from disk as a quick-access thumbnail (Finder's "Open With" and the recents list). A project opens
+    /// directly in the editor.
     func open(_ url: URL, external: Bool = true) {
         if EditorProject.isProject(url) { return EditorWindowController.openProject(url) }
         let kind = CaptureItem.Kind(url)
@@ -550,7 +550,7 @@ final class CaptureCoordinator: ObservableObject {
         if let item = clipboardItem() { QuickAccess.shared.show(item) }
     }
 
-    /// A imagem copiada, num arquivo temporário; `nil` (com o aviso) quando não há.
+    /// The copied image in a temporary file; `nil` (with a notice) when none is available.
     private func clipboardItem() -> CaptureItem? {
         let pasteboard = ClipboardHistory.defaultPasteboard
         guard !ClipPasteboard.isHidden(pasteboard),
@@ -564,7 +564,7 @@ final class CaptureCoordinator: ObservableObject {
         return CaptureItem(image: image, fileURL: url, scale: scale, isSaved: false)
     }
 
-    // MARK: Fixar
+    // MARK: Pin
 
     private func pinClipboardImage() {
         if let item = clipboardItem() { PinWindow.show(item) }
@@ -579,12 +579,12 @@ final class CaptureCoordinator: ObservableObject {
         if panel.runModal() == .OK { panel.urls.forEach { pin($0, external: true) } }
     }
 
-    /// Uma imagem do disco fixada na tela. `external`: arquivo seu, que não é uma captura.
+    /// An image from disk pinned on screen. `external`: a user file that is not a capture.
     func pin(_ url: URL, external: Bool = false) {
         if let item = item(at: url, external: external) { PinWindow.show(item) }
     }
 
-    /// A imagem mais recente do histórico.
+    /// The most recent image in the history.
     func pinLast() {
         if let url = CaptureRecents.list(d).first(where: { CaptureItem.Kind($0) == .image }) {
             pin(url)
@@ -594,13 +594,13 @@ final class CaptureCoordinator: ObservableObject {
     }
 }
 
-/// Avisos curtos da captura, no notch fechado.
+/// Brief capture notices in the closed notch.
 @MainActor
 enum CaptureNotice {
     static func info(_ text: String) { post(text, symbol: "camera.viewfinder", tint: .white) }
     static func error(_ text: String) {
         NSLog("Beiral Capture: \(text)")
-        // Durante a gravação (prioridade 100) o aviso passa na frente, para o texto ser lido.
+        // During recording (priority 100), the notice takes precedence so its text can be read.
         post(text, symbol: "exclamationmark.triangle.fill", tint: .orange,
              priority: RecordingController.shared.phase == .idle ? 60 : 101)
     }

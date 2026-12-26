@@ -14,7 +14,7 @@ let package = Package(
             path: "Sources/Beiral",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
-        // Extensão do menu Compartilhar; o build.sh a põe em Contents/PlugIns.
+        // Share menu extension; build.sh places it in Contents/PlugIns.
         .executableTarget(
             name: "BeiralShare",
             path: "Sources/BeiralShare",

@@ -1,15 +1,15 @@
 import AppKit
 import ScriptingBridge
 
-/// Onde uma sessão roda, como o script de hook informou.
+/// Where a session runs, as reported by the hook script.
 struct TerminalRef: Equatable, Sendable {
     /// "ttys013".
     let tty: String
-    /// O processo do agente naquele terminal.
+    /// The agent process in that terminal.
     let pid: Int32
     var program = ""
     var bundleID = ""
-    /// Caminho do socket e painel, quando a sessão roda dentro do tmux.
+    /// Socket path and pane when the session runs inside tmux.
     var tmuxSocket = ""
     var pane = ""
 
@@ -20,13 +20,13 @@ struct TerminalRef: Equatable, Sendable {
         switch program {
         case "Apple_Terminal": return .terminal
         case "iTerm.app": return .iterm
-        // Uma sessão aberta sem o ambiente do terminal (`env -i`) chega sem nome: o Ghostty a acha pelo `tty`.
+        // A session opened without the terminal environment (`env -i`) has no name: Ghostty finds it by `tty`.
         case "ghostty", "": return .ghostty
         default: return .other
         }
     }
 
-    /// Nil se faltar o terminal ou o processo, ou se vier algo fora do formato (vai para um script).
+    /// Nil if the terminal or process is missing, or the format is invalid (this is passed to a script).
     init?(headers: [String: String]) {
         let tty = headers["x-meunotch-tty"] ?? ""
         guard tty.range(of: #"^ttys[0-9]{1,4}$"#, options: .regularExpression) != nil,
@@ -44,26 +44,26 @@ struct TerminalRef: Equatable, Sendable {
     }
 }
 
-/// Digita a resposta na aba da própria sessão. Só onde dá para identificar a aba sem adivinhar:
-/// painel do tmux, ou aba do Terminal, do iTerm e do Ghostty pelo `tty`.
+/// Types the reply in the session's own tab. Only where the tab can be identified without guessing: a tmux pane, or
+/// a Terminal, iTerm, or Ghostty tab identified by `tty`.
 enum TerminalSender {
     enum Outcome: Equatable {
         case typed
-        /// A aba não foi achada, o agente não está mais em primeiro plano ou o app não é um dos conhecidos.
+        /// The tab was not found, the agent is no longer in the foreground, or the app is not recognized.
         case unavailable
-        /// Falta a permissão de Automação para controlar o app de terminal.
+        /// Automation permission to control the terminal app is missing.
         case denied
     }
 
-    /// Envios e "Abrir a sessão" em série e fora da thread principal: dois ao mesmo tempo se misturariam.
+    /// Serialize sends and "Open Session" off the main thread: simultaneous operations would interleave.
     static let queue = DispatchQueue(label: "Beiral.terminal", qos: .userInitiated)
 
-    /// O tmux trata um argumento terminado em ";" como fim de comando, mesmo com `-l --`.
+    /// tmux treats an argument ending in ";" as the end of a command, even with `-l --`.
     static func tmuxLiteral(_ line: String) -> String {
         line.hasSuffix(";") ? line.dropLast() + "\\;" : line
     }
 
-    /// O texto numa linha só, sem controles: uma quebra enviaria pela metade, um ESC seria um comando.
+    /// Text on one line, without controls: a newline would send it halfway through; ESC would be a command.
     static func clean(_ text: String) -> String {
         let flat = text.components(separatedBy: .newlines).joined(separator: " ")
         let scalars = flat.unicodeScalars.map { u -> Unicode.Scalar in
@@ -75,8 +75,8 @@ enum TerminalSender {
         return String(String.UnicodeScalarView(scalars)).trimmingCharacters(in: .whitespaces)
     }
 
-    /// O agente ainda é o processo em primeiro plano daquele terminal. Sem isto, depois de ele
-    /// fechar, o texto cairia no shell e seria executado.
+    /// The agent must still be the foreground process in that terminal. Otherwise, after it exits, the text would reach
+    /// the shell and execute.
     static func isForeground(_ ref: TerminalRef, psOutput: String? = nil) -> Bool {
         let out = psOutput ?? run("/bin/ps", ["-o", "stat=,tty=,comm=", "-p", String(ref.pid)]).output
         let parts = out.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true).map(String.init)
@@ -98,8 +98,8 @@ enum TerminalSender {
         }
     }
 
-    /// Traz a aba da sessão para a frente; sem como achá-la, o app (ou o editor, na pasta do projeto).
-    /// O AppleScript pode esperar o pedido de Automação do macOS: nada disso roda na thread principal.
+    /// Brings the session tab to the front; if it cannot be found, brings up the app (or editor in the project folder).
+    /// AppleScript may wait for the macOS Automation prompt: none of this runs on the main thread.
     static func reveal(_ ref: TerminalRef, cwd: String) {
         queue.async {
             switch ref.host {
@@ -113,7 +113,7 @@ enum TerminalSender {
             case .ghostty:
                 if let app = focusGhostty(tty: ref.tty) {
                     DispatchQueue.main.async {
-                        // Com o Beiral ativo (o clique no notch), o macOS só deixa passar a vez se ela for cedida.
+                        // With Beiral active (after clicking the notch), macOS only allows another app to take focus if Beiral yields it.
                         if NSApp.isActive { NSApp.yieldActivation(to: app) }
                         if !app.activate(from: .current, options: [.activateAllWindows]) { app.activate(options: [.activateAllWindows]) }
                     }
@@ -129,7 +129,8 @@ enum TerminalSender {
         let ws = NSWorkspace.shared
         guard !ref.bundleID.isEmpty, let app = ws.urlForApplication(withBundleIdentifier: ref.bundleID) else { return }
         let config = NSWorkspace.OpenConfiguration()
-        // Um editor abre na janela do projeto; um terminal, só vem para a frente (abrir a pasta criaria outra janela).
+        // An editor opens in the project window; a terminal only comes to the front (opening the folder would create a
+        // window).
         if isEditor(ref.bundleID), !cwd.isEmpty {
             ws.open([URL(fileURLWithPath: cwd)], withApplicationAt: app, configuration: config)
         } else {
@@ -151,11 +152,11 @@ enum TerminalSender {
     private static func sendTmux(_ line: String, _ ref: TerminalRef) -> Outcome {
         guard let tmux = tmuxPath else { return .unavailable }
         let base = ["-S", ref.tmuxSocket]
-        // O painel continua sendo o daquele terminal e não está em modo de cópia (onde teclas são comandos).
+        // The pane still belongs to that terminal and is not in copy mode (where keys are commands).
         let info = run(tmux, base + ["display-message", "-p", "-t", ref.pane, "#{pane_tty} #{pane_in_mode}"])
         guard info.status == 0, info.output.trimmingCharacters(in: .whitespacesAndNewlines) == "/dev/\(ref.tty) 0" else { return .unavailable }
         guard run(tmux, base + ["send-keys", "-t", ref.pane, "-l", "--", tmuxLiteral(line)]).status == 0 else { return .unavailable }
-        // O Enter vai à parte: junto do texto, a interface do agente o trata como parte do que foi colado.
+        // Send Enter separately: alongside the text, the agent interface treats it as part of the paste.
         Thread.sleep(forTimeInterval: 0.3)
         return run(tmux, base + ["send-keys", "-t", ref.pane, "Enter"]).status == 0 ? .typed : .unavailable
     }
@@ -168,17 +169,17 @@ enum TerminalSender {
         let terminal: SBObject
     }
 
-    /// O terminal daquele `tty`. Pelo processo, e não pelo nome: o Ghostty pode estar aberto várias vezes
-    /// (`open -na`), e o AppleScript só enxergaria uma delas. `denied` se faltar a permissão de Automação.
+    /// The terminal for that `tty`. Identify it by process, not name: multiple Ghostty instances can run (`open -na`),
+    /// and AppleScript would see only one. `denied` if Automation permission is missing.
     private static func ghosttyTerminal(tty: String) -> (found: GhosttyTerminal?, denied: Bool) {
         var denied = false
         for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.mitchellh.ghostty") {
             guard let scripting = SBApplication(processIdentifier: app.processIdentifier) else { continue }
-            scripting.timeout = 600   // 10 s, em sessentavos
-            // Um Ghostty sem scripting não tem `terminals`, e pedir a chave lançaria uma exceção que encerra o app.
+            scripting.timeout = 600   // 10 s, in sixtieths of a second
+            // Ghostty without scripting has no `terminals`; requesting the key would throw an exception and terminate the app.
             guard scripting.responds(to: NSSelectorFromString("terminals")) else { continue }
             guard let terminals = scripting.value(forKey: "terminals") as? SBElementArray,
-                  // Sem `tty` nos terminais, pedir a lista deles lançaria uma exceção e encerraria o app.
+                  // Without `tty` on terminals, requesting their list would throw an exception and terminate the app.
                   (terminals.firstObject as? NSObject)?.responds(to: NSSelectorFromString("tty")) == true,
                   let i = terminals.array(byApplying: NSSelectorFromString("tty"))
                     .firstIndex(where: { $0 as? String == "/dev/" + tty }),
@@ -193,7 +194,7 @@ enum TerminalSender {
 
     private static func focusGhostty(tty: String) -> NSRunningApplication? {
         let focus = NSSelectorFromString("focus")
-        // Um Ghostty antigo não tem `tty` nem `focus`.
+        // Older Ghostty versions have neither `tty` nor `focus`.
         guard let g = ghosttyTerminal(tty: tty).found, g.terminal.responds(to: focus) else { return nil }
         g.terminal.perform(focus)
         return g.terminal.lastError() == nil ? g.app : nil
@@ -206,20 +207,20 @@ enum TerminalSender {
         guard g.scripting.responds(to: input), g.scripting.responds(to: action) else { return .unavailable }
         g.scripting.perform(input, with: line, with: g.terminal)
         guard g.scripting.lastError() == nil else { return .unavailable }
-        // O Enter vai à parte, como no tmux. É o byte de retorno: `send key` não dá para chamar por aqui.
+        // Send Enter separately, as with tmux. Use the return byte: `send key` cannot be called here.
         Thread.sleep(forTimeInterval: 0.3)
         g.scripting.perform(action, with: "text:\\r", with: g.terminal)
         return g.scripting.lastError() == nil ? .typed : .unavailable
     }
 
-    // MARK: Terminal e iTerm
+    // MARK: Terminal and iTerm
 
     private static func isRunning(_ host: TerminalRef.Host) -> Bool {
         let id = host == .terminal ? "com.apple.Terminal" : "com.googlecode.iterm2"
         return !NSRunningApplication.runningApplications(withBundleIdentifier: id).isEmpty
     }
 
-    /// Com `typing` escreve e envia; sem, só seleciona a aba. Devolve "ok" ou "missing".
+    /// With `typing`, types and sends; otherwise, just selects the tab. Returns "ok" or "missing".
     static func script(_ ref: TerminalRef, typing: String?) -> String {
         let device = "/dev/\(ref.tty)"
         let text = typing.map { $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
@@ -274,11 +275,11 @@ enum TerminalSender {
         """
     }
 
-    /// Pelo `osascript`: o NSAppleScript não é seguro entre threads, e a mídia já usa o dela. A permissão
-    /// de Automação continua sendo a do Beiral, que é o responsável pelo processo.
+    /// Use `osascript`: NSAppleScript is not thread-safe, and media already uses its own thread. Automation permission
+    /// still belongs to Beiral, which is responsible for the process.
     private static func apple(_ source: String) -> Outcome {
         let r = run("/usr/bin/osascript", ["-e", source], captureErrors: true)
-        // -1743: o usuário não liberou a Automação.
+        // -1743: the user has not granted Automation permission.
         if r.status != 0 { return r.output.contains("-1743") ? .denied : .unavailable }
         return r.output.trimmingCharacters(in: .whitespacesAndNewlines) == "ok" ? .typed : .unavailable
     }

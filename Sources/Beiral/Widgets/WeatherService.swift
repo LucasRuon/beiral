@@ -1,7 +1,7 @@
 import CoreLocation
 import Foundation
 
-/// Previsão do widget Clima. Só busca com o widget ligado, uma origem escolhida e o widget à vista.
+/// Weather widget forecast. Fetches only when enabled, with a source selected and the widget visible.
 @MainActor
 final class WeatherService: ObservableObject {
     static let shared = WeatherService()
@@ -10,14 +10,14 @@ final class WeatherService: ObservableObject {
         case idle, loading, failed, locationDenied, locationFailed
     }
 
-    /// Idade a partir da qual a previsão é buscada de novo; depois de uma falha, a espera é menor.
+    /// Age at which the forecast is fetched again; the wait is shorter after a failure.
     nonisolated static let maxAge: TimeInterval = 30 * 60
     nonisolated static let retryAfter: TimeInterval = 5 * 60
     private nonisolated static let file = "weather"
 
     @Published private(set) var snapshot: WeatherSnapshot?
     @Published private(set) var status = Status.idle
-    /// Muda com a resposta do macOS sobre a localização: o widget à vista busca na hora.
+    /// Changes when macOS responds about location access: a visible widget fetches immediately.
     @Published private(set) var authorizationChanges = 0
 
     private let defaults: UserDefaults
@@ -28,7 +28,7 @@ final class WeatherService: ObservableObject {
 
     private var lastFailure: Date?
     private var fix: (place: WeatherPlace, date: Date)?
-    /// Muda quando a origem muda: a resposta de uma busca antiga é descartada.
+    /// Changes with the source: responses from older fetches are discarded.
     private var generation = 0
     private var running = false
 
@@ -68,19 +68,19 @@ final class WeatherService: ObservableObject {
         use(.city)
     }
 
-    /// Origem trocada ou apagada: a previsão do lugar anterior sai da tela e do disco.
+    /// Source changed or cleared: removes the previous location's forecast from the screen and disk.
     func sourceChanged() {
         reset()
         if !(source == .city && city?.key == snapshot?.placeKey) { discardSnapshot() }
     }
 
-    /// Widget desligado: nada do lugar fica em memória nem em disco.
+    /// Widget disabled: no location data remains in memory or on disk.
     func forget() {
         reset()
         discardSnapshot()
     }
 
-    /// O macOS respondeu (ou mudou de ideia): a espera depois de uma falha deixa de valer.
+    /// macOS responded (or changed its mind): the retry delay no longer applies.
     func authorizationChanged() {
         lastFailure = nil
         authorizationChanges += 1
@@ -105,7 +105,7 @@ final class WeatherService: ObservableObject {
         return now.timeIntervalSince(snapshot.fetchedAt) >= maxAge
     }
 
-    /// Chamado enquanto o widget está à vista. `force` é o botão de atualizar.
+    /// Called while the widget is visible. `force` is the refresh button.
     func refresh(force: Bool = false, now: Date = .now) async {
         guard !running, defaults.bool(forKey: WidgetKind.weather.prefKey), source != .none else { return }
         running = true
@@ -119,7 +119,7 @@ final class WeatherService: ObservableObject {
                 guard let city else { return }
                 place = city
             case .current:
-                // Consultar não custa nada: sem acesso, nem a posição guardada é usada.
+                // Checking is free: without access, even the cached location is unused.
                 if isDenied() {
                     fix = nil
                     discardSnapshot()
@@ -145,13 +145,13 @@ final class WeatherService: ObservableObject {
         }
 
         guard force || Self.needsRefresh(snapshot, key: place.key, now: now, lastFailure: lastFailure) else {
-            // A posição voltou e a previsão ainda vale: o aviso de antes sai.
+            // Location is available again and the forecast is still valid: clears the previous warning.
             if status == .locationFailed || status == .locationDenied { status = .idle }
             return
         }
         status = .loading
         do {
-            // A qualidade do ar é um extra: sem ela a previsão continua valendo.
+            // Air quality is optional: the forecast remains valid without it.
             async let air = try? fetch(OpenMeteo.airURL(place))
             let forecast = try await fetch(OpenMeteo.forecastURL(place))
             let new = try OpenMeteo.snapshot(forecast: forecast, air: await air, place: place, now: now)
@@ -162,7 +162,7 @@ final class WeatherService: ObservableObject {
             JSONStore.save(new, as: Self.file, in: directory)
         } catch {
             guard mine == generation else { return }
-            // Fechar o notch no meio da busca a cancela: não é falha, e a próxima abertura tenta na hora.
+            // Closing the notch during a fetch cancels it: this is not a failure; reopening retries immediately.
             guard !Task.isCancelled, !(error is CancellationError), (error as? URLError)?.code != .cancelled else {
                 status = .idle
                 return
@@ -172,19 +172,19 @@ final class WeatherService: ObservableObject {
         }
     }
 
-    /// Busca de cidade, a pedido de quem digita nos Ajustes.
+    /// City search requested by someone typing in Settings.
     func search(_ name: String) async throws -> [WeatherPlace] {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard name.count >= 2 else { return [] }
         return try OpenMeteo.places(try await fetch(OpenMeteo.searchURL(name)))
     }
 
-    /// Sem cache em disco: a URL leva as coordenadas.
+    /// No disk cache: the URL contains coordinates.
     private nonisolated static let session = URLSession(configuration: .ephemeral)
 
     @Sendable nonisolated static func download(_ url: URL) async throws -> Data {
         var r = URLRequest(url: url, timeoutInterval: 10)
-        // Nome genérico: o padrão do URLSession levaria o nome do app e a versão do sistema.
+        // Generic name: URLSession's default would include the app name and system version.
         r.setValue("weather-client", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: r)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -194,7 +194,7 @@ final class WeatherService: ObservableObject {
 
 enum LocationError: Error, Equatable { case denied, unavailable }
 
-/// Localização aproximada do Mac, pedida só quando você escolhe usá-la.
+/// Approximate Mac location, requested only when you choose to use it.
 @MainActor
 final class LocationProvider: NSObject, @preconcurrency CLLocationManagerDelegate {
     static let shared = LocationProvider()
@@ -212,7 +212,7 @@ final class LocationProvider: NSObject, @preconcurrency CLLocationManagerDelegat
     var authorization: CLAuthorizationStatus { manager.authorizationStatus }
     var isDenied: Bool { authorization == .denied || authorization == .restricted }
 
-    /// Faz o macOS perguntar, se ainda não perguntou.
+    /// Makes macOS ask for permission if it has not already.
     func requestAuthorization() {
         if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
     }
@@ -227,7 +227,7 @@ final class LocationProvider: NSObject, @preconcurrency CLLocationManagerDelegat
             guard waiting.count == 1 else { return }
             if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
             else { manager.requestLocation() }
-            // Sem resposta (pergunta ignorada ou Wi-Fi desligado), quem espera não fica preso.
+            // Without a response (prompt ignored or Wi-Fi off), the caller does not remain stuck waiting.
             timeout = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(60))
                 guard !Task.isCancelled else { return }
@@ -244,7 +244,7 @@ final class LocationProvider: NSObject, @preconcurrency CLLocationManagerDelegat
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        // Fora deste ciclo: o serviço pode ainda estar sendo criado.
+        // Outside this cycle: the service may still be initializing.
         Task { @MainActor in WeatherService.shared.authorizationChanged() }
         guard !waiting.isEmpty else { return }
         switch manager.authorizationStatus {

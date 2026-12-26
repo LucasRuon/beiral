@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Régua de minutos: arraste, role ou clique num traço. O valor escolhido fica no meio.
+/// Minute ruler: drag, scroll, or click a tick. The selected value stays centered.
 struct DurationRuler: NSViewRepresentable {
     @Binding var minutes: Int
     var range: ClosedRange<Int> = 1...180
     var tint: Color = .orange
-    /// No Nook: o deslizar vertical do trackpad continua sendo o gesto de fechar o notch.
+    /// In Home: vertical trackpad swipes remain the gesture for closing the notch.
     var horizontalOnly = false
 
     func makeNSView(context: Context) -> DurationRulerView { DurationRulerView() }
@@ -20,12 +20,12 @@ struct DurationRuler: NSViewRepresentable {
     }
 }
 
-/// Contas da régua, sem tela.
+/// Ruler math without UI.
 struct RulerMath {
-    /// Distância entre dois minutos.
+    /// Distance between adjacent minutes.
     static let step: CGFloat = 8
     var range: ClosedRange<Int>
-    /// Posição em minutos, com fração enquanto se arrasta.
+    /// Position in minutes, fractional while dragging.
     private(set) var position: Double
 
     init(range: ClosedRange<Int>, value: Int) {
@@ -35,31 +35,31 @@ struct RulerMath {
 
     var value: Int { Int(position.rounded()) }
 
-    /// Puxar a fita para a esquerda (`dx` negativo) aumenta o valor.
+    /// Dragging the strip left (negative `dx`) increases the value.
     mutating func drag(by dx: CGFloat) {
         position = min(max(position - Double(dx / Self.step), Double(range.lowerBound)), Double(range.upperBound))
     }
 
     mutating func settle() { position = Double(value) }
 
-    /// Minuto sob o ponto a `offset` pontos do meio.
+    /// Minute at the point `offset` points from the center.
     func minute(atOffset offset: CGFloat) -> Int {
         min(max(Int((position + Double(offset / Self.step)).rounded()), range.lowerBound), range.upperBound)
     }
 }
 
-/// Em AppKit para receber a rolagem sem que ela vire gesto de fechar o notch (ver `scrollsVertically`).
+/// Use AppKit to receive scrolling without turning it into a notch-closing gesture (see `scrollsVertically`).
 final class DurationRulerView: NSView {
     var range = 1...180 { didSet { if oldValue != range { math = RulerMath(range: range, value: math.value); needsDisplay = true } } }
     var tint = NSColor.systemOrange
     var onChange: ((Int) -> Void)?
     var horizontalOnly = false
-    /// Eixo do deslizar em curso, decidido no começo dele: o tremor de um gesto vertical não mexe na régua.
+    /// Current swipe axis, determined at the start: jitter in a vertical gesture does not move the ruler.
     private var verticalSwipe: Bool?
     private var math = RulerMath(range: 1...180, value: 5)
     private var last: CGFloat = 0
     private var dragged = false
-    /// Um arrasto em curso segura o notch aberto, mesmo com o ponteiro fora dele.
+    /// An active drag holds the notch open even with the pointer outside it.
     private(set) static var isDragging = false
 
     override func viewWillMove(toWindow newWindow: NSWindow?) {
@@ -109,7 +109,7 @@ final class DurationRulerView: NSView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        // A inércia passaria do ponto.
+        // Momentum would overshoot.
         guard event.momentumPhase.isEmpty else { return }
         if horizontalOnly, event.hasPreciseScrollingDeltas {
             if event.phase.contains(.began) { verticalSwipe = nil }
@@ -119,7 +119,7 @@ final class DurationRulerView: NSView {
             if verticalSwipe == true { return }
         }
         let dx = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY) ? event.scrollingDeltaX : event.scrollingDeltaY
-        // Roda de mouse vem em linhas: um clique, um minuto.
+        // Mouse wheel scrolling comes in lines: one notch, one minute.
         move { $0.drag(by: event.hasPreciseScrollingDeltas ? dx : (dx == 0 ? 0 : dx > 0 ? RulerMath.step : -RulerMath.step)) }
         if event.phase == .ended || !event.hasPreciseScrollingDeltas { move { $0.settle() } }
     }
@@ -131,7 +131,7 @@ final class DurationRulerView: NSView {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 9, weight: .medium)
         for m in first...end {
             let x = mid + CGFloat(Double(m) - math.position) * RulerMath.step
-            // Some suave nas pontas.
+            // Fades out softly toward the ends.
             let fade = max(1 - abs(x - mid) / (bounds.width / 2), 0)
             let big = m % 5 == 0
             let height: CGFloat = big ? 16 : 9

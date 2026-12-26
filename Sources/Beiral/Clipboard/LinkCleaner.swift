@@ -1,24 +1,24 @@
 import Foundation
 
-/// Tira os parâmetros de rastreio dos links (utm_*, fbclid, gclid...) e desfaz os de redirecionamento
-/// (Facebook, Instagram, Google). Portado da Prancheta.
+/// Remove tracking parameters from links (utm_*, fbclid, gclid...) and unwrap redirects (Facebook, Instagram,
+/// Google).
 enum LinkCleaner {
-    /// Parâmetros de rastreio conhecidos (sem diferenciar maiúsculas).
+    /// Known tracking parameters (case-insensitive).
     static let trackingParameters: Set<String> = [
-        // Anúncios: Google, Meta, Microsoft, TikTok, X, LinkedIn, Yandex
+        // Ads: Google, Meta, Microsoft, TikTok, X, LinkedIn, Yandex
         "gclid", "gclsrc", "gbraid", "wbraid", "dclid", "gad_source", "srsltid",
         "fbclid", "igshid", "igsh", "msclkid", "ttclid", "twclid", "li_fat_id", "yclid",
         // E-mail: Mailchimp, HubSpot, Marketo, Vero
         "mc_cid", "mc_eid", "_hsenc", "_hsmi", "__hssc", "__hstc", "__hsfp", "hsctatracking",
         "mkt_tok", "vero_id", "vero_conv",
-        // Análise e afins
+        // Analytics and related parameters
         "_ga", "_gl", "_ke", "ef_id", "s_cid", "rb_clickid", "ref_src", "ref_url", "spm",
     ]
 
-    /// Famílias de parâmetros (utm_source, utm_medium...; Matomo; HubSpot Ads).
+    /// Parameter families (utm_source, utm_medium...; Matomo; HubSpot Ads).
     static let trackingPrefixes = ["utm_", "mtm_", "pk_", "hsa_", "oly_"]
 
-    /// Rastreadores só em alguns sites (o "si" do compartilhar).
+    /// Trackers specific to certain sites (the sharing "si" parameter).
     static let siteSpecificParameters: [String: Set<String>] = [
         "youtube.com": ["si", "feature", "pp"],
         "youtu.be": ["si", "feature"],
@@ -26,12 +26,12 @@ enum LinkCleaner {
         "instagram.com": ["utm_source", "igsh", "img_index"],
     ]
 
-    /// O link limpo, ou `nil` se não havia o que tirar.
+    /// The cleaned link, or `nil` if there was nothing to remove.
     static func clean(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var components = URLComponents(string: trimmed), components.host != nil else { return nil }
 
-        // Redirecionamento: fica o destino de verdade (limpo também).
+        // For redirects, keep the actual destination (also cleaned).
         if let target = redirectTarget(components) {
             return clean(target) ?? target
         }
@@ -45,7 +45,7 @@ enum LinkCleaner {
         return components.string
     }
 
-    /// Quantos rastreadores o link tem.
+    /// How many trackers the link contains.
     static func trackerCount(_ text: String) -> Int {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let components = URLComponents(string: trimmed) else { return 0 }
@@ -64,7 +64,7 @@ enum LinkCleaner {
         return false
     }
 
-    /// Destino de links como l.facebook.com/l.php?u=…, l.instagram.com/?u=… e google.com/url?q=….
+    /// Destination of links such as l.facebook.com/l.php?u=…, l.instagram.com/?u=…, and google.com/url?q=….
     private static func redirectTarget(_ components: URLComponents) -> String? {
         let host = components.host?.lowercased() ?? ""
         let path = components.path

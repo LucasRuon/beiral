@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// Mensagens do iMessage/SMS lidas do banco do app Mensagens, com resposta rápida pelo próprio app Mensagens.
+/// iMessage/SMS messages read from the Messages database, with quick replies through Messages itself.
 @MainActor
 final class MessagesStore: ObservableObject {
     static let shared = MessagesStore()
@@ -13,28 +13,28 @@ final class MessagesStore: ObservableObject {
     @Published private(set) var chats: [ChatSummary] = []
     @Published private(set) var thread: [ChatMessage] = []
     @Published var selectedChat: Int64?
-    /// Respostas começadas e não enviadas, por conversa (só na memória: o notch pode fechar sem perdê-las).
+    /// Unsent reply drafts, per conversation (memory only: closing the notch does not lose them).
     @Published var drafts: [Int64: String] = [:]
-    /// Arquivo escolhido e ainda não enviado, por conversa.
+    /// Selected, unsent file, per conversation.
     @Published var attachments: [Int64: URL] = [:]
-    /// "Responder" no cartão: a conversa cujo campo deve pegar o teclado.
+    /// "Reply" on the card: the conversation whose field should receive keyboard focus.
     @Published var replyRequest: Int64?
-    /// A janela de escolher arquivo está aberta: o notch espera.
+    /// File picker is open: keep the notch waiting.
     @Published private(set) var choosingFile = false
-    /// Telas mostrando a conversa escolhida agora.
+    /// Views currently showing the selected conversation.
     private var visibleThreads = 0
-    /// Falha do último envio, presa a de onde ele saiu (`chat == nil` = conversa nova).
+    /// Last send failure, tied to its source conversation (`chat == nil` = new conversation).
     @Published private(set) var sendError: (chat: Int64?, text: String)?
     @Published private(set) var sending = false
-    /// Todas as conversas, lidas quando se busca ou se começa uma conversa nova.
+    /// All conversations, loaded when searching or starting a new conversation.
     @Published private(set) var archive: [ChatSummary] = []
     @Published var query = ""
-    /// Conversa nova em andamento (guardada aqui para o notch poder fechar sem perder o que foi escrito).
+    /// New conversation in progress (stored here so closing the notch does not lose the draft).
     @Published var composing = false
     @Published var composeTo = ""
     @Published var composeText = ""
     @Published var composeService = SendService.iMessage
-    /// Enviou a primeira mensagem: abre a conversa assim que ela aparecer no banco.
+    /// First message sent: open the conversation as soon as it appears in the database.
     private var awaiting: (handle: String, until: Date)?
 
     private let db = MessagesDB()
@@ -45,7 +45,7 @@ final class MessagesStore: ObservableObject {
     private let launchedAt = Date()
     private var started = false
     private var pollCount = 0
-    private var polling = false          // há um poll em andamento (evita anunciar a mesma mensagem duas vezes)
+    private var polling = false          // a poll is in progress (prevents announcing the same message twice)
     private var pollFailures = 0
     private var defaultsObserver: Any?
     private var contactsSink: AnyCancellable?
@@ -53,7 +53,7 @@ final class MessagesStore: ObservableObject {
     var unreadTotal: Int { chats.reduce(0) { $0 + $1.unread } }
     var selected: ChatSummary? { chats.first { $0.id == selectedChat } ?? archive.first { $0.id == selectedChat } }
 
-    /// O que a lista mostra: as recentes ou o resultado da busca, que alcança também as antigas.
+    /// What the list shows: recent conversations or search results, including older ones.
     var listed: [ChatSummary] {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return chats }
@@ -65,7 +65,7 @@ final class MessagesStore: ObservableObject {
         }
     }
 
-    /// Lê todas as conversas, para a busca e para achar a que já existe com um destinatário.
+    /// Read all conversations for search and to find an existing conversation with a recipient.
     func loadArchive() {
         queue.async { [weak self, db] in
             let all = (try? db.conversations(limit: 5000)) ?? []
@@ -83,7 +83,7 @@ final class MessagesStore: ObservableObject {
                 MainActor.assumeIsolated { self?.applyPreference() }
             }
             contactsSink = ContactNames.shared.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
-            // As gravações vencem em um dia mesmo com o app aberto há semanas ou com as Mensagens desligadas.
+            // Recordings expire after one day even if the app has been open for weeks or Messages is disabled.
             VoiceRecorder.sweep(); AttachmentStaging.sweep()
             VoiceRecorder.sweepLegacy()
             let sweeper = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in VoiceRecorder.sweep(); AttachmentStaging.sweep() }
@@ -105,14 +105,14 @@ final class MessagesStore: ObservableObject {
             chats = []; thread = []; selectedChat = nil; access = .unknown; drafts = [:]; attachments = [:]; replyRequest = nil
             archive = []; query = ""; endCompose(); awaiting = nil
             VoiceRecorder.shared.discardAll(); AudioPlayback.shared.stop()
-            // Um envio em andamento ainda está lendo a cópia: a limpeza de hora em hora pega depois.
+            // An ongoing send is still reading the copy: the hourly cleanup will catch it later.
             if !sending { AttachmentStaging.sweep(olderThan: -1) }
             ContactNames.shared.syncPhotos()
             LiveActivityService.shared.remove("message")
         }
     }
 
-    /// Tenta abrir o banco (de novo, depois do usuário conceder o acesso total ao disco).
+    /// Try opening the database (again, after the user grants Full Disk Access).
     func retryAccess() {
         guard Preferences.messagesEnabled else { return }
         queue.async { [weak self, db] in
@@ -145,7 +145,7 @@ final class MessagesStore: ObservableObject {
         timer = t
     }
 
-    // MARK: Consulta periódica
+    // MARK: Polling
 
     private func poll() {
         guard started, access == .ok, !polling else { return }
@@ -153,7 +153,7 @@ final class MessagesStore: ObservableObject {
         pollCount += 1
         let known = lastRowID
         let chat = selectedChat
-        let full = pollCount % 5 == 0     // a cada ~10 s relê tudo (leituras feitas em outros aparelhos)
+        let full = pollCount % 5 == 0     // reread everything every ~10 s (messages read on other devices)
         queue.async { [weak self, db] in
             do {
                 let max = try db.maxRowID()
@@ -181,8 +181,8 @@ final class MessagesStore: ObservableObject {
                     }
                 }
             } catch {
-                // Erro de consulta (banco ocupado, por exemplo) não é falta de permissão: tenta de novo no próximo ciclo
-                // e só desiste depois de 10 falhas seguidas.
+                // A query error (e.g. a busy database) is not missing permission: retry on the next cycle and give up only after
+                // 10 consecutive failures.
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     guard let self else { return }
                     self.polling = false
@@ -193,18 +193,18 @@ final class MessagesStore: ObservableObject {
         }
     }
 
-    /// Histórico antigo que o iCloud sincroniza agora não é mensagem nova. O que chegou com o Mac
-    /// dormindo continua sendo: vale o que veio depois de o app abrir, nas últimas 12 h.
+    /// Old history synced by iCloud now is not a new message. Messages received while the Mac was asleep still count:
+    /// include those received after app launch, within the last 12 h.
     nonisolated static func isFresh(_ date: Date, since launch: Date, now: Date = Date()) -> Bool {
         date >= max(launch.addingTimeInterval(-600), now.addingTimeInterval(-12 * 3600))
     }
 
-    /// Texto curto do aviso no notch (o mesmo da prévia dos Ajustes).
+    /// Short notice text in the notch (also used by the Settings preview).
     nonisolated static func noticeDetail(text: String, count: Int, hidden: Bool) -> String {
         count > 1 ? String(localized: "\(count) messages") : hidden ? String(localized: "New message") : text
     }
 
-    /// Com o app Mensagens na frente você já está vendo: o notch fica quieto (se a opção estiver ligada).
+    /// With Messages in front, the user is already viewing it: keep the notch quiet (if the option is enabled).
     nonisolated static func isQuiet(front bundle: String?, enabled: Bool) -> Bool {
         enabled && bundle == "com.apple.MobileSMS"
     }
@@ -217,7 +217,7 @@ final class MessagesStore: ObservableObject {
         let group = chat?.isGroup == true
         let who = displayName(for: chat) ?? displayName(handle: m.sender)
         let hidden = UserDefaults.standard.bool(forKey: Pref.messagesHideText)
-        // No grupo, o cartão diz quem falou.
+        // In groups, the card identifies the sender.
         let text = group && !hidden && !m.sender.isEmpty ? "\(displayName(handle: m.sender)): \(m.text)" : m.text
         let notice = MessageNotice(chat: m.chatID, handle: m.sender, group: group, date: m.date, more: count - 1)
         LiveActivityService.shared.post(
@@ -232,13 +232,13 @@ final class MessagesStore: ObservableObject {
         a.notice = notice
         if style == .card {
             a.card = .message
-            // O cartão mostra o último texto; quantas vieram junto aparece ao lado do nome.
+            // The card shows the latest text; the count of messages received together appears beside the name.
             a.detail = hidden ? String(localized: "New message") : text
         }
         return a
     }
 
-    // MARK: Nomes
+    // MARK: Names
 
     func displayName(for chat: ChatSummary?) -> String? {
         guard let chat else { return nil }
@@ -254,7 +254,7 @@ final class MessagesStore: ObservableObject {
         return ContactNames.shared.name(for: handle) ?? Self.formatted(handle)
     }
 
-    /// Telefone brasileiro legível; o resto fica como veio.
+    /// Readable Brazilian phone number; leave everything else as received.
     static func formatted(_ handle: String) -> String {
         guard handle.hasPrefix("+55") else { return handle }
         let d = handle.dropFirst(3).filter(\.isNumber)
@@ -265,7 +265,7 @@ final class MessagesStore: ObservableObject {
         }
     }
 
-    // MARK: Seleção e leitura
+    // MARK: Selection and reading
 
     func select(_ id: Int64?) {
         selectedChat = id
@@ -286,14 +286,14 @@ final class MessagesStore: ObservableObject {
         }
     }
 
-    /// A conversa entrou ou saiu da tela.
+    /// The conversation appeared on or left the screen.
     func threadVisible(_ visible: Bool) {
         visibleThreads = max(0, visibleThreads + (visible ? 1 : -1))
         if visible { markSeen() }
     }
 
-    /// Conversa na tela conta como vista: zera o selo dela e tira a atividade. A que só ficou escolhida, com o
-    /// notch fechado ou em outra área, segue avisando.
+    /// An onscreen conversation counts as seen: clear its badge and remove its activity. A merely selected
+    /// conversation, with the notch closed or another area visible, still triggers notices.
     private func markSeen() {
         guard visibleThreads > 0, let id = selectedChat, let i = chats.firstIndex(where: { $0.id == id }), chats[i].unread > 0 else { return }
         chats[i].unread = 0
@@ -302,10 +302,10 @@ final class MessagesStore: ObservableObject {
         LiveActivityService.shared.remove("message")
     }
 
-    // MARK: Enviar
+    // MARK: Sending
 
-    /// Envia pelo app Mensagens (AppleScript). A primeira vez o macOS pede permissão de Automação.
-    /// `done(true)` só quando o Mensagens aceitou o envio: a interface só apaga o rascunho nesse caso.
+    /// Send through Messages (AppleScript). macOS requests Automation permission the first time. Call `done(true)` only
+    /// when Messages accepts the send: only then does the interface clear the draft.
     func send(_ text: String, done: @escaping (Bool) -> Void = { _ in }) {
         guard let chat = selected else { done(false); return }
         send(text, to: chat, done: done)
@@ -317,7 +317,7 @@ final class MessagesStore: ObservableObject {
         deliver(Outgoing(content: .text(body), target: .chat(guid: chat.guid)), chat: chat.id, done: done)
     }
 
-    /// O campo de resposta: o anexo escolhido vai primeiro, depois o texto. Cada um só some quando foi aceito.
+    /// Reply field: send the selected attachment first, then the text. Each disappears only once accepted.
     func reply() {
         guard !sending, let chat = selected else { return }
         let id = chat.id, typed = drafts[id] ?? ""
@@ -333,7 +333,7 @@ final class MessagesStore: ObservableObject {
         }
     }
 
-    /// Guarda o arquivo na conversa; só sai quando você mandar.
+    /// Keep the file in the conversation until the user sends it.
     func attach(_ url: URL, to chat: Int64) {
         guard AttachmentStaging.isSendable(url) else {
             sendError = (chat, String(localized: "You can only attach a file (compress folders and apps first)."))
@@ -362,7 +362,8 @@ final class MessagesStore: ObservableObject {
         }
     }
 
-    /// Encerra a gravação e manda o áudio para a conversa em que ela começou. Se falhar, fica para tentar de novo.
+    /// Stop recording and send the audio to the conversation where recording started. Keep it for retry if sending
+    /// fails.
     func sendVoiceNote() {
         let recorder = VoiceRecorder.shared
         guard !sending, let chat = selected, recorder.chat == chat.id, let url = recorder.stop() else { return }
@@ -371,7 +372,7 @@ final class MessagesStore: ObservableObject {
         deliver(Outgoing(content: .file(url), target: .chat(guid: chat.guid)), chat: chat.id) { recorder.sendingEnded(ok: $0) }
     }
 
-    // MARK: Conversa nova
+    // MARK: New conversation
 
     func startCompose() {
         select(nil)
@@ -387,7 +388,7 @@ final class MessagesStore: ObservableObject {
         if sendError?.chat == nil { sendError = nil }
     }
 
-    /// Manda a primeira mensagem. Se já existe uma conversa com a pessoa, usa a dela (e o serviço dela).
+    /// Send the first message. If a conversation with the person exists, use it (and its service).
     func sendNew() {
         let body = composeText.trimmingCharacters(in: .whitespacesAndNewlines)
         let to = composeTo, text = composeText
@@ -396,7 +397,7 @@ final class MessagesStore: ObservableObject {
         let target: Outgoing.Target = existing.map { .chat(guid: $0.guid) }
             ?? .new(handle: handle, service: handle.contains("@") ? .iMessage : composeService)
         deliver(Outgoing(content: .text(body), target: target), chat: nil) { [weak self] ok in
-            // O envio pode demorar (aviso de Automação): só mexe na tela se ela ainda é a desta mensagem.
+            // Sending may take time (Automation prompt): update the view only if it still belongs to this message.
             guard ok, let self, self.composeTo == to, self.composeText == text else { return }
             let stillHere = self.composing
             self.endCompose()
@@ -411,7 +412,7 @@ final class MessagesStore: ObservableObject {
         if Date() > wanted.until { awaiting = nil; return }
         guard let chat = Recipient.existingChat(wanted.handle, in: chats) else { return }
         awaiting = nil
-        // Quem já foi para outra conversa ou outra mensagem nova não é puxado de volta.
+        // Do not pull users back if they have moved to another conversation or new message.
         if selectedChat == nil, !composing { select(chat.id) }
     }
 
@@ -419,7 +420,7 @@ final class MessagesStore: ObservableObject {
         guard !sending else { done(false); return }
         sending = true
         sendError = nil
-        // Fila própria: o AppleScript pode esperar o aviso de Automação por muito tempo e não trava a leitura do banco.
+        // Dedicated queue: AppleScript may wait a long time for the Automation prompt without blocking database reads.
         sendQueue.async { [weak self] in
             let err = message.run()
             DispatchQueue.main.async {
@@ -438,13 +439,13 @@ final class MessagesStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.pollCount = 4   // o próximo poll relê tudo
+                self.pollCount = 4   // the next poll rereads everything
                 self.poll()
             }
         }
     }
 
-    // MARK: Permissão
+    // MARK: Permission
 
     static func openFullDiskAccess() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") { NSWorkspace.shared.open(url) }

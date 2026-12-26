@@ -2,7 +2,7 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Marca a alça de arrasto do próprio editor, para a imagem não voltar para dentro dele.
+/// Marks the editor's own drag handle to keep the image from being dropped back into it.
 @MainActor protocol EditorDragSource: NSView {}
 
 enum EditorImages {
@@ -15,7 +15,7 @@ enum EditorImages {
         pasteboard.availableType(from: [.png, .tiff]) != nil
     }
 
-    /// Os arquivos de imagem; sem arquivo, a imagem que veio nos dados.
+    /// Image files; if there is no file, the image supplied as data.
     static func read(_ pasteboard: NSPasteboard) -> [(CGImage, CGFloat)] {
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: fileOptions) as? [URL] ?? []
         if !urls.isEmpty {
@@ -27,7 +27,7 @@ enum EditorImages {
     }
 }
 
-/// Onde "Salvar" grava a imagem editada.
+/// Where "Save" writes the edited image.
 enum EditorSave {
     static func format(for url: URL) -> CaptureFormat? {
         switch url.pathExtension.lowercased() {
@@ -38,8 +38,8 @@ enum EditorSave {
         }
     }
 
-    /// Uma captura salva é regravada no lugar. Um arquivo seu, aberto pelo Beiral, nunca é sobrescrito: a edição
-    /// vira um arquivo novo na pasta de capturas, como a captura que ainda não foi salva.
+    /// A saved capture is rewritten in place. A user file opened by Beiral is never overwritten: the edit becomes a new
+    /// file in the captures folder, like an unsaved capture.
     static func destination(for url: URL, isSaved: Bool, isExternal: Bool, folder: URL,
                             preferred: CaptureFormat) -> (url: URL, format: CaptureFormat, replaces: Bool) {
         if isSaved, !isExternal, let format = format(for: url) { return (url, format, true) }

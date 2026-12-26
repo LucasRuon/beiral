@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Files that affect the DMG or the installer published with it.
-APP_PATHS=(Sources Resources Helper Package.swift Package.resolved scripts/build.sh scripts/appintents-protocols.json scripts/make-dmg.sh
+APP_PATHS=(LICENSE THIRD-PARTY-LICENSES.md Sources Resources Helper Package.swift Package.resolved scripts/build.sh scripts/appintents-protocols.json scripts/make-dmg.sh
            scripts/make-icon.swift scripts/dmg scripts/install.sh scripts/verify-signature.sh scripts/ci-signing.sh scripts/make-signing-cert.sh)
 
 fail() { echo "::error::$*" >&2; exit 1; }

@@ -1,7 +1,7 @@
 import AppKit
 
-/// Quando um arrasto não deve abrir o notch nem um Pocket: a tecla que você segura para isso e os apps
-/// ignorados. Portado do Ledge. Soltar no notch já aberto continua valendo.
+/// When a drag should not open the notch or a Basket: the modifier key to hold and the ignored apps. Dropping onto
+/// an already open notch still works.
 enum DragSkipKey: String, CaseIterable, Identifiable {
     case function, shift, none
     var id: String { rawValue }
@@ -23,7 +23,7 @@ enum DragSkipKey: String, CaseIterable, Identifiable {
 
 @MainActor
 enum DragRules {
-    /// O app da frente quando o botão desceu: de onde o arrasto saiu.
+    /// The frontmost app when the button went down: where the drag started.
     private(set) static var source: String?
 
     static func mouseDown() {
@@ -40,7 +40,7 @@ enum DragRules {
         return apps.contains { app in app.map(ignored.contains) ?? false }
     }
 
-    /// Vale para o arrasto em andamento.
+    /// Applies to the current drag.
     static func suppressesDrag(_ d: UserDefaults = .standard) -> Bool {
         let key = DragSkipKey(rawValue: d.string(forKey: Pref.traySkipKey) ?? "") ?? .function
         return suppressed(flags: NSEvent.modifierFlags,

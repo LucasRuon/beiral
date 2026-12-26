@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Medidas da gota que sai do notch para a direita. Origem no centro do notch, no topo dele.
+/// Geometry of the droplet emerging to the right of the notch. Origin at the notch’s top center.
 struct LiquidMetrics: Equatable {
     var halfWidth: CGFloat
     var notchHeight: CGFloat
     var diameter: CGFloat
-    /// Espaço entre a borda da forma e a bolha já solta.
+    /// Gap between the shape’s edge and the detached bubble.
     var gap: CGFloat
-    /// Quanto o corpo do notch fica para dentro da borda da forma (a curva de cima).
+    /// Inset of the notch body from the shape’s edge (the top curve).
     var inset: CGFloat
 
     var edge: CGFloat { halfWidth - inset }
     var centerY: CGFloat { 2 + diameter / 2 }
 
-    /// 0 = inteira dentro do notch, 1 = solta (a mola pode passar um pouco disso).
+    /// 0 = entirely inside the notch, 1 = detached (the spring can overshoot slightly).
     func circle(at progress: CGFloat) -> (center: CGPoint, radius: CGFloat) {
         let p = min(max(progress, 0), 1.3)
         let r = diameter / 2 * (0.6 + 0.4 * min(p, 1))
@@ -22,15 +22,15 @@ struct LiquidMetrics: Equatable {
     }
 }
 
-/// A gota e o pescoço que a prende ao notch: ele afina conforme ela se afasta e arrebenta antes do fim.
+/// Droplet and its neck: the neck narrows as the droplet moves away and breaks before the end.
 struct LiquidBubbleShape: Shape {
     let metrics: LiquidMetrics
     let progress: CGFloat
 
-    /// Fração da distância final em que o pescoço arrebenta.
+    /// Fraction of the final distance at which the neck breaks.
     private static let snap: CGFloat = 0.8
 
-    /// O retângulo é o da bolha solta; o desenho usa o centro do notch como origem.
+    /// The rectangle describes the detached bubble; drawing uses the notch center as its origin.
     func path(in rect: CGRect) -> Path {
         let (c, r) = metrics.circle(at: progress)
         let drop = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
@@ -38,16 +38,16 @@ struct LiquidBubbleShape: Shape {
         return shape.offsetBy(dx: rect.midX, dy: rect.minY)
     }
 
-    /// `nil` quando a gota já se soltou (ou ainda está toda dentro do notch).
+    /// `nil` once the droplet detaches (or while still entirely inside the notch).
     func neck(center c: CGPoint, radius r: CGFloat) -> Path? {
         let edge = metrics.edge
-        let distance = c.x - r - edge                       // vão entre a borda do notch e a gota
+        let distance = c.x - r - edge                       // gap between the notch edge and the droplet
         let limit = (metrics.gap + metrics.inset) * Self.snap
         guard distance < limit, c.x + r > edge else { return nil }
-        let hold = min(1 - max(distance, 0) / limit, 1)     // 1 = colada, 0 = arrebentando
-        let root = r * (0.35 + 0.35 * hold)                 // altura em que nasce no notch
-        let angle = 0.25 + 0.85 * hold                      // até onde abraça a gota
-        let waist = r * 0.55 * pow(hold, 1.4)               // cintura
+        let hold = min(1 - max(distance, 0) / limit, 1)     // 1 = attached, 0 = snapping off
+        let root = r * (0.35 + 0.35 * hold)                 // height of the attachment to the notch
+        let angle = 0.25 + 0.85 * hold                      // extent of the curve around the droplet
+        let waist = r * 0.55 * pow(hold, 1.4)               // waist
         let tip = CGPoint(x: c.x - r * cos(angle), y: r * sin(angle))
         let start = edge - 3, middle = (start + max(tip.x, start)) / 2
         var p = Path()
@@ -60,14 +60,14 @@ struct LiquidBubbleShape: Shape {
     }
 }
 
-/// A gota num ponto do caminho, com o conteúdo junto. Animável: a cada quadro o contorno é refeito.
+/// Droplet at a point along its path, including content. Animatable: redraw the outline every frame.
 private struct LiquidDrop<Content: View>: View, Animatable {
     var metrics: LiquidMetrics
     var progress: CGFloat
     let content: Content
     let onTap: () -> Void
 
-    /// A largura entra na animação para a gota acompanhar o notch quando ele muda de tamanho.
+    /// Animate width so the droplet follows notch size changes.
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
         get { AnimatablePair(progress, metrics.halfWidth) }
         set { progress = newValue.first; metrics.halfWidth = newValue.second }
@@ -81,7 +81,7 @@ private struct LiquidDrop<Content: View>: View, Animatable {
                 content
                     .frame(width: metrics.diameter, height: metrics.diameter)
                     .contentShape(Circle())
-                    .onTapGesture(perform: onTap)   // depois da forma: a gota inteira responde, não só o ícone
+                    .onTapGesture(perform: onTap)   // after the shape: the entire droplet responds, not just the icon
                     .scaleEffect(2 * r / metrics.diameter)
                     .opacity(Double(min(max((progress - 0.35) / 0.4, 0), 1)))
                     .offset(x: c.x, y: c.y - metrics.diameter / 2)
@@ -90,14 +90,14 @@ private struct LiquidDrop<Content: View>: View, Animatable {
     }
 }
 
-/// Segunda bolha: sai do notch como um líquido quando há conteúdo e derrete de volta quando não há mais.
+/// Second bubble: flows out of the notch when content appears and melts back when it disappears.
 struct LiquidBubble: View {
     let content: SecondBubble.Content?
-    /// Identifica o conteúdo (vazio = nenhum).
+    /// Content identity (empty = none).
     let key: String
     let metrics: LiquidMetrics
     let onTap: () -> Void
-    /// O que ainda está desenhado enquanto a gota volta.
+    /// Content still drawn while the droplet returns.
     @State private var last: SecondBubble.Content?
     @State private var progress: CGFloat = 0
 
@@ -111,7 +111,7 @@ struct LiquidBubble: View {
         .onChange(of: key, initial: true) { _, new in
             if new.isEmpty {
                 withAnimation(.smooth(duration: 0.34)) { progress = 0 } completion: {
-                    if progress == 0 { last = nil }   // pode ter voltado a sair nesse meio-tempo
+                    if progress == 0 { last = nil }   // The droplet may have come out again in the meantime.
                 }
             } else {
                 last = content

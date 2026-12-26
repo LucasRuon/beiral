@@ -2,7 +2,7 @@ import AppKit
 import Speech
 import SwiftUI
 
-/// Um roteiro do Prompter. Sem nome, vale a primeira linha do texto.
+/// A Prompter script. If unnamed, use the first line of text.
 struct PrompterScript: Codable, Identifiable, Equatable {
     var id = UUID()
     var name = ""
@@ -18,12 +18,12 @@ struct PrompterScript: Codable, Identifiable, Equatable {
     }
 }
 
-/// A lista de roteiros e o que está carregado. Há sempre pelo menos um.
+/// The script list and the loaded script. There is always at least one.
 struct PrompterLibrary: Equatable {
     private(set) var scripts: [PrompterScript]
     private(set) var selected: UUID
 
-    /// `legacy` é o roteiro único de antes: sem lista gravada, ele vira o primeiro dela.
+    /// `legacy` is the former single script: without a saved list, it becomes the first entry.
     init(scripts: [PrompterScript]?, selected: UUID?, legacy: String = "") {
         var list = scripts ?? []
         if list.isEmpty { list = [PrompterScript(text: legacy)] }
@@ -42,7 +42,7 @@ struct PrompterLibrary: Equatable {
         if scripts.contains(where: { $0.id == id }) { selected = id }
     }
 
-    /// Cria (e carrega) um roteiro; se o carregado ainda está em branco, usa ele.
+    /// Create and load a script; reuse the loaded script if it is still blank.
     @discardableResult
     mutating func add() -> UUID {
         if current.name.isEmpty && current.text.isEmpty { return current.id }
@@ -70,7 +70,7 @@ struct PrompterLibrary: Equatable {
     }
 }
 
-/// Os atalhos de teclado do Prompter, válidos com o notch ou a janela dele com o teclado.
+/// Prompter keyboard shortcuts, active when the notch or its window has keyboard focus.
 enum PrompterKey: Equatable {
     case toggle, restart, slower, faster, up, down
     case size(Int)
@@ -106,11 +106,11 @@ enum PrompterKey: Equatable {
     ]
 }
 
-/// Idiomas do modo Voz: só os que o Mac reconhece sem enviar o áudio para fora.
+/// Voice mode languages: only those the Mac can recognize without sending audio off the device.
 enum PrompterLanguages {
     struct Language: Identifiable, Hashable { let id: String; let name: String }
 
-    /// Sem espaço entre as palavras, o roteiro não dá para acompanhar palavra a palavra.
+    /// Without spaces between words, the script cannot be followed word by word.
     private static let unspaced: Set<String> = ["ja", "zh", "yue", "th"]
 
     static func canFollow(_ identifier: String) -> Bool {
@@ -130,7 +130,7 @@ enum PrompterLanguages {
         language.locale.localizedString(forIdentifier: identifier) ?? identifier
     }
 
-    /// Perguntar idioma por idioma demora: fora da thread principal.
+    /// Querying each language takes time: run off the main thread.
     static func onDevice() async -> [Language] {
         await Task.detached(priority: .userInitiated) {
             SFSpeechRecognizer.supportedLocales()
@@ -142,7 +142,7 @@ enum PrompterLanguages {
     }
 }
 
-/// Janela "Roteiros": escrever, organizar e escolher o que o Prompter lê.
+/// "Scripts" window: write, organize, and choose what Prompter reads.
 struct PrompterScriptsView: View {
     @ObservedObject private var p = PrompterService.shared
     @State private var editing: UUID?
@@ -197,7 +197,7 @@ struct PrompterScriptsView: View {
                         Button("Delete…", role: .destructive) { deleting = script.id }
                     }
                 }
-                // Com a busca, a posição na lista não é a posição de verdade.
+                // With search active, the list position is not the actual position.
                 .onMove(perform: query.isEmpty ? { p.moveScripts(from: $0, to: $1) } : nil)
             }
         }
@@ -213,7 +213,7 @@ struct PrompterScriptsView: View {
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                // Sem isto o desfazer de um roteiro passaria para o outro.
+                // Without this, one script's undo history would carry over to another.
                 .id(id)
             HStack {
                 Text("\(PrompterService.tokenize(current.text).count) words")

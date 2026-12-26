@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Janela simples do app (tour, novidades, notas e to-dos): criada ao abrir, solta ao fechar.
+/// Simple app window (tour, what's new, notes, and to-dos): created on open, released on close.
 @MainActor
 final class AppWindowController: NSObject, NSWindowDelegate {
     static let tour = AppWindowController(title: String(localized: "Welcome to Beiral"), size: TourView.size, immersive: true)
@@ -22,11 +22,11 @@ final class AppWindowController: NSObject, NSWindowDelegate {
     private let size: NSSize
     private var window: NSWindow?
 
-    /// Com `minSize`, a janela é redimensionável, escura como o notch, e lembra onde ficou.
+    /// With `minSize`, the window is resizable, dark like the notch, and remembers its position.
     private let minSize: NSSize?
     private let autosave: String?
 
-    /// Sem barra de título à vista: o conteúdo vai até a borda e a janela se arrasta pelo fundo.
+    /// No visible title bar: content reaches the edges, and dragging the background moves the window.
     private let immersive: Bool
 
     private init(title: String, size: NSSize, minSize: NSSize? = nil, autosave: String? = nil, immersive: Bool = false) {
@@ -38,7 +38,7 @@ final class AppWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Solta o conteúdo: player e tarefas da janela param ao fechar.
+        // Release the content: the player and window tasks stop on close.
         window?.contentViewController = nil
         window = nil
     }
@@ -96,7 +96,7 @@ final class AppWindowController: NSObject, NSWindowDelegate {
     }
 }
 
-/// App de barra de menus não tem "Fechar janela" no menu: ⌘W é tratado aqui.
+/// Menu bar apps have no "Close Window" menu item: handle ⌘W here.
 private final class ClosableWindow: NSWindow {
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "w" {
@@ -115,7 +115,7 @@ struct NewsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .firstTextBaseline) {
                             Text("Version \(note.version)").font(.title2.weight(.semibold))
-                            Text(note.date).font(.callout).foregroundStyle(.secondary)
+                            Text(note.dateText()).font(.callout).foregroundStyle(.secondary)
                         }
                         ForEach(note.items) { item in
                             HStack(alignment: .top, spacing: 12) {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Notch fechado: vazio (igual ao recorte da câmera) ou com capa e barras quando há música.
+/// Closed notch: empty (matching the camera cutout), or with artwork and bars when music is playing.
 struct ClosedNotchView: View {
     @EnvironmentObject var model: NotchModel
     @EnvironmentObject var media: NowPlayingService
@@ -15,7 +15,7 @@ struct ClosedNotchView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // A faixa mantém a largura dela quando o cartão alarga o notch: capa e barras não fogem do mouse.
+            // The strip keeps its width when a card widens the notch: artwork and bars stay under the mouse.
             strip
                 .frame(width: model.stripSize.width, height: model.stripSize.height)
             if let peek = model.peek {
@@ -46,7 +46,7 @@ struct ClosedNotchView: View {
         }
     }
 
-    /// O que se vê enquanto os lados são ajustados sem música nem atividade.
+    /// What appears while adjusting the sides with no music or activity.
     @ViewBuilder private var sample: some View {
         let h = model.geometry.notchSize.height
         let cover = RoundedRectangle(cornerRadius: artworkRadius, style: .continuous).fill(.white.opacity(0.25))
@@ -103,9 +103,9 @@ struct ClosedNotchView: View {
         return ArtworkView(image: media.artwork, cornerRadius: artworkRadius).frame(width: h - 10, height: h - 10)
     }
 
-    /// Com o mouse sobre elas, viram o botão de pausar ou tocar.
+    /// On hover, they become the pause or play button.
     private var bars: some View {
-        // Sem GIF escolhido (ou apagado), ficam as barras.
+        // Without a selected GIF (or if deleted), show bars.
         let chosen = MusicVisual(rawValue: visualRaw) ?? .bars
         let gif = gifs.image
         let visual = chosen == .gif && gif == nil ? .bars : chosen
@@ -135,7 +135,7 @@ struct ClosedNotchView: View {
     }
 }
 
-/// Linha sob o notch fechado: a música que mudou, ou o resumo do que está sob o mouse.
+/// Line below the closed notch: the changed track, or a summary of what is under the mouse.
 private struct PeekRow: View {
     let peek: NotchModel.Peek
 

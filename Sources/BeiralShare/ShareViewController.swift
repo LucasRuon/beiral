@@ -53,8 +53,8 @@ final class ShareViewController: NSViewController {
             }
         }
 
-        // Texto compartilhado chega como conteúdo do item, não como anexo. Com anexos, costuma ser só o título
-        // da página ou uma repetição deles.
+        // Shared text arrives as item content, not an attachment. With attachments, it is usually just the page title or a
+        // duplicate of them.
         if items.isEmpty {
             for input in inputs {
                 guard let text = input.attributedContentText?.string,
@@ -73,7 +73,7 @@ final class ShareViewController: NSViewController {
         configuration.activates = false
         guard pasteboard.writeObjects(items), let command = URL(string: "beiral://share?id=\(id.uuidString)"),
               (try? await NSWorkspace.shared.open([command], withApplicationAt: app, configuration: configuration)) != nil else {
-            pasteboard.releaseGlobally()   // o app não recebeu o aviso: não deixa os dados soltos
+            pasteboard.releaseGlobally()   // the app did not receive the notification: do not leave the data unclaimed
             return finish(failed: true)
         }
         if unreadable > 0 {
@@ -95,14 +95,14 @@ final class ShareViewController: NSViewController {
         }
     }
 
-    /// Beiral.app, três níveis acima de Beiral.app/Contents/PlugIns/BeiralShare.appex.
+    /// Beiral.app, three levels above Beiral.app/Contents/PlugIns/BeiralShare.appex.
     private static func containingApp() -> URL? {
         let app = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         if Bundle(url: app)?.bundleIdentifier == "com.lucasruon.Beiral" { return app }
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.lucasruon.Beiral")
     }
 
-    /// Um arquivo ou um link da web: o que o Finder e os navegadores compartilham.
+    /// A file or web link: what Finder and browsers share.
     private static func url(from provider: NSItemProvider) async -> URL? {
         guard provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
                 || provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
@@ -114,7 +114,7 @@ final class ShareViewController: NSViewController {
         }
     }
 
-    /// Texto puro, ou formatado (RTF, HTML) reduzido às palavras.
+    /// Plain text, or formatted text (RTF, HTML) reduced to words.
     private static func text(from provider: NSItemProvider) async -> String? {
         if provider.canLoadObject(ofClass: NSString.self) {
             return await withCheckedContinuation { continuation in
@@ -133,12 +133,12 @@ final class ShareViewController: NSViewController {
         return (try? NSAttributedString(data: data, options: [:], documentAttributes: nil))?.string
     }
 
-    /// Imagens, PDF e outros dados sem arquivo, no formato em que vieram.
+    /// Images, PDF, and other data without a file, in their original format.
     private static func dataItem(from provider: NSItemProvider) async -> NSPasteboardItem? {
-        // Só formatos concretos; "public.image" sozinho é um NSImage arquivado.
+        // Concrete formats only; "public.image" alone is an archived NSImage.
         let types = provider.registeredTypeIdentifiers.compactMap(UTType.init).filter { $0.preferredFilenameExtension != nil }
         let item = NSPasteboardItem()
-        // Imagens e PDF primeiro; se uma representação falhar, tenta a próxima.
+        // Images and PDF first; if one representation fails, tries the next.
         let candidates = types.filter { $0.conforms(to: .image) || $0.conforms(to: .pdf) }
             + types.filter { $0.conforms(to: .data) && !$0.conforms(to: .text) && !$0.conforms(to: .image) && !$0.conforms(to: .pdf) }
         var loaded: (Data, UTType)?
@@ -151,7 +151,7 @@ final class ShareViewController: NSViewController {
         if let (data, type) = loaded {
             item.setData(data, forType: .init(type.identifier))
         } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-            // Imagem só na memória: um NSImage arquivado, que segue como TIFF (a Bandeja grava PNG).
+            // In-memory image: an archived NSImage, forwarded as TIFF (the Shelf saves PNG).
             let archive: Data? = await withCheckedContinuation { continuation in
                 _ = provider.loadDataRepresentation(for: .image) { data, _ in continuation.resume(returning: data) }
             }
@@ -169,7 +169,7 @@ final class ShareViewController: NSViewController {
         return item
     }
 
-    /// "Foto.jpeg" → "Foto", mas "Relatório v1.2" fica inteiro: só sai uma extensão conhecida.
+    /// "Foto.jpeg" → "Foto", but "Relatorio v1.2" stays whole: only known extensions are removed.
     static func baseName(_ name: String) -> String {
         let ext = (name as NSString).pathExtension
         guard !ext.isEmpty, UTType(filenameExtension: ext)?.isDynamic == false else { return name }

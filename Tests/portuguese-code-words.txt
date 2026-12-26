@@ -1,0 +1,142 @@
+# Portuguese words, without accents, that are not English words and that show up in code comments, messages and test
+# names rather than in the interface. english_code.py adds them to portuguese-words.txt. Add a word when a new one
+# shows up; never a word English also writes.
+aapiprivada aarea abafado abandonado abertura aborta abraca abrem abriria abriu absoluto acabam acabar acabaram
+aceitam aceito aceitos aceitou aceleracao acendendo acender acento acentos acertado acesa acessa acha achada achado
+acharia achou acompanhados acompanharem acontecer aconteceram aconteceu acorda acordar acordaria acrescentada
+acrescentadas acrescentados acrescentam acumula acumulado acumulados adiado adiantado adiantaria adivinhacao adivinhar
+adotados adulterado afasta afastar afins afirmacao afrouxa agendado agregado agregados agrupa agudo aguenta ajuda
+ajustado ajustados ajustando ajustavel alargam alcanca alcancam alcancaveis alcance aleatoria alerta alfanumerico
+algoritmo alguem alguma alheias alinhada alinhar alterna alternam altissima alvo alvos amarela ambiente amortecida
+amostrador amostras amplia ampliada ampliar analise andando andar andaram andaria andou anexa animada animar animavel
+anotada anotado antecedencia antiga anunciada anunciado anunciar anunciaram anuncio anuncios apagada apagando apagar
+apagaria apareceria apareceu aparelhos aparo apelido apertada apertar aplica aplicada aplicados apoio apontada apontam
+apontar apontava apos aprovado aque arco argumento argumentos arquiva arrastada arrastado arrastam arrastaveis
+arrastavel arrastou arrebenta arrebentando arredonda arredondado arredondados aspas assenta assinada assinatura
+assincrono assistiu assunto ataque ativacao ativado ativas atomica atrasa atrasada atrasadas atrasados atrasaria
+atraso atrasos atravessa atravessar atribuir atributo atropelam atualiza aumenta aumentar ausencia ausente ausentes
+automaticos avancam avanco avisado avisando baixaria balancar bandeira barato barraria bastante bastar batem bateu
+biblioteca binario blocos bloqueada bloquearia bloqueia bloqueou bolinha borrada borrao branca brancas brasileiro
+brasileiros buraco buscada buscado buscados buscaria cabe cabecalhos cabendo caberiam caem cai caindo cair cairia caiu
+caixa caixas caixinha cala calado calcula calculado calculados calculo camada camadas caminhos canais cancela cancelam
+cancelamento cancelaram cancelou candidatos cantada capturador carimbos carrega carregava casa casada casamento casar
+casas cascata caso casos causa cedida cedo cegas celular celulares centrada centrados centralizada cercados cercas
+certa certos chamadas chamado chega chegada chegam chegando chegaram chegava chegue chiado chover ciclo ciclos cidades
+cifrada cifrados cinco cintilacao cintura cita clareada classe classico clicado clicam clicando clicavel clicou
+cliente coberta cobertas cobertos cobertura cobrem cobrindo cobrir cobririam cobriu codifica codificador codigos
+colado colados colagem colecao colorida coloridas colorido coluna comecadas comecado comecando comecava comecavam
+comecos comentario compactacao companhia compara comparacao comparadas comparar compartilhada compartilhado
+compartilham compilar completo completos composicao comprido comprime comprimento comprimida comprimir concluidos
+concorrente concretos conectados conectava confere conferem conferencia conferido conferidos confiar configuracao
+configurar confirmacao confirmado confirmar confortavel confundir confundiria congela congelada conhece conhecemos
+conhecer conhecida conhecidas conhecido conjunto conseguem conseguir constante consultada consultados consultam
+consultas consumida consumido consumir contadores contados contagens contam contando contato conteiner contem
+continuaria continuidade continuo continuou contrario controlador conversoes convertem convertidas convite convites
+cooperativo copiando corpo corre correndo correr corrida corrompido cortada cortando costuma costumam costura
+costurado costurar coube couberem crescem crescente crescer crescimento criacao criadas criaria criou criticamente
+cronologica cronometros cru cruzam cuida cuidado cujo cujos cumulativos curso curtas curtida curtos curva curvados
+curvas custa custar custaria daquele daria debaixo decai decaimento decidido decifra decifrar decimais decisao declara
+declarado decodifica decorou definitivo deitada deitado deixam deixamos deixaria deixou demonstracao demonstracoes
+demora demorado demorar densidade dependencias dependia der derrete derruba derrubar derrubava derrubou desabilitado
+desatualizada desbloqueada descartada descartado descartados desce descendo desceu descoberto descobre descobrir
+desconectado desconhecida desconhecidos descreve descritor desenha desenhada desenhados desenho desenhos desfaz
+desfeito desfoque desistia desistir desistiu desliga desligam desligaria desligou desliguem deslizante deslocamento
+desmarca desmarcado desmarcados destacado destaque deste destinatario destinatarios destrancar destrava destravado
+destruido desvio detalhe detecta deve devem devolvem devolvidas devolvido dezembro dezenas dialogo diante dica
+dicionario diferencas diferenciar diferente diferentes digita digitada digitadas digitalizacoes digitando digito
+digitos diluir diminuida dinamico direcao discreto disfarcada dispara disparar disparo disparou dispensado dispensou
+dispositivos disser disso distancia distinguir disto distorce dividem dividida dividido dividindo dividiriam divisao
+diz dizem dobram dobro documenta documentado documentados domingo dominio dominios dono dormindo duble duplica
+duplicados duplicar durar durava eadevolve eado eados eafila eapp eatualiza ebackup ecor eda ede edescerca edisputado
+edita editavel eescapado eexpiracao efeitos efrases eixo elemento elink elinks embora embrulha embute embutida
+embutidas embutido emenda emendar emexida emover empate empilhada empilham empilhamento empurra empurraria empurrariam
+emulti ena enao encadeia encaixam encerrado encerramento encerraria encerrou enche encolhe encolher encolheu encontra
+encosta encostado encostados encurta encurtou enderecos enfeite enfileirado engana engasgar engole engolir engrenagem
+enorme enossas entenda entende entender entrando entraram entraria entregam entregar entregaram entregou enviadas
+enviaria envios enviou envolve enxame enxerga enxergar enxergaria eoarco eoendereco eolimite eorelogio eos eosalvo
+epar epdf epersiste epodar epor eram ereexibir eremove erra errado erraria erros esabe esai escala escolhas escolhe
+escolheu escolhidos esconda escondam escondem esconderia escondida escrevem escreveu escritas escrito escritos escura
+escuras escurece escurecem escurecida escurecido escurecimento escuta esem esfera esmaecidas eso espacadas espacos
+espalhado espalhados especifica espelha espelhado espelharia esperada esperado esperam esperaria esperava espremeria
+esquece esquecer esquecidas esquecido esquema esquerdo essencial estalar estalo estar estarem estavel esteja estejam
+estendem estereo estes estica esticar esticou estilos estimar estimativa estivesse estoura estourar estouro estragado
+estragariam estreitar estreito esvazia esvaziada etentado eterminam etiqueta eum eversiona evirgula evita evitam
+exatamente excecao excluido exclusao execucao executa executado exibido exige exigem exista existem existente existia
+existir expandida expansao expira explica explicacao explicito expoe expoem exporta extensao externa extrai facil
+falam falhar falharia falhas falou falso faltar faltou faria fases fato fator favoritado favorito fazem fechada
+fechadas fechados fecham fechamento fecharam fecharem fecharia fechou feitas feito ferramentas ficado ficarem ficariam
+figurinha filas filho filhos filtra filtro fina finge fio fisicas fita fixos flutuantes fluxo fluxos focos fogem folga
+folgas folha folhas fone forca forcar forem formas formatos formulario fotografa fotografada fotografar fotos fracao
+freio frequencia funcionar funcoes furar fuso galeria ganho gastar gastava gasto generico geometria gera gerado
+gerador gerados gerando gerenciador gesto gigante gira girando giraria globais gota grafias grande granulado gravada
+gravadas gravador gravam gravava gravou grupo grupos guardadas guardando guardaria guia heicecifrada herda herdar
+herdaria hifen hifens historicos holofotes horarios horizontais houvesse idade ideia identica identico identicos
+identidade identifica identificador identificadores identificar ignora ignorada ignorado iguais igual ilegivel
+imediata impedir importam importante impresso imutavel inatividade inclinada inclui incluida indefinido independe
+independente indexado indisponivel indo inercia inexistente informacao informou inicia iniciais inicializacao iniciou
+instalacao instalacoes instaladas instancia instantaneo instante intacto intactos inteiras inteiros interativo
+intercalado intercalados interceptacao interceptadas interessa interessam interna interno interpola interpolacao
+interpolando interrompe invadem invalidos inventa inventados inversao inversoes invertam invertem invertido invisiveis
+invisivel iria japones jeito joga jogam julho juntada laco lanca lancaria largas leem legiveis legivel leitor leitores
+leituras lembra lembrada lenta lentidao letreiro levado levam levaria levou liberacao liberacoes liberado liberados
+liberaria ligadas ligam ligou liguem limita limitado limpeza liquido liso listada listagem listar listas listras
+locais logaritmica logica longos luas lugares maiuscula maiusculas manchas mandado mandam mandando mandou mantendo
+maquina marcado marcador marcas margens marrom mascarado matou matriz maximizada medicao medida medidas medidor medir
+meias melhor meridianos mestre metadados meus mexe mexem mexer mexeu mexido mexidos migra migracao migracoes migrar
+milesimos milhao minimiza minimizados minimo minuscula minusculas miolo mistura misturados misturariam moderna
+modificado modificadores modos moldura momento monoespacada monta montada montado montando montanha moram morre morrer
+morreu morta morto mostrada mostradas mostrados mostrando mostrarem mostraria mostrou motivo movendo movida movido
+movimentado mudado mudando mudaram mudaria mudariam mudava mudos muitas muitos multipla multiplas multiplicado
+multiplo multiplos nanossegundos nasce nascem navegacao navegar negacao negativo neles nessa nesse ninguem niveis nono
+normais normaliza nossa nosso nossos notificacao novidade nucleo nucleos numeradas numerico oapp objeto observa
+observacao observador observar ocorrencia ocrdesligado oculta ocultado ocupa ocupada ocupado ocupados ocupando ocupar
+ocupou odo oferecida oferecidas oferecido oferecidos ofim oid oitem olayout olhada olhos olink olote omac omm ondula
+onook ooriginal openultimo operadora oprintou oque ordena ordenacao ordenada ordenar orfao orientacao oscilacao oseu
+osymlink otempo oterminal otour otray ouve ouvido ovao ovideo owidget paciencia pacote pai paineis painel palavra
+paleta palpite paradas paragrafo paralelo parava parciais parcial parece parecer parecida parenteses partia partida
+partiu passada passadas passageira passageiras passagem passando passarem passaria passava passear pausados pausou
+pdfantigo pdfe pdfpaginado pdfso pecas pedaco pedacos pedi pedidas pediram pediria pegando pegar pegavel pego pelas
+pendencia pendurada pendurado pequenas perceber percebido perda perdas perde perder perderia perdeu perdia perdida
+perdido perfeito perfis perguntado perguntou perifericos periodica periodo periodos pertence pesado pescoco pessoa
+pilhas pincar pingos pior piores pisca pixelada placas pngetiffearquivo pngfora poder poderia podia politica ponta
+pontas ponte pontinhos pontuacao portada portadas portado posicoes positivo posta posto potencia poucas poucos poupa
+poupam prateleiras praticamente prazos precisao preciso precos predomina predominou preenche preenchida preenchido
+prefere preferencia preferencias preferida prefixo prende preparou presa presenca presente preserva preso pressionar
+preta pretas previas prioridade processos procura procurada procurar procuraria promessa promessas promete prometido
+prometidos pronta proposito propria propriedade propriedades protecao prova provavel publicacao publicada publicado
+publicam publicar publico publicos puderam pula pulo pulou puro puxado puxar quadrante qualidades quanto quao quebra
+quebrada quebradas quebrado queda quente querer quieto quilobyte raio raiz rajada raro rascunho rascunhos rastreadores
+razoavel reaberto reabriu reacao reacoes reais realca realcada realcado reamostrando reaparece reaparecer reaplica
+reaplicar reaprender reaproveita reaproveitado reavalia recarrega recarregado receba recebe recebem recebendo
+receberia recebeu recebida recebidas recebido recebidos recem recentemente recodifica recodificacao recolhido recomeca
+recomecou recomprimidos recomprimir reconcilia reconectam reconhecedor reconhecido reconhecidos recorta recortes
+recria recriada recriadas recriado recriar recuo recursos recusa recusar recusou redefinicao redesenha redesenhado
+redesenhar redesenharia redesenho redimensiona redimensionamento redimensionavel redirecionamento redondo reducao
+reduz reduzida reduzidas reduzido reenvia reescreve reescrever reescrito refaz refeita refeito refeitos refere
+referencia refratar regiao registrados registro registrou regra regras regrava regravada regravado regravar regressiva
+reinicia reinicio reinicios rele releitura relendo reler relido religa religaria relogio remocao remonta renomeacao
+renomeado renovada renovado repassando repete repetem repeticao repetida repetidas repetido repetidos repetiriam repoe
+reposicionado repouso representa representacao reproducao republica republicacao reserva reservar resiste resolveu
+resolvido respeita respeitando respondem responderam responderia respondida respondidas respondido respondiveis
+responsavel ressincroniza resta restam restauracao restaurada resultados retangulos reter retirada retoma retomado
+retomou retorna retorno revela revogado rico rodada rodam rodape rodar rodaria rodariam rodava rodou rolou rotacao
+roteador roteadores rotulo rotulos rouba roubar sabem sabemos sacode saia saidas saido sairam sairem sairia sala salas
+salto salvou segredo seguido seguidos seguindo seguinte seguintes seguiria seguiu segura segurada segurado seguram
+seguraria seis seja selecionadas selecionavel selecionou seletor selo semanas semente senao seno senoide sentido
+separada separadas separadores sequencia seria serializado serie sessentavos sete significa significados silencia
+silenciada silenciadas silencio simbolo simbolos simplificados simulado sincrona sincroniza sincronizado sintetica
+situacao sobra sobrar sobras sobrepoem sobrepor sobrepostos sobrescreva sobrescreve sobrescrever sobrescrito sobrevive
+sobrevivem sobrou sofrem soltaria soltou somado somados somando somar somariam somem sorteio sozinhos suavizadas
+subimagem subindo subiu substitui substituicao suficiente suficientes sugerido sugerir sugeriu sugestao sugestoes
+sujaria sul sumido sumidos sumiria sumiriam sumiu surgir suspensos tabulacoes tanto taxa taxas teclados telhas
+temperaturas temporaria temporarias temporario tenta terca terceira terco teria terminado terminais terminaram
+terminarem terminasse teto tetos tinham tipica tipicos tipos tirado tiram tirando tiraria titulos tivesse tocado
+tocador tocados tocam tocaria tocava tolera tolerancias tomada tomam tomar tomou torno totais tracejada tracejado
+traco tracos traduzido trafego transformaria transmite transparencia transporte trata tratada tratado tratador
+tratados tratar trava travado travaria travessoes trazem trazido trilha trilho trocada trocado trocam trocando
+trocaria trocou turno ultrapassam unica usa usadas usados usando usaria usou valendo valha validos variante varre
+varredura varreduras varrer vaza vazaria vazia vazias vazios velha velhas velho velhos vence vencem venceu vencido
+vendo venha venham veria vermelha verticais viajar videochamada vigiada vigiado vigiando vinda vinha vinte vir viraria
+virou virtuais visitadas visitado visitar visiveis visualizador vivem vivo vizinhas vizinho vizinhos vocabulario
+voltado voltando voltaria voltou xadrez zera zerada zerar zeraria
+ou

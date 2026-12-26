@@ -1,8 +1,8 @@
 import Foundation
 
-/// Ferramentas de linha de comando que já estejam no Mac. O Beiral não instala nada.
+/// Command-line tools already on the Mac. Beiral installs nothing.
 enum Tools {
-    /// Um app aberto pelo Finder não herda o PATH do terminal.
+    /// An app launched from Finder does not inherit the terminal's PATH.
     nonisolated static let directories = ["/opt/homebrew/bin", "/usr/local/bin", NSHomeDirectory() + "/.local/bin"]
 
     nonisolated static func find(_ name: String, in directories: [String] = Tools.directories) -> URL? {
@@ -11,7 +11,7 @@ enum Tools {
             .map { URL(fileURLWithPath: $0) }
     }
 
-    /// Roda e espera, fora da thread principal. `started` entrega o processo já rodando, para quem precisa interrompê-lo.
+    /// Runs and waits off the main thread. `started` provides the running process to callers that need to interrupt it.
     nonisolated static func run(_ tool: URL, _ arguments: [String], failure: String,
                                 started: (@Sendable (Process) -> Void)? = nil) async throws {
         let process = Process()

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// O que se mexe ao lado do notch fechado enquanto a música toca.
+/// What animates beside the closed notch while music plays.
 enum MusicVisual: String, CaseIterable, Identifiable {
     case bars, waves, circle, gif
     var id: String { rawValue }
@@ -14,7 +14,7 @@ enum MusicVisual: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Tamanho na aba do notch fechado, para um notch desta altura.
+    /// Size in the closed notch tab, for a notch of this height.
     func size(notchHeight h: CGFloat) -> CGSize {
         switch self {
         case .bars: CGSize(width: 16, height: h * 0.42)
@@ -25,7 +25,7 @@ enum MusicVisual: String, CaseIterable, Identifiable {
     }
 }
 
-/// A cor da capa, clareada para aparecer sobre o preto.
+/// Artwork color, brightened to stand out against black.
 @MainActor
 enum ArtworkColor {
     private static var last: (image: NSImage, color: NSColor)?
@@ -38,7 +38,7 @@ enum ArtworkColor {
         return color
     }
 
-    /// A imagem inteira reduzida a um ponto.
+    /// The entire image reduced to a single point.
     nonisolated static func average(_ image: NSImage) -> NSColor? {
         var rect = NSRect(origin: .zero, size: image.size)
         var pixel = [UInt8](repeating: 0, count: 4)
@@ -51,7 +51,7 @@ enum ArtworkColor {
         return NSColor(srgbRed: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
     }
 
-    /// Capa escura não some: o brilho tem um mínimo. Capa cinza continua branca.
+    /// Dark artwork stays visible: brightness has a minimum. Gray artwork stays white.
     nonisolated static func brightened(_ color: NSColor) -> NSColor {
         guard let c = color.usingColorSpace(.sRGB) else { return .white }
         var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
@@ -61,10 +61,10 @@ enum ArtworkColor {
     }
 }
 
-/// O GIF escolhido por você, copiado para a pasta do Beiral (o original pode sair do lugar).
+/// The user-selected GIF, copied to Beiral's folder (the original may move).
 enum CustomGIF {
     static let maxBytes = 8 * 1024 * 1024
-    /// Na pasta do app, fora da bandeja (senão apareceria como um arquivo guardado).
+    /// In the app folder, outside the Shelf (otherwise it would appear as a stored file).
     static var url: URL { TrayStore.supportDirectory.deletingLastPathComponent().appendingPathComponent("visualizacao.gif") }
 
     enum Failure: LocalizedError {
@@ -87,16 +87,16 @@ enum CustomGIF {
     }
 }
 
-/// O GIF na memória, lido uma vez: o notch fechado é redesenhado muitas vezes por segundo.
+/// The GIF in memory, read once: the closed notch is redrawn many times per second.
 @MainActor
 final class GIFStore: ObservableObject {
     static let shared = GIFStore()
     @Published private(set) var image = NSImage(contentsOf: CustomGIF.url)
-    /// Depois de escolher ou remover o arquivo.
+    /// After selecting or removing the file.
     func reload() { image = NSImage(contentsOf: CustomGIF.url) }
 }
 
-/// GIF que anda só enquanto a música toca.
+/// GIF that animates only while music plays.
 struct GIFView: NSViewRepresentable {
     let image: NSImage
     let isPlaying: Bool
@@ -114,7 +114,7 @@ struct GIFView: NSViewRepresentable {
         view.animates = isPlaying
     }
 
-    /// Cliques seguem para o SwiftUI (tocar na visualização pausa a música).
+    /// Clicks pass through to SwiftUI (clicking the visualization pauses music).
     private final class PassthroughImageView: NSImageView {
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
