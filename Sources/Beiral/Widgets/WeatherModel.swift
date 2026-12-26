@@ -142,7 +142,13 @@ struct WeatherSnapshot: Codable, Equatable {
         return date.formatted(style.hour(hour).minute(.twoDigits))
     }
 
-    func hourLabel(_ date: Date) -> String {
+    /// "3 PM" in English, "15h" in Portuguese.
+    func hourLabel(_ date: Date, language: AppLanguage = .current) -> String {
+        guard language == .portuguese else {
+            var style = Date.FormatStyle(timeZone: timeZone)
+            style.locale = language.locale
+            return date.formatted(style.hour(.defaultDigits(amPM: .abbreviated)))
+        }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return "\(calendar.component(.hour, from: date))h"

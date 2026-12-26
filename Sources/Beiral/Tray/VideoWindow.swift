@@ -188,9 +188,9 @@ private struct VideoTrimView: View {
             }
             Spacer()
             // Sem cortar nada, "Copiar" leva o próprio arquivo.
-            Button(range.isWhole ? "Copy Video" : "Copy Cut") { save(copy: true) }
+            Button(range.isWhole ? "Copy Video" : "Copy Clip") { save(copy: true) }
                 .disabled(!range.isValid || (!range.isWhole && saved == nil && (exporter.isRunning || VideoTrimmer.ffmpeg == nil)))
-            Button("Save Cut") { save(copy: false) }
+            Button("Save Clip") { save(copy: false) }
                 .buttonStyle(.borderedProminent)
                 .disabled(exporter.isRunning || saved != nil || !range.isValid || range.isWhole || VideoTrimmer.ffmpeg == nil)
         }

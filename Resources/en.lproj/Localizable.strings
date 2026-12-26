@@ -15,6 +15,7 @@
 "$%.2f" = "$%.2f";
 "%.0fK" = "%.0fK";
 "%.1fB" = "%.1fB";
+"%.1fM" = "%.1fM";
 "%.2f s" = "%.2f s";
 "%@\n\nNothing was deleted. Without copying, Beiral doesn’t open, so it doesn’t start with half the data." = "%@\n\nNothing was deleted. Without copying, Beiral doesn’t open, so it doesn’t start with half the data.";
 "%@ (%lld characters)" = "%@ (%lld characters)";
@@ -72,7 +73,6 @@
 "%lld files" = "%lld files";
 "%lld focus session(s) today" = "%lld focus session(s) today";
 "%lld GB" = "%lld GB";
-"%lld h %@ ago" = "%lld h %@ ago";
 "%lld h %lld min" = "%lld h %lld min";
 "%lld images" = "%lld images";
 "%lld in the notch" = "%lld in the notch";
@@ -113,6 +113,7 @@
 "%lld-minute focus" = "%lld-minute focus";
 "%lld. Fake line " = "%lld. Fake line ";
 "%lldh" = "%lldh";
+"%lldh %@m ago" = "%lldh %@m ago";
 "(blank)" = "(blank)";
 "1 character" = "1 character";
 "1 converted" = "1 converted";
@@ -240,6 +241,7 @@
 "Animation speed" = "Animation speed";
 "Animations" = "Animations";
 "Annotate" = "Annotate";
+"annual-report.pdf" = "annual-report.pdf";
 "Another answer…" = "Another answer…";
 "Another app already uses %@: the shortcut wasn’t registered." = "Another app already uses %@: the shortcut wasn’t registered.";
 "Another app already uses this shortcut." = "Another app already uses this shortcut.";
@@ -338,6 +340,7 @@
 "Blur" = "Blur";
 "Bold (⌘B)" = "Bold (⌘B)";
 "Break" = "Break";
+"Break!" = "Break!";
 "Brightness" = "Brightness";
 "Brightness control (left edge)" = "Brightness control (left edge)";
 "Bring dismissed music back when the track changes" = "Bring dismissed music back when the track changes";
@@ -544,9 +547,9 @@
 "Copy and Open" = "Copy and Open";
 "Copy Beiral Item" = "Copy Beiral Item";
 "Copy Clean Link" = "Copy Clean Link";
+"Copy Clip" = "Copy Clip";
 "Copy Code" = "Copy Code";
 "Copy Command" = "Copy Command";
-"Copy Cut" = "Copy Cut";
 "Copy into the Shelf what goes into a Basket" = "Copy into the Shelf what goes into a Basket";
 "Copy items to stack them.\nEach ⌘V pastes the next one." = "Copy items to stack them.\nEach ⌘V pastes the next one.";
 "Copy Message" = "Copy Message";
@@ -800,6 +803,7 @@
 "Focus mode" = "Focus mode";
 "Focus the search on open" = "Focus the search on open";
 "Focus timer" = "Focus timer";
+"Focus!" = "Focus!";
 "Focus: %lld min" = "Focus: %lld min";
 "Fog" = "Fog";
 "Folder" = "Folder";
@@ -931,6 +935,7 @@
 "Icon and counter shows how many files the Shelf holds. Thumbnails shows the first three, which you can drag from there." = "Icon and counter shows how many files the Shelf holds. Thumbnails shows the first three, which you can drag from there.";
 "Icons" = "Icons";
 "Ideas" = "Ideas";
+"Idle" = "Idle";
 "If macOS asks whether Beiral can read the %@ key in the Keychain, choose Always Allow." = "If macOS asks whether Beiral can read the %@ key in the Keychain, choose Always Allow.";
 "If you quit now, the annotations are lost, and so is the video edit." = "If you quit now, the annotations are lost, and so is the video edit.";
 "If you quit now, the annotations are lost." = "If you quit now, the annotations are lost.";
@@ -948,7 +953,7 @@
 "Image too large to add to this one." = "Image too large to add to this one.";
 "Images" = "Images";
 "Images, PDF, documents (DOCX, DOC, RTF, ODT, TXT), audio and video, all on your Mac. Medium and Small shrink images and videos, so you can convert a file to the same format just to make it smaller. WebP and GIF use cwebp and ffmpeg, if already installed." = "Images, PDF, documents (DOCX, DOC, RTF, ODT, TXT), audio and video, all on your Mac. Medium and Small shrink images and videos, so you can convert a file to the same format just to make it smaller. WebP and GIF use cwebp and ffmpeg, if already installed.";
-"iMessage Messages" = "iMessage Messages";
+"iMessage" = "iMessage";
 "Import" = "Import";
 "Import .zip…" = "Import .zip…";
 "Import from iPhone" = "Import from iPhone";
@@ -1041,6 +1046,7 @@
 "Launch at Login" = "Launch at Login";
 "Ledge is open: when you drag a file, both shelves appear." = "Ledge is open: when you drag a file, both shelves appear.";
 "Left" = "Left";
+"Light Blue" = "Light Blue";
 "Light rain" = "Light rain";
 "Like" = "Like";
 "Like macOS" = "Like macOS";
@@ -1052,7 +1058,6 @@
 "Limits" = "Limits";
 "Line" = "Line";
 "Link" = "Link";
-"link" = "link";
 "Link titles and images are off (Settings > Clipboard)." = "Link titles and images are off (Settings > Clipboard).";
 "Links" = "Links";
 "List" = "List";
@@ -1271,10 +1276,11 @@
 "Notch Shape" = "Notch Shape";
 "Notch Style" = "Notch Style";
 "Note" = "Note";
-"Note clicks for automatic zoom" = "Note clicks for automatic zoom";
 "Note color" = "Note color";
 "Note created in Notes." = "Note created in Notes.";
+"note.pdf" = "note.pdf";
 "Notes" = "Notes";
+"Notes · 12 min" = "Notes · 12 min";
 "Notes…" = "Notes…";
 "notGranted.masculine" = "Not granted";
 "Nothing" = "Nothing";
@@ -1326,7 +1332,6 @@
 "Open an agent with the hooks installed and the session shows up here." = "Open an agent with the hooks installed and the session shows up here.";
 "Open and close speed" = "Open and close speed";
 "Open app, file or link" = "Open app, file or link";
-"Open at Login" = "Open at Login";
 "Open at login and Share" = "Open at login and Share";
 "Open audio" = "Open audio";
 "Open Beiral History" = "Open Beiral History";
@@ -1435,6 +1440,7 @@
 "Permissions…" = "Permissions…";
 "Phosphor" = "Phosphor";
 "Photo" = "Photo";
+"photo.png" = "photo.png";
 "Pin" = "Pin";
 "Pin Area to Screen" = "Pin Area to Screen";
 "Pin Area…" = "Pin Area…";
@@ -1528,6 +1534,7 @@
 "Recent messages show up here." = "Recent messages show up here.";
 "Recognize sensitive data" = "Recognize sensitive data";
 "Record" = "Record";
+"Record clicks for automatic zoom" = "Record clicks for automatic zoom";
 "Record GIF" = "Record GIF";
 "Record GIF (↩)" = "Record GIF (↩)";
 "Record GIF (⌥↩)" = "Record GIF (⌥↩)";
@@ -1585,6 +1592,7 @@
 "Reply to Ana" = "Reply to Ana";
 "reply.noun" = "Reply";
 "Reply…" = "Reply…";
+"report.pdf" = "report.pdf";
 "Request too long: approve it in the terminal." = "Request too long: approve it in the terminal.";
 "Required" = "Required";
 "Requires yt-dlp, which isn’t installed on this Mac." = "Requires yt-dlp, which isn’t installed on this Mac.";
@@ -1635,7 +1643,7 @@
 "Save and close" = "Save and close";
 "Save As…" = "Save As…";
 "Save changes?" = "Save changes?";
-"Save Cut" = "Save Cut";
+"Save Clip" = "Save Clip";
 "Save history on this Mac" = "Save history on this Mac";
 "Save Text" = "Save Text";
 "Save Text to Beiral" = "Save Text to Beiral";
@@ -1680,7 +1688,7 @@
 "Scrolls to the end of the page (requires Accessibility)" = "Scrolls to the end of the page (requires Accessibility)";
 "Search" = "Search";
 "Search  (app: type: date:)" = "Search  (app: type: date:)";
-"Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month or dd/mm). Space opens the large preview." = "Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month or dd/mm). Space opens the large preview.";
+"Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month, %@ or yyyy-mm-dd). Space opens the large preview." = "Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month, %@ or yyyy-mm-dd). Space opens the large preview.";
 "Search and organize (%@)" = "Search and organize (%@)";
 "Search Beiral History" = "Search Beiral History";
 "Search Beiral history for ${query}" = "Search Beiral history for ${query}";
@@ -1717,6 +1725,7 @@
 "Settings > %@" = "Settings > %@";
 "Settings go back to their defaults and Beiral relaunches; Terminal sessions are ended. Notes, to-dos, files and history stay, as does what protects your data: clipboard, Messages and their notices, agents and approvals, copied links, update notice and privacy." = "Settings go back to their defaults and Beiral relaunches; Terminal sessions are ended. Notes, to-dos, files and history stay, as does what protects your data: clipboard, Messages and their notices, agents and approvals, copied links, update notice and privacy.";
 "Settings, notes, Shelf, history and captures were copied. The old ones stay in the %@ folders until you delete them." = "Settings, notes, Shelf, history and captures were copied. The old ones stay in the %@ folders until you delete them.";
+"settings.search.login" = "Launch at Login";
 "Settings…" = "Settings…";
 "Several Baskets" = "Several Baskets";
 "Shadow" = "Shadow";
@@ -2041,7 +2050,7 @@
 "This request can’t be checked here: approve it in the terminal." = "This request can’t be checked here: approve it in the terminal.";
 "This request can’t be shown: approve it in the terminal." = "This request can’t be shown: approve it in the terminal.";
 "This session can’t be typed into from here. The reply was copied: paste it there." = "This session can’t be typed into from here. The reply was copied: paste it there.";
-"This video has no noted clicks." = "This video has no noted clicks.";
+"This video has no recorded clicks." = "This video has no recorded clicks.";
 "Thumbnails" = "Thumbnails";
 "Thunderstorms" = "Thunderstorms";
 "Timer" = "Timer";

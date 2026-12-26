@@ -23,11 +23,11 @@ struct TrimRange: Equatable {
     mutating func setStart(_ t: Double) { start = min(max(t, 0), max(end - Self.minimum, 0)) }
     mutating func setEnd(_ t: Double) { end = max(min(t, duration), min(start + Self.minimum, duration)) }
 
-    /// "1:02,5" (ou "1:01:02,5").
-    static func label(_ t: Double) -> String {
+    /// "1:02.5" or "1:01:02.5", with the interface's decimal separator.
+    static func label(_ t: Double, language: AppLanguage = .current) -> String {
         let tenths = Int((max(t, 0) * 10).rounded())
         let s = tenths / 10, h = s / 3600, m = s / 60 % 60
-        let tail = String(format: "%02d,%d", s % 60, tenths % 10)
+        let tail = String(format: "%02d", s % 60) + (language.locale.decimalSeparator ?? ".") + String(tenths % 10)
         return h > 0 ? "\(h):\(String(format: "%02d", m)):\(tail)" : "\(m):\(tail)"
     }
 }

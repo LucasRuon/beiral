@@ -83,9 +83,14 @@ import Testing
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         // 1_800_000_000 = 15/01/2027 08:00 UTC.
-        #expect(limit(1, left: 7800).resetText(now: now, calendar: cal) == "at 10:10 (in 2 h 10 min)")
-        #expect(limit(1, left: 86_400).resetText(now: now, calendar: cal) == "tomorrow at 08:00")
-        #expect(limit(1, left: 3 * 86_400).resetText(now: now, calendar: cal) == "01/18 at 08:00")
+        // English: a 12-hour clock and the month by name, which cannot be read the other way round.
+        #expect(limit(1, left: 7800).resetText(now: now, calendar: cal) == "at 10:10\u{202F}AM (in 2 h 10 min)")
+        #expect(limit(1, left: 86_400).resetText(now: now, calendar: cal) == "tomorrow at 8:00\u{202F}AM")
+        #expect(limit(1, left: 3 * 86_400).resetText(now: now, calendar: cal) == "Jan 18 at 8:00\u{202F}AM")
+        // Portuguese: as 0.66 wrote them (the words come from the tables, which a test does not load).
+        #expect(limit(1, left: 7800).resetText(now: now, calendar: cal, language: .portuguese) == "at 10:10 (in 2 h 10 min)")
+        #expect(limit(1, left: 86_400).resetText(now: now, calendar: cal, language: .portuguese) == "tomorrow at 08:00")
+        #expect(limit(1, left: 3 * 86_400).resetText(now: now, calendar: cal, language: .portuguese) == "18/01 at 08:00")
         #expect(UsageLimit.duration(3600) == "1 h")
         #expect(UsageLimit.duration(3 * 86_400) == "3 days")
         #expect(limit(1, left: 1).name == "Session")

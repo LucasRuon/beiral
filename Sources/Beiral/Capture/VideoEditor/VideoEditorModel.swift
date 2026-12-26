@@ -133,7 +133,7 @@ final class VideoEditorModel: ObservableObject {
     var selection: ZoomSegment? { zoomIndex.map { zoom[$0] } }
 
     func autoZoom() {
-        guard let events else { return say(String(localized: "This video has no noted clicks.")) }
+        guard let events else { return say(String(localized: "This video has no recorded clicks.")) }
         let found = SmartZoom.segments(for: events, duration: duration)
         guard !found.isEmpty else { return say(String(localized: "There were no clicks or typing to zoom into.")) }
         change { $0.zoom = found }

@@ -145,7 +145,7 @@ struct ClipPinboard: Codable, Identifiable, Equatable {
     /// As cores da Prancheta.
     static let palette: [(hex: String, name: String)] = [
         ("#FF453A", String(localized: "Red")), ("#FF9F0A", String(localized: "Orange")), ("#FFD60A", String(localized: "Yellow")), ("#32D74B", String(localized: "Green")),
-        ("#64D2FF", "Azul-claro"), ("#0A84FF", String(localized: "Blue")), ("#BF5AF2", String(localized: "Purple")), ("#FF375F", String(localized: "Pink")), ("#8E8E93", String(localized: "Gray")),
+        ("#64D2FF", String(localized: "Light Blue")), ("#0A84FF", String(localized: "Blue")), ("#BF5AF2", String(localized: "Purple")), ("#FF375F", String(localized: "Pink")), ("#8E8E93", String(localized: "Gray")),
     ]
     var hex: String { color.flatMap { RGBA($0) == nil ? nil : $0 } ?? Self.palette[Int(id.uuid.0) % Self.palette.count].hex }
 }

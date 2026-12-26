@@ -1,0 +1,105 @@
+# Portuguese words, without accents, that are not English words: strings-check.sh rejects them in the code's literals
+# and in the English tables. Taken from the pt tables, minus what English also writes. Add a word when a new one shows up.
+aba abaixo aberta abertas aberto abertos abra abre abrindo abrir acaba acabou acao aceita aceitar aceite acende
+acessibilidade acesso acessorios achei acima acoes acompanha acompanhado acompanhando acompanhar acompanhe acontece
+acontecendo acrescenta acrescentar adiciona adicionada adicionadas adicionando adicionar adicione agem agente
+agentes agora ainda ajusta ajustada ajustar ajuste ajustes alca aleatorio alertas algo algumas alguns ali
+alinhamento almoco alta altera alterado alterar alto altura amanha amarelo americano andam andamento aneis anel
+anexar anexo anexos animacao animacoes animado ano anotacoes anotados anotar anterior anteriores antes antigas
+antigo antigos anual aos apaga apagadas apagado apagados apagam apague aparar apare apareca aparece aparecem
+aparecendo aparecer aparecerem aparelho aparencia apenas apertado aperte aplicar apontando apontarem apresentando
+apresentou aprova aprovacao aprovacoes aprovar aprove aproximada aproximado aproximar aquarela aquele aqui
+arquivadas arquivado arquivar arquivo arquivos arranjo arrasta arrastados arrastando arrastar arraste arrasto
+arredondadas artista assim assistir atalho atalhos atingido ativa ativar atividade atividades ativo atras atrasado
+atual atualizacao atualizado atualizando atualizar aula aumente automacao automatica automatico autorize avanca
+avancar avance avisa avisam avisar aviso avisos azul baixa baixado baixados baixando baixar baixe baixo banco
+bandeja bandejas barra barras bateria bem bloco bloqueado bloquear bloqueiam bloqueio boa boas bolha borda bordas
+borrado borrar botao botoes branco brilho busca buscando buscar busque cabecalho cabem caber cada cadeado calendario
+calendarios caminho campo cancelada cancelar caneta cantos capa captura capturada capturado capturando capturar
+capturas caractere caracteres carga carregada carregado carregador carregando carregar carrinho cartao cartoes
+categoria categorias celulas centralizado centro cerca certo cesta cestas ceu cha chama chamada chamam chave chaves
+chegar chego chegou cheia cheio chuva cidade cifra cifrado cima cinza circulo claro clica clicar clima clique
+cliques cobre codigo coisa coisas cola colam colar cole coleta colunas comando comandos combinacao combinacoes
+comeca comecar comeco comecou como compacta compactando compactar compacte compacto compartilhamento compartilhar
+compartilhou completa comportamento compromisso comum comunitaria comuns conceder concedida concedido conclua
+conclui concluida concluidas concluido concluir conclusao condicao conectadas conectado conectam conectar conecte
+conexao conferir confira confirma confirme confirmou conforme congelante congelar conhecidos consegui conseguiu
+consulta consultar conta contador contagem contar contas contatos conteudo contexto continua continuam continuando
+continuar contorno controlar controle controles conversa conversao conversas converta converte convertendo converter
+convertido convertidos convidados coordenadas copia copiada copiadas copiado copiados copiam copiar copias copie
+copiou cor cores correspondente corrija cortado cortar corte cortes couber credencial cresce cria criada criado
+criados criando criar crie cronometro cuja curta curtir curto custo dada dado dados dali danificado dao daqui das
+decidir decorrido dedos deixa deixar dela delas dele deles demais demorou dentro depende dependem depois desafixar
+desarquivar desatualizado desbloqueado desbloquear desbloqueio descarta descartar desconectada desconectar
+desconhecido descricao descrito desde desenhado desenham desenhar desfazer desfeita desiste desl desligada
+desligadas desligado desligados desligar desligue deslizando deslizar deslize desmarcar desses desta destacar destes
+destino destravar deteccao deu devagar devolva devolve devolver dia dias diferenca diga digitacao digitado digitados
+digitalizacao digitar digite diminuir direita direito direto disco dispare dispensa dispensada dispensar disponivel
+dispositivo ditado dividir divisoes divisorias dizer documento documentos dois dormir duas duplicaria duplo dura
+duracao duracoes durante edicao editada editado editando editar editaveis efeito ela elas ele eles elipse embaixo
+empilha empilhar encerra encerrada encerradas encerrar encolhem encontrada encontrado encontrados encontrar endereco
+energia enquanto ensolarado entao entendi entra entrada entradas entram entrar entre entrega entregue entrou envia
+enviado enviados enviando enviar envie envio equipe erro escolha escolher escolhida escolhidas escolhido escolho
+esconde esconder escondidas escondido escondidos escreva escreve escrevendo escrever escrevo escrita escuro escuros
+espaco espectro espectrograma espelhar espelho espera esperando esperar espessura esquerda essa esse esses esta
+estado estao estas estava estavam este esteve estilo estimado estiver estiverem estojo estou estreita estreitos
+esvaziar evento eventos exata exclui excluir executando executar exemplo exibir exigido existe expandido exportacao
+exportada exportado exportados exportando exportar exporte extensoes externas externo externos fabrica faixa faixas
+fala falantes fale falha falhou falta faltam faltando fase favoritar favoritos faz fazendo fazer fecha fechado
+fechar feche feita feitos ferramenta fica ficam ficar ficaram ficaria ficou fila fileira filtros fim fino fisico
+fixa fixada fixadas fixado fixados fixar fixo fizerem floresta flutuam flutuante focar foco foi fones fonte fora
+foram forma formam formatacao formatado formato forte fosforo foto fraca frase frente funcao funciona funcionam
+funcionando fundo fundos ganha ganham garoa gasta gastam geral gerenciadores gerou gestos globo grafico graficos
+grafite grande grava gravacao gravacoes gravado gravados gravando gravar grave guarda guardada guardado guardados
+guardam guardar guarde guardou havia historico hoje holofote hora horario horas houve houver icone icones ideias
+idioma idiomas ignorados ignoram ignorar ilha imagem imagens importa importacao importado importados importar
+importe impressao incluir inclusive incompleto indicador indice inesperado informa informam informar ingles inicial
+iniciando iniciar inicio instala instalada instalado instalados instalar instale instantes inteira inteiro
+intensidade interativa intercepta interrompida interrompido interrupcao intervalo intervalos invalido inverte
+inverter isso isto italico itens janela janelas junho juntando juntar junte junto juntos lado lados lancadores
+laranja larga largura laterais leia leitura lembrar lembrete lembretes lendo lento ler letra letras leu leva levar
+leve libera liberar libere liberou lida lido lidos liga ligada ligado ligados ligando ligar ligue limite limites
+limpa limpar limpe limpo linguagem linha linhas lista livres lixeira lixo localizacao logo loja longa longo los
+lugar luz maior mais manda mandar mantem manter mantido mao marca marcada marcados marcam marcar margem marque mas
+maxima maximo medido medio meia meio memoria menor menores menos mensagem mensagens mentira mes mesa meses mesma
+mesmas mesmo mesmos metade microfone midia mil miniatura miniaturas minimizada minimizar minuto minutos modelo
+moderada modo modulos monitoramento monitores montar monte mostra mostrado mostram mostrar mostro mover moveu
+movidos movimento muda mudam mudanca mudancas mudar mude mudo mudou muito musica nada nao naquele nascer navegador
+navegadores neblina necessario nega negada negado negar negou negrito nela nelas nele nem nenhum nenhuma nesta neste
+neve nivel noite nome nomes nos nota notas notificacoes nova novas novidades novo novos nublado numa numero numeros
+nunca objetos obrigado obter obturador oceano ocorrencias ocultar oculto ocultos ocupam oferece oferecer oferta ola
+olha olhar onda ondas onde ontem opacidade opcao opcionais opcional opcoes orbitas ordem organizar origem originais
+outra outras outro outros ouvindo ouvir padrao padroes pagina paginas pais palavras pancadas papel para parada
+parado paragrafos parametros parar parcialmente parecem parede parei parou parte partem participar particulas partir
+passa passam passar passaram passe passos passou pasta pastas pausa pausada pausado pausar pausas pauta pede pedem
+pedida pedido pedidos pedindo pedir pediu pela pelo pelos pendente pendentes pensamento pensando pequena pequeno
+pequenos perdem perdi pergunta perguntando perguntar perguntas perigosa permissao permissoes permita permite
+permitido permitir perto pesquisando pessoal pilha piscando pixelado pixelar planejando plano planos plantas pode
+podem poe pondo ponteiro ponto pontos por porcentagem porque portugues posicao possivel pouco prateleira pratica
+prazo precisa precisam precisar preco preencher preferir preparar preservado preto previa previsao primeira
+primeiras primeiro primeiros principal privacidade privada privado problema processo procurando progresso projeto
+projetos pronto proporcao proporcional proprio proprios protege protegeu protegida protegido provedor proxima
+proximas proximo proximos publica pular qua quadrado quadro quadros quais qual qualidade qualquer quando quantidade
+quantos quase quatro que quebras quem quer quiser rapida rapido rastreio reabra reabre reabrir reagem recalcular
+receber recebimento recente recentes receptor recolhe recolher recomecar reconhece reconhecer reconhecida
+reconhecidas reconhecimento recortar recorte recuperacao recuperar recurso recusadas rede redefinir redimensionar
+redondos reduzem reduzir refazer regar registra registrado registram registrar registros regua reiniciada
+reiniciadas reiniciar relance relatorio religar remover removido removidos renomear renomeia renova renovar renovou
+reordena reordenar repassa repetir repositorio reproduz resolucao resolucoes resolva resolvemos responda responder
+respondeu resposta respostas restante restantes restaura restaurar resto resultado resumo retangulo retencao retomar
+reuniao reunioes rever revisao riscado ritmo roda rodando rola rolagem rolando rolar rosa roteiro roteiros roxo
+ruido ruim saber sacuda sacudida sacudir saem sai saida saindo sair saiu salva salvando salvar salvas salvo salvos
+sao segmentada segue seguem seguida seguidas seguir segunda segundo segundos seguranca segurando segurar seguro
+selecao seleciona selecionado selecionados selecionar sem semana sempre sendo senha senhas sensacao sensibilidade
+sensiveis sensivel separa separados separam separar ser sera serem servico servicos servidor sessao sessoes seta
+setas seu seus sido silenciado silenciar sim simulada sincronizada sino sistema sobe sobraria sobre sol solta soltam
+soltar solte solto soltos som soma somam sombra somente sozinha sozinho sua suas subagente subagentes sublinhado
+substituir sufixo sumir suportado tabela tamanho tamanhos tambem tampa tarefa tarefas tatil tecla teclado teclas
+tela telas telefone telhado tem tema temporal temporarios tenha tentar tente terao terceiros termina terminar
+terminou teste texto textos tinha tipo tira tirar titulo tiver toca tocando tocar toda todas toque toquinho trabalha
+trabalham trabalhando trabalho trancado tranquila transferencia transparente travada travar traz trazer trecho
+trechos tres trilhas troca trocados trocar troque trovoadas tudo ultima ultimo ultimos uma umidade unico unidade
+usada usado usam usar usava uso usuario util vai valem valer valido valor vao varias varios vazio veio veja
+velocidade vem vento ver verdade verde verificacao verificado verificando verificar vermelho versao vez vezes
+vibrante vidro vieram vigia vindas vindo violao vira viram virar visao visita visivel vista visualizacao visualizar
+voce volta voltam voltar volte voz

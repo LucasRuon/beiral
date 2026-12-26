@@ -239,8 +239,13 @@ final class PomodoroService: ObservableObject {
         save()
         LiveActivityService.shared.post(LiveActivity(
             id: "pomodoro", kind: .timer, symbol: finished.symbol, tint: finished.tint, title: finished.title,
-            detail: finished == .focus ? "Pausa!" : "Foco!", progress: nil, priority: 9), duration: 6)
+            detail: Self.finishedDetail(finished), progress: nil, priority: 9), duration: 6)
         if UserDefaults.standard.bool(forKey: Pref.pomoAutoStart) { start() }
+    }
+
+    /// What the notch says when a phase ends.
+    nonisolated static func finishedDetail(_ finished: Phase) -> String {
+        finished == .focus ? String(localized: "Break!") : String(localized: "Focus!")
     }
 
     private func advance(completed: Bool) {

@@ -36,7 +36,7 @@ enum UsageFormat {
     }
     static func tokens(_ n: Int) -> String {
         n >= 1_000_000_000 ? String(format: String(localized: "%.1fB"), Double(n) / 1e9)
-            : n >= 1_000_000 ? String(format: "%.1f M", Double(n) / 1e6) : n >= 1000 ? String(format: String(localized: "%.0fK"), Double(n) / 1e3) : "\(n)"
+            : n >= 1_000_000 ? String(format: String(localized: "%.1fM"), Double(n) / 1e6) : n >= 1000 ? String(format: String(localized: "%.0fK"), Double(n) / 1e3) : "\(n)"
     }
     static func percent(_ v: Double) -> String { "\(Int(v.rounded()))%" }
 }

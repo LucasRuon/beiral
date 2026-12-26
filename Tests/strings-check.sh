@@ -4,7 +4,8 @@
 #   - a text of the interface has no translation
 #   - a translation is not used
 #   - the specifiers (%@, %lld) differ between the languages
-#   - an accented Portuguese letter is left outside the translations (exceptions listed below)
+#   - an accented Portuguese letter or a Portuguese word (Tests/portuguese-words.txt) is left outside the Portuguese
+#     tables: in a literal of the code that is not a key, or in an English value (exceptions listed below)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export PYTHONDONTWRITEBYTECODE=1
@@ -22,18 +23,85 @@ from swift_literals import SPECIFIER, every_literal, literals, parts, placeholde
 LANGUAGES = ("en", "pt")
 errors = []
 
-# Portuguese that is data rather than interface text: the file, the literals and why.
-EXCEPTIONS = {
-    # Search aliases: the history filters accept both languages, whatever the interface speaks (AC 18).
-    "Sources/Beiral/Clipboard/ClipSearch.swift": ('"sensível"', '"mês"'),
-    # The factory file names in Portuguese: they are data, chosen by the interface language (AC 21).
-    "Sources/Beiral/Capture/CaptureOutput.swift": ('"Captura {data} às {hora}"', '"Gravação {data} às {hora}"'),
-    # Each language is named in itself in the picker.
-    "Sources/Beiral/Settings/LanguageRows.swift": ('"Português"',),
-    # The value saved in `agentUsageStyle`: it never changes, only its label is translated.
-    "Sources/Beiral/Agents/AgentUsageViews.swift": ('"Área"',),
-}
+# Portuguese that is data or an identifier rather than interface text: {file: (literals as written, ...)}.
+EXCEPTIONS = {}
 
+
+def allow(reason, files):
+    """`reason` documents the group; a literal is only excused in the file it is listed under."""
+    for path, listed in files.items():
+        EXCEPTIONS[path] = EXCEPTIONS.get(path, ()) + tuple(listed)
+
+
+allow("search aliases: the history filters accept both languages, whatever the interface speaks (AC 18)", {
+    "Sources/Beiral/Clipboard/ClipSearch.swift": (
+        '"tipo"', '"quando"', '"categoria"', '"texto"', '"textos"', '"cor"', '"cores"', '"imagem"', '"imagens"',
+        '"foto"', '"arquivo"', '"arquivos"', '"sensível"', '"sensivel"', '"sensiveis"', '"senha"', '"senhas"',
+        '"hoje"', '"ontem"', '"semana"', '"mes"', '"mês"'),
+    "Sources/Beiral/Capture/CaptureHistory.swift": ('"hoje"', '"ontem"'),
+})
+allow("data chosen by the interface language: the Portuguese half of a file name or placeholder (AC 21, AC 22)", {
+    "Sources/Beiral/Capture/CaptureOutput.swift": (
+        '"Captura {data} às {hora}"', '"Gravação {data} às {hora}"', '"{hora}"'),
+    "Sources/Beiral/Clipboard/ClipBackup.swift": ('"historico"',),
+    "Sources/Beiral/Messages/VoiceNote.swift": ('"Nota de voz "',),
+})
+allow("each language is named in itself in the picker", {
+    "Sources/Beiral/Settings/LanguageRows.swift": ('"Português"',),
+})
+allow("values saved in the preferences: they never change, only their labels are translated (AC 16)", {
+    "Sources/Beiral/Agents/AgentUsageViews.swift": ('"Custo"', '"Barras"', '"Linha"', '"Área"'),
+    "Sources/Beiral/Clipboard/ClipboardHistory.swift": ('"iPhone ou iPad"',),
+})
+# The old name is assembled here: it may only be written where the plan keeps it.
+OLD = "Meu" + "Notch"
+allow("matched in other people's text: passwords, one-use links and device names", {
+    "Sources/Beiral/Clipboard/ClipOCR.swift": (r'''#"\b(senha|password|passwd|pwd|passcode)\b\s*[:=]\s*\S{3,}"#''',),
+    "Sources/Beiral/Clipboard/LinkSafety.swift": ('"redefinir"', '"recuperar"', '"ativar"'),
+    "Sources/Beiral/Activities/BluetoothMonitor.swift": ('"teclado"',),
+})
+allow("files and folders already on the disk or inside a backup: renaming them would lose the data", {
+    "Sources/Beiral/Agents/AgentHistory.swift": ('"agentes-uso-diario"', '"agentes-concluidas"'),
+    "Sources/Beiral/Capture/CaptureSettings.swift": ('"Capturas"', '"captura-temporaria"', '"Beiral/Capturas"'),
+    "Sources/Beiral/Capture/Recording/RecordingFiles.swift": (
+        '"Gravacoes"', '"Beiral/Gravacoes"', r'"trecho-%03d.mp4"', '"eventos.json"'),
+    "Sources/Beiral/Capture/VideoEditor/VideoEditorViews.swift": ('"cortes"',),
+    "Sources/Beiral/Clipboard/ClipArchive.swift": (
+        '"historico.cifrado"', '"historico.corrompido.cifrado"', '"imagens-cifradas"', '"historico.json"',
+        '"historico.corrompido.json"', '"imagens"', '"historico.ilegivel.cifrado"', '"historico.antigo.cifrado"'),
+    "Sources/Beiral/Clipboard/ClipBackup.swift": (
+        '"anexos"', r'"anexos/\(item.id.uuidString)-\(suffix)"', '"imagem"', '"formatacao.rtf"', '"formatacao.html"',
+        '"previa-link"', '".formato"', '".previa"'),
+    "Sources/Beiral/Clipboard/ClipPasteboard.swift": ('".formato"',),
+    "Sources/Beiral/Clipboard/ClipboardHistory.swift": ('".formato"', '".previa"'),
+    "Sources/Beiral/Media/MusicVisual.swift": ('"visualizacao.gif"',),
+    "Sources/Beiral/Messages/MessageNotice.swift": ('"Anexos"',),
+    "Sources/Beiral/Messages/VoiceNote.swift": ('"Notas de voz"',),
+    "Sources/Beiral/System/Rename.swift": ('"captura-temporaria"', '"Capturas"'),
+})
+allow("identifiers never shown: Keychain, queues, preference keys, URL scheme, temporary files and test domains", {
+    "Sources/Beiral/Activities/EventCountdown.swift": ('"teste"',),
+    "Sources/Beiral/Capture/Recording/ScreenRecorder.swift": ('"com.lucasruon.Beiral.gravacao"',),
+    "Sources/Beiral/Capture/SystemShortcuts.swift": ('"com.lucasruon.Beiral.teste.symbolichotkeys"',),
+    "Sources/Beiral/Capture/TextCapture.swift": ('"com.lucasruon.Beiral.texto-da-captura"',),
+    "Sources/Beiral/Capture/VideoEditor/VideoExport.swift": (
+        r'"beiral-exportar-\(UUID().uuidString).\(dest.pathExtension)"',),
+    "Sources/Beiral/Clipboard/ClipLinkPreview.swift": ('"Beiral-PreviaInterativa"',),
+    "Sources/Beiral/Clipboard/ClipOCR.swift": ('"com.lucasruon.Beiral.imagem"',),
+    "Sources/Beiral/Clipboard/ClipSealer.swift": (
+        f'"{OLD.lower()}-historico"', '"com.lucasruon.Beiral.historico"', '"chave"', '"chave-teste-"'),
+    "Sources/Beiral/Clipboard/ClipShare.swift": ('"Beiral-compartilhar"',),
+    "Sources/Beiral/Settings/SettingsText.swift": ('"ajustes-do-beiral"',),
+    "Sources/Beiral/System/Intents.swift": (r'"Beiral-atalhos-\(UUID().uuidString)"',),
+    "Sources/Beiral/System/Rename.swift": (f'"com.lucasruon.{OLD}.historico"', '".teste"'),
+    "Sources/Beiral/Tray/Archive.swift": ('"itens"',),
+    "Sources/Beiral/Tray/FileConverter.swift": (r'"parte\(i).pdf"', r'"entrada-\(UUID().uuidString).png"'),
+    "Sources/Beiral/Tray/VideoDownloader.swift": ('"convertido.mp4"',),
+    "Sources/Beiral/Tray/VideoTrim.swift": ('"Beiral-corte"', '"corte.mp4"', '"corte"'),
+})
+
+# English values that are Portuguese on purpose: {key: reason}.
+ENGLISH_EXCEPTIONS = {}
 
 def specifiers(text):
     """The argument types in argument order (positional specifiers are put back in place)."""
@@ -88,6 +156,17 @@ def has_words(segments):
     return any(c.isalpha() for c in "".join(segments))
 
 
+def words(text):
+    """The words of a text, without accents or case; camelCase is split and format specifiers are not words."""
+    text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", re.sub(SPECIFIER, " ", text))
+    text = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+    return [word.lower() for word in re.findall(r"[A-Za-z]+", text)]
+
+
+VOCABULARY = {word for line in Path("Tests/portuguese-words.txt").read_text().splitlines()
+              if not line.startswith("#") for word in line.split()}
+
+
 def check_target(sources, resources, extra=()):
     tables = {language: table(Path(resources) / f"{language}.lproj" / "Localizable.strings")
               for language in LANGUAGES}
@@ -119,6 +198,9 @@ def check_target(sources, resources, extra=()):
                 patterns.append(pattern)
                 matches = any(pattern.fullmatch(key) for key in keys_or_phrases)
             prefix = src[max(0, start - 240):start]
+            found = sorted({word for segment in segments for word in words(segment)} & VOCABULARY)
+            if found and not matches and raw not in EXCEPTIONS.get(str(path), ()):
+                errors.append(f"{path}:{line}: Portuguese outside the translations ({', '.join(found)}): {raw}")
             symbol = SYMBOL.search(prefix)
             if has_words(segments) and not matches and not symbol and any(c.search(prefix) for c in CONTEXTS):
                 errors.append(f"{path}:{line}: text without translation: {raw}")
@@ -168,10 +250,17 @@ for name in ("InfoPlist", "ServicesMenu", "AppShortcuts"):
             elif specifiers(value) != specifiers(tables[other][key][0]):
                 errors.append(f"{path}:{line}: specifiers differ in {key!r}")
 
-# Accented Portuguese outside the translations. Comments are not text.
+# The English tables are English: no accented letter and no Portuguese word in a value.
 ACCENT = re.compile("[ãõçáéíóúâêôàÃÕÇÁÉÍÓÚÂÊÔÀ]")
 
 
+for path in sorted(Path("Resources").rglob("en.lproj/*.strings")):
+    for key, (value, line) in sorted(table(path).items()):
+        found = sorted(set(words(value)) & VOCABULARY)
+        if (found or ACCENT.search(unicodedata.normalize("NFC", value))) and key not in ENGLISH_EXCEPTIONS:
+            errors.append(f"{path}:{line}: Portuguese in the English table: {key!r} = {value!r}")
+
+# Accented Portuguese outside the translations. Comments are not text.
 def excused(path, text):
     for literal in EXCEPTIONS.get(str(path), ()):
         text = text.replace(literal, "")

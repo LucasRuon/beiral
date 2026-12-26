@@ -117,7 +117,7 @@ struct TourDemo: View {
     /// A prateleira sobe da borda de baixo e o segundo cartão é escolhido.
     private func clipboard(_ t: Double) -> some View {
         let up = TourTime.ease(t, from: 0.4, to: 1.0) - TourTime.ease(t, from: 4.2, to: 4.8)
-        let cards = [("link", "exemplo.com/pagina"), ("text.alignleft", String(localized: "Monday agenda")), ("paintpalette", "#2F6FED"), ("photo", String(localized: "Image 800 × 600"))]
+        let cards = [("link", String(localized: "example.com/page")), ("text.alignleft", String(localized: "Monday agenda")), ("paintpalette", "#2F6FED"), ("photo", String(localized: "Image 800 × 600"))]
         return TourScreen {
             VStack {
                 Spacer()

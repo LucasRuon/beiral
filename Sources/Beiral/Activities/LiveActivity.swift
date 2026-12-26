@@ -359,7 +359,7 @@ enum DebugActivities {
         case "headphones":
             if let h = AccessoryBattery.headsets().first { BluetoothMonitor.shared.announce(name: h.name, symbol: "airpods", battery: h) }
         case "downloaddone":
-            let url = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent("relatorio-anual.pdf")
+            let url = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent(String(localized: "annual-report.pdf"))
             DownloadsMonitor.shared.announceDone(url)
         case "headsetcard":
             BluetoothMonitor.shared.announce(name: "AirPods Pro", symbol: "airpodspro",

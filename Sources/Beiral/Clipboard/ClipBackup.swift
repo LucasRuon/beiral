@@ -112,6 +112,11 @@ enum ClipBackupSafety {
 }
 
 enum ClipBackup {
+    /// Suggested name of the exported .zip, in the interface language.
+    static func fileName(date: Date = Date(), language: AppLanguage = .current) -> String {
+        "Beiral-\(language == .portuguese ? "historico" : "history")-\(date.formatted(.iso8601.year().month().day())).zip"
+    }
+
     /// `ditto` é o que o Finder usa para criar e abrir .zip.
     static func ditto(_ arguments: [String]) throws {
         let process = Process()

@@ -229,7 +229,7 @@ struct ActivityPreview: View {
 
     /// O id é o do download em andamento, para o desenho seguir o estilo escolhido.
     static var download: LiveActivity {
-        LiveActivity(id: "download", kind: .download, symbol: "arrow.down.circle.fill", tint: .cyan, title: "relatorio.pdf",
+        LiveActivity(id: "download", kind: .download, symbol: "arrow.down.circle.fill", tint: .cyan, title: String(localized: "report.pdf"),
                      detail: "62%", progress: 0.62, priority: 0, eta: "12 s")
     }
 

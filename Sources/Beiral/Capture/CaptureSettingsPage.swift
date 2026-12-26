@@ -120,7 +120,7 @@ struct CaptureSettingsPage: View {
                 }
             Text("Showing keys requires the Input Monitoring permission. What appears is recorded into the video.")
                 .font(.callout).foregroundStyle(.secondary)
-            Toggle("Note clicks for automatic zoom", isOn: $studio)
+            Toggle("Record clicks for automatic zoom", isOn: $studio)
             Text("Keeps, only on this Mac, where the pointer was and when there were clicks and keys (never which keys), so the video editor can zoom in by itself.")
                 .font(.callout).foregroundStyle(.secondary)
         }
