@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import runpy
 import sys
 from finder_layout import read_layout, assert_layout
 import shutil
@@ -99,6 +100,16 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         sign(item)
     sign(fixture_app)
     run("bash", "scripts/verify-signature.sh", str(fixture_app))
+    # A sound package with one executable signed by someone else is refused, whatever its name.
+    foreign = work / "Foreign.app"
+    shutil.copytree(fixture_app, foreign, symlinks=True)
+    shutil.copyfile("/usr/bin/true", foreign / "Contents/Resources/tool")
+    (foreign / "Contents/Resources/tool").chmod(0o755)
+    run("codesign", "--force", "--sign", "-", str(foreign / "Contents/Resources/tool"))
+    sign(foreign)
+    run("codesign", "--verify", "--deep", "--strict", str(foreign))
+    result = subprocess.run(["bash", "scripts/verify-signature.sh", str(foreign)], text=True, capture_output=True)
+    assert result.returncode != 0 and "Contents/Resources/tool" in result.stderr, result.stderr
     signer = re.search(r'certificate leaf = H"([0-9a-f]{40})"', run("codesign", "-d", "-r-", str(fixture_app)).stdout)[1]
     asset_name = f"Beiral-{version}.dmg"
     test_dmg = assets / asset_name
@@ -261,6 +272,10 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     finally:
         server.shutdown()
         server.server_close()
+
+    # Each note cites its pull request, also when it mentions one whose number starts the same way.
+    notes = runpy.run_path(str(ROOT / "scripts/release-notes.py"))
+    assert notes["cite"](["- Fixes #12", "- Fixes #1", "  detail"], 1) == ["- Fixes #12 (#1)", "- Fixes #1", "  detail"]
 
     # Exercise the release gate in a disposable repository, never this worktree.
     repo = work / "repo"

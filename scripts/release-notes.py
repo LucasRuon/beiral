@@ -57,7 +57,7 @@ def release_section(body):
 
 def cite(lines, number):
     """Append (#N) to top-level items that do not already cite the PR."""
-    return [f"{line} (#{number})" if line.startswith("- ") and f"#{number}" not in line else line
+    return [f"{line} (#{number})" if line.startswith("- ") and not re.search(rf"#{number}(?!\d)", line) else line
             for line in lines]
 
 

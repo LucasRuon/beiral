@@ -37,5 +37,10 @@ verify() {
   done
 }
 verify "$APP"
-find "$APP/Contents" \( -name '*.appex' -o -name '*.dylib' -o -name '*.framework' -o -name '*.app' \) -print0 > "$WORK/components"
+find "$APP/Contents" \( -name '*.appex' -o -name '*.dylib' -o -name '*.framework' -o -name '*.xpc' -o -name '*.app' \) -print0 > "$WORK/components"
 while IFS= read -r -d '' item; do verify "$item"; done < "$WORK/components"
+# Executables and libraries count whatever their name or folder.
+find "$APP/Contents" -type f -print0 > "$WORK/files"
+while IFS= read -r -d '' item; do
+  if [[ "$(file -b "$item")" == Mach-O* ]]; then verify "$item"; fi
+done < "$WORK/files"
