@@ -11,7 +11,10 @@ C54 also needs the recording of the real app (.reanimate/beiral/, not versioned)
 What the proofs expect from the page, besides what a visitor reads: the notch is `#notch` with `data-state` open or
 closed, inside `#stage`; the closed notch has a button to open it (`data-opens-notch`); the areas are tabs (`#tab-home`,
 `#tab-shelf`, `#tab-capture`...); the Shelf files are the list items of `#shelf`; the loose demo file is `#demo-file`
-and the "Drop a file" button `#drop-button`; names that are the same in both languages carry `translate="no"`.
+and the "Drop a file" button `#drop-button`; in `#panel-widgets` each widget has a button named after it, with
+`aria-pressed`, and a `[data-widget]` view; names that are the same in both languages carry `translate="no"`.
+
+The names of the areas and of the widgets are read from the app's sources and from its Portuguese strings.
 """
 import json
 import os
@@ -39,7 +42,33 @@ REFERENCE = ROOT / ".reanimate" / "beiral"
 WIDTHS = (375, 768, 1440)
 
 LANG = {"en": "en", "pt": "pt-BR"}
-AREAS = {"en": ["Home", "Shelf", "Clipboard", "Capture"], "pt": ["Início", "Bandeja", "Clipboard", "Captura"]}
+
+
+def app_names():
+    """What the app calls its areas and widgets: the order and the English from the code, the Portuguese from pt.lproj."""
+    portuguese = dict(re.findall(r'^"([^"\n]+)" = "([^"\n]*)";$',
+                                 (ROOT / "Resources/pt.lproj/Localizable.strings").read_text(), re.M))
+
+    def titles(file, enum):
+        body = (ROOT / "Sources/Beiral" / file).read_text().split(f"enum {enum}:", 1)[1]
+        cases = [case.strip() for case in re.search(r"^ +case (.+)$", body, re.M)[1].split(",")]
+        source = body.split("var title: String", 1)[1].split("var symbol", 1)[0]
+        found = {}
+        for case, key, default in re.findall(
+                r'case \.(\w+): String\(localized: "([^"]+)"(?:, defaultValue: "([^"]+)")?\)', source):
+            found[case] = {"en": default or key, "pt": portuguese[key]}
+        for case, literal in re.findall(r'case \.(\w+): "([^"]+)"', source):
+            found[case] = {"en": literal, "pt": literal}
+        return {case: found[case] for case in cases}
+
+    return titles("Notch/NotchModel.swift", "Workspace"), titles("Widgets/WidgetsView.swift", "WidgetKind")
+
+
+WORKSPACES, WIDGETS = app_names()
+# The configuration the page shows, a real one: the "In the notch" menu with names and every other area turned off.
+SHOWN = ("nook", "tray", "capture", "widgets")
+assert set(SHOWN) <= set(WORKSPACES), "an area of the page is not an area of the app"
+AREAS = {lang: [names[lang] for case, names in WORKSPACES.items() if case in SHOWN] for lang in ("en", "pt")}
 OPEN = {"en": "Open the notch", "pt": "Abrir o notch"}
 DROP = {"en": "Drop a file", "pt": "Soltar um arquivo"}
 COPY = {"en": "Copy", "pt": "Copiar"}
@@ -151,7 +180,41 @@ def center(locator):
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 
+def check_menu(page, lang):
+    """The menu has the four areas of the app, in the app's order and by the app's names, and nothing else."""
+    assert page.locator('#notch [role="tablist"]').count() == 1
+    shown = [" ".join(text.split()) for text in page.locator('#notch [role="tab"]').all_inner_texts()]
+    assert shown == AREAS[lang], f"areas on the page {shown}, areas of the app {AREAS[lang]}"
+    for index in range(len(shown)):
+        assert tab(page, lang, index).count() == 1, f"no tab named exactly {AREAS[lang][index]!r}"
+
+
+def widget_buttons(page):
+    return page.locator("#panel-widgets button[aria-pressed]")
+
+
+def check_widgets(page, lang, activate):
+    """The Widgets area holds widgets of the app, in the app's order, the Clipboard among them, none already in Home."""
+    activate(tab(page, lang, 3))
+    settle(page)
+    names = [button.get_attribute("aria-label") for button in widget_buttons(page).all()]
+    every = {names_of[lang]: case for case, names_of in WIDGETS.items()}
+    assert len(names) >= 2 and WIDGETS["clipboard"][lang] in names, names
+    assert names == [name for name in every if name in names], f"not the app's widgets in its order: {names}"
+    assert not {every[name] for name in names} & {"pomodoro", "todos"}, f"already in Home: {names}"
+    for name in [*names, WIDGETS["clipboard"][lang]]:
+        button = page.locator("#panel-widgets").get_by_role("button", name=name, exact=True)
+        activate(button)
+        settle(page)
+        assert button.get_attribute("aria-pressed") == "true", name
+        views = page.locator("#panel-widgets [data-widget]:visible")
+        assert views.count() == 1 and views.get_attribute("data-widget") == every[name], name
+        assert state(page) == "open"
+
+
 def check_areas(page, lang, activate):
+    check_menu(page, lang)
+    check_widgets(page, lang, activate)
     for index in (2, 3, 0, 1):
         activate(tab(page, lang, index))
         settle(page)
@@ -282,6 +345,17 @@ def keyboard(site):
             page.keyboard.press("ArrowLeft")
             settle(page)
             assert shown_area(page) == names[(start - 1) % 4]
+            check_menu(page, lang)
+
+            def press(target):
+                if target.get_attribute("role") == "tab":
+                    target.focus()
+                else:
+                    tab_to(page, target)
+                page.keyboard.press("Enter")
+
+            check_widgets(page, lang, press)
+            page.locator('#notch [role="tab"][aria-selected="true"]').focus()
 
             before = len(files(page)) if shown_area(page) == names[1] else None
             button = page.get_by_role("button", name=DROP[lang], exact=True)
@@ -515,6 +589,7 @@ def check_language(site):
         settle(page)
         english, title = strings(page), page.title()
         page.evaluate("window.marker = 42")
+        parts = page.locator('#notch [role="tablist"] *').count()
         for width in (1440, 375):
             page.set_viewport_size({"width": width, "height": 800})
             page.evaluate("window.scrollTo(0, 1500)")
@@ -527,6 +602,7 @@ def check_language(site):
                 assert html_lang(page) == lang
                 assert button.get_attribute("aria-pressed") == "true"
                 assert page.evaluate("window.marker") == 42, "the page reloaded"
+                assert page.locator('#notch [role="tablist"] *').count() == parts, "the switch broke the menu"
                 assert page.evaluate("scrollY") == position, (width, code, page.evaluate("scrollY"), position)
                 if lang == "en":
                     assert strings(page) == english and page.title() == title
@@ -613,6 +689,12 @@ def no_overflow(site):
                     tab(page, lang, index).click()
                     settle(page)
                     assert not page.evaluate(OVERFLOW), (lang, width, AREAS[lang][index], page.evaluate(OVERFLOW))
+                tab(page, lang, 3).click()
+                for button in widget_buttons(page).all():
+                    button.click()
+                    settle(page)
+                    assert not page.evaluate(OVERFLOW), (lang, width, button.get_attribute("aria-label"),
+                                                         page.evaluate(OVERFLOW))
                 close_notch(page)
                 assert not page.evaluate(OVERFLOW), (lang, width, "closed", page.evaluate(OVERFLOW))
 
@@ -624,14 +706,17 @@ def accessible(site):
             with site.page(lang, width=width, height=900) as page:
                 settle(page)
                 page.add_script_tag(path=str(AXE))
-                checks = [("closed", None)] + [(AREAS[lang][index], index) for index in range(4)]
-                for label, index in checks:
+                checks = [("closed", None, None)] + [(AREAS[lang][index], index, None) for index in range(4)]
+                checks += [(WIDGETS[case][lang], 3, WIDGETS[case][lang]) for case in ("timers", "clipboard")]
+                for label, index, widget in checks:
                     if index is None:
                         close_notch(page)
                     else:
                         if state(page) == "closed":
                             page.get_by_role("button", name=OPEN[lang], exact=True).click()
                         tab(page, lang, index).click()
+                        if widget:
+                            page.locator("#panel-widgets").get_by_role("button", name=widget, exact=True).click()
                     settle(page)
                     serious = page.evaluate("""async () => (await axe.run(document)).violations
                         .filter(v => v.impact === "serious" || v.impact === "critical")
