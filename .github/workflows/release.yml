@@ -94,7 +94,7 @@ jobs:
           if [ "$PUBLISH" = true ]; then
             requirement=$(codesign -d -r- "$app" 2>&1)
             echo "$requirement"
-            signer=$(sed -n 's/^SIGNER="${BEIRAL_SIGNER:-\([0-9a-fA-F]\{40\}\)}"$/\1/p' scripts/install.sh)
+            signer=$(sed -n 's/^SIGNER="${BEIRAL_SIGNER-\([0-9a-fA-F]\{40\}\)}"$/\1/p' scripts/install.sh)
             if [ -z "$signer" ] || ! grep -qi "identifier \"com.lucasruon.Beiral\" and certificate leaf = H\"$signer\"" <<<"$requirement"; then
               echo "::error::Publishing requires an app signed with the certificate named in scripts/install.sh."; exit 1
             fi

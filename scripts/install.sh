@@ -10,7 +10,7 @@ set -euo pipefail
 
 REPO="LucasRuon/beiral"
 # SHA-1 of the certificate that signs the releases. Only an app signed with it is installed.
-SIGNER="${BEIRAL_SIGNER:-}"
+SIGNER="${BEIRAL_SIGNER-}"
 DEST="${BEIRAL_DEST:-/Applications}"
 if [ -z "${BEIRAL_DEST:-}" ] && [ ! -e "$DEST/Beiral.app" ] && [ -d "$HOME/Applications/Beiral.app" ]; then
   DEST="$HOME/Applications"
@@ -29,6 +29,16 @@ version() { plutil -extract CFBundleShortVersionString raw "$1/Contents/Info.pli
 OS_VERSION="${BEIRAL_MACOS_VERSION:-$(sw_vers -productVersion)}"
 MAJOR="${OS_VERSION%%.*}"
 [ "$MAJOR" -ge 26 ] || fail "Beiral requires macOS 26 (Tahoe) or later. This Mac runs $OS_VERSION."
+
+# One installation at a time: the link holds the process that is installing.
+LOCK="${TMPDIR:-/tmp}/com.lucasruon.Beiral.install"
+if ! ln -s "$$" "$LOCK" 2>/dev/null; then
+  if kill -0 "$(readlink "$LOCK")" 2>/dev/null; then fail "Another installation of Beiral is running."; fi
+  rm -f "$LOCK"
+  ln -s "$$" "$LOCK" 2>/dev/null || fail "Another installation of Beiral is running."
+fi
+trap 'rm -f "$LOCK"' EXIT
+trap 'exit 1' HUP INT TERM
 
 # Follow /releases/latest to /tag/vX.Y.Z to avoid GitHub API rate limits.
 if [ -n "${BEIRAL_VERSION:-}" ]; then
@@ -87,8 +97,7 @@ cleanup() {
   hdiutil detach "$MP" -quiet -force 2>/dev/null || true
   rm -rf "$TMP"
 }
-trap cleanup EXIT
-trap 'exit 1' HUP INT TERM
+trap 'cleanup; rm -f "$LOCK"' EXIT
 
 info "Downloading Beiral ${VERSION}…"
 curl -fL --retry 3 --progress-bar -o "$TMP/$DMG" "$BASE/$DMG" || fail "Could not download $BASE/$DMG"

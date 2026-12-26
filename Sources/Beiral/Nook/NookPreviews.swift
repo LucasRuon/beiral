@@ -274,7 +274,7 @@ struct NookPreviewCard: View {
             HStack {
                 ForEach(17...21, id: \.self) { hour in
                     VStack(spacing: 3) {
-                        Text(WeatherSnapshot.hourLabel(Calendar.current.startOfDay(for: .now).addingTimeInterval(Double(hour) * 3600),
+                        Text(WeatherSnapshot.hourLabel(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now,
                                                        timeZone: .current)).foregroundStyle(.secondary)
                         Text("\(hour + 4)°")
                     }

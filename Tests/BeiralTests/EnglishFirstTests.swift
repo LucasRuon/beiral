@@ -404,3 +404,7 @@ private final class PortugueseMac: UserDefaults {
     #expect(AboutInfo.website.absoluteString == "https://lucasruon.github.io/beiral/")
     #expect(AboutInfo.repository.absoluteString == "https://github.com/LucasRuon/beiral")
 }
+
+@Test func imageSizesHaveNoThousandsSeparator() {
+    #expect(ClipItem(kind: .image, width: 1920, height: 1080, digest: "a").stackTitle == "Image 1920×1080")
+}

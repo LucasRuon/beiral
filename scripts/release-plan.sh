@@ -35,7 +35,7 @@ base=${2:-}
 
 version=$(git show "$head:Resources/Info.plist" | plutil -extract CFBundleShortVersionString raw -o - - 2>/dev/null) \
     || fail "CFBundleShortVersionString missing from Resources/Info.plist."
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid version in Info.plist: $version"
+[[ "$version" =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]] || fail "Invalid version in Info.plist: $version"
 tag="v$version"
 emit "version=$version"
 emit "tag=$tag"
