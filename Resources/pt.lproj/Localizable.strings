@@ -277,6 +277,7 @@
 "Artist" = "Artista";
 "Artwork and lyrics side by side" = "Capa e letra lado a lado";
 "Artwork corners" = "Cantos da capa";
+"Artwork, controls and a progress bar for whatever is playing on the Mac." = "Capa, controles e barra de progresso do que estiver tocando no Mac.";
 "Artwork, controls and progress bar in Home, with whatever is playing on the Mac. Synced lyrics are optional: turned on in Settings > Music, they send title, artist, album and duration to LRCLIB." = "Capa, controles e barra de progresso no Início, com o que estiver tocando no Mac. A letra sincronizada é opcional: ligada em Ajustes > Música, ela envia título, artista, álbum e duração ao LRCLIB.";
 "Ask for Changes" = "Pedir mudanças";
 "Ask for the name when saving" = "Perguntar o nome ao salvar";
@@ -323,6 +324,7 @@
 "Beiral %@ available" = "Beiral %@ disponível";
 "Beiral collects no usage data and has no account or server. To see this tour again: Settings > Permissions." = "O Beiral não coleta dados de uso, não tem conta nem servidor. Para rever este tour: Ajustes > Permissões.";
 "Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you." = "O Beiral não coleta dados de uso e não tem servidor próprio. Ele só usa a internet para buscar a capa da música quando o player entrega apenas o endereço, baixar o vídeo que você pedir (yt-dlp), buscar a previsão do widget Clima no Open-Meteo (se você o ligar), a letra da música (se ligar) e conferir a versão nova no GitHub. O que os seus atalhos, scripts e o Terminal fizerem é por sua conta.";
+"Beiral follows your Mac’s language, or you can choose one in Settings > General." = "O Beiral segue o idioma do Mac ou você escolhe em Ajustes > Geral.";
 "Beiral is still opening. Try again." = "O Beiral ainda está abrindo. Tente de novo.";
 "Beiral Item" = "Item do Beiral";
 "Beiral Settings" = "Ajustes do Beiral";
@@ -352,6 +354,7 @@
 "Calendar access still needs to be allowed." = "Falta permitir o acesso ao Calendário.";
 "Calendar and Reminders ask for macOS permission when you click to allow it in the widget; Mirror asks for the Camera the first time you turn the mirror on." = "O Calendário e os Lembretes pedem a permissão do macOS quando você clica para permitir no widget; o Mirror pede a da Câmera na primeira vez que você liga o espelho.";
 "Calendar area in the menu" = "Área Calendário no menu";
+"Calendar, notes, to-dos, Pomodoro, timers, Mirror, Prompter, Terminal and more." = "Calendário, notas, tarefas, Pomodoro, timers, Mirror, Prompter, Terminal e mais.";
 "Calendar: show and create events." = "Calendário: mostrar e criar eventos.";
 "Calendar: show, create and complete reminders." = "Calendário: mostrar, criar e concluir lembretes.";
 "Calendars to show" = "Calendários a exibir";
@@ -738,6 +741,7 @@
 "End the name with @2x on Retina displays" = "Terminar o nome com @2x em telas Retina";
 "end.noun" = "Fim";
 "English" = "Inglês";
+"English and Portuguese" = "Inglês e português";
 "Entalhe is open: both occupy the notch." = "O Entalhe está aberto: os dois ocupam o notch.";
 "Event" = "Evento";
 "Event not found." = "Evento não encontrado.";
@@ -1014,6 +1018,7 @@
 "Keep a copy in the Shelf" = "Guardar uma cópia na Bandeja";
 "Keep a history of what I copy" = "Guardar o histórico do que eu copiar";
 "Keep Clipboard" = "Guardar a área de transferência";
+"Keep files, links and text on the Shelf, or shake what you are dragging to open a Basket near the pointer." = "Guarde arquivos, links e texto na Bandeja ou balance o que está arrastando para abrir uma Cesta perto do cursor.";
 "Keep images for" = "Manter imagens por";
 "Keep in Shelf" = "Guardar na Bandeja";
 "Keep in the Shelf" = "Guardar na Bandeja";
@@ -1046,6 +1051,7 @@
 "Launch at Login" = "Abrir ao iniciar sessão";
 "Ledge is open: when you drag a file, both shelves appear." = "O Ledge está aberto: ao arrastar um arquivo, as duas bandejas aparecem.";
 "Left" = "Esquerda";
+"License" = "Licença";
 "Light Blue" = "Azul-claro";
 "Light rain" = "Chuva fraca";
 "Like" = "Curtir";
@@ -1125,6 +1131,7 @@
 "Merging" = "Juntando";
 "Message" = "Mensagem";
 "Messages" = "Mensagens";
+"Messages and AI agents" = "Mensagens e agentes de IA";
 "Messages app conversations and their notices." = "Conversas do app Mensagens e os avisos delas.";
 "Messages is off" = "Mensagens desligadas";
 "Messages: names instead of numbers." = "Mensagens: nomes no lugar de números.";
@@ -1165,6 +1172,7 @@
 "Music and widgets on the lock screen" = "Música e widgets na tela de bloqueio";
 "Music area in the menu" = "Área Música no menu";
 "Music bars" = "Barras de música";
+"Music in the notch" = "Música no notch";
 "Music on the closed notch" = "Música no notch fechado";
 "Music playing" = "Música tocando";
 "Music playing on the closed notch" = "Música tocando no notch fechado";
@@ -1590,6 +1598,7 @@
 "Reply and continue…" = "Responder e continuar…";
 "Reply in Terminal" = "Responder no terminal";
 "Reply to Ana" = "Responder a Ana";
+"Reply to conversations from the Messages app and follow Claude Code, Codex and other agents from the notch." = "Responda conversas do app Mensagens e acompanhe Claude Code, Codex e outros agentes pelo notch.";
 "reply.noun" = "Resposta";
 "Reply…" = "Responder…";
 "report.pdf" = "relatorio.pdf";
@@ -1674,6 +1683,7 @@
 "Screen Recording on the first capture; Microphone and Camera only if you turn them on while recording." = "Gravação de Tela na primeira captura; Microfone e Câmera só se você ligar na gravação.";
 "Screen sharing" = "Compartilhamento de tela";
 "Screenshot" = "Screenshot";
+"Screenshots with an editor, scrolling capture, text from the screen and screen recording as video or GIF." = "Capturas com editor, captura com rolagem, texto da tela e gravação da tela em vídeo ou GIF.";
 "Script" = "Roteiro";
 "Script close to the camera" = "Roteiro perto da câmera";
 "Scripts" = "Roteiros";
@@ -1699,6 +1709,7 @@
 "Search scripts" = "Buscar roteiros";
 "Search Settings" = "Buscar ajustes";
 "Search to-dos" = "Buscar tarefas";
+"Search what you copied and paste it into the app you were in. It stays in memory unless you turn on saving." = "Busque o que você copiou e cole no app em que estava. Fica só na memória, a menos que você ligue o salvamento.";
 "Searching %@" = "Buscando %@";
 "Searching the web" = "Pesquisando na web";
 "Searching…" = "Buscando…";
@@ -1738,6 +1749,7 @@
 "Share the selected" = "Compartilhar os selecionados";
 "Share…" = "Compartilhar…";
 "Shelf" = "Bandeja";
+"Shelf and Basket" = "Bandeja e Cesta";
 "Shelf files next to the notch" = "Arquivos da Bandeja ao lado do notch";
 "Shelf width" = "Largura da Bandeja";
 "Shelf, %@" = "Bandeja, %@";
@@ -1837,6 +1849,7 @@
 "Sound when copying" = "Som ao copiar";
 "Sound when storing a copy" = "Som ao guardar uma cópia";
 "Source App" = "App de origem";
+"Source Code on GitHub" = "Código-fonte no GitHub";
 "Space" = "Espaço";
 "Space limit" = "Limite de espaço";
 "Space or Esc closes" = "Espaço ou Esc fecha";
@@ -2225,6 +2238,7 @@
 "Weather" = "Clima";
 "Weather: location or city, unit, air quality" = "Clima: localização ou cidade, unidade, qualidade do ar";
 "Weather: the forecast where you are, with an approximate position." = "Clima: a previsão de onde você está, com posição aproximada.";
+"Website" = "Site";
 "WED" = "QUA";
 "Week" = "Semana";
 "Welcome to Beiral" = "Bem-vindo ao Beiral";

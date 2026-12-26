@@ -50,7 +50,7 @@ enum SettingsIndex {
                        "What the session shows: speed, tokens, duration, model", "Main agent: agent order",
                        "Completion card: 3, 6 or 10 s", "Thinking icon", "Task effect", "Particles in the chart"]
         case .permissions: ["macOS permissions", "Accessibility", "Camera", "Screen recording", "Welcome tour"]
-        case .about: ["Version", "What’s New", "Updates", "Privacy"]
+        case .about: ["Version", "What’s New", "License", "Website", "Source Code on GitHub", "Updates", "Privacy"]
         }
     }
 

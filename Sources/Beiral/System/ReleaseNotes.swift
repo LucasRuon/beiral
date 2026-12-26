@@ -18,6 +18,20 @@ struct ReleaseNote: Identifiable, Equatable {
         ReleaseNote(version: "1.0.0", date: "25/12/2026", items: [
             Item(symbol: "sparkles", title: String(localized: "Welcome to Beiral"),
                  text: String(localized: "Files, notes, history and the day’s activities in a handy area in the notch.")),
+            Item(symbol: "play.circle", title: String(localized: "Music in the notch"),
+                 text: String(localized: "Artwork, controls and a progress bar for whatever is playing on the Mac.")),
+            Item(symbol: "tray.full", title: String(localized: "Shelf and Basket"),
+                 text: String(localized: "Keep files, links and text on the Shelf, or shake what you are dragging to open a Basket near the pointer.")),
+            Item(symbol: "doc.on.clipboard", title: String(localized: "Clipboard history"),
+                 text: String(localized: "Search what you copied and paste it into the app you were in. It stays in memory unless you turn on saving.")),
+            Item(symbol: "camera.viewfinder", title: String(localized: "Capture and recording"),
+                 text: String(localized: "Screenshots with an editor, scrolling capture, text from the screen and screen recording as video or GIF.")),
+            Item(symbol: "message", title: String(localized: "Messages and AI agents"),
+                 text: String(localized: "Reply to conversations from the Messages app and follow Claude Code, Codex and other agents from the notch.")),
+            Item(symbol: "square.grid.2x2", title: String(localized: "Widgets"),
+                 text: String(localized: "Calendar, notes, to-dos, Pomodoro, timers, Mirror, Prompter, Terminal and more.")),
+            Item(symbol: "globe", title: String(localized: "English and Portuguese"),
+                 text: String(localized: "Beiral follows your Mac’s language, or you can choose one in Settings > General.")),
         ]),
     ]
 

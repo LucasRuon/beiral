@@ -623,6 +623,13 @@ private struct PermissionSettings: View {
     }
 }
 
+/// What the About page states about the app, besides the version.
+enum AboutInfo {
+    static let license = "MIT"
+    static let website = URL(string: "https://lucasruon.github.io/beiral/")!
+    static let repository = URL(string: "https://github.com/\(UpdateChecker.repository)")!
+}
+
 private struct AboutSettings: View {
     @AppStorage(Pref.updateCheck) private var updates = true
     @AppStorage(Pref.updateSkipped) private var skipped = ""
@@ -634,6 +641,9 @@ private struct AboutSettings: View {
             Text("A handy area in the notch for files, notes and the day’s activities.")
                 .foregroundStyle(.secondary)
             Button("What’s New") { AppWindowController.showNews() }
+            LabeledContent("License", value: AboutInfo.license)
+            Link("Website", destination: AboutInfo.website)
+            Link("Source Code on GitHub", destination: AboutInfo.repository)
         }
         Section("Updates") {
             Toggle("Notify me when there is a new version", isOn: $updates)

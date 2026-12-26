@@ -56,6 +56,33 @@ CHANGED = {
         "install anything.":
             "Uma vez por dia, o Beiral consulta a última versão pública no GitHub sem enviar dados de uso. Ele não baixa "
             "nem instala nada."}),
+    **changed("the About page states the license and links the site and the repository (AC 43)", {
+        "License": "Licença",
+        "Website": "Site",
+        "Source Code on GitHub": "Código-fonte no GitHub"}),
+    **changed("the news start at 1.0.0 and list the main features (AC 44)", {
+        "Music in the notch":
+            "Música no notch",
+        "Artwork, controls and a progress bar for whatever is playing on the Mac.":
+            "Capa, controles e barra de progresso do que estiver tocando no Mac.",
+        "Shelf and Basket":
+            "Bandeja e Cesta",
+        "Keep files, links and text on the Shelf, or shake what you are dragging to open a Basket near the pointer.":
+            "Guarde arquivos, links e texto na Bandeja ou balance o que está arrastando para abrir uma Cesta perto do cursor.",
+        "Search what you copied and paste it into the app you were in. It stays in memory unless you turn on saving.":
+            "Busque o que você copiou e cole no app em que estava. Fica só na memória, a menos que você ligue o salvamento.",
+        "Screenshots with an editor, scrolling capture, text from the screen and screen recording as video or GIF.":
+            "Capturas com editor, captura com rolagem, texto da tela e gravação da tela em vídeo ou GIF.",
+        "Messages and AI agents":
+            "Mensagens e agentes de IA",
+        "Reply to conversations from the Messages app and follow Claude Code, Codex and other agents from the notch.":
+            "Responda conversas do app Mensagens e acompanhe Claude Code, Codex e outros agentes pelo notch.",
+        "Calendar, notes, to-dos, Pomodoro, timers, Mirror, Prompter, Terminal and more.":
+            "Calendário, notas, tarefas, Pomodoro, timers, Mirror, Prompter, Terminal e mais.",
+        "English and Portuguese":
+            "Inglês e português",
+        "Beiral follows your Mac’s language, or you can choose one in Settings > General.":
+            "O Beiral segue o idioma do Mac ou você escolhe em Ajustes > Geral."}),
 }
 
 
