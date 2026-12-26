@@ -60,6 +60,7 @@ final class UpdateChecker: ObservableObject {
     /// Turning notices off hides the current notice; turning them on restores it.
     func preferenceChanged() {
         guard state != .checking else { return }
+        failureMessage = nil
         if !enabled {
             state = .idle
             LiveActivityService.shared.remove("update")

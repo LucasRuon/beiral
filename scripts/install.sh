@@ -33,9 +33,15 @@ MAJOR="${OS_VERSION%%.*}"
 # One installation at a time: the link holds the process that is installing.
 LOCK="${TMPDIR:-/tmp}/com.lucasruon.Beiral.install"
 if ! ln -s "$$" "$LOCK" 2>/dev/null; then
-  if kill -0 "$(readlink "$LOCK")" 2>/dev/null; then fail "Another installation of Beiral is running."; fi
-  rm -f "$LOCK"
-  ln -s "$$" "$LOCK" 2>/dev/null || fail "Another installation of Beiral is running."
+  OWNER="$(readlink "$LOCK" || true)"
+  if kill -0 "$OWNER" 2>/dev/null; then fail "Another installation of Beiral is running."; fi
+  # Its process is gone. Of all that see this, only the one that makes the second link removes the first.
+  ln -s "$$" "$LOCK.$OWNER" 2>/dev/null || fail "Another installation of Beiral is running."
+  if [ "$(readlink "$LOCK" || true)" = "$OWNER" ]; then rm -f "$LOCK"; fi
+  TAKEN=0
+  ln -s "$$" "$LOCK" 2>/dev/null || TAKEN=1
+  rm -f "$LOCK.$OWNER"
+  [ "$TAKEN" = 0 ] || fail "Another installation of Beiral is running."
 fi
 trap 'rm -f "$LOCK"' EXIT
 trap 'exit 1' HUP INT TERM

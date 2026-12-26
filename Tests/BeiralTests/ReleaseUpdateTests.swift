@@ -80,6 +80,12 @@ import Testing
     await checker.check(manual: true)?.value
     #expect(requests.count == 2)
     #expect(checker.state == .available("999.0.0") && checker.failureMessage?.isEmpty == false)
+    // Turning the notices off and on brings the version back without the old failure.
+    for enabled in [false, true] {
+        defaults.set(enabled, forKey: Pref.updateCheck)
+        checker.preferenceChanged()
+    }
+    #expect(checker.state == .available("999.0.0") && checker.failureMessage == nil && requests.count == 2)
     // A failed attempt counts as the check of the day.
     defaults.set(Date().addingTimeInterval(-90_000).timeIntervalSince1970, forKey: Pref.updateLastCheck)
     await checker.check(manual: false)?.value
