@@ -47,7 +47,7 @@ enum ModuleMenus {
     /// Uma linha curta; o que é sensível aparece mascarado, como na prateleira.
     static func title(_ item: ClipItem) -> String {
         let raw: String = switch item.kind {
-        case .image: item.title ?? String(localized: "Image \(item.width) × \(item.height)")
+        case .image: item.title ?? String(localized: "Image \(String(item.width)) × \(String(item.height))")
         case .file: item.title ?? item.fileNames
         default: item.sensitive == nil ? item.title ?? item.text : item.shownText
         }

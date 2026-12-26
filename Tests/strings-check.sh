@@ -259,12 +259,15 @@ for name in ("InfoPlist", "ServicesMenu", "AppShortcuts"):
                 errors.append(f"{path}:{line}: specifiers differ in {key!r}")
 
 # The English tables are English: no accented letter and no Portuguese word in a value.
+# Portuguese words that English also writes: alone, they are a text nobody translated.
+SHARED = {"cores", "grande", "grave", "mover", "sim", "vista"}
 ACCENT = re.compile("[ãõçáéíóúâêôàÃÕÇÁÉÍÓÚÂÊÔÀ]")
 
 
 for path in sorted(Path("Resources").rglob("en.lproj/*.strings")):
     for key, (value, line) in sorted(table(path).items()):
-        found = sorted(set(words(value)) & VOCABULARY)
+        written = set(words(value))
+        found = sorted(written & VOCABULARY or (written if written <= SHARED else set()))
         if (found or ACCENT.search(unicodedata.normalize("NFC", value))) and key not in ENGLISH_EXCEPTIONS:
             errors.append(f"{path}:{line}: Portuguese in the English table: {key!r} = {value!r}")
 

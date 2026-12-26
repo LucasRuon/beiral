@@ -366,3 +366,7 @@ private final class PortugueseMac: UserDefaults {
     #expect(item.appName == "iPhone ou iPad")
     #expect(item.sourceName == "iPhone or iPad")
 }
+
+@Test func imageSizesHaveNoThousandsSeparator() {
+    #expect(ClipItem(kind: .image, width: 1920, height: 1080, digest: "a").stackTitle == "Image 1920×1080")
+}

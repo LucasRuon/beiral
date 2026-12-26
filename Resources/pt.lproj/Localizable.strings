@@ -945,8 +945,8 @@
 "Ignored Apps" = "Apps ignorados";
 "Ignored apps" = "Apps ignorados";
 "Image" = "Imagem";
-"Image %lld × %lld" = "Imagem %lld × %lld";
-"Image %lld×%lld" = "Imagem %lld×%lld";
+"Image %@ × %@" = "Imagem %@ × %@";
+"Image %@×%@" = "Imagem %@×%@";
 "Image 800 × 600" = "Imagem 800 × 600";
 "Image Editor" = "Editor de imagem";
 "Image locked. To unlock it, use the Capture area." = "Imagem travada. Para destravar, use a área Captura.";

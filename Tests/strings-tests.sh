@@ -69,16 +69,18 @@ for defect in 'let defect = NSMenuItem(title: "Abrir pasta", action: nil, keyEqu
   printf '%s\n' "$defect" >"$work/tree/$probe"
   rejected "^$probe:1: Portuguese outside the translations \(abrir, pasta\)"
 done
-# 4, in the English table.
+# 4, in the English table, also with a word that English shares.
+for value in "Não permitir" "Mover"; do
 tree
-python3 - "$work/tree/Resources/en.lproj/Localizable.strings" <<'PY'
+python3 - "$work/tree/Resources/en.lproj/Localizable.strings" "$value" <<'PY'
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
 text = path.read_text()
 assert text.count('"Deny" = "Deny";') == 1
-path.write_text(text.replace('"Deny" = "Deny";', '"Deny" = "Não permitir";'))
+path.write_text(text.replace('"Deny" = "Deny";', f'"Deny" = "{sys.argv[2]}";'))
 PY
 rejected '^Resources/en\.lproj/Localizable\.strings:[0-9]+: Portuguese in the English table'
+done
 echo "ok - each translation defect is rejected"
 
 # C23: the old area names are gone from both languages, and the three areas have their names.
