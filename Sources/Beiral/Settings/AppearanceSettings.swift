@@ -55,12 +55,11 @@ private struct NookWidthSlider: View {
     @State private var dragging = false
     private static let step = 10.0
 
-    /// Do menor em que os widgets cabem até o que cabe na tela: fora disso o controle andaria sem efeito.
+    /// Fora deste intervalo o controle andaria sem efeito.
     private var range: ClosedRange<Double> {
-        let r = Tunable.nookWidth.range
-        let limit = Double(NotchManager.current?.maxOpenWidth ?? r.upperBound)
-        let low = min(Double(NookLayout.minWidth(for: nook.visible)), r.upperBound - Self.step)
-        return low...min(max(limit, low + Self.step), r.upperBound)
+        let bounds = Tunable.nookWidth.range
+        return NookLayout.sliderRange(for: nook.visible, limit: NotchManager.current?.maxOpenWidth ?? bounds.upperBound,
+                                      bounds: bounds)
     }
     private var value: Double {
         let v = chosen ?? Double(NotchManager.current?.nookWidth ?? NookLayout.notchWidth(for: nook.visible, limit: range.upperBound))
@@ -79,12 +78,15 @@ private struct NookWidthSlider: View {
                     .disabled(chosen == nil)
                     .accessibilityLabel("Home width: automatic")
             }
-            Slider(value: Binding(get: { value }, set: { chosen = min(max(($0 / Self.step).rounded() * Self.step, range.lowerBound), range.upperBound) }),
-                   in: range) { EmptyView() } onEditingChanged: { on in
+            // Without two distinct widths the control is disabled; the extra step avoids an empty range.
+            let top = range.lowerBound == range.upperBound ? range.lowerBound + Self.step : range.upperBound
+            Slider(value: Binding(get: { value }, set: { chosen = NookLayout.snap($0, to: Self.step, in: range) }),
+                   in: range.lowerBound...top) { EmptyView() } onEditingChanged: { on in
                 dragging = on
                 show()
             }
                 .labelsHidden()
+                .disabled(range.lowerBound == range.upperBound)
                 .accessibilityLabel("Home width")
         }
         .onChange(of: chosen) { _, _ in show() }

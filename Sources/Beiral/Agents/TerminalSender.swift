@@ -175,7 +175,11 @@ enum TerminalSender {
         for app in NSRunningApplication.runningApplications(withBundleIdentifier: "com.mitchellh.ghostty") {
             guard let scripting = SBApplication(processIdentifier: app.processIdentifier) else { continue }
             scripting.timeout = 600   // 10 s, em sessentavos
+            // Um Ghostty sem scripting não tem `terminals`, e pedir a chave lançaria uma exceção que encerra o app.
+            guard scripting.responds(to: NSSelectorFromString("terminals")) else { continue }
             guard let terminals = scripting.value(forKey: "terminals") as? SBElementArray,
+                  // Sem `tty` nos terminais, pedir a lista deles lançaria uma exceção e encerraria o app.
+                  (terminals.firstObject as? NSObject)?.responds(to: NSSelectorFromString("tty")) == true,
                   let i = terminals.array(byApplying: NSSelectorFromString("tty"))
                     .firstIndex(where: { $0 as? String == "/dev/" + tty }),
                   let terminal = terminals.object(at: i) as? SBObject else {

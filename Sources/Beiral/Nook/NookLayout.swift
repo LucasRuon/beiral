@@ -80,6 +80,21 @@ enum NookLayout {
         return min(max(wanted, headerFloor, minNotchWidth), max(limit, minNotchWidth))
     }
 
+    /// O que o controle de largura oferece: do menor em que a fileira cabe até o que cabe na tela. Se nem o menor
+    /// cabe, as duas pontas são iguais e não há o que escolher.
+    static func sliderRange(for items: [NookItem], limit: CGFloat, bounds: ClosedRange<Double>) -> ClosedRange<Double> {
+        let high = min(Double(max(limit, minNotchWidth)), bounds.upperBound)
+        return min(Double(minWidth(for: items)), high)...high
+    }
+
+    /// Arredonda ao passo, sem perder as pontas do intervalo quando elas não são múltiplas dele.
+    static func snap(_ v: Double, to step: Double, in range: ClosedRange<Double>) -> Double {
+        // Perto de uma ponta vale a mais próxima: num intervalo curto as duas tolerâncias se sobrepõem.
+        let toLow = v - range.lowerBound, toHigh = range.upperBound - v
+        if min(toLow, toHigh) <= step / 2 { return toHigh <= toLow ? range.upperBound : range.lowerBound }
+        return min(max((v / step).rounded() * step, range.lowerBound), range.upperBound)
+    }
+
     /// Largura das áreas fora do Nook. Tray e Música têm a sua, em células (`cells`); as outras usam a largura geral. `headerFloor` é o que o cabeçalho precisa para nada entrar sob a câmera.
     static func areaWidth(cells: Double?, general: CGFloat, headerFloor: CGFloat, limit: CGFloat) -> CGFloat {
         let wanted = cells.map { CGFloat($0) * cell + margins } ?? max(general, minNotchWidth)

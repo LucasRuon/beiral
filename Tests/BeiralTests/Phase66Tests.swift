@@ -66,6 +66,27 @@ struct Phase66Tests {
         #expect(NookLayout.scrolls(NookItem.allCases, available: 1000))
     }
 
+    @Test func oControleDoNookOfereceSoOQueCabe() {
+        let bounds = Tunable.nookWidth.range
+        let row = NookLayout.defaults
+        let wide = NookLayout.sliderRange(for: row, limit: 1455, bounds: bounds)
+        #expect(wide == Double(NookLayout.minWidth(for: row))...1455)
+        // Fileira maior que a tela: nada acima do limite, e uma largura só.
+        #expect(NookLayout.sliderRange(for: NookItem.allCases, limit: 1000, bounds: bounds) == 1000...1000)
+        #expect(NookLayout.sliderRange(for: row, limit: 500, bounds: bounds) == 640...640)
+        // As pontas quebradas são alcançáveis; o meio anda de 10 em 10.
+        let range = 826.0...1455.0
+        #expect(NookLayout.snap(826, to: 10, in: range) == 826)
+        #expect(NookLayout.snap(1455, to: 10, in: range) == 1455)
+        #expect(NookLayout.snap(1452, to: 10, in: range) == 1455)
+        #expect(NookLayout.snap(1003, to: 10, in: range) == 1000)
+        // Intervalo mais curto que meio passo: as duas pontas continuam alcançáveis.
+        #expect(NookLayout.snap(640, to: 10, in: 640...644) == 640)
+        #expect(NookLayout.snap(641, to: 10, in: 640...644) == 640)
+        #expect(NookLayout.snap(643, to: 10, in: 640...644) == 644)
+        #expect(NookLayout.snap(644, to: 10, in: 640...644) == 644)
+    }
+
     @Test func aSessaoDoGhosttyEhReconhecida() throws {
         let ref = try #require(TerminalRef(headers: ["x-meunotch-tty": "ttys008", "x-meunotch-pid": "42",
                                                      "x-meunotch-term": "ghostty"]))
