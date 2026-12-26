@@ -47,6 +47,9 @@ jobs:
       - name: Run Swift tests
         run: swift test
 
+      - name: Check documentation
+        run: python3 Tests/docs-tests.py
+
       - name: Plan release
         id: plan
         env:
