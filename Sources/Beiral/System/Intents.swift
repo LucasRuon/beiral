@@ -359,22 +359,22 @@ struct ShowTrayIntent: AppIntent {
 struct BeiralShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenClipShelfIntent(),
-                    phrases: ["Abrir o histórico do \(.applicationName)"],
+                    phrases: ["Open the \(.applicationName) history"],
                     shortTitle: "Abrir o histórico", systemImageName: "clipboard")
         AppShortcut(intent: RecentClipsIntent(),
-                    phrases: ["Itens recentes do \(.applicationName)"],
+                    phrases: ["Recent \(.applicationName) items"],
                     shortTitle: "Itens recentes", systemImageName: "clock")
         AppShortcut(intent: SaveTextIntent(),
-                    phrases: ["Salvar texto no \(.applicationName)"],
+                    phrases: ["Save text to \(.applicationName)"],
                     shortTitle: "Salvar texto", systemImageName: "square.and.arrow.down")
         AppShortcut(intent: ShowTrayIntent(),
-                    phrases: ["Mostrar a Bandeja do \(.applicationName)"],
+                    phrases: ["Show the \(.applicationName) Shelf"],
                     shortTitle: "Mostrar a Bandeja", systemImageName: "tray")
         AppShortcut(intent: AddClipboardToTrayIntent(),
-                    phrases: ["Adicionar a área de transferência ao \(.applicationName)"],
+                    phrases: ["Add the clipboard to \(.applicationName)"],
                     shortTitle: "Guardar na Bandeja", systemImageName: "tray.and.arrow.down")
         AppShortcut(intent: RestoreTrayIntent(),
-                    phrases: ["Restaurar itens da Bandeja do \(.applicationName)"],
+                    phrases: ["Restore \(.applicationName) Shelf items"],
                     shortTitle: "Restaurar", systemImageName: "arrow.uturn.backward")
     }
 }

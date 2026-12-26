@@ -1,0 +1,20 @@
+/* Info.plist strings. */
+"NSAudioCaptureUsageDescription" = "O Beiral usa o áudio de um app para ajustar o volume só dele no widget Volume. Nada é gravado.";
+"NSAppleEventsUsageDescription" = "O Beiral usa Apple Events para controlar o Apple Music e o Spotify (play/pause, aleatório, repetir, curtir, próximas faixas) enviar pelo app Mensagens o que você escrever ou gravar criar no app Notas a nota que você mandar e, nos agentes de IA, abrir a aba do Terminal, do iTerm ou do Ghostty da sessão e digitar o que você enviar.";
+"NSCalendarsFullAccessUsageDescription" = "O Beiral mostra os eventos no widget Calendário e no notch, e cria e exclui os que você pedir.";
+"NSCalendarsUsageDescription" = "O Beiral mostra os eventos no widget Calendário e no notch, e cria e exclui os que você pedir.";
+"NSRemindersFullAccessUsageDescription" = "O Beiral mostra no widget Calendário os lembretes do dia, e cria e conclui os que você pedir.";
+"NSRemindersUsageDescription" = "O Beiral mostra no widget Calendário os lembretes do dia, e cria e conclui os que você pedir.";
+"NSContactsUsageDescription" = "O Beiral mostra o nome dos contatos nas suas conversas do app Mensagens, no lugar de números de telefone.";
+"NSCameraUsageDescription" = "O Beiral usa a câmera no widget Mirror, que funciona como um espelho sem gravar nada, e, se você ligar, na bolha que entra na gravação de tela.";
+"NSMicrophoneUsageDescription" = "O Beiral usa o microfone no Prompter, para acompanhar sua leitura pela voz (sem gravar), nas Mensagens, para gravar as notas de voz que você decidir enviar, e na gravação de tela, se você ligar o microfone.";
+"NSSpeechRecognitionUsageDescription" = "O Beiral usa o reconhecimento de fala no Prompter para avançar o texto conforme você lê. O reconhecimento acontece no próprio Mac: o áudio não é enviado à Apple.";
+"NSBluetoothAlwaysUsageDescription" = "O Beiral mostra no notch quando AirPods, fones e outros acessórios Bluetooth conectam.";
+"NSDownloadsFolderUsageDescription" = "O Beiral mostra no notch o andamento dos downloads lendo os arquivos temporários da pasta Downloads, e salva ali os vídeos que você pedir para baixar.";
+"NSLocationUsageDescription" = "O Beiral usa a localização aproximada do Mac no widget Clima, para mostrar a previsão de onde você está. As coordenadas arredondadas vão ao Open-Meteo.";
+"NSLocationWhenInUseUsageDescription" = "O Beiral usa a localização aproximada do Mac no widget Clima, para mostrar a previsão de onde você está. As coordenadas arredondadas vão ao Open-Meteo.";
+"Beiral Image Project" = "Projeto de imagem do Beiral";
+"Printou Project" = "Projeto do Printou";
+"Image" = "Imagem";
+"Video" = "Vídeo";
+"File or Folder" = "Arquivo ou pasta";

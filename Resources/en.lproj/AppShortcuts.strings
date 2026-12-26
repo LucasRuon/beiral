@@ -1,0 +1,7 @@
+/* Siri and Spotlight phrases. */
+"Open the ${applicationName} history" = "Open the ${applicationName} history";
+"Recent ${applicationName} items" = "Recent ${applicationName} items";
+"Save text to ${applicationName}" = "Save text to ${applicationName}";
+"Show the ${applicationName} Shelf" = "Show the ${applicationName} Shelf";
+"Add the clipboard to ${applicationName}" = "Add the clipboard to ${applicationName}";
+"Restore ${applicationName} Shelf items" = "Restore ${applicationName} Shelf items";
