@@ -33,97 +33,97 @@ struct LockScreenSettings: View {
 
     var body: some View {
         if available {
-            Section("Sobre a tela de bloqueio") {
-                Toggle("Mostrar música e widgets com o Mac bloqueado", isOn: $enabled)
-                Text("Usa uma API privada do macOS, que pode mudar numa atualização: se ela sumir, nada é mostrado. O que estiver ligado abaixo fica visível para quem olhar a tela, e os controles funcionam sem a senha.")
+            Section("On the Lock Screen") {
+                Toggle("Show music and widgets while the Mac is locked", isOn: $enabled)
+                Text("Uses a private macOS API, which may change in an update: if it disappears, nothing is shown. Whatever is on below is visible to anyone looking at the screen, and the controls work without the password.")
                     .font(.callout).foregroundStyle(.secondary)
-                Button("Pré-visualizar por 10 segundos") { LockScreenOverlay.shared.preview() }
+                Button("Preview for 10 Seconds") { LockScreenOverlay.shared.preview() }
             }
-            Section("Tocando agora") {
-                Toggle("Música tocando, com controles", isOn: $music)
+            Section("Now Playing") {
+                Toggle("Music playing, with controls", isOn: $music)
                 Group {
-                    Toggle("Capa em tela cheia", isOn: $artwork)
-                    Toggle("Fundo animado", isOn: $background).disabled(!artwork)
-                    Toggle("Letra sincronizada", isOn: $lyrics)
+                    Toggle("Full-screen artwork", isOn: $artwork)
+                    Toggle("Animated background", isOn: $background).disabled(!artwork)
+                    Toggle("Synced lyrics", isOn: $lyrics)
                     if lyrics {
-                        Text("Para buscar a letra, o título, o artista, o álbum e a duração são enviados ao LRCLIB (lrclib.net).")
+                        Text("To fetch the lyrics, the title, artist, album and duration are sent to LRCLIB (lrclib.net).")
                             .font(.callout).foregroundStyle(.secondary)
                     }
-                    Picker("Tamanho da letra", selection: $lyricsSize) {
+                    Picker("Lyrics size", selection: $lyricsSize) {
                         ForEach(LockLyricsSize.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .disabled(!lyrics)
-                    Picker("Arranjo em tela cheia", selection: $layout) {
+                    Picker("Full-screen layout", selection: $layout) {
                         ForEach(LockLayout.allCases) { Text($0.title).tag($0.rawValue) }
                     }
                     .disabled(!artwork || !lyrics)
                 }
                 .disabled(!music)
-                LabeledContent("Posição dos cartões") {
+                LabeledContent("Card position") {
                     HStack {
                         Slider(value: $position, in: LockLayoutMath.positions)
-                            .accessibilityLabel("Posição dos cartões")
-                        Button("Padrão") { position = LockLayoutMath.defaultPosition }
+                            .accessibilityLabel("Card position")
+                        Button("Default") { position = LockLayoutMath.defaultPosition }
                             .disabled(position == LockLayoutMath.defaultPosition)
                     }
                 }
             }
             Section("Widgets") {
-                Toggle("Bateria", isOn: $battery)
-                Toggle("Timer e Pomodoro em andamento", isOn: $timers)
-                Toggle("Próximo compromisso do Calendário", isOn: $calendar)
+                Toggle("Battery", isOn: $battery)
+                Toggle("Running timer and Pomodoro", isOn: $timers)
+                Toggle("Next Calendar appointment", isOn: $calendar)
                     .onChange(of: calendar) { _, on in askCalendar(on) }
                 if calendar { calendarDenied }
-                Toggle("To-dos pendentes", isOn: $todos)
-                Toggle("Agentes de IA trabalhando", isOn: $agents)
+                Toggle("Pending to-dos", isOn: $todos)
+                Toggle("AI agents working", isOn: $agents)
                 if agents {
-                    Text("Aparecem só o nome do projeto e o estado, nunca pedidos ou comandos. Com o modo privacidade, nem o nome do projeto.")
+                    Text("Only the project name and status appear, never requests or commands. With privacy mode, not even the project name.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Section("Linha de status") {
-                Toggle("Mostrar widgets pequenos numa linha", isOn: $statusRow)
+            Section("Status Line") {
+                Toggle("Show small widgets in a row", isOn: $statusRow)
                     .onChange(of: statusRow) { _, on in askCalendar(on && rowEvent) }
                 if statusRow {
                     ForEach(LockStatus.allCases) { LockStatusToggle(status: $0, onEnable: $0 == .event ? { askCalendar(true) } : nil) }
                     if rowEvent && !calendar { calendarDenied }
-                    Text("Cada um só aparece quando há o que mostrar. Clima, sol e ar pedem o widget Clima ligado; Uso de IA pede os agentes; o compromisso pede o acesso ao Calendário.")
+                    Text("Each one only appears when there is something to show. Weather, sun and air need the Weather widget on; AI Usage needs the agents; the appointment needs Calendar access.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            Section("Controles nas bordas") {
-                Toggle("Controle de volume (borda direita)", isOn: $volumeControl)
-                Toggle("Controle de brilho (borda esquerda)", isOn: $brightnessControl)
-                Toggle("Indicador quando o volume mudar", isOn: $volumeIndicator)
-                Toggle("Indicador quando o brilho mudar", isOn: $brightnessIndicator)
+            Section("Edge Controls") {
+                Toggle("Volume control (right edge)", isOn: $volumeControl)
+                Toggle("Brightness control (left edge)", isOn: $brightnessControl)
+                Toggle("Indicator when the volume changes", isOn: $volumeIndicator)
+                Toggle("Indicator when the brightness changes", isOn: $brightnessIndicator)
             }
-            Section("Comportamento") {
-                Picker("Manter a tela ativa", selection: $awake) {
+            Section("Behavior") {
+                Picker("Keep the screen awake", selection: $awake) {
                     ForEach(LockAwakeMode.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 if awake != LockAwakeMode.never.rawValue {
-                    Text("A tela não apaga sozinha enquanto a condição valer, o que gasta bateria. Fechar a tampa continua pondo o Mac para dormir.")
+                    Text("The screen doesn’t turn off on its own while the condition holds, which uses battery. Closing the lid still puts the Mac to sleep.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                Toggle("Cartões de vidro", isOn: $glass)
-                Toggle("Fundos mais escuros", isOn: $darker)
+                Toggle("Glass cards", isOn: $glass)
+                Toggle("Darker backgrounds", isOn: $darker)
             }
         } else {
-            Section("Sobre a tela de bloqueio") {
-                Label("Este macOS não oferece a API usada para desenhar sobre o bloqueio.", systemImage: "exclamationmark.triangle")
+            Section("On the Lock Screen") {
+                Label("This macOS doesn’t offer the API used to draw over the lock screen.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange)
             }
         }
-        Section("Ao bloquear e desbloquear") {
-            Toggle(available ? "Mostrar o cadeado no notch" : "Mostrar o cadeado abrindo", isOn: $unlockAnimation)
-            if unlockAnimation { ActivitiesOffNotice(what: "o cadeado abrindo não aparece") }
+        Section("When Locking and Unlocking") {
+            Toggle(available ? "Show the padlock in the notch" : "Show the padlock opening", isOn: $unlockAnimation)
+            if unlockAnimation { ActivitiesOffNotice(what: String(localized: "the padlock opening doesn’t appear")) }
             if available && !enabled {
-                Text("Só o cadeado abrindo, ao desbloquear. O fechado, durante o bloqueio, pede a primeira chave desta página.")
+                Text("Only the padlock opening, on unlock. The closed one, while locked, needs the first switch on this page.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Toggle("Tocar sons", isOn: $sound)
-            soundPicker("Som ao bloquear", $lockSound).disabled(!sound)
-            soundPicker("Som ao desbloquear", $unlockSound).disabled(!sound)
+            Toggle("Play Sounds", isOn: $sound)
+            soundPicker(String(localized: "Sound on lock"), $lockSound).disabled(!sound)
+            soundPicker(String(localized: "Sound on unlock"), $unlockSound).disabled(!sound)
         }
     }
 
@@ -133,14 +133,14 @@ struct LockScreenSettings: View {
 
     @ViewBuilder private var calendarDenied: some View {
         if events.access == .denied {
-            Text("Falta o acesso ao Calendário em Ajustes do Sistema > Privacidade e Segurança > Calendários.")
+            Text("No access to Calendar in System Settings > Privacy & Security > Calendars.")
                 .font(.callout).foregroundStyle(.orange)
         }
     }
 
     private func soundPicker(_ title: String, _ value: Binding<String>) -> some View {
         Picker(title, selection: value) {
-            Text("Nenhum").tag("")
+            Text("None").tag("")
             ForEach(sounds, id: \.self) { Text($0).tag($0) }
         }
         .onChange(of: value.wrappedValue) { _, name in NSSound(named: name)?.play() }

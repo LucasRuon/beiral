@@ -8,9 +8,9 @@ enum ShakeSensitivity: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .low: "Baixa"
-        case .normal: "Normal"
-        case .high: "Alta"
+        case .low: String(localized: "Low")
+        case .normal: String(localized: "Normal")
+        case .high: String(localized: "High")
         }
     }
     /// Inversões de sentido e o tamanho mínimo de cada uma.
@@ -287,7 +287,7 @@ final class PocketController: ObservableObject {
             setMode(.expanded, id)
         } else {
             c.working = false
-            c.error = failures.first ?? "Não consegui guardar o resultado"
+            c.error = failures.first ?? String(localized: "Couldn’t save the result")
             setMode(.convert(c), id)
         }
         // Ocultado no meio da conversão, volta com o resultado ou com o erro.

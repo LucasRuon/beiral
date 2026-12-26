@@ -8,10 +8,10 @@ struct MessageAttachment: Identifiable, Equatable {
 
         var label: String {
             switch self {
-            case .image: "Foto"
-            case .video: "Vídeo"
-            case .audio: "Áudio"
-            case .pdf, .file: "Anexo"
+            case .image: String(localized: "Photo")
+            case .video: String(localized: "Video")
+            case .audio: String(localized: "Audio")
+            case .pdf, .file: String(localized: "Attachment")
             }
         }
         var symbol: String {

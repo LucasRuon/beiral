@@ -8,9 +8,9 @@ enum MirrorShape: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .wide: "Preencher"
-        case .square: "Quadrado"
-        case .circle: "Círculo"
+        case .wide: String(localized: "Fill")
+        case .square: String(localized: "Square")
+        case .circle: String(localized: "Circle")
         }
     }
     /// Largura ÷ altura; `nil` ocupa o espaço todo.
@@ -156,11 +156,11 @@ struct MirrorWidget: View {
                         VStack(spacing: 6) {
                             Image(systemName: "camera.fill").font(.system(size: 20))
                                 .frame(width: 52, height: 52).background(.white.opacity(0.12), in: Circle())
-                            Text("Espelho").font(.system(size: 11, weight: .semibold))
+                            Text("Mirror").font(.system(size: 11, weight: .semibold))
                         }
                         .contentShape(Rectangle())
                     } else {
-                        Label("Ligar espelho", systemImage: "camera.fill")
+                        Label("Turn On Mirror", systemImage: "camera.fill")
                             .font(.system(size: 12, weight: .semibold))
                             .padding(.horizontal, 14).padding(.vertical, 7)
                             .background(.white.opacity(0.12), in: Capsule())
@@ -176,17 +176,17 @@ struct MirrorWidget: View {
             case .idle:
                 VStack(spacing: 6) {
                     ProgressView().controlSize(.small)
-                    Text(compact ? "Iniciando…" : "Iniciando a câmera… se o macOS pedir permissão, aceite.")
+                    Text(compact ? "Starting…" : "Starting the camera… if macOS asks for permission, accept it.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
             case .denied:
-                message("camera.fill", "Sem permissão para a câmera.", "Libere o Beiral em Ajustes do Sistema > Privacidade e Segurança > Câmera.") {
-                    Button(compact ? "Ajustes…" : "Abrir Ajustes do Sistema") {
+                message("camera.fill", String(localized: "No camera permission."), String(localized: "Allow Beiral in System Settings > Privacy & Security > Camera.")) {
+                    Button(compact ? "Settings…" : "Open System Settings") {
                         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")!)
                     }
                 }
             case .noCamera:
-                message("video.slash.fill", "Nenhuma câmera encontrada.", "Conecte uma câmera e abra o widget de novo.") { EmptyView() }
+                message("video.slash.fill", String(localized: "No camera found."), String(localized: "Connect a camera and open the widget again.")) { EmptyView() }
             }
         }
         .onAppear {

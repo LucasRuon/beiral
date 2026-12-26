@@ -67,7 +67,7 @@ final class LockStatusModel: ObservableObject {
                     .min(by: { $0.value(at: now) < $1.value(at: now) }) else { return nil }
                 return item("timer", t.clock(at: now), t.name)
             case .aiUsage:
-                return usage.map { item("sparkles", UsageFormat.percent($0), "Maior limite de IA em uso") }
+                return usage.map { item("sparkles", UsageFormat.percent($0), String(localized: "Highest AI limit in use")) }
             case .audioBattery:
                 return headset.map { item("headphones", "\($0)%") }
             case .macBattery:
@@ -80,9 +80,9 @@ final class LockStatusModel: ObservableObject {
             case .sun:
                 guard let weather, let sun = weather.nextSunEvent(after: now) else { return nil }
                 return item(sun.isSunrise ? "sunrise.fill" : "sunset.fill", weather.clock(sun.date),
-                            sun.isSunrise ? "Nascer do sol" : "Pôr do sol")
+                            sun.isSunrise ? String(localized: "Sunrise") : String(localized: "Sunset"))
             case .air:
-                return weather?.air.map { item("aqi.medium", "\($0.aqi)", "Ar: \(AirQualityLevel(aqi: $0.aqi).title)") }
+                return weather?.air.map { item("aqi.medium", "\($0.aqi)", String(localized: "Air: \(AirQualityLevel(aqi: $0.aqi).title)")) }
             }
         }
     }

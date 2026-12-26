@@ -88,12 +88,15 @@ enum Countdown {
 
     /// "14 min" até faltar um minuto, depois "0:45".
     static func left(_ seconds: TimeInterval) -> String {
-        seconds > 60 ? "\(Int(ceil(seconds / 60))) min" : TimerService.clock(seconds)
+        seconds > 60 ? String(localized: "\(Int(ceil(seconds / 60))) min") : TimerService.clock(seconds)
     }
 
-    static func gone(_ seconds: TimeInterval) -> String {
+    static func gone(_ seconds: TimeInterval, language: AppLanguage = .current) -> String {
         let m = Int(seconds) / 60
-        return m < 60 ? "há \(m) min" : "há \(m / 60) h \(String(format: "%02d", m % 60))"
+        if m < 60 { return String(localized: "\(m) min ago") }
+        // "há 1 h 05" pads the minutes; "1h 5m ago" does not.
+        let rest = String(format: language == .portuguese ? "%02d" : "%d", m % 60)
+        return String(localized: "\(m / 60)h \(rest)m ago")
     }
 
     static func activity(_ phase: Phase, now: Date) -> LiveActivity {
@@ -107,11 +110,11 @@ enum Countdown {
         case .soon:
             let text = left(start.timeIntervalSince(now))
             return LiveActivity(id: id, kind: .event, symbol: symbol, tint: tint, title: e.title, detail: text,
-                                priority: 33, inlineDetail: "em \(text) · \(time)")
+                                priority: 33, inlineDetail: String(localized: "in \(text) · \(time)"))
         case .join:
-            return LiveActivity(id: id, kind: .eventNow, symbol: symbol, tint: tint, title: e.title, detail: "Agora", priority: 65)
+            return LiveActivity(id: id, kind: .eventNow, symbol: symbol, tint: tint, title: e.title, detail: String(localized: "Now"), priority: 65)
         case .started:
-            return LiveActivity(id: id, kind: .event, symbol: symbol, tint: tint, title: e.title, detail: "Agora", priority: 33)
+            return LiveActivity(id: id, kind: .event, symbol: symbol, tint: tint, title: e.title, detail: String(localized: "Now"), priority: 33)
         case .running:
             return LiveActivity(id: id, kind: .event, symbol: symbol, tint: tint, title: e.title,
                                 detail: gone(now.timeIntervalSince(start)), priority: 8)
@@ -261,7 +264,7 @@ final class EventCountdownService {
     /// Para o teste com BEIRAL_DEBUG: um evento com link daqui a `seconds`, sem tocar no calendário.
     func debugEvent(in seconds: TimeInterval) {
         let start = Date().addingTimeInterval(seconds)
-        fake = [DayEvent(id: 0, title: "Reunião de teste", start: start, end: start.addingTimeInterval(1800), isAllDay: false,
+        fake = [DayEvent(id: 0, title: String(localized: "Test meeting"), start: start, end: start.addingTimeInterval(1800), isAllDay: false,
                          color: NSColor.systemPurple.cgColor, itemID: "teste",
                          meeting: URL(string: "https://meet.google.com/aaa-bbbb-ccc"))]
         handled = []

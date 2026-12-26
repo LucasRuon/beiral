@@ -11,7 +11,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
     @Test func cursor() throws {
         let shell = try #require(event("cursor", #"{"hook_event_name":"postToolUse","conversation_id":"c1","workspace_roots":["/p/app"],"tool_name":"Shell","tool_input":{"command":"npm test"},"cursor_version":"1"}"#))
         #expect(shell.name == "PostToolUse" && shell.sessionId == "c1" && shell.cwd == "/p/app")
-        #expect(shell.step == "Executando npm test")
+        #expect(shell.step == "Running npm test")
         #expect(event("cursor", #"{"hook_event_name":"stop","status":"completed","conversation_id":"c"}"#)?.name == "Stop")
         #expect(event("cursor", #"{"hook_event_name":"stop","status":"aborted","conversation_id":"c"}"#)?.name == "Cancelled")
         #expect(event("cursor", #"{"hook_event_name":"afterAgentResponse","text":"pronto","conversation_id":"c"}"#)?.reply == "pronto")
@@ -23,7 +23,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(start.name == "UserPromptSubmit" && start.prompt == "arrume" && start.cwd == "/w" && start.sessionId == "a")
         #expect(event("antigravity", #"{"invocationNum":3}"#, "PreInvocation")?.name == "PreToolUse")
         let tool = try #require(event("antigravity", #"{"toolCall":{"name":"run_command","args":{"CommandLine":"ls"}}}"#, "PostToolUse"))
-        #expect(tool.step == "Executando ls")
+        #expect(tool.step == "Running ls")
         #expect(event("antigravity", #"{"fullyIdle":false}"#, "Stop") == nil)
         #expect(event("antigravity", #"{"fullyIdle":true,"terminationReason":"USER_CANCELED"}"#, "Stop")?.name == "Cancelled")
         #expect(event("antigravity", #"{"fullyIdle":true,"terminationReason":"NO_TOOL_CALL"}"#, "Stop")?.name == "Stop")
@@ -31,7 +31,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
 
     @Test func grok() throws {
         let e = try #require(event("grok", #"{"hookEventName":"pre_tool_use","hook_event_name":"PreToolUse","sessionId":"g","cwd":"/p","workspaceRoot":"/p","toolName":"run_terminal_command","toolInput":{"command":"make"}}"#))
-        #expect(e.name == "PreToolUse" && e.sessionId == "g" && e.step == "Executando make")
+        #expect(e.name == "PreToolUse" && e.sessionId == "g" && e.step == "Running make")
         #expect(event("grok", #"{"hook_event_name":"Stop","reason":"shutdown"}"#) == nil)
         #expect(event("grok", #"{"hook_event_name":"Stop","reason":"end_turn","lastAssistantMessage":"ok"}"#)?.reply == "ok")
         #expect(event("grok", #"{"hook_event_name":"StopCancelled"}"#)?.name == "Cancelled")
@@ -56,7 +56,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
     @Test func permitirSempre() throws {
         let json = #"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"npm test"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test"}],"behavior":"allow","destination":"localSettings"},{"type":"setMode","mode":"bypassPermissions","destination":"session"}]}"#
         let rule = try #require(event("claude", json)?.always)
-        #expect(rule.label == "Bash(npm test) neste projeto")
+        #expect(rule.label == "Bash(npm test) in this project")
         // O Codex recusa o campo: nunca é oferecido nem enviado a ele.
         #expect(event("codex", json)?.always == nil)
         let out = try #require(object(HookReply.decision(.claude, allow: true, always: rule))["hookSpecificOutput"] as? NSDictionary)
@@ -70,7 +70,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         func add(_ cmd: String, _ to: String) -> [String: Any] {
             ["type": "addRules", "behavior": "allow", "destination": to, "rules": [["toolName": "Bash", "ruleContent": cmd]]]
         }
-        #expect(PermissionRule(suggestions: [add("a", "session"), add("b", "userSettings")])?.label == "Bash(a) nesta sessão; Bash(b) em todos os projetos")
+        #expect(PermissionRule(suggestions: [add("a", "session"), add("b", "userSettings")])?.label == "Bash(a) in this session; Bash(b) in all projects")
     }
 
     @Test func pedidoDoCopilotSeLe() throws {
@@ -97,7 +97,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
     }
 
     @Test func respostasPorAgente() {
-        #expect(object(HookReply.decision(.copilot, allow: false)) == ["behavior": "deny", "message": "Negado pelo usuário no Beiral."])
+        #expect(object(HookReply.decision(.copilot, allow: false)) == ["behavior": "deny", "message": "Denied by the user in Beiral."])
         #expect(object(HookReply.followUp(.claude, text: "x")) == ["decision": "block", "reason": "x"])
         #expect(object(HookReply.followUp(.cursor, text: "x")) == ["followup_message": "x"])
         #expect(object(HookReply.followUp(.antigravity, text: "x")) == ["decision": "continue", "reason": "x"])

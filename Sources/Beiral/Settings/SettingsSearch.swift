@@ -9,42 +9,48 @@ enum SettingsIndex {
         var id: SettingsPage { page }
     }
 
-    static func entries(_ page: SettingsPage) -> [String] {
+    /// The options of a page in the interface language, or in `table` (tests read the Portuguese one).
+    static func entries(_ page: SettingsPage, table: [String: String]? = nil) -> [String] {
+        resources(page).map { table?[$0.key] ?? String(localized: $0) }
+    }
+
+    /// Literal resources, so that every entry is a translation key and the type checker stays fast.
+    private static func resources(_ page: SettingsPage) -> [LocalizedStringResource] {
         switch page {
-        case .general: ["Abrir no login", "Ícone na barra de menus", "Redefinir todos os ajustes", "Sair do Beiral"]
-        case .modules: ["Módulos: ligar e desligar", "Bandeja", "Área de transferência", "Captura e gravação", "Mensagens", "Agentes de IA", "Prancheta, Printou, Ledge e Entalhe"]
-        case .appearance: ["Estilo do notch aberto: Classic e Glass", "Nível do vidro", "Estilo do notch fechado: Compacto e Inline",
-                           "Velocidade da animação", "Menu de áreas", "Nomes no menu", "Largura do Nook", "Largura e altura do notch aberto",
-                           "Tamanho do notch fechado: lados, centro e altura", "Ajustar à resolução da tela", "Botões redondos", "Margem do conteúdo", "Restaurar padrões"]
-        case .behavior: ["Abrir ao passar o mouse", "Espera para abrir", "Fica aberto depois de sair", "Resposta tátil",
-                         "Gestos com dois dedos", "Área ao abrir", "Resumo ao passar o mouse nas laterais",
-                         "Não fechar enquanto escrevo", "Bloquear o notch enquanto escrevo"]
-        case .shortcuts: ["API por URL (beiral://)", "⇧⌘3, ⇧⌘4 e ⇧⌘5 do macOS", "Atalhos de teclado", "Atalhos das áreas", "Atalho da área de transferência", "Atalho do Pocket", "Atalhos de captura"]
-        case .displays: ["Telas com notch", "Todas as telas", "Tela cheia", "Ilha da câmera", "Alça em telas sem notch", "Monitor externo"]
-        case .music: ["Área Música no menu", "Abrir o notch em Música", "Música no notch fechado", "Fonte de mídia: Spotify e Apple Music", "Aleatório, repetir e curtir", "Layout do player", "Letra sincronizada",
-                      "Visualização: barras, ondas, círculo, GIF", "Cantos da capa", "Espectro de áudio em tempo real"]
-        case .hud: ["Volume, brilho e Caps Lock", "Substituir o HUD do macOS", "Som ao mudar o volume", "Cores na barra de volume"]
-        case .activities: ["Live Activities", "Segunda bolha", "Bateria fraca e carregador", "Fones e AirPods Bluetooth", "Downloads", "Timers e cronômetro"]
-        case .lock: ["Música e widgets na tela de bloqueio", "Capa em tela cheia e fundo animado", "Letra sincronizada na tela de bloqueio",
-                     "Posição dos cartões", "Linha de status: clima, bateria, uso de IA", "Agentes na tela de bloqueio",
-                     "Controle de volume e brilho nas bordas", "Manter a tela ativa", "Cartões de vidro e fundos escuros",
-                     "Sons de bloqueio e desbloqueio", "Cadeado no notch"]
-        case .tray: ["Tray", "Largura do Tray", "Lista ou grade", "Arquivos ao lado do notch", "Converter arquivos: qualidade", "Pocket: sacudir para abrir",
-                     "Sensibilidade da sacudida", "Teclado na Bandeja", "⌘C duas vezes", "Toque duplo no atalho", "Apps ignorados no arrasto", "Tecla para não abrir", "PNG ou JPEG ao arrastar", "Compartilhar", "Importar do iPhone", "Menu PDF da impressão", "Abrir com", "Vários Pockets", "Baixar vídeo de link copiado", "Qualidade do vídeo", "Pasta dos vídeos", "Cortar vídeo", "Histórico de vídeos"]
-        case .capture: ["Área Captura no menu", "Captura de tela", "Screenshot", "Miniatura de acesso rápido", "Pasta das capturas", "Formato: PNG, JPEG, HEIC", "Nome do arquivo", "Som do obturador", "Fundo e sombra da janela", "Timer", "Congelar a tela", "Fixar imagem na tela", "Histórico de capturas"]
-        case .clipboard: ["Histórico da área de transferência", "Som ao copiar", "Prateleira ou notch", "Colar direto no app", "Colar sem formatação", "Pilha", "Abrir o notch na área de transferência", "Salvar o histórico", "Histórico cifrado", "Dados sensíveis: senhas, chaves, cartões, CPF", "Limpar links de rastreio", "Compartilhamento de tela", "Apps ignorados", "Tamanho dos cartões"]
-        case .calendar: ["Área Calendário no menu", "Abrir o notch em Calendário", "Contagem até o próximo evento", "Somente reuniões", "Calendários a exibir", "Eventos de dia inteiro"]
-        case .widgets: ["Fileira do Nook", "Widgets ligados", "Pomodoro: foco e pausas", "Sons de chuva e de fim", "Terminal: tema e fonte",
-                       "Terminal: pasta inicial, cursor, Option como Meta, manter aberto, menu", "Prompter: roteiros, idioma, contagem, atalhos",
-                       "Espelho: câmera, formato, ligar ao abrir", "Pulse: GPU, bateria, anéis, lista, intervalo", "Atalhos e scripts: colunas, editar, reordenar",
-                       "Clima: localização ou cidade, unidade, qualidade do ar"]
-        case .messages: ["Mensagens iMessage", "Cartão ou compacto", "Esconder o texto no aviso", "Acesso total ao disco", "Contatos"]
-        case .agents: ["Claude Code, Codex, Cursor, Copilot, Antigravity, Grok", "Hooks", "Aprovar pedidos no notch", "Limites do Claude",
-                       "Modo privacidade", "Som quando um agente precisar de você", "Anel do limite restante no notch fechado",
-                       "O que a sessão mostra: velocidade, tokens, duração, modelo", "Agente principal: ordem dos agentes",
-                       "Cartão de conclusão: 3, 6 ou 10 s", "Ícone de pensamento", "Efeito de tarefa", "Partículas no gráfico"]
-        case .permissions: ["Permissões do macOS", "Acessibilidade", "Câmera", "Gravação de tela", "Tour de boas-vindas"]
-        case .about: ["Versão", "Novidades", "Atualização", "Privacidade"]
+        case .general: [LocalizedStringResource("settings.search.login", defaultValue: "Launch at Login"), "Language", "Show icon in the menu bar", "Reset All Settings", "Quit Beiral"]
+        case .modules: ["Modules: turn on and off", "Shelf", "Clipboard", "Capture and recording", "Messages", "AI Agents", "Prancheta, Printou, Ledge and Entalhe"]
+        case .appearance: ["Open notch style: Classic and Glass", "Glass level", "Closed notch style: Compact and Inline",
+                           "Animation speed", "Areas menu", "Names in the menu", "Home width", "Open notch width and height",
+                           "Closed notch size: sides, middle and height", "Fit to screen resolution", "Round buttons", "Content margin", "Restore defaults"]
+        case .behavior: ["Open on hover", "Delay before opening", "Stays open after leaving", "Haptic feedback",
+                         "Two-finger gestures", "Area on open", "Summary when hovering the sides",
+                         "Don’t close while I’m typing", "Lock the notch while I’m typing"]
+        case .shortcuts: ["URL API (beiral://)", "macOS ⇧⌘3, ⇧⌘4 and ⇧⌘5", "Keyboard shortcuts", "Area shortcuts", "Clipboard shortcut", "Basket shortcut", "Capture shortcuts"]
+        case .displays: ["Displays with a notch", "All displays", "Full screen", "Camera island", "Handle on displays without a notch", "External monitor"]
+        case .music: ["Music area in the menu", "Open the notch on Music", "Music on the closed notch", "Media source: Spotify and Apple Music", "Shuffle, repeat and like", "Player layout", "Synced lyrics",
+                      "Visualizer: bars, waves, circle, GIF", "Artwork corners", "Real-time audio spectrum"]
+        case .hud: ["Volume, brightness and Caps Lock", "Replace the macOS HUD", "Sound when changing the volume", "Colors in the volume bar"]
+        case .activities: ["Live Activities", "Second bubble", "Low battery and charger", "Headphones and Bluetooth AirPods", "Downloads", "Timers and stopwatch"]
+        case .lock: ["Music and widgets on the lock screen", "Full-screen artwork and animated background", "Synced lyrics on the lock screen",
+                     "Card position", "Status line: weather, battery, AI usage", "Agents on the lock screen",
+                     "Volume and brightness controls on the edges", "Keep the screen awake", "Glass cards and dark backgrounds",
+                     "Lock and unlock sounds", "Padlock in the notch"]
+        case .tray: ["Shelf", "Shelf width", "List or grid", "Files next to the notch", "Convert files: quality", "Basket: shake to open",
+                     "Shake sensitivity", "Keyboard in the Shelf", "⌘C twice", "Double-tap the shortcut", "Apps ignored while dragging", "Key to not open", "PNG or JPEG when dragging", "Share", "Import from iPhone", "Print PDF menu", "Open With", "Several Baskets", "Download video from copied link", "Video quality", "Videos folder", "Trim video", "Video history"]
+        case .capture: ["Capture area in the menu", "Screen capture", "Screenshot", "Quick access thumbnail", "Captures folder", "Format: PNG, JPEG, HEIC", "File name", "Shutter sound", "Window background and shadow", "Timer", "Freeze the screen", "Pin image on screen", "Capture history"]
+        case .clipboard: ["Clipboard history", "Sound when copying", "Clipboard panel or notch", "Paste directly into the app", "Paste without formatting", "Stack", "Open the notch on the clipboard", "Save the history", "Encrypted history", "Sensitive data: passwords, keys, cards, CPF", "Clean tracking links", "Screen sharing", "Ignored apps", "Card size"]
+        case .calendar: ["Calendar area in the menu", "Open the notch on Calendar", "Countdown to the next event", "Meetings only", "Calendars to show", "All-day events"]
+        case .widgets: ["Home Row", "Widgets On", "Pomodoro: focus and breaks", "Rain and end sounds", "Terminal: theme and font",
+                       "Terminal: start folder, cursor, Option as Meta, keep open, menu", "Prompter: scripts, language, countdown, shortcuts",
+                       "Mirror: camera, format, turn on when opened", "Pulse: GPU, battery, rings, list, interval", "Shortcuts and scripts: columns, edit, reorder",
+                       "Weather: location or city, unit, air quality"]
+        case .messages: ["iMessage", "Card or compact", "Hide the text in the notice", "Full Disk Access", "Contacts"]
+        case .agents: ["Claude Code, Codex, Cursor, Copilot, Antigravity, Grok", "Hooks", "Approve requests in the notch", "Claude Limits",
+                       "Privacy mode", "Sound when an agent needs you", "Remaining-limit ring on the closed notch",
+                       "What the session shows: speed, tokens, duration, model", "Main agent: agent order",
+                       "Completion card: 3, 6 or 10 s", "Thinking icon", "Task effect", "Particles in the chart"]
+        case .permissions: ["macOS permissions", "Accessibility", "Camera", "Screen recording", "Welcome tour"]
+        case .about: ["Version", "What’s New", "Updates", "Privacy"]
         }
     }
 
@@ -53,7 +59,7 @@ enum SettingsIndex {
     }
 
     /// Todas as palavras da busca precisam aparecer na mesma opção (ou no título da página).
-    static func search(_ query: String) -> [Match] {
+    static func search(_ query: String, table: [String: String]? = nil) -> [Match] {
         let words = fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return SettingsPage.allCases.map { Match(page: $0, hits: []) } }
         func has(_ text: String) -> Bool {
@@ -61,8 +67,8 @@ enum SettingsIndex {
             return words.allSatisfy(t.contains)
         }
         return SettingsPage.allCases.compactMap { page in
-            let hits = entries(page).filter(has)
-            return hits.isEmpty && !has(page.title) ? nil : Match(page: page, hits: hits)
+            let hits = entries(page, table: table).filter(has)
+            return hits.isEmpty && !has(table?[page.title] ?? page.title) ? nil : Match(page: page, hits: hits)
         }
     }
 }

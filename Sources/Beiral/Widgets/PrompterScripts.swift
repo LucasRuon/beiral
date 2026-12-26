@@ -13,7 +13,7 @@ struct PrompterScript: Codable, Identifiable, Equatable {
         if !n.isEmpty { return n }
         let first = text.split(whereSeparator: \.isNewline).lazy
             .map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
-        guard let first else { return "Sem título" }
+        guard let first else { return String(localized: "Untitled") }
         return first.count > 40 ? first.prefix(40).trimmingCharacters(in: .whitespaces) + "…" : first
     }
 }
@@ -100,9 +100,9 @@ enum PrompterKey: Equatable {
     }
 
     static let help: [(keys: String, what: String)] = [
-        ("⌘P", "Iniciar ou pausar"), ("⌘R", "Voltar ao início"),
-        ("⇧← ⇧→", "Mais lento e mais rápido"), ("⇧↑ ⇧↓", "Voltar e avançar o texto"),
-        ("⌘1 ⌘2 ⌘3", "Tamanho do texto"), ("⌘L", "Bloquear o notch aberto"),
+        ("⌘P", String(localized: "Start or pause")), ("⌘R", String(localized: "Back to the beginning")),
+        ("⇧← ⇧→", String(localized: "Slower and faster")), ("⇧↑ ⇧↓", String(localized: "Go back and forward in the text")),
+        ("⌘1 ⌘2 ⌘3", String(localized: "Text size")), ("⌘L", String(localized: "Lock the open notch")),
     ]
 }
 
@@ -117,8 +117,17 @@ enum PrompterLanguages {
         !unspaced.contains(String(identifier.prefix { $0 != "-" && $0 != "_" }))
     }
 
-    static func name(_ identifier: String) -> String {
-        Locale(identifier: "pt_BR").localizedString(forIdentifier: identifier) ?? identifier
+    /// Without a choice, the speech to follow is in the interface language.
+    static func standard(_ interface: AppLanguage = .current) -> String {
+        interface == .portuguese ? "pt-BR" : "en-US"
+    }
+
+    static func chosen(_ defaults: UserDefaults = .standard, interface: AppLanguage = .current) -> String {
+        defaults.string(forKey: Pref.prompterLanguage) ?? standard(interface)
+    }
+
+    static func name(_ identifier: String, language: AppLanguage = .current) -> String {
+        language.locale.localizedString(forIdentifier: identifier) ?? identifier
     }
 
     /// Perguntar idioma por idioma demora: fora da thread principal.
@@ -154,22 +163,22 @@ struct PrompterScriptsView: View {
             editor
         }
         .onAppear { editing = p.library.selected }
-        .alert("Excluir este roteiro?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Excluir", role: .destructive) {
+        .alert("Delete this script?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Delete", role: .destructive) {
                 if let deleting { p.deleteScript(deleting); editing = p.library.selected }
             }
-            Button("Cancelar", role: .cancel) {}
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Ele não vai para o lixo: some de vez.")
+            Text("It doesn’t go to the Trash: it is gone for good.")
         }
     }
 
     private var sidebar: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                SearchField(prompt: "Buscar roteiros", text: $query)
+                SearchField(prompt: String(localized: "Search scripts"), text: $query)
                 Button { query = ""; editing = p.newScript() } label: { Image(systemName: "square.and.pencil") }
-                    .help("Novo roteiro (⌘N)")
+                    .help("New script (⌘N)")
                     .keyboardShortcut("n")
             }
             .padding([.horizontal, .top], 10)
@@ -179,13 +188,13 @@ struct PrompterScriptsView: View {
                         Text(script.title).lineLimit(1)
                         Spacer(minLength: 0)
                         if script.id == p.library.selected {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).help("Carregado no Prompter")
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint).help("Loaded in Prompter")
                         }
                     }
                     .tag(script.id)
                     .contextMenu {
-                        Button("Usar no Prompter") { p.selectScript(script.id) }
-                        Button("Excluir…", role: .destructive) { deleting = script.id }
+                        Button("Use in Prompter") { p.selectScript(script.id) }
+                        Button("Delete…", role: .destructive) { deleting = script.id }
                     }
                 }
                 // Com a busca, a posição na lista não é a posição de verdade.
@@ -197,7 +206,7 @@ struct PrompterScriptsView: View {
     private var editor: some View {
         let id = current.id
         return VStack(alignment: .leading, spacing: 10) {
-            TextField("Nome (opcional)", text: Binding(get: { current.name }, set: { p.updateScript(id, name: $0) }))
+            TextField("Name (optional)", text: Binding(get: { current.name }, set: { p.updateScript(id, name: $0) }))
                 .textFieldStyle(.roundedBorder)
             TextEditor(text: Binding(get: { current.text }, set: { p.updateScript(id, text: $0) }))
                 .font(.system(size: 14))
@@ -207,11 +216,11 @@ struct PrompterScriptsView: View {
                 // Sem isto o desfazer de um roteiro passaria para o outro.
                 .id(id)
             HStack {
-                Text("\(PrompterService.tokenize(current.text).count) palavras")
+                Text("\(PrompterService.tokenize(current.text).count) words")
                     .font(.callout).foregroundStyle(.secondary)
                 Spacer()
-                Button("Excluir…", role: .destructive) { deleting = id }
-                Button(id == p.library.selected ? "Carregado no Prompter" : "Usar no Prompter") { p.selectScript(id) }
+                Button("Delete…", role: .destructive) { deleting = id }
+                Button(id == p.library.selected ? "Loaded in Prompter" : "Use in Prompter") { p.selectScript(id) }
                     .buttonStyle(.borderedProminent)
                     .disabled(id == p.library.selected)
             }

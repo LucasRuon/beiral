@@ -12,11 +12,11 @@ enum FileConverter {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .mp4: "Vídeo MP4"
-            case .mov: "Vídeo MOV"
-            case .m4a: "Áudio M4A"
-            case .wav: "Áudio WAV"
-            case .txt: "Texto (TXT)"
+            case .mp4: String(localized: "MP4 Video")
+            case .mov: String(localized: "MOV Video")
+            case .m4a: String(localized: "M4A Audio")
+            case .wav: String(localized: "WAV Audio")
+            case .txt: String(localized: "Text (TXT)")
             case .webp: "WebP"
             default: rawValue.uppercased()
             }
@@ -48,9 +48,9 @@ enum FileConverter {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .high: "Original"
-            case .medium: "Média"
-            case .small: "Pequena"
+            case .high: String(localized: "Original")
+            case .medium: String(localized: "medium.feminine", defaultValue: "Medium")
+            case .small: String(localized: "small.feminine", defaultValue: "Small")
             }
         }
         /// Maior lado da imagem, em pixels (`nil` = como está).
@@ -90,7 +90,7 @@ enum FileConverter {
         case unsupported, failed(String)
         var errorDescription: String? {
             switch self {
-            case .unsupported: "Formato não suportado"
+            case .unsupported: String(localized: "Unsupported format")
             case .failed(let m): m
             }
         }
@@ -154,7 +154,8 @@ enum FileConverter {
         let kinds = urls.map { kind(of: $0) }
         func lacking(_ tools: Set<String>, package: String) -> String? {
             let gone = tools.filter { find($0) == nil }.sorted()
-            return gone.isEmpty ? nil : "instale o \(gone.joined(separator: " e o ")) (brew install \(package))"
+            return gone.isEmpty ? nil
+                : String(localized: "install \(gone.joined(separator: String(localized: " and "))) (brew install \(package))")
         }
         let extensions = urls.map { $0.pathExtension.lowercased() }
         if kinds.allSatisfy({ $0 == .image }), extensions.contains(where: { $0 != "webp" }) {
@@ -210,7 +211,7 @@ enum FileConverter {
     static func merge(_ unordered: [URL], quality: Quality = .high, into directory: URL? = nil) async throws -> URL {
         let urls = unordered.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
         guard let first = urls.first else { throw Failure.unsupported }
-        let name = first.deletingPathExtension().lastPathComponent + " (junto).pdf"
+        let name = String(localized: "\(first.deletingPathExtension().lastPathComponent) (merged).pdf")
         let made = try await staged(into: directory ?? first.deletingLastPathComponent()) { work in
             let result = PDFDocument()
             for (i, url) in urls.enumerated() {
@@ -227,7 +228,7 @@ enum FileConverter {
                 }
             }
             let out = work.appendingPathComponent(name)
-            guard result.pageCount > 0, result.write(to: out) else { throw Failure.failed("Não consegui gravar o PDF") }
+            guard result.pageCount > 0, result.write(to: out) else { throw Failure.failed(String(localized: "Couldn’t write the PDF")) }
             return [out]
         }
         return made[0]
@@ -291,7 +292,7 @@ enum FileConverter {
     private static func bitmap(width: Int, height: Int) throws -> CGContext {
         guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-        else { throw Failure.failed("Imagem grande demais") }
+        else { throw Failure.failed(String(localized: "Image too large")) }
         ctx.setFillColor(CGColor(gray: 1, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         return ctx
@@ -303,7 +304,7 @@ enum FileConverter {
         var props: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: quality.compression]
         if target == .tiff { props[kCGImagePropertyTIFFDictionary] = [kCGImagePropertyTIFFCompression: 5] }  // LZW
         CGImageDestinationAddImage(dest, try target == .jpeg ? onWhite(image) : image, props as CFDictionary)
-        guard CGImageDestinationFinalize(dest) else { throw Failure.failed("Falha ao gravar \(target.title)") }
+        guard CGImageDestinationFinalize(dest) else { throw Failure.failed(String(localized: "Failed to write \(target.title)")) }
     }
 
     private static func convertImage(_ src: URL, to target: Target, quality: Quality, dst: URL) throws {
@@ -316,7 +317,7 @@ enum FileConverter {
             var out = props
             out[kCGImageDestinationLossyCompressionQuality] = quality.compression
             CGImageDestinationAddImageFromSource(dest, source, 0, out as CFDictionary)
-            guard CGImageDestinationFinalize(dest) else { throw Failure.failed("Falha ao gravar \(target.title)") }
+            guard CGImageDestinationFinalize(dest) else { throw Failure.failed(String(localized: "Failed to write \(target.title)")) }
         } else {
             try write(try oriented(source, props: props, maxPixels: quality.maxPixels), as: target, quality: quality, to: dst)
         }
@@ -338,7 +339,7 @@ enum FileConverter {
         }
         let scale = min(1, 842 / CGFloat(max(image.width, image.height)))
         var box = CGRect(x: 0, y: 0, width: CGFloat(image.width) * scale, height: CGFloat(image.height) * scale)
-        guard let ctx = CGContext(dst as CFURL, mediaBox: &box, nil) else { throw Failure.failed("Não consegui gravar o PDF") }
+        guard let ctx = CGContext(dst as CFURL, mediaBox: &box, nil) else { throw Failure.failed(String(localized: "Couldn’t write the PDF")) }
         ctx.beginPDFPage(nil)
         ctx.draw(image, in: box)
         ctx.endPDFPage()
@@ -348,7 +349,7 @@ enum FileConverter {
     // MARK: Ferramentas instaladas
 
     private static func tool(_ name: String) throws -> URL {
-        guard let url = Tools.find(name) else { throw Failure.failed("O \(name) não está instalado neste Mac") }
+        guard let url = Tools.find(name) else { throw Failure.failed(String(localized: "\(name) isn’t installed on this Mac")) }
         return url
     }
 
@@ -356,7 +357,7 @@ enum FileConverter {
         let q = String(Int((quality.compression * 100).rounded()))
         // O GIF vai direto, para continuar animado.
         if src.pathExtension.lowercased() == "gif" {
-            try await Tools.run(tool("gif2webp"), ["-lossy", "-q", q, src.path, "-o", dst.path], failure: "Falha ao gravar WebP")
+            try await Tools.run(tool("gif2webp"), ["-lossy", "-q", q, src.path, "-o", dst.path], failure: String(localized: "Failed to write WebP"))
             return
         }
         let encoder = try tool("cwebp")
@@ -364,7 +365,7 @@ enum FileConverter {
         let (source, props) = try imageSource(src)
         let png = work.appendingPathComponent("entrada-\(UUID().uuidString).png")
         try write(try oriented(source, props: props, maxPixels: quality.maxPixels), as: .png, quality: quality, to: png)
-        try await Tools.run(encoder, ["-quiet", "-q", q, png.path, "-o", dst.path], failure: "Falha ao gravar WebP")
+        try await Tools.run(encoder, ["-quiet", "-q", q, png.path, "-o", dst.path], failure: String(localized: "Failed to write WebP"))
     }
 
     /// GIF longo ocupa centenas de MB: melhor recusar do que cortar o vídeo sem avisar.
@@ -373,7 +374,7 @@ enum FileConverter {
     private static func videoGIF(_ src: URL, quality: Quality, work: URL, dst: URL) async throws {
         let ffmpeg = try tool("ffmpeg")
         if let duration = try? await AVURLAsset(url: src).load(.duration), duration.seconds > maxGIFSeconds {
-            throw Failure.failed("Vídeo com mais de 1 minuto: o GIF ficaria grande demais")
+            throw Failure.failed(String(localized: "Video longer than 1 minute: the GIF would be too large"))
         }
         let width = quality == .high ? 960 : (quality == .medium ? 640 : 480)
         let frames = "fps=12,scale='min(\(width),iw)':-2:flags=lanczos"
@@ -381,34 +382,34 @@ enum FileConverter {
         let input = ["-nostdin", "-loglevel", "error", "-protocol_whitelist", "file", "-i", src.path]
         // Em duas passadas: numa só, o ffmpeg guarda todos os quadros na memória até a paleta ficar pronta.
         let palette = work.appendingPathComponent("paleta-\(UUID().uuidString).png")
-        try await Tools.run(ffmpeg, input + ["-vf", "\(frames),palettegen", palette.path], failure: "Falha ao gravar GIF")
+        try await Tools.run(ffmpeg, input + ["-vf", "\(frames),palettegen", palette.path], failure: String(localized: "Failed to write GIF"))
         try await Tools.run(ffmpeg, input + ["-protocol_whitelist", "file", "-i", palette.path,
                                              "-lavfi", "\(frames)[x];[x][1:v]paletteuse", "-loop", "0", dst.path],
-                            failure: "Falha ao gravar GIF")
+                            failure: String(localized: "Failed to write GIF"))
     }
 
     // MARK: PDF
 
     private static func openPDF(_ url: URL) throws -> PDFDocument {
-        guard let doc = PDFDocument(url: url) else { throw Failure.failed("Não consegui ler o PDF") }
-        guard !doc.isLocked else { throw Failure.failed("PDF protegido por senha") }
+        guard let doc = PDFDocument(url: url) else { throw Failure.failed(String(localized: "Couldn’t read the PDF")) }
+        guard !doc.isLocked else { throw Failure.failed(String(localized: "Password-protected PDF")) }
         return doc
     }
 
     private static func renderPages(_ src: URL, to target: Target, quality: Quality, work: URL, base: String) throws -> [URL] {
         let doc = try openPDF(src)
-        guard doc.pageCount > 0 else { throw Failure.failed("PDF sem páginas") }
-        guard doc.pageCount <= maxPages else { throw Failure.failed("PDF com mais de \(maxPages) páginas") }
+        guard doc.pageCount > 0 else { throw Failure.failed(String(localized: "PDF with no pages")) }
+        guard doc.pageCount <= maxPages else { throw Failure.failed(String(localized: "PDF with more than \(maxPages) pages")) }
         return try (0..<doc.pageCount).map { n in
             try autoreleasepool {
-                guard let page = doc.page(at: n) else { throw Failure.failed("Não consegui ler o PDF") }
+                guard let page = doc.page(at: n) else { throw Failure.failed(String(localized: "Couldn’t read the PDF")) }
                 var size = page.bounds(for: .cropBox).size
                 if page.rotation % 180 != 0 { size = CGSize(width: size.height, height: size.width) }
                 let scale = min(quality.pageDPI / 72, 6000 / max(size.width, size.height, 1))
                 let ctx = try bitmap(width: max(1, Int((size.width * scale).rounded())), height: max(1, Int((size.height * scale).rounded())))
                 ctx.scaleBy(x: scale, y: scale)
                 page.draw(with: .cropBox, to: ctx)
-                guard let image = ctx.makeImage() else { throw Failure.failed("Falha ao desenhar a página") }
+                guard let image = ctx.makeImage() else { throw Failure.failed(String(localized: "Failed to draw the page")) }
                 let name = doc.pageCount == 1 ? base : "\(base) p\(n + 1)"
                 let out = work.appendingPathComponent("\(name).\(target.ext)")
                 try write(image, as: target, quality: quality, to: out)
@@ -419,7 +420,7 @@ enum FileConverter {
 
     private static func pdfText(_ src: URL, to dst: URL) throws {
         let text = try openPDF(src).string ?? ""
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.failed("O PDF não tem texto (só imagem)") }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw Failure.failed(String(localized: "The PDF has no text (image only)")) }
         try text.write(to: dst, atomically: false, encoding: .utf8)
     }
 
@@ -431,7 +432,7 @@ enum FileConverter {
             var encoding = String.Encoding.utf8
             guard let s = (try? String(contentsOf: src, encoding: .utf8))
                 ?? (try? String(contentsOf: src, usedEncoding: &encoding))
-                ?? (try? String(contentsOf: src, encoding: .windowsCP1252)) else { throw Failure.failed("Não consegui ler o texto") }
+                ?? (try? String(contentsOf: src, encoding: .windowsCP1252)) else { throw Failure.failed(String(localized: "Couldn’t read the text")) }
             return (NSAttributedString(string: s, attributes: [.font: NSFont(name: "Helvetica", size: 11) ?? .systemFont(ofSize: 11)]), nil)
         }
         // O tipo vai explícito: sem ele o sistema poderia tratar o conteúdo como HTML e buscar coisas na rede.
@@ -474,10 +475,10 @@ enum FileConverter {
             laid = NSMaxRange(range)
         } while laid < layout.numberOfGlyphs && containers.count < limit
         // Melhor falhar do que entregar um PDF cortado como se estivesse inteiro.
-        guard laid >= layout.numberOfGlyphs else { throw Failure.failed("Documento grande demais para virar um PDF inteiro") }
+        guard laid >= layout.numberOfGlyphs else { throw Failure.failed(String(localized: "Document too large to become a complete PDF")) }
 
         var box = CGRect(origin: .zero, size: page)
-        guard let ctx = CGContext(dst as CFURL, mediaBox: &box, nil) else { throw Failure.failed("Não consegui gravar o PDF") }
+        guard let ctx = CGContext(dst as CFURL, mediaBox: &box, nil) else { throw Failure.failed(String(localized: "Couldn’t write the PDF")) }
         let previous = NSGraphicsContext.current
         defer { NSGraphicsContext.current = previous }
         for container in containers {

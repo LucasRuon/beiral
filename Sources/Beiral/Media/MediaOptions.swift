@@ -6,9 +6,9 @@ enum MediaSource: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .system: "Sistema (qualquer player)"
-        case .spotify: "Spotify"
-        case .music: "Apple Music"
+        case .system: String(localized: "System (any player)")
+        case .spotify: String(localized: "Spotify")
+        case .music: String(localized: "Apple Music")
         }
     }
     /// O app que o player parado oferece abrir.
@@ -30,7 +30,7 @@ enum MediaSource: String, CaseIterable, Identifiable {
 enum PlayerLayout: String, CaseIterable, Identifiable {
     case expanded, standard
     var id: String { rawValue }
-    var title: String { self == .standard ? "Padrão (música e controles)" : "Expandido (app e andamento)" }
+    var title: String { self == .standard ? String(localized: "Standard (music and controls)") : String(localized: "Expanded (app and progress)") }
 }
 
 /// Estado do botão extra. `unknown`: a Automação ainda não foi pedida; o clique pede.
@@ -54,10 +54,10 @@ enum PlayerAction: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: "Nenhum"
-        case .shuffle: "Aleatório"
-        case .repeatMode: "Repetir"
-        case .favorite: "Curtir"
+        case .none: String(localized: "None")
+        case .shuffle: String(localized: "Shuffle")
+        case .repeatMode: String(localized: "Repeat")
+        case .favorite: String(localized: "Like")
         }
     }
 

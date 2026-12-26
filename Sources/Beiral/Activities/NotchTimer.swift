@@ -23,12 +23,12 @@ struct NotchTimer: Codable, Identifiable, Equatable {
     static let lateNotice: TimeInterval = 3600
 
     static func countdown(_ duration: TimeInterval, name: String? = nil, now: Date) -> NotchTimer {
-        NotchTimer(name: clean(name) ?? "Timer de \(TimerDuration.title(duration))", duration: duration,
+        NotchTimer(name: clean(name) ?? String(localized: "\(TimerDuration.title(duration)) timer"), duration: duration,
                    anchor: now.addingTimeInterval(duration))
     }
 
     static func stopwatch(name: String? = nil, now: Date) -> NotchTimer {
-        NotchTimer(name: clean(name) ?? "Cronômetro", duration: 0, anchor: now)
+        NotchTimer(name: clean(name) ?? String(localized: "Stopwatch"), duration: 0, anchor: now)
     }
 
     private static func clean(_ name: String?) -> String? {

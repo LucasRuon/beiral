@@ -6,20 +6,20 @@ enum WidgetKind: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .calendar: "Calendário"
-        case .notes: "Notas"
+        case .calendar: String(localized: "Calendar")
+        case .notes: String(localized: "Notes")
         case .todos: "To-dos"
-        case .pomodoro: "Pomodoro"
-        case .timers: "Timers"
-        case .clipboard: "Clipboard"
-        case .mirror: "Mirror"
-        case .pulse: "Pulse"
-        case .shortcuts: "Atalhos"
-        case .terminal: "Terminal"
-        case .prompter: "Prompter"
-        case .volume: "Volume"
-        case .usage: "Uso de IA"
-        case .weather: "Clima"
+        case .pomodoro: String(localized: "Pomodoro")
+        case .timers: String(localized: "Timers")
+        case .clipboard: String(localized: "clipboard.widget", defaultValue: "Clipboard")
+        case .mirror: String(localized: "mirror.widget", defaultValue: "Mirror")
+        case .pulse: String(localized: "Pulse")
+        case .shortcuts: String(localized: "Shortcuts")
+        case .terminal: String(localized: "Terminal")
+        case .prompter: String(localized: "Prompter")
+        case .volume: String(localized: "Volume")
+        case .usage: String(localized: "AI Usage")
+        case .weather: String(localized: "Weather")
         }
     }
     var symbol: String {
@@ -107,7 +107,7 @@ struct WidgetsView: View {
                 case .volume: VolumeWidget().widgetCard()
                 case .usage: AIUsageWidget().widgetCard()
                 case .weather: WeatherWidget().widgetCard()
-                case nil: Text("Os widgets ligados já estão no Nook. Terminal e Prompter, quando ligados, aparecem aqui.")
+                case nil: Text("The widgets that are on are already in Home. Terminal and Prompter, when on, show up here.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                 }
             }
@@ -145,7 +145,7 @@ enum JSONStore {
         let bak = file.deletingPathExtension().appendingPathExtension("corrompido.json")
         try? FileManager.default.removeItem(at: bak)
         try? FileManager.default.copyItem(at: file, to: bak)
-        NSLog("Beiral: %@ não pôde ser lido; cópia em %@", file.lastPathComponent, bak.lastPathComponent)
+        NSLog("Beiral: couldn’t read %@; copy at %@", file.lastPathComponent, bak.lastPathComponent)
         return nil
     }
     static func save<T: Encodable>(_ value: T, as name: String, in dir: URL = directory) {

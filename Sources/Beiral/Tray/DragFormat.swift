@@ -7,7 +7,7 @@ enum DragFormat: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .none: "Só o arquivo"
+        case .none: String(localized: "File only")
         case .png: "PNG"
         case .jpeg: "JPEG"
         }

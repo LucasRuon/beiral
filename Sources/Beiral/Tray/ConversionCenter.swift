@@ -17,7 +17,7 @@ final class ConversionCenter: ObservableObject {
     /// Converte cada arquivo para `format`; os resultados vão para o Tray ou, com `finished`, para quem pediu.
     func convert(_ urls: [URL], to format: FileConverter.Target, finished: Finished? = nil) {
         let quality = FileConverter.Quality.saved
-        run(urls, "Convertendo", finished) { url, directory in
+        run(urls, String(localized: "Converting"), finished) { url, directory in
             try await FileConverter.convert(url, to: format, quality: quality, into: directory)
         }
     }
@@ -25,12 +25,12 @@ final class ConversionCenter: ObservableObject {
     /// Junta imagens e PDFs num PDF só.
     func merge(_ urls: [URL], finished: Finished? = nil) {
         let quality = FileConverter.Quality.saved
-        run([urls], "Juntando", finished) { all, directory in [try await FileConverter.merge(all, quality: quality, into: directory)] }
+        run([urls], String(localized: "Merging"), finished) { all, directory in [try await FileConverter.merge(all, quality: quality, into: directory)] }
     }
 
     /// Um ZIP com tudo.
     func compress(_ urls: [URL], finished: Finished? = nil) {
-        run([urls], "Compactando", finished) { all, directory in [try await Archive.zip(all, into: directory)] }
+        run([urls], String(localized: "Compressing"), finished) { all, directory in [try await Archive.zip(all, into: directory)] }
     }
 
     private var total = 0
@@ -80,7 +80,7 @@ final class ConversionCenter: ObservableObject {
         guard finished < total else { return }
         LiveActivityService.shared.post(LiveActivity(
             id: "conversion", kind: .conversion, symbol: "arrow.triangle.2.circlepath", tint: .cyan, title: verb,
-            detail: total > 1 ? "\(finished + 1) de \(total)" : "…",
+            detail: total > 1 ? String(localized: "\(finished + 1) of \(total)") : "…",
             progress: total > 1 ? Double(finished) / Double(total) : nil, priority: 55))
     }
 
@@ -88,12 +88,12 @@ final class ConversionCenter: ObservableObject {
         let ok = failures.isEmpty
         LiveActivityService.shared.post(LiveActivity(
             id: "conversion", kind: .conversion, symbol: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
-            tint: ok ? .green : .orange, title: ok ? (forTray ? "Pronto no Tray" : "Pronto no Pocket") : "Conversão com erro",
+            tint: ok ? .green : .orange, title: ok ? (forTray ? String(localized: "Ready in Shelf") : String(localized: "Ready in Basket")) : String(localized: "Conversion failed"),
             detail: Self.summary(done: done, failures: failures), priority: 55, card: forTray ? .converted : nil), duration: 6)
     }
 
     nonisolated static func summary(done: Int, failures: [String]) -> String {
-        guard let first = failures.first else { return done == 1 ? "1 convertido" : "\(done) convertidos" }
-        return done == 0 && failures.count == 1 ? first : "\(done) ok, \(failures.count) com erro: \(first)"
+        guard let first = failures.first else { return done == 1 ? String(localized: "1 converted") : String(localized: "\(done) converted") }
+        return done == 0 && failures.count == 1 ? first : String(localized: "\(done) ok, \(failures.count) failed: \(first)")
     }
 }

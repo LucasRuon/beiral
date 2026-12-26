@@ -1,0 +1,20 @@
+/* Info.plist strings. */
+"NSAudioCaptureUsageDescription" = "Beiral uses an app's audio to change only that app's volume in the Volume widget. Nothing is recorded.";
+"NSAppleEventsUsageDescription" = "Beiral uses Apple Events to control Apple Music and Spotify (play/pause, shuffle, repeat, like, up next), to send what you type or record through Messages, to create in Notes the note you send there and, for AI agents, to open the session's Terminal, iTerm or Ghostty tab and type what you send.";
+"NSCalendarsFullAccessUsageDescription" = "Beiral shows your events in the Calendar widget and in the notch, and creates and deletes the ones you ask for.";
+"NSCalendarsUsageDescription" = "Beiral shows your events in the Calendar widget and in the notch, and creates and deletes the ones you ask for.";
+"NSRemindersFullAccessUsageDescription" = "Beiral shows today's reminders in the Calendar widget, and creates and completes the ones you ask for.";
+"NSRemindersUsageDescription" = "Beiral shows today's reminders in the Calendar widget, and creates and completes the ones you ask for.";
+"NSContactsUsageDescription" = "Beiral shows your contacts' names in your Messages conversations instead of phone numbers.";
+"NSCameraUsageDescription" = "Beiral uses the camera in the Mirror widget, which works as a mirror without recording anything and, if you turn it on, in the camera bubble of screen recordings.";
+"NSMicrophoneUsageDescription" = "Beiral uses the microphone in Prompter to follow your reading by voice (without recording), in Messages to record the voice notes you choose to send, and in screen recordings if you turn the microphone on.";
+"NSSpeechRecognitionUsageDescription" = "Beiral uses speech recognition in Prompter to advance the text as you read. Recognition happens on your Mac: the audio is not sent to Apple.";
+"NSBluetoothAlwaysUsageDescription" = "Beiral shows in the notch when AirPods, headphones and other Bluetooth accessories connect.";
+"NSDownloadsFolderUsageDescription" = "Beiral shows download progress in the notch by reading the temporary files in the Downloads folder, and saves there the videos you ask it to download.";
+"NSLocationUsageDescription" = "Beiral uses your Mac's approximate location in the Weather widget to show the forecast where you are. The rounded coordinates are sent to Open-Meteo.";
+"NSLocationWhenInUseUsageDescription" = "Beiral uses your Mac's approximate location in the Weather widget to show the forecast where you are. The rounded coordinates are sent to Open-Meteo.";
+"Beiral Image Project" = "Beiral Image Project";
+"Printou Project" = "Printou Project";
+"Image" = "Image";
+"Video" = "Video";
+"File or Folder" = "File or Folder";

@@ -16,10 +16,10 @@ enum NoteExport {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .md: "Markdown (.md)"
-            case .txt: "Texto (.txt)"
-            case .rtf: "Texto formatado (.rtf)"
-            case .pdf: "PDF (.pdf)"
+            case .md: String(localized: "Markdown (.md)")
+            case .txt: String(localized: "Text (.txt)")
+            case .rtf: String(localized: "Rich text (.rtf)")
+            case .pdf: String(localized: "PDF (.pdf)")
             }
         }
         var type: UTType {
@@ -35,7 +35,7 @@ enum NoteExport {
     static func fileName(_ title: String) -> String {
         let clean = String(title.map { "/:\\".contains($0) || $0.isNewline ? "-" : $0 }.prefix(60))
             .trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".")))
-        return clean.isEmpty ? "Nota" : clean
+        return clean.isEmpty ? String(localized: "Note") : clean
     }
 
     static func data(_ note: Note, as format: Format) -> Data? {
@@ -161,16 +161,16 @@ enum NoteExport {
             try input.fileHandleForWriting.write(contentsOf: Data(appleNotesScript(note).utf8))
             try input.fileHandleForWriting.close()
         } catch {
-            return "Não foi possível montar o envio."
+            return String(localized: "Couldn’t prepare the message.")
         }
         let data = errors.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus != 0 else { return nil }
         let message = String(decoding: data, as: UTF8.self)
         if message.contains("-1743") {
-            return "Permita o Beiral controlar o app Notas em Ajustes do Sistema > Privacidade e Segurança > Automação."
+            return String(localized: "Allow Beiral to control the Notes app in System Settings > Privacy & Security > Automation.")
         }
-        return "Não foi possível criar a nota. " + message.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String(localized: "Couldn’t create the note. ") + message.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: PDF

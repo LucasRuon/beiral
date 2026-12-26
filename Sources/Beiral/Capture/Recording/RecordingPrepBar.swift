@@ -55,9 +55,9 @@ private struct PrepBar: View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
                 Menu {
-                    Button("Sem microfone") { microphone = false }
+                    Button("No microphone") { microphone = false }
                     Divider()
-                    Button("Microfone padrão do sistema") { microphone = true; microphoneID = "" }
+                    Button("System default microphone") { microphone = true; microphoneID = "" }
                     ForEach(CaptureDevices.microphones, id: \.uniqueID) { device in
                         Button(device.localizedName) { microphone = true; microphoneID = device.uniqueID }
                     }
@@ -65,12 +65,12 @@ private struct PrepBar: View {
                     glyph(microphone ? "mic.fill" : "mic.slash", on: microphone)
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .help("Microfone").accessibilityLabel(microphone ? "Microfone ligado" : "Microfone desligado")
+                .help("Microphone").accessibilityLabel(microphone ? "Microphone on" : "Microphone off")
 
-                toggle(systemAudio ? "speaker.wave.2.fill" : "speaker.slash", on: systemAudio, "Áudio do sistema") { systemAudio.toggle() }
+                toggle(systemAudio ? "speaker.wave.2.fill" : "speaker.slash", on: systemAudio, String(localized: "System audio")) { systemAudio.toggle() }
 
                 Menu {
-                    Button("Sem câmera") { camera = false }
+                    Button("No camera") { camera = false }
                     Divider()
                     ForEach(MirrorSession.cameras(), id: \.uniqueID) { device in
                         Button(device.localizedName) { camera = true; cameraID = device.uniqueID }
@@ -79,10 +79,10 @@ private struct PrepBar: View {
                     glyph(camera ? "video.fill" : "video.slash", on: camera)
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .help("Câmera").accessibilityLabel(camera ? "Câmera ligada" : "Câmera desligada")
+                .help("Camera").accessibilityLabel(camera ? "Camera on" : "Camera off")
 
-                toggle("cursorarrow.click.2", on: clicks, "Destacar cliques") { clicks.toggle() }
-                toggle("keyboard", on: keys != KeystrokeMode.off.rawValue, "Mostrar atalhos digitados") {
+                toggle("cursorarrow.click.2", on: clicks, String(localized: "Highlight Clicks")) { clicks.toggle() }
+                toggle("keyboard", on: keys != KeystrokeMode.off.rawValue, String(localized: "Show typed shortcuts")) {
                     keys = (keys == KeystrokeMode.off.rawValue ? KeystrokeMode.shortcuts : .off).rawValue
                     // Pedida só quando você liga.
                     if keys != KeystrokeMode.off.rawValue, !CaptureSource.isFake, !KeyTap.hasPermission { CGRequestListenEventAccess() }
@@ -91,18 +91,18 @@ private struct PrepBar: View {
             .padding(.horizontal, 10).frame(height: 40)
             .glassEffect(.regular, in: .capsule)
 
-            Button { start(false) } label: { Label("Gravar vídeo", systemImage: "record.circle") }
+            Button { start(false) } label: { Label("Record Video", systemImage: "record.circle") }
                 .buttonStyle(.glassProminent).tint(.red)
                 .keyboardShortcut(preferGIF ? KeyboardShortcut(.return, modifiers: .option) : .defaultAction)
             Button("GIF") { start(true) }
                 .buttonStyle(.glass)
                 .keyboardShortcut(preferGIF ? .defaultAction : KeyboardShortcut(.return, modifiers: .option))
-                .help(preferGIF ? "Gravar GIF (↩)" : "Gravar GIF (⌥↩)")
+                .help(preferGIF ? "Record GIF (↩)" : "Record GIF (⌥↩)")
             Button(action: cancel) { Image(systemName: "xmark") }
                 .buttonStyle(.glass)
                 .keyboardShortcut(.cancelAction)
-                .help("Cancelar (Esc)")
-                .accessibilityLabel("Cancelar")
+                .help("Cancel (Esc)")
+                .accessibilityLabel("Cancel")
         }
         .controlSize(.large)
         .fixedSize()

@@ -43,8 +43,8 @@ private func factoryDefaults() throws -> UserDefaults {
     }
 
     @Test func nomeVazioOuOcultoCaiNoPadrao() {
-        #expect(CaptureOutput.baseName(pattern: "   ", app: "X").hasPrefix("Captura "))
-        #expect(CaptureOutput.baseName(pattern: "...", app: "X").hasPrefix("Captura "))
+        #expect(CaptureOutput.baseName(pattern: "   ", app: "X").hasPrefix("Capture "))
+        #expect(CaptureOutput.baseName(pattern: "...", app: "X").hasPrefix("Capture "))
         #expect(CaptureOutput.sanitized(".escondido") == "escondido")
     }
 
@@ -202,9 +202,9 @@ private func factoryDefaults() throws -> UserDefaults {
     @Test func depoisDeCapturarSegueOsAjustes() throws {
         let d = try factoryDefaults()
         #expect(AfterCapture.fromSettings(d) == AfterCapture(quickAccess: true, copy: false, save: true, tray: true))
-        #expect(AfterCapture(copy: true, save: true).summary == "Copiada, salva")
-        #expect(AfterCapture(tray: true).summary == "Na Bandeja")
-        #expect(AfterCapture().summary == "Capturada")
+        #expect(AfterCapture(copy: true, save: true).summary == "Copied, saved")
+        #expect(AfterCapture(tray: true).summary == "In the Shelf")
+        #expect(AfterCapture().summary == "Captured")
     }
 
     @Test func miniaturasEmpilhamDeBaixoParaCima() {

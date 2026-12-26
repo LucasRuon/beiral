@@ -9,7 +9,7 @@ extension UTType {
 enum ProjectError: LocalizedError {
     case unreadable
 
-    var errorDescription: String? { "O projeto está danificado ou não é um projeto de edição." }
+    var errorDescription: String? { String(localized: "The project is damaged or isn’t an editing project.") }
 }
 
 /// Projeto editável: a imagem original e os objetos. É o mesmo formato do `.printou`, então os projetos do

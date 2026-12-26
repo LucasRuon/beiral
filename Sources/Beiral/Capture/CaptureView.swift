@@ -30,7 +30,7 @@ struct CaptureView: View {
             }
             HStack(spacing: 8) {
                 if recents.isEmpty {
-                    Text("As capturas aparecem aqui.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Captures show up here.").font(.system(size: 11)).foregroundStyle(.secondary)
                 } else {
                     ForEach(recents, id: \.path) { url in
                         RecentThumbnail(url: url, revision: capture.revision)
@@ -39,14 +39,14 @@ struct CaptureView: View {
                 Spacer(minLength: 8)
                 if let link = capture.lastLink {
                     Button { NSWorkspace.shared.open(link) } label: {
-                        Label(link.host() ?? "Abrir link", systemImage: "link")
+                        Label(link.host() ?? String(localized: "Open Link"), systemImage: "link")
                             .font(.system(size: 11, weight: .semibold)).lineLimit(1)
                             .padding(.horizontal, 10).frame(height: 26)
                             .background(.blue.opacity(0.35), in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .frame(maxWidth: 170)
-                    .help("Abrir \(link.absoluteString)")
+                    .help(String(localized: "open.url", defaultValue: "Open \(link.absoluteString)"))
                 }
                 iconChip(.history)
                 pinsChip
@@ -79,14 +79,14 @@ struct CaptureView: View {
     /// Sem imagem fixada, fixa uma área; com elas, um menu.
     private var pinsChip: some View {
         Menu {
-            Button("Fixar área…") { capture.perform(.pinArea) }
-            Button("Fixar imagem…") { capture.perform(.pinImage) }
-            Button("Fixar imagem copiada") { capture.perform(.pinClipboard) }
+            Button("Pin Area…") { capture.perform(.pinArea) }
+            Button("Pin Image…") { capture.perform(.pinImage) }
+            Button("Pin Copied Image") { capture.perform(.pinClipboard) }
             if pins.count > 0 {
                 Divider()
-                Button(pins.hidden ? "Mostrar fixadas" : "Esconder fixadas") { capture.perform(.togglePins) }
-                if pins.locked { Button("Destravar fixadas") { PinWindow.unlockAll() } }
-                Button("Fechar fixadas") { PinWindow.closeAll() }
+                Button(pins.hidden ? "Show Pinned" : "Hide Pinned") { capture.perform(.togglePins) }
+                if pins.locked { Button("Unlock Pinned") { PinWindow.unlockAll() } }
+                Button("Close Pinned") { PinWindow.closeAll() }
             }
         } label: {
             Image(systemName: pins.locked ? "lock.fill" : pins.count > 0 ? "pin.fill" : "pin")
@@ -99,8 +99,8 @@ struct CaptureView: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Fixar na tela")
-        .accessibilityLabel("Fixar na tela")
+        .help("Pin to Screen")
+        .accessibilityLabel("Pin to Screen")
     }
 
     private var iconsChip: some View {
@@ -113,8 +113,8 @@ struct CaptureView: View {
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .help(hidden ? "Mostrar os ícones da mesa" : "Esconder os ícones da mesa")
-        .accessibilityLabel(hidden ? "Mostrar os ícones da mesa" : "Esconder os ícones da mesa")
+        .help(hidden ? "Show Desktop Icons" : "Hide the Desktop Icons")
+        .accessibilityLabel(hidden ? "Show Desktop Icons" : "Hide the Desktop Icons")
     }
 
     private func chip(_ action: CaptureAction) -> some View {
@@ -129,9 +129,9 @@ struct CaptureView: View {
     }
 
     static func note() -> String? {
-        if !CGPreflightScreenCaptureAccess() { return "A captura precisa da permissão de Gravação de Tela, pedida na primeira vez." }
+        if !CGPreflightScreenCaptureAccess() { return String(localized: "Capture needs the Screen Recording permission, requested the first time.") }
         if UserDefaults.standard.bool(forKey: Pref.captureShortcuts), Rival.printou.isRunning {
-            return "O Printou está aberto: os atalhos de captura ficam com ele até você fechá-lo."
+            return String(localized: "Printou is open: the capture shortcuts stay with it until you close it.")
         }
         return nil
     }
@@ -159,9 +159,9 @@ private struct RecentThumbnail: View {
         .buttonStyle(.plain)
         .help(url.lastPathComponent)
         .contextMenu {
-            if CaptureItem.Kind(url) == .image { Button("Fixar na tela") { CaptureCoordinator.shared.pin(url) } }
+            if CaptureItem.Kind(url) == .image { Button("Pin to Screen") { CaptureCoordinator.shared.pin(url) } }
             if CaptureItem.Kind(url) != .gif {
-                Button(CaptureItem.Kind(url) == .image ? "Anotar" : "Editar vídeo") {
+                Button(CaptureItem.Kind(url) == .image ? "Annotate" : "Edit Video") {
                     CaptureCoordinator.shared.edit(url, external: false)
                 }
             }

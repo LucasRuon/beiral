@@ -133,7 +133,7 @@ final class TimerService: ObservableObject {
         if let done = t.finishedAt {
             LiveActivityService.shared.post(LiveActivity(
                 id: id, kind: .timerDone, symbol: "timer", tint: .orange, title: t.name,
-                detail: "Acabou", progress: nil, priority: 70), duration: max(NotchTimer.linger - now.timeIntervalSince(done), 1))
+                detail: String(localized: "Time’s up"), progress: nil, priority: 70), duration: max(NotchTimer.linger - now.timeIntervalSince(done), 1))
             return
         }
         // Pausado há mais de um minuto sai do notch, para não ficar no caminho do topo da tela.
@@ -194,16 +194,16 @@ enum ActivityControls {
 enum TimerMenu {
     static func make(target: AppDelegate) -> NSMenu {
         let menu = NSMenu(title: "Timer")
-        for (label, m) in [("1 minuto", 1), ("5 minutos", 5), ("10 minutos", 10), ("15 minutos", 15),
-                           ("25 minutos", 25), ("30 minutos", 30), ("1 hora", 60)] {
+        for (label, m) in [(String(localized: "1 minute"), 1), (String(localized: "5 minutes"), 5), (String(localized: "10 minutes"), 10), (String(localized: "15 minutes"), 15),
+                           (String(localized: "25 minutes"), 25), (String(localized: "30 minutes"), 30), (String(localized: "1 hour"), 60)] {
             let item = NSMenuItem(title: label, action: #selector(AppDelegate.startTimer(_:)), keyEquivalent: "")
             item.tag = m
             item.target = target
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        for (title, action) in [("Cronômetro", #selector(AppDelegate.startStopwatch)),
-                                ("Parar todos", #selector(AppDelegate.stopTimers))] {
+        for (title, action) in [(String(localized: "Stopwatch"), #selector(AppDelegate.startStopwatch)),
+                                (String(localized: "Stop All"), #selector(AppDelegate.stopTimers))] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = target
             menu.addItem(item)

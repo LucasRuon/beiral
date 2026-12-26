@@ -209,9 +209,9 @@ struct PermissionRule: Sendable, Equatable {
                   let rules = u["rules"] as? [[String: Any]], !rules.isEmpty else { continue }
             let place: String
             switch u["destination"] as? String {
-            case "session": place = "nesta sessão"
-            case "localSettings", "projectSettings": place = "neste projeto"
-            case "userSettings": place = "em todos os projetos"
+            case "session": place = String(localized: "in this session")
+            case "localSettings", "projectSettings": place = String(localized: "in this project")
+            case "userSettings": place = String(localized: "in all projects")
             default: continue
             }
             let texts = rules.compactMap { r -> String? in
@@ -237,7 +237,7 @@ enum HookReply {
     static func decision(_ kind: AgentKind, allow: Bool, message: String? = nil, always: PermissionRule? = nil,
                          input: Data? = nil, answers: [String: String]? = nil) -> Data {
         var d: [String: Any] = ["behavior": allow ? "allow" : "deny"]
-        if !allow { d["message"] = message?.isEmpty == false ? message! : "Negado pelo usuário no Beiral." }
+        if !allow { d["message"] = message?.isEmpty == false ? message! : String(localized: "Denied by the user in Beiral.") }
         if allow, kind == .claude, let always, let updates = try? JSONSerialization.jsonObject(with: always.updates) {
             d["updatedPermissions"] = updates
         }
@@ -279,14 +279,14 @@ enum AgentText {
         switch tool {
         case "Bash", "shell", "local_shell", "exec_command":
             // Vai na frente para nunca ser cortado: o mesmo comando fora do sandbox é outro pedido.
-            let sandbox = input["dangerouslyDisableSandbox"] as? Bool == true ? "SEM SANDBOX: " : ""
+            let sandbox = input["dangerouslyDisableSandbox"] as? Bool == true ? String(localized: "NO SANDBOX: ") : ""
             if let c = str("command") { return sandbox + line(c, 600) }
             if let arr = input["command"] as? [String] { return sandbox + line(arr.joined(separator: " "), 600) }
             return tool
         case "Read", "Write", "Edit", "MultiEdit", "NotebookEdit": return file(str("file_path") ?? str("notebook_path")) ?? tool
         case "Grep", "Glob":
             let place = str("path").map { ($0 as NSString).abbreviatingWithTildeInPath }
-            let text = [str("pattern"), place.map { "em \($0)" }].compactMap { $0 }.joined(separator: " ")
+            let text = [str("pattern"), place.map { String(localized: "in \($0)") }].compactMap { $0 }.joined(separator: " ")
             return text.isEmpty ? tool : line(text, 300)
         case "WebFetch": return line(str("url") ?? tool, 160)
         case "WebSearch": return line(str("query") ?? tool, 120)
@@ -340,17 +340,17 @@ enum AgentText {
     static func step(tool: String, input: [String: Any]) -> String {
         let s = summary(tool: tool, input: input)
         switch tool {
-        case "Bash", "shell", "local_shell", "exec_command": return "Executando \(clip(s, 60))"
-        case "Read": return "Lendo \(s)"
-        case "Write": return "Escrevendo \(s)"
-        case "Edit", "MultiEdit", "NotebookEdit": return "Editando \(s)"
-        case "apply_patch": return "Editando arquivos"
-        case "AskUserQuestion": return "Perguntando"
-        case "ExitPlanMode": return "Apresentando o plano"
-        case "TodoWrite", "TaskCreate", "TaskUpdate", "update_plan": return "Atualizando os passos"
-        case "Grep", "Glob": return "Buscando \(clip(s, 50))"
-        case "WebFetch", "WebSearch": return "Pesquisando na web"
-        case "Task", "Agent": return "Subagente: \(clip(s, 50))"
+        case "Bash", "shell", "local_shell", "exec_command": return String(localized: "Running \(clip(s, 60))")
+        case "Read": return String(localized: "Reading \(s)")
+        case "Write": return String(localized: "Writing \(s)")
+        case "Edit", "MultiEdit", "NotebookEdit": return String(localized: "Editing \(s)")
+        case "apply_patch": return String(localized: "Editing files")
+        case "AskUserQuestion": return String(localized: "Asking")
+        case "ExitPlanMode": return String(localized: "Presenting the plan")
+        case "TodoWrite", "TaskCreate", "TaskUpdate", "update_plan": return String(localized: "Updating the steps")
+        case "Grep", "Glob": return String(localized: "Searching \(clip(s, 50))")
+        case "WebFetch", "WebSearch": return String(localized: "Searching the web")
+        case "Task", "Agent": return String(localized: "Subagent: \(clip(s, 50))")
         default: return toolLabel(tool)
         }
     }

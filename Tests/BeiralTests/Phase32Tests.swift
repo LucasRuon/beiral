@@ -56,10 +56,10 @@ import Testing
         #expect(card.card == .message && card.detail == "oi" && card.target == "7")
         #expect(ActivityLayout.isCard(card, style: .compact) && ActivityLayout.isCard(card, style: .inline))
         let compact = MessagesStore.activity(title: "Ana", text: "oi", hidden: false, style: .compact, notice: n)
-        #expect(compact.card == nil && compact.detail == "3 mensagens")
+        #expect(compact.card == nil && compact.detail == "3 messages")
         #expect(!ActivityLayout.isCard(compact, style: .compact))
         // Texto escondido não vaza em nenhum dos dois.
-        #expect(MessagesStore.activity(title: "Ana", text: "segredo", hidden: true, style: .card, notice: n).detail == "Nova mensagem")
+        #expect(MessagesStore.activity(title: "Ana", text: "segredo", hidden: true, style: .card, notice: n).detail == "New message")
     }
 
     @Test func deslizeParaOsLadosFecha() {

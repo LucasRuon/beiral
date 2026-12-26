@@ -34,7 +34,7 @@ struct PermissionRows: View {
     @ViewBuilder private func button(_ p: AppPermission, _ state: PermissionState) -> some View {
         switch p.action(for: state) {
         case .request(let title): Button(title) { p.request() }
-        case .openSettings: Button("Abrir Ajustes") { NSWorkspace.shared.open(p.settingsURL) }
+        case .openSettings: Button("Open Settings") { NSWorkspace.shared.open(p.settingsURL) }
         case .none: EmptyView()
         }
     }

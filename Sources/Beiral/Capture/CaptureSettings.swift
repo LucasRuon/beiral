@@ -28,9 +28,9 @@ enum CaptureShutter: String, CaptureOption {
     case system, shutter, grab, tink, pop
     var title: String {
         switch self {
-        case .system: "Captura do macOS"
-        case .shutter: "Obturador"
-        case .grab: "Clique"
+        case .system: String(localized: "macOS Capture")
+        case .shutter: String(localized: "Shutter")
+        case .grab: String(localized: "Click")
         case .tink: "Tink"
         case .pop: "Pop"
         }
@@ -56,12 +56,12 @@ enum WindowBackground: String, CaptureOption {
     case transparent, wallpaper, sunset, ocean, forest, graphite
     var title: String {
         switch self {
-        case .transparent: "Transparente"
-        case .wallpaper: "Papel de parede"
-        case .sunset: "Pôr do sol"
-        case .ocean: "Oceano"
-        case .forest: "Floresta"
-        case .graphite: "Grafite"
+        case .transparent: String(localized: "Transparent")
+        case .wallpaper: String(localized: "Wallpaper")
+        case .sunset: String(localized: "Sunset")
+        case .ocean: String(localized: "Ocean")
+        case .forest: String(localized: "Forest")
+        case .graphite: String(localized: "Graphite")
         }
     }
 }
@@ -71,9 +71,9 @@ enum CaptureTextLanguage: String, CaptureOption {
     case auto, portuguese, english
     var title: String {
         switch self {
-        case .auto: "Automático"
-        case .portuguese: "Português"
-        case .english: "Inglês"
+        case .auto: String(localized: "Automatic")
+        case .portuguese: String(localized: "Portuguese")
+        case .english: String(localized: "English")
         }
     }
     var codes: [String] {
@@ -87,16 +87,16 @@ enum CaptureTextLanguage: String, CaptureOption {
 
 enum QuickAccessSide: String, CaptureOption {
     case left, right
-    var title: String { self == .left ? "Esquerda" : "Direita" }
+    var title: String { self == .left ? String(localized: "Left") : String(localized: "Right") }
 }
 
 enum QuickAccessTimeout: String, CaptureOption {
     case never, close, save
     var title: String {
         switch self {
-        case .never: "Ficar na tela"
-        case .close: "Fechar sozinho"
-        case .save: "Salvar e fechar"
+        case .never: String(localized: "Stay on screen")
+        case .close: String(localized: "Close by itself")
+        case .save: String(localized: "Save and close")
         }
     }
 }
@@ -123,10 +123,10 @@ struct AfterCapture: Equatable {
     /// Frase do aviso no notch, para quando não há miniatura na tela.
     var summary: String {
         var done: [String] = []
-        if copy { done.append("copiada") }
-        if save { done.append("salva") }
-        if tray { done.append("na Bandeja") }
-        return done.isEmpty ? "Capturada" : done.joined(separator: ", ").capitalizingFirst
+        if copy { done.append(String(localized: "copied.capture", defaultValue: "copied")) }
+        if save { done.append(String(localized: "saved.capture", defaultValue: "saved")) }
+        if tray { done.append(String(localized: "in the Shelf")) }
+        return done.isEmpty ? String(localized: "Captured") : done.joined(separator: ", ").capitalizingFirst
     }
 }
 

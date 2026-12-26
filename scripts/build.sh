@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Build and sign the Beiral app bundle.
 #   ./scripts/build.sh            → build/Beiral.app
-#   ./scripts/build.sh --install  → também copia para /Applications e abre
-# Identidade: BEIRAL_SIGN_IDENTITY ("-" = ad-hoc) > Apple Development > ad-hoc.
-# Uma identidade estável mantém as permissões do macOS (Automação etc.) entre builds.
+#   ./scripts/build.sh --install  → also copies it to /Applications and opens it
+# Identity: BEIRAL_SIGN_IDENTITY ("-" = ad-hoc) > Apple Development > ad-hoc.
+# A stable identity keeps the macOS permissions (Automation etc.) across builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Os valores constantes deixam o appintentsmetadataprocessor descrever as ações do app Atalhos (o Xcode faz isto
-# sozinho). Portado do Ledge.
+# The constant values let appintentsmetadataprocessor describe the Shortcuts actions (Xcode does this by itself).
+# Ported from Ledge.
 SWIFT_FLAGS=(-Xswiftc -emit-const-values -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
              -Xswiftc -Xfrontend -Xswiftc "$PWD/scripts/appintents-protocols.json")
 swift build -c release --arch arm64 "${SWIFT_FLAGS[@]}"
@@ -20,23 +20,25 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Beiral"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# Translations: macOS picks en.lproj or pt.lproj from AppleLanguages or the system list.
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
-# Ponte do MediaRemote: dylib + script perl (o perl da Apple é quem carrega a dylib).
+# MediaRemote bridge: dylib + perl script (Apple's perl is what loads the dylib).
 BRIDGE="$APP/Contents/Resources/mediabridge"
 mkdir -p "$BRIDGE"
 clang -dynamiclib -fobjc-arc -fmodules -arch arm64 -mmacosx-version-min=26.0 \
   -o "$BRIDGE/libmediabridge.dylib" Helper/mediabridge.m
 cp Helper/mediabridge.pl "$BRIDGE/mediabridge.pl"
 
-# Ações do app Atalhos: Contents/Resources/Metadata.appintents.
+# Shortcuts app actions: Contents/Resources/Metadata.appintents.
 make_intents_metadata() {
   local work consts xcode
   if ! xcrun --find appintentsmetadataprocessor >/dev/null 2>&1; then
-    echo "AVISO: appintentsmetadataprocessor não encontrado (instale o Xcode): sem ações no app Atalhos." >&2
+    echo "WARNING: appintentsmetadataprocessor not found (install Xcode): no actions in the Shortcuts app." >&2
     return 1
   fi
   consts="$(find "$PWD/.build" -path '*/Beiral.build/Release/*' -name '*.swiftconstvalues' 2>/dev/null || true)"
-  [ -n "$consts" ] || { echo "AVISO: o compilador não gerou os valores constantes: sem ações no app Atalhos." >&2; return 1; }
+  [ -n "$consts" ] || { echo "WARNING: the compiler produced no constant values: no actions in the Shortcuts app." >&2; return 1; }
   work="$(mktemp -d)"
   find "$PWD/Sources/Beiral" -name '*.swift' > "$work/sources.txt"
   printf '%s\n' "$consts" > "$work/consts.txt"
@@ -50,13 +52,15 @@ make_intents_metadata() {
   rm -rf "$work"
   grep -q RecentClipsIntent "$APP/Contents/Resources/Metadata.appintents/extract.actionsdata"
 }
-make_intents_metadata || echo "AVISO: o app Atalhos não vai listar as ações do Beiral." >&2
+make_intents_metadata || echo "WARNING: the Shortcuts app will not list Beiral actions." >&2
 
-# Extensão Compartilhar: Contents/PlugIns/BeiralShare.appex, em sandbox, assinada antes do app. Portado do Ledge.
+# Share extension: Contents/PlugIns/BeiralShare.appex, sandboxed, signed before the app. Ported from Ledge.
 APPEX="$APP/Contents/PlugIns/BeiralShare.appex"
 mkdir -p "$APPEX/Contents/MacOS"
 cp "$(dirname "$BIN")/BeiralShare" "$APPEX/Contents/MacOS/BeiralShare"
 cp Resources/Share/Info.plist "$APPEX/Contents/Info.plist"
+mkdir -p "$APPEX/Contents/Resources"
+cp -R Resources/Share/*.lproj "$APPEX/Contents/Resources/"
 for key in CFBundleShortVersionString CFBundleVersion; do
   /usr/libexec/PlistBuddy -c "Set $key $(/usr/libexec/PlistBuddy -c "Print $key" Resources/Info.plist)" "$APPEX/Contents/Info.plist"
 done
@@ -67,14 +71,14 @@ codesign --force --sign "$ID" "$BRIDGE/libmediabridge.dylib"
 codesign --force --options runtime --entitlements Resources/Share/BeiralShare.entitlements --sign "$ID" "$APPEX"
 codesign --force --options runtime --entitlements Resources/Beiral.entitlements --sign "$ID" "$APP"
 codesign --verify --strict --deep "$APP"
-echo "OK: $APP (assinado com: $ID)"
+echo "OK: $APP (signed with: $ID)"
 
 if [ "${1:-}" = "--install" ]; then
   pkill -x Beiral 2>/dev/null || true
-  # Gravando, o app salva antes de sair: espera (até 60 s) para não trocar o pacote debaixo dele.
+  # While recording, the app saves before quitting: wait (up to 60 s) so the bundle is not swapped under it.
   for _ in $(seq 300); do pgrep -x "Beiral" >/dev/null || break; sleep 0.2; done
   rm -rf /Applications/Beiral.app
   cp -R "$APP" /Applications/Beiral.app
   open /Applications/Beiral.app
-  echo "Instalado em /Applications/Beiral.app"
+  echo "Installed in /Applications/Beiral.app"
 fi

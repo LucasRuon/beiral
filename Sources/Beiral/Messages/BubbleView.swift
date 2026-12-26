@@ -26,7 +26,7 @@ struct Bubble: View {
                 }
                 if !message.reactions.isEmpty { reactions }
                 if message.failed {
-                    Label("Não entregue: confira no app Mensagens", systemImage: "exclamationmark.circle.fill")
+                    Label("Not delivered: check the Messages app", systemImage: "exclamationmark.circle.fill")
                         .font(.system(size: 9)).foregroundStyle(.red)
                 }
             }
@@ -35,7 +35,7 @@ struct Bubble: View {
     }
 
     private func quote(_ q: ReplyQuote) -> some View {
-        let who = q.fromMe ? "Você" : q.sender.map { store.displayName(handle: $0) } ?? "Resposta"
+        let who = q.fromMe ? String(localized: "You") : q.sender.map { store.displayName(handle: $0) } ?? String(localized: "reply.noun", defaultValue: "Reply")
         return HStack(spacing: 4) {
             Image(systemName: "arrowshape.turn.up.left.fill").font(.system(size: 8))
             Text("\(who): \(q.text)").lineLimit(1)
@@ -70,8 +70,8 @@ private struct AttachmentView: View {
         content
             .contextMenu {
                 if let file {
-                    Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
-                    if AppModule.tray.isOn() { Button("Guardar no Tray") { TrayStore.shared.add([file]) } }
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+                    if AppModule.tray.isOn() { Button("Keep in Shelf") { TrayStore.shared.add([file]) } }
                 }
             }
     }
@@ -84,12 +84,12 @@ private struct AttachmentView: View {
                 .task(id: file) { if let file { image = await Thumbnail.load(at: file, maxPixels: 320) } }
         case .audio:
             chip(symbol: playback.playing == file && file != nil ? "stop.fill" : "play.fill",
-                 title: file == nil ? "Áudio não baixado" : playback.failed == file ? "Abrir áudio" : "Áudio") {
+                 title: file == nil ? String(localized: "Audio not downloaded") : playback.failed == file ? String(localized: "Open audio") : String(localized: "Audio")) {
                 guard let file else { return }
                 if playback.failed == file { open() } else { playback.toggle(file) }
             }
         default:
-            chip(symbol: attachment.kind.symbol, title: file == nil ? "\(attachment.name) (não baixado)" : attachment.name, action: open)
+            chip(symbol: attachment.kind.symbol, title: file == nil ? String(localized: "\(attachment.name) (not downloaded)") : attachment.name, action: open)
         }
     }
 

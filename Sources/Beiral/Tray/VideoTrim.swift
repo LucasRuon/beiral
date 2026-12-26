@@ -23,11 +23,11 @@ struct TrimRange: Equatable {
     mutating func setStart(_ t: Double) { start = min(max(t, 0), max(end - Self.minimum, 0)) }
     mutating func setEnd(_ t: Double) { end = max(min(t, duration), min(start + Self.minimum, duration)) }
 
-    /// "1:02,5" (ou "1:01:02,5").
-    static func label(_ t: Double) -> String {
+    /// "1:02.5" or "1:01:02.5", with the interface's decimal separator.
+    static func label(_ t: Double, language: AppLanguage = .current) -> String {
         let tenths = Int((max(t, 0) * 10).rounded())
         let s = tenths / 10, h = s / 3600, m = s / 60 % 60
-        let tail = String(format: "%02d,%d", s % 60, tenths % 10)
+        let tail = String(format: "%02d", s % 60) + (language.locale.decimalSeparator ?? ".") + String(tenths % 10)
         return h > 0 ? "\(h):\(String(format: "%02d", m)):\(tail)" : "\(m):\(tail)"
     }
 }
@@ -38,8 +38,8 @@ enum VideoTrimmer {
         case noFFmpeg, failed
         var errorDescription: String? {
             switch self {
-            case .noFFmpeg: "Instale o ffmpeg para cortar (brew install ffmpeg)."
-            case .failed: "O ffmpeg não conseguiu salvar o corte."
+            case .noFFmpeg: String(localized: "Install ffmpeg to trim (brew install ffmpeg).")
+            case .failed: String(localized: "ffmpeg couldn’t save the cut.")
             }
         }
     }
@@ -65,7 +65,7 @@ enum VideoTrimmer {
     }
 
     nonisolated static func name(for source: URL) -> String {
-        "\(source.deletingPathExtension().lastPathComponent) (corte).mp4"
+        String(localized: "\(source.deletingPathExtension().lastPathComponent) (trimmed).mp4")
     }
 
     /// Salva o trecho ao lado do original (ou em Downloads, se a pasta dele não aceitar arquivos).
@@ -151,7 +151,7 @@ final class VideoExporter: ObservableObject {
                 }
                 guard runID == run else { return }
                 let original = history.records.first { $0.path == source.path }
-                history.add(VideoRecord(file: file, title: original.map { "\($0.title) (corte)" }, site: original?.site))
+                history.add(VideoRecord(file: file, title: original.map { String(localized: "\($0.title) (trimmed)") }, site: original?.site))
                 if copy, pasteboard.changeCount == changes { VideoClipboard.copy(file, to: pasteboard) }
                 state = .done(request, file)
             } catch {

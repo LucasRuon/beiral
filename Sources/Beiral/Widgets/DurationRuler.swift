@@ -148,7 +148,7 @@ final class DurationRulerView: NSView {
 
     override func isAccessibilityElement() -> Bool { true }
     override func accessibilityRole() -> NSAccessibility.Role? { .slider }
-    override func accessibilityLabel() -> String? { "Duração em minutos" }
+    override func accessibilityLabel() -> String? { String(localized: "Duration in minutes") }
     override func accessibilityValue() -> Any? { math.value }
     override func accessibilityPerformIncrement() -> Bool { step(1) }
     override func accessibilityPerformDecrement() -> Bool { step(-1) }

@@ -92,15 +92,26 @@ import Testing
         d.set("", forKey: ShortcutAction.pocket.prefKey)
         #expect(ShortcutAction.pocket.current(d) == nil)
         #expect(ShortcutAction.all(d)[.pocket] == nil)
-        #expect(KeyShortcut(code: kVK_Space, modifiers: controlKey | optionKey | shiftKey | cmdKey).label == "⌃⌥⇧⌘Espaço")
+        #expect(KeyShortcut(code: kVK_Space, modifiers: controlKey | optionKey | shiftKey | cmdKey).label == "⌃⌥⇧⌘Space")
     }
 
     @Test func buscaSemAcentoEPorPalavras() {
         #expect(SettingsIndex.search("").count == SettingsPage.allCases.count)
-        #expect(SettingsIndex.search("nivel VIDRO").map(\.page) == [.appearance])
-        #expect(SettingsIndex.search("area de transferencia").contains { $0.page == .shortcuts })
-        #expect(SettingsIndex.search("alça").map(\.page) == [.displays])
+        #expect(SettingsIndex.search("level GLASS").map(\.page) == [.appearance])
+        #expect(SettingsIndex.search("clipboard").contains { $0.page == .shortcuts })
+        #expect(SettingsIndex.search("handle").map(\.page) == [.displays])
         #expect(SettingsIndex.search("xyzzy").isEmpty)
+    }
+
+    @Test func settingsSearchIgnoresAccentsInPortuguese() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("Resources/pt.lproj/Localizable.strings")
+        let table = try #require(NSDictionary(contentsOf: file) as? [String: String])
+        func pages(_ query: String) -> [SettingsPage] { SettingsIndex.search(query, table: table).map(\.page) }
+        #expect(pages("nivel VIDRO") == [.appearance])
+        #expect(pages("area de transferencia").contains(.shortcuts))
+        #expect(pages("alça") == [.displays])
+        #expect(pages("xyzzy").isEmpty)
     }
 
     @Test func redefinirPreservaDadosEPrivacidade() throws {

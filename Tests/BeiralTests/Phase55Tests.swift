@@ -20,7 +20,7 @@ private func item(_ text: String, app: String? = nil, date: Date = now, _ change
 }
 
 private func matches(_ query: String, _ item: ClipItem, category: String? = nil) -> Bool {
-    ClipSearch(query, now: now, calendar: calendar).matches(item, pinboards: [category].compactMap { $0 })
+    ClipSearch(query, now: now, calendar: calendar, locale: Locale(identifier: "pt_BR")).matches(item, pinboards: [category].compactMap { $0 })
 }
 
 private let renderer = CIContext()
@@ -103,7 +103,7 @@ private func png(width: Int, height: Int, text: String? = nil) -> Data {
         let secret = item("minhasenha123!") { $0.sensitive = SensitiveKind.password.rawValue; $0.ocr = "segredo" }
         #expect(!matches("minhasenha", secret))
         #expect(!matches("segredo", secret))
-        #expect(matches("senha", secret))
+        #expect(matches("password", secret))
     }
 
     @Test func categoriaECombinacaoComOsFiltrosDaPrateleira() {
@@ -116,14 +116,14 @@ private func png(width: Int, height: Int, text: String? = nil) -> Data {
     }
 
     @Test func sugestoes() {
-        #expect(ClipSearch.suggestions(for: "ti", apps: [])?.options == ["tipo:"])
+        #expect(ClipSearch.suggestions(for: "ty", apps: [])?.options == ["type:"])
         let apps = ["Google Chrome", "Safari"]
         let s = ClipSearch.suggestions(for: "nota app:chr", apps: apps)
         #expect(s?.options == ["app:\"Google Chrome\" "])
         #expect(s?.apply(s!.options[0], to: "nota app:chr") == "nota app:\"Google Chrome\" ")
-        #expect(ClipSearch.suggestions(for: "data:", apps: [])?.options.first == "data:hoje ")
-        #expect(ClipSearch.suggestions(for: "tipo:ima", apps: [])?.options == ["tipo:imagem "])
-        #expect(ClipSearch.suggestions(for: "tipo:imagem", apps: []) == nil)
+        #expect(ClipSearch.suggestions(for: "date:", apps: [])?.options.first == "date:today ")
+        #expect(ClipSearch.suggestions(for: "type:ima", apps: [])?.options == ["type:image "])
+        #expect(ClipSearch.suggestions(for: "type:image", apps: []) == nil)
         #expect(ClipSearch.suggestions(for: "palavra ", apps: apps) == nil)
     }
 }

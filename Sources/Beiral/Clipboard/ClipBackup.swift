@@ -69,11 +69,11 @@ enum ClipBackupError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .zip(let detail): "Não foi possível compactar ou abrir o arquivo (\(detail))."
-        case .invalid: "Este arquivo não é um backup da Prancheta nem do Beiral."
-        case .needsDisk: "Para importar, ligue o histórico e “Salvar o histórico neste Mac”."
-        case .locked: "O histórico salvo está trancado: resolva isso antes."
-        case .busy: "Já há uma importação em andamento."
+        case .zip(let detail): String(localized: "The file couldn’t be compressed or opened (\(detail)).")
+        case .invalid: String(localized: "This file isn’t a Prancheta or Beiral backup.")
+        case .needsDisk: String(localized: "To import, turn on the history and “Save history on this Mac”.")
+        case .locked: String(localized: "The saved history is locked: fix that first.")
+        case .busy: String(localized: "An import is already in progress.")
         }
     }
 }
@@ -112,6 +112,11 @@ enum ClipBackupSafety {
 }
 
 enum ClipBackup {
+    /// Suggested name of the exported .zip, in the interface language.
+    static func fileName(date: Date = Date(), language: AppLanguage = .current) -> String {
+        "Beiral-\(language == .portuguese ? "historico" : "history")-\(date.formatted(.iso8601.year().month().day())).zip"
+    }
+
     /// `ditto` é o que o Finder usa para criar e abrir .zip.
     static func ditto(_ arguments: [String]) throws {
         let process = Process()
@@ -225,12 +230,12 @@ struct ClipImportSummary: Equatable {
     var spaceUnlimited = false
 
     var text: String {
-        var parts = [added == 1 ? "1 item importado" : "\(added) itens importados"]
-        if alreadyPresent > 0 { parts.append("\(alreadyPresent) já estavam no histórico") }
-        if outsideLimits > 0 { parts.append("\(outsideLimits) ficaram de fora pelo tamanho, prazo ou espaço (aumente e importe de novo)") }
-        if skippedSensitive > 0 { parts.append("\(skippedSensitive) sensíveis não foram salvos") }
-        if failed > 0 { parts.append("\(failed) com anexo faltando") }
-        if spaceUnlimited { parts.append("o limite de espaço passou a “Sem limite” para nada ser apagado") }
+        var parts = [added == 1 ? String(localized: "1 item imported") : String(localized: "\(added) items imported")]
+        if alreadyPresent > 0 { parts.append(String(localized: "\(alreadyPresent) were already in the history")) }
+        if outsideLimits > 0 { parts.append(String(localized: "\(outsideLimits) were left out because of size, age or space limits (raise them and import again)")) }
+        if skippedSensitive > 0 { parts.append(String(localized: "\(skippedSensitive) sensitive items weren’t saved")) }
+        if failed > 0 { parts.append(String(localized: "\(failed) with a missing attachment")) }
+        if spaceUnlimited { parts.append(String(localized: "the space limit was changed to “No limit” so nothing gets deleted")) }
         return parts.joined(separator: "; ") + "."
     }
 }

@@ -4,19 +4,19 @@ import SwiftUI
 /// Janela simples do app (tour, novidades, notas e to-dos): criada ao abrir, solta ao fechar.
 @MainActor
 final class AppWindowController: NSObject, NSWindowDelegate {
-    static let tour = AppWindowController(title: "Bem-vindo ao Beiral", size: TourView.size, immersive: true)
-    static let rename = AppWindowController(title: "O MeuNotch agora é Beiral", size: NSSize(width: 560, height: 540))
-    static let news = AppWindowController(title: "Novidades do Beiral", size: NSSize(width: 480, height: 520))
+    static let tour = AppWindowController(title: String(localized: "Welcome to Beiral"), size: TourView.size, immersive: true)
+    static let rename = AppWindowController(title: String(localized: "\(Rename.oldName) Is Now Beiral"), size: NSSize(width: 560, height: 540))
+    static let news = AppWindowController(title: String(localized: "What’s New in Beiral"), size: NSSize(width: 480, height: 520))
 
-    static let notes = AppWindowController(title: "Notas", size: NSSize(width: 780, height: 500), minSize: NSSize(width: 660, height: 360), autosave: "notesWindow")
+    static let notes = AppWindowController(title: String(localized: "Notes"), size: NSSize(width: 780, height: 500), minSize: NSSize(width: 660, height: 360), autosave: "notesWindow")
     static let todos = AppWindowController(title: "To-dos", size: NSSize(width: 720, height: 500), minSize: NSSize(width: 560, height: 440), autosave: "todosWindow")
 
-    static let scripts = AppWindowController(title: "Roteiros", size: NSSize(width: 720, height: 460), minSize: NSSize(width: 600, height: 320), autosave: "scriptsWindow")
-    static let actions = AppWindowController(title: "Atalhos e scripts", size: NSSize(width: 720, height: 440), minSize: NSSize(width: 620, height: 340), autosave: "actionsWindow")
+    static let scripts = AppWindowController(title: String(localized: "Scripts"), size: NSSize(width: 720, height: 460), minSize: NSSize(width: 600, height: 320), autosave: "scriptsWindow")
+    static let actions = AppWindowController(title: String(localized: "Shortcuts and Scripts"), size: NSSize(width: 720, height: 440), minSize: NSSize(width: 620, height: 340), autosave: "actionsWindow")
 
-    static let captureHistory = AppWindowController(title: "Histórico de capturas", size: NSSize(width: 860, height: 580), minSize: NSSize(width: 560, height: 380), autosave: "captureHistoryWindow")
+    static let captureHistory = AppWindowController(title: String(localized: "Capture History"), size: NSSize(width: 860, height: 580), minSize: NSSize(width: 560, height: 380), autosave: "captureHistoryWindow")
 
-    static let videos = AppWindowController(title: "Vídeos", size: NSSize(width: 720, height: 520), minSize: NSSize(width: 600, height: 420), autosave: "videosWindow")
+    static let videos = AppWindowController(title: String(localized: "Videos"), size: NSSize(width: 720, height: 520), minSize: NSSize(width: 600, height: 420), autosave: "videosWindow")
 
     private let title: String
     private let size: NSSize
@@ -114,7 +114,7 @@ struct NewsView: View {
                 ForEach(ReleaseNote.all) { note in
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text("Versão \(note.version)").font(.title2.weight(.semibold))
+                            Text("Version \(note.version)").font(.title2.weight(.semibold))
                             Text(note.date).font(.callout).foregroundStyle(.secondary)
                         }
                         ForEach(note.items) { item in

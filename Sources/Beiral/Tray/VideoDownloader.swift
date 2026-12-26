@@ -279,7 +279,7 @@ final class VideoDownloader: ObservableObject {
                 try? FileManager.default.removeItem(at: partials)
                 let file = box.file
                 let title = box.title
-                let msg = box.error.split(whereSeparator: \.isNewline).last.map(String.init) ?? "O download falhou"
+                let msg = box.error.split(whereSeparator: \.isNewline).last.map(String.init) ?? String(localized: "The download failed")
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     guard self.runID == run else { return }
                     if ok, let file, quality.converts { self.checkCodec(file, title: title, run: run) }
@@ -292,7 +292,7 @@ final class VideoDownloader: ObservableObject {
             finish(ok: false, file: nil, title: nil, error: error.localizedDescription)
             return
         }
-        post(progress: nil, detail: "Baixando")
+        post(progress: nil, detail: String(localized: "Downloading"))
     }
 
     private func progress(_ f: Double) {
@@ -350,7 +350,7 @@ final class VideoDownloader: ObservableObject {
                     DispatchQueue.main.async { MainActor.assumeIsolated {
                         guard self.runID == run else { return }
                         self.finish(ok: done != nil, file: done, title: title,
-                                    error: "A conversão falhou; o vídeo ficou como veio em \(VideoFolder.name(of: file.deletingLastPathComponent())).")
+                                    error: String(localized: "The conversion failed; the video stayed as it came in \(VideoFolder.name(of: file.deletingLastPathComponent()))."))
                     } }
                 }
             } }
@@ -387,12 +387,12 @@ final class VideoDownloader: ObservableObject {
         guard case .downloading = job?.phase else { return }
         job?.converting = true
         job?.phase = .downloading(nil)
-        post(progress: nil, detail: "Convertendo")
+        post(progress: nil, detail: String(localized: "Converting"))
     }
 
     private func post(progress: Double?, detail: String) {
         LiveActivityService.shared.post(LiveActivity(id: activityID, kind: .videoDownload, symbol: "arrow.down.circle",
-                                                     title: "Vídeo", detail: detail, progress: progress, priority: 31))
+                                                     title: String(localized: "Video"), detail: detail, progress: progress, priority: 31))
     }
 
     private func finish(ok: Bool, file: URL?, title: String?, error: String) {
@@ -406,13 +406,13 @@ final class VideoDownloader: ObservableObject {
             self.job?.phase = .done(file)
             let card = UserDefaults.standard.bool(forKey: Pref.downloadCard)
             service.post(LiveActivity(id: activityID, kind: .videoDownload, symbol: "checkmark.circle.fill", tint: .green,
-                                      title: title ?? file.lastPathComponent, detail: "Concluído", progress: nil, priority: 31,
+                                      title: title ?? file.lastPathComponent, detail: String(localized: "Completed"), progress: nil, priority: 31,
                                       card: card ? .video(file) : nil), duration: card ? 7 : 4)
             // Um editor já aberto não é trocado: o cartão "Vídeo salvo" oferece "Cortar".
             let editing = AppWindowController.videos.isOpen && VideoWindowModel.shared.trimming != nil
             if UserDefaults.standard.bool(forKey: Pref.videoAutoTrim), !editing { AppWindowController.showVideos(trimming: file) }
         } else {
-            self.job?.phase = .failed(ok ? "O yt-dlp terminou sem informar o arquivo salvo." : error)
+            self.job?.phase = .failed(ok ? String(localized: "yt-dlp finished without reporting the saved file.") : error)
             service.remove(activityID)
         }
     }

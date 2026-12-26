@@ -10,11 +10,11 @@ enum SelectionPurpose: Equatable {
 
     var hint: String {
         switch self {
-        case .screenshot: "Arraste para selecionar (Espaço move, ⌥ do centro, ⇧ quadrado) · Espaço: janela · ↩: tela inteira · Esc: cancelar"
-        case .scrolling: "Arraste a área que vai rolar · Esc: cancelar"
-        case .record: "Arraste a área que vai gravar · Clique ou ↩: tela inteira · Esc: cancelar"
-        case .text: "Arraste sobre o texto ou o código QR · Esc: cancelar"
-        case .allInOne: "Arraste para escolher a área e depois a ação · ↩: usar a seleção · Esc: cancelar"
+        case .screenshot: String(localized: "Drag to select (Space moves, ⌥ from center, ⇧ square) · Space: window · ↩: full screen · Esc: cancel")
+        case .scrolling: String(localized: "Drag the area that will scroll · Esc: cancel")
+        case .record: String(localized: "Drag the area to record · Click or ↩: full screen · Esc: cancel")
+        case .text: String(localized: "Drag over the text or QR code · Esc: cancel")
+        case .allInOne: String(localized: "Drag to choose the area, then the action · ↩: use the selection · Esc: cancel")
         }
     }
 }
@@ -68,7 +68,7 @@ final class SelectionSession {
     }
 
     private var hintText: String {
-        pickScreen ? "Passe o mouse numa tela · Clique ou ↩: capturar · Esc: cancelar" : purpose.hint
+        pickScreen ? String(localized: "Hover a display · Click or ↩: capture · Esc: cancel") : purpose.hint
     }
 
     func run() async -> SelectionResult? {
@@ -417,7 +417,7 @@ final class SelectionView: NSView {
                 ctx.setStrokeColor(NSColor.systemBlue.cgColor)
                 ctx.setLineWidth(3)
                 ctx.stroke(bounds.insetBy(dx: 1.5, dy: 1.5))
-                drawLabel("Tela inteira: \(snap.screen.localizedName)", at: CGPoint(x: bounds.midX, y: bounds.midY), centered: true)
+                drawLabel(String(localized: "Full screen: \(snap.screen.localizedName)"), at: CGPoint(x: bounds.midX, y: bounds.midY), centered: true)
             } else {
                 ctx.setFillColor(dim)
                 ctx.fill(bounds)

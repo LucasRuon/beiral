@@ -155,7 +155,7 @@ struct Phase31Tests {
 
     @Test func testNomeDeArquivo() {
         #expect(NoteExport.fileName("a/b: c") == "a-b- c")
-        #expect(NoteExport.fileName(" .. ") == "Nota")
+        #expect(NoteExport.fileName(" .. ") == "Note")
     }
 
     @Test func testNotaAntigaSemCor() throws {
@@ -194,9 +194,9 @@ struct Phase31Tests {
     }
 
     @Test func testDataEMes() {
-        #expect(TodoList.dueLabel(day(23), now: day(23), calendar: calendar) == "Hoje")
-        #expect(TodoList.dueLabel(day(24), now: day(23), calendar: calendar) == "Amanhã")
-        #expect(TodoList.dueLabel(day(22), now: day(23), calendar: calendar) == "Ontem")
+        #expect(TodoList.dueLabel(day(23), now: day(23), calendar: calendar) == "Today")
+        #expect(TodoList.dueLabel(day(24), now: day(23), calendar: calendar) == "Tomorrow")
+        #expect(TodoList.dueLabel(day(22), now: day(23), calendar: calendar) == "Yesterday")
         #expect(TodoList.isLate(TodoItem(text: "x", due: day(20)), now: day(23), calendar: calendar))
         // Dezembro de 2026 começa numa terça: duas casas vazias antes, com a semana começando no domingo.
         let cells = TodoList.monthCells(day(23), calendar: calendar)

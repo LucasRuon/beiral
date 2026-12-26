@@ -69,7 +69,7 @@ final class TrayStore: ObservableObject {
         var result: NSURL?
         do { try FileManager.default.trashItem(at: url, resultingItemURL: &result) }
         catch {
-            NSLog("Beiral Tray: não consegui mover para a Lixeira: \(error.localizedDescription)")
+            NSLog("Beiral Shelf: couldn’t move to the Trash: \(error.localizedDescription)")
             return nil
         }
         return result as URL?
@@ -100,7 +100,7 @@ final class TrayStore: ObservableObject {
     private func save() {
         guard let data = try? JSONEncoder().encode(index) else { return }
         do { try data.write(to: indexFile, options: .atomic) }
-        catch { NSLog("Beiral Tray: não consegui gravar o índice: \(error.localizedDescription)") }
+        catch { NSLog("Beiral Shelf: couldn’t write the index: \(error.localizedDescription)") }
     }
 
     /// Muda fixados ou pilhas e grava.
@@ -148,7 +148,7 @@ final class TrayStore: ObservableObject {
             // Disco cheio no meio da cópia: apaga o resto. Se o erro é o nome já ocupado (uma conversão gravou
             // ali agora), o arquivo não é desta cópia e fica.
             if (error as? CocoaError)?.code != .fileWriteFileExists { try? FileManager.default.removeItem(at: dst) }
-            NSLog("Beiral Tray: não consegui copiar \(src.path): \(error.localizedDescription)")
+            NSLog("Beiral Shelf: couldn’t copy \(src.path): \(error.localizedDescription)")
             return false
         }
     }
@@ -170,7 +170,7 @@ final class TrayStore: ObservableObject {
         guard copy(src, to: partial) else { return nil }
         let dst = freeURL(for: src.lastPathComponent, in: directory)
         do { try fm.moveItem(at: partial, to: dst) } catch {
-            NSLog("Beiral Tray: não consegui guardar \(src.path): \(error.localizedDescription)")
+            NSLog("Beiral Shelf: couldn’t keep \(src.path): \(error.localizedDescription)")
             return nil
         }
         return dst
@@ -257,7 +257,7 @@ final class TrayStore: ObservableObject {
         let directory = self.directory
         Task {
             if await Task.detached(operation: { TrayDrop.write(captured: captured, into: directory) }).value == nil {
-                CaptureNotice.error("Não consegui guardar o que veio do iPhone.")
+                CaptureNotice.error(String(localized: "Couldn’t save what came from the iPhone."))
             }
             withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { reload() }
             NotchManager.current?.endTyping()

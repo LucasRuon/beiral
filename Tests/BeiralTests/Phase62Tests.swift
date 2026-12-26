@@ -136,14 +136,15 @@ private final class FakeHotKeys: @unchecked Sendable {
         let all = [entry("Relatório.png", day: 24), entry("Demo.mp4", day: 23), entry("Laço.gif", day: 2)]
         let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 24, hour: 20))!
         func names(_ query: String, _ filter: CaptureHistory.Filter = .all) -> [String] {
-            CaptureHistory.filtered(all, query: query, filter: filter, now: now, calendar: calendar).map(\.url.lastPathComponent)
+            CaptureHistory.filtered(all, query: query, filter: filter, now: now, calendar: calendar,
+                                    region: Locale(identifier: "pt_BR")).map(\.url.lastPathComponent)
         }
         #expect(names("") == ["Relatório.png", "Demo.mp4", "Laço.gif"])
         #expect(names("relatorio") == ["Relatório.png"])
         #expect(names("ontem") == ["Demo.mp4"])
         #expect(names("hoje png") == ["Relatório.png"])
         #expect(names("02/12") == ["Laço.gif"])
-        #expect(names("dezembro", .video) == ["Demo.mp4"])
+        #expect(names("December", .video) == ["Demo.mp4"])
         #expect(names("", .image) == ["Relatório.png"])
         #expect(names("nada") == [])
     }

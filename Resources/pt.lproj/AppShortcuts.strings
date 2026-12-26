@@ -1,0 +1,7 @@
+/* Frases da Siri e do Spotlight. */
+"Open the ${applicationName} history" = "Abrir o histórico do ${applicationName}";
+"Recent ${applicationName} items" = "Itens recentes do ${applicationName}";
+"Save text to ${applicationName}" = "Salvar texto no ${applicationName}";
+"Show the ${applicationName} Shelf" = "Mostrar a Bandeja do ${applicationName}";
+"Add the clipboard to ${applicationName}" = "Adicionar a área de transferência ao ${applicationName}";
+"Restore ${applicationName} Shelf items" = "Restaurar itens da Bandeja do ${applicationName}";

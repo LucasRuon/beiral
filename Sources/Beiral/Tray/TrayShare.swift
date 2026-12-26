@@ -42,7 +42,7 @@ enum TrayShare {
                     data = png
                     kind = .png
                 }
-                let name = TrayDrop.fileName(suggested, fallback: kind.conforms(to: .image) ? "Imagem" : "Arquivo")
+                let name = TrayDrop.fileName(suggested, fallback: kind.conforms(to: .image) ? String(localized: "Image") : String(localized: "File"))
                 let full = kind.preferredFilenameExtension.map { "\(name).\($0)" } ?? name
                 if TrayStore.place(full, in: directory, { (try? data.write(to: $0, options: .withoutOverwriting)) != nil }) != nil {
                     made += 1
@@ -59,7 +59,7 @@ enum TrayShare {
         let pasteboard = NSPasteboard(name: .init(prefix + id.uuidString))
         guard AppModule.tray.isOn() else {
             pasteboard.releaseGlobally()
-            return CaptureNotice.info("A Bandeja está desligada (Ajustes > Módulos).")
+            return CaptureNotice.info(String(localized: "The Shelf is off (Settings > Modules)."))
         }
         // Os itens só valem enquanto a área existe: os dados são lidos antes de soltá-la.
         nonisolated(unsafe) let items = (pasteboard.pasteboardItems ?? []).map { item in
@@ -68,7 +68,7 @@ enum TrayShare {
             return copy
         }
         pasteboard.releaseGlobally()
-        guard !items.isEmpty else { return CaptureNotice.error("O que você compartilhou não chegou à Bandeja.") }
+        guard !items.isEmpty else { return CaptureNotice.error(String(localized: "What you shared didn’t reach the Shelf.")) }
         let count = items.count
         let tray = TrayStore.shared
         let directory = tray.directory
@@ -80,7 +80,7 @@ enum TrayShare {
                     let finish = { (stored: Int) in
                         if stored > 0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) }
                         // A folha de compartilhamento já fechou como se tivesse dado certo.
-                        if stored < count { CaptureNotice.error("Parte do que você compartilhou não entrou na Bandeja.") }
+                        if stored < count { CaptureNotice.error(String(localized: "Some of what you shared didn’t get into the Shelf.")) }
                     }
                     if result.files.isEmpty { finish(result.made) }
                     else { tray.add(result.files, stack: result.files.count > 1) { finish($0 + result.made) } }

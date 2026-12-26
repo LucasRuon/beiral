@@ -14,7 +14,7 @@ final class SettingsWindowController {
         if let page { router.page = page }
         if window == nil {
             let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(router: router)))
-            w.title = "Ajustes do Beiral"
+            w.title = String(localized: "Beiral Settings")
             w.styleMask = [.titled, .closable, .miniaturizable, .fullSizeContentView]
             w.setContentSize(NSSize(width: 700, height: 520))
             w.isReleasedWhenClosed = false
@@ -57,25 +57,25 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .general: "Geral"
-        case .modules: "Módulos"
-        case .appearance: "Aparência"
-        case .shortcuts: "Atalhos"
-        case .behavior: "Comportamento"
-        case .displays: "Telas"
-        case .music: "Música"
+        case .general: String(localized: "General")
+        case .modules: String(localized: "Modules")
+        case .appearance: String(localized: "Appearance")
+        case .shortcuts: String(localized: "Shortcuts")
+        case .behavior: String(localized: "Behavior")
+        case .displays: String(localized: "Displays")
+        case .music: String(localized: "Music")
         case .hud: "HUD"
-        case .activities: "Live Activities"
-        case .lock: "Tela de bloqueio"
-        case .tray: "Tray"
-        case .capture: "Captura"
-        case .clipboard: "Área de transferência"
-        case .calendar: "Calendário"
-        case .widgets: "Nook e widgets"
-        case .messages: "Mensagens"
-        case .agents: "Agentes"
-        case .permissions: "Permissões"
-        case .about: "Sobre"
+        case .activities: String(localized: "Live Activities")
+        case .lock: String(localized: "Lock Screen")
+        case .tray: String(localized: "Shelf")
+        case .capture: String(localized: "Capture")
+        case .clipboard: String(localized: "Clipboard")
+        case .calendar: String(localized: "Calendar")
+        case .widgets: String(localized: "Home and Widgets")
+        case .messages: String(localized: "Messages")
+        case .agents: String(localized: "Agents")
+        case .permissions: String(localized: "Permissions")
+        case .about: String(localized: "About")
         }
     }
     var symbol: String {
@@ -125,9 +125,9 @@ struct SettingsView: View {
                     }
                     .tag(m.page)
                 }
-                if matches.isEmpty { Text("Nada encontrado.").foregroundStyle(.secondary) }
+                if matches.isEmpty { Text("No results.").foregroundStyle(.secondary) }
             }
-            .searchable(text: $query, placement: .sidebar, prompt: "Buscar ajustes")
+            .searchable(text: $query, placement: .sidebar, prompt: "Search Settings")
             // Enter leva à primeira página encontrada.
             .onSubmit(of: .search) { if let first = SettingsIndex.search(query).first { router.page = first.page } }
             .navigationSplitViewColumnWidth(210)
@@ -140,9 +140,9 @@ struct SettingsView: View {
                 .toolbar {
                     ToolbarItemGroup(placement: .navigation) {
                         Button { router.goBack() } label: { Image(systemName: "chevron.left") }
-                            .disabled(router.back.isEmpty).help("Voltar").accessibilityLabel("Voltar")
+                            .disabled(router.back.isEmpty).help("Back").accessibilityLabel("Back")
                         Button { router.goForward() } label: { Image(systemName: "chevron.right") }
-                            .disabled(router.forward.isEmpty).help("Avançar").accessibilityLabel("Avançar")
+                            .disabled(router.forward.isEmpty).help("Forward").accessibilityLabel("Forward")
                     }
                 }
         }
@@ -179,26 +179,27 @@ private struct GeneralSettings: View {
     @State private var confirmReset = false
 
     var body: some View {
-        Section("Sistema") {
+        Section("System") {
             LoginItemRows()
-            Toggle("Ícone na barra de menus", isOn: $menuIcon)
+            LanguageRows()
+            Toggle("Show icon in the menu bar", isOn: $menuIcon)
                 .onChange(of: menuIcon) { _, on in
                     (NSApp.delegate as? AppDelegate)?.setMenuBarIconVisible(on)
                 }
         }
-        Section("Redefinir e sair") {
-            LabeledContent("Redefinir todos os ajustes") {
-                Button("Redefinir…", role: .destructive) { confirmReset = true }
+        Section("Reset and Quit") {
+            LabeledContent("Reset All Settings") {
+                Button("Reset…", role: .destructive) { confirmReset = true }
             }
-            LabeledContent("Sair do Beiral") {
-                Button("Sair") { NSApp.terminate(nil) }
+            LabeledContent("Quit Beiral") {
+                Button("Quit") { NSApp.terminate(nil) }
             }
         }
-        .alert("Redefinir todos os ajustes?", isPresented: $confirmReset) {
-            Button("Redefinir e reabrir", role: .destructive) { Self.resetAndRelaunch() }
-            Button("Cancelar", role: .cancel) {}
+        .alert("Reset all settings?", isPresented: $confirmReset) {
+            Button("Reset and Relaunch", role: .destructive) { Self.resetAndRelaunch() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Os ajustes voltam ao padrão e o Beiral reabre; sessões do Terminal são encerradas. Notas, tarefas, arquivos e histórico ficam, assim como o que protege seus dados: área de transferência, Mensagens e os avisos delas, agentes e aprovações, links copiados, aviso de versão e privacidade.")
+            Text("Settings go back to their defaults and Beiral relaunches; Terminal sessions are ended. Notes, to-dos, files and history stay, as does what protects your data: clipboard, Messages and their notices, agents and approvals, copied links, update notice and privacy.")
         }
     }
 
@@ -214,12 +215,7 @@ private struct GeneralSettings: View {
         WeatherService.shared.use(.none)
         Preferences.resetAll()
         // Os serviços leem os ajustes ao abrir: reabrir é o que aplica tudo de uma vez.
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"", "sh",
-                       "\(ProcessInfo.processInfo.processIdentifier)", Bundle.main.bundlePath]
-        try? p.run()
-        NSApp.terminate(nil)
+        Relaunch.reopenAndQuit()
     }
 }
 
@@ -239,53 +235,53 @@ private struct BehaviorSettings: View {
     @AppStorage(Pref.autoUnhide) private var autoUnhide = true
 
     var body: some View {
-        Section("Abrir e fechar") {
-            Picker("Ao abrir, mostrar", selection: $openWorkspace) {
-                Text("A última área usada").tag(Pref.lastWorkspace)
+        Section("Opening and Closing") {
+            Picker("When opening, show", selection: $openWorkspace) {
+                Text("The last area used").tag(Pref.lastWorkspace)
                 // A área desligada some da lista, a não ser que seja a escolhida.
                 ForEach(Workspace.allCases.filter { $0 == .terminal || $0.isAvailable || $0.rawValue == openWorkspace }) {
                     Text($0.title).tag($0.rawValue)
                 }
                 if clipboardHistory || openWorkspace == Pref.openClipboard {
-                    Text("Área de transferência").tag(Pref.openClipboard)
+                    Text("Clipboard").tag(Pref.openClipboard)
                 }
             }
             // Fora da fileira do Nook, é o widget da área Widgets que mostra o histórico.
             .onChange(of: openWorkspace) { _, new in
                 if new == Pref.openClipboard { UserDefaults.standard.set(true, forKey: WidgetKind.clipboard.prefKey) }
             }
-            Toggle("Abrir ao passar o mouse", isOn: $hover)
-            LabeledContent("Espera para abrir") {
+            Toggle("Open on hover", isOn: $hover)
+            LabeledContent("Delay before opening") {
                 Slider(value: $openDelay, in: 0...1, step: 0.05) { EmptyView() }
                 Text("\(openDelay, specifier: "%.2f") s").monospacedDigit().frame(width: 52)
             }
             .disabled(!hover)
-            LabeledContent("Fica aberto depois de sair") {
+            LabeledContent("Stays open after leaving") {
                 // Sem `step`: 200 marcas cobririam o controle. Arredonda em centésimos (o padrão é 0,18 s).
                 Slider(value: Binding(get: { closeDelay }, set: { closeDelay = ($0 * 100).rounded() / 100 }), in: 0...2) { EmptyView() }
                 Text("\(closeDelay, specifier: "%.2f") s").monospacedDigit().frame(width: 52)
             }
-            Toggle("Resposta tátil ao abrir e ao soltar arquivos", isOn: $haptic)
+            Toggle("Haptic feedback on opening and on dropping files", isOn: $haptic)
         }
-        Section("Gestos (dois dedos sobre o notch)") {
-            Toggle("Para baixo abre, para cima fecha", isOn: $vertical)
-            Toggle("Para os lados troca de faixa", isOn: $horizontal)
-            Toggle("Inverter os lados", isOn: $invert).disabled(!horizontal)
-            Text("Com o notch fechado, deslizar para cima dispensa a música e os avisos; para baixo, traz de volta. Para a esquerda avança a faixa. Sobre uma lista que rola, o deslize é só rolagem.")
+        Section("Gestures (two fingers over the notch)") {
+            Toggle("Swipe down to open, up to close", isOn: $vertical)
+            Toggle("Swipe sideways to change track", isOn: $horizontal)
+            Toggle("Invert sides", isOn: $invert).disabled(!horizontal)
+            Text("With the notch closed, swiping up dismisses the music and notices; swiping down brings them back. Swiping left skips to the next track. Over a scrolling list, the swipe only scrolls.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Notch fechado") {
-            Toggle("Mostrar um resumo ao passar o mouse nas laterais", isOn: $hoverPeek)
-            Text("Sobre a capa ou um aviso aparece o nome; sobre as barras, o botão de pausar. O meio, no recorte da câmera, continua abrindo o notch.")
+        Section("Closed Notch") {
+            Toggle("Show a summary when hovering the sides", isOn: $hoverPeek)
+            Text("Over the artwork or a notice, the name appears; over the bars, the pause button. The middle, at the camera cutout, still opens the notch.")
                 .font(.callout).foregroundStyle(.secondary)
-            Toggle("Trazer de volta a música dispensada quando a faixa mudar", isOn: $autoUnhide)
+            Toggle("Bring dismissed music back when the track changes", isOn: $autoUnhide)
         }
-        Section("Digitação") {
-            Toggle("Não fechar enquanto escrevo", isOn: $typing)
-            Toggle("Bloquear o notch enquanto escrevo", isOn: $lockTyping)
-            Text("Bloqueado, ele não fecha nem com um clique fora. ⌘L, o cadeado do cabeçalho ou o botão direito no notch bloqueiam e soltam; o Esc num campo também fecha.")
+        Section("Typing") {
+            Toggle("Don’t close while I’m typing", isOn: $typing)
+            Toggle("Lock the notch while I’m typing", isOn: $lockTyping)
+            Text("While locked, it doesn’t close even with a click outside. ⌘L, the padlock in the header or a right-click on the notch lock and unlock it; Esc in a field also closes it.")
                 .font(.callout).foregroundStyle(.secondary)
-            Text("Depois da primeira letra num campo do notch, ele fica aberto mesmo com o mouse fora. Fecha ao clicar fora, ao passar para outra janela ou com Esc (no Terminal, o Esc vai para o Terminal).")
+            Text("After the first letter in a notch field, it stays open even with the pointer outside. It closes when you click outside, switch to another window or press Esc (in Terminal, Esc goes to Terminal).")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -321,13 +317,13 @@ private struct DisplaySettings: View {
     }
 
     var body: some View {
-        Section("Onde mostrar o notch") {
-            Picker("Telas", selection: $displays) {
+        Section("Where to Show the Notch") {
+            Picker("Displays", selection: $displays) {
                 ForEach(DisplayChoice.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.radioGroup)
         }
-        Section("Telas conectadas") {
+        Section("Connected displays") {
             ForEach(screens, id: \.self) { s in
                 if displays == DisplayChoice.chosen.rawValue {
                     Toggle(isOn: binding(for: s)) {
@@ -341,31 +337,31 @@ private struct DisplaySettings: View {
                 }
             }
             if displays == DisplayChoice.chosen.rawValue {
-                Text("Marque as telas que terão o notch. Sem nenhuma marcada, vale a tela principal.")
+                Text("Check the displays that will have the notch. With none checked, the main display is used.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
-        Section("Tela cheia") {
-            Picker("Manter o notch sobre apps em tela cheia", selection: $fullscreen) {
+        Section("Full Screen") {
+            Picker("Keep the notch over full-screen apps", selection: $fullscreen) {
                 ForEach(FullscreenMode.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
-            Text("\((FullscreenMode(rawValue: fullscreen) ?? .notch).caption) Vale por tela: conta só a tela onde o app está em tela cheia.")
+            Text("\((FullscreenMode(rawValue: fullscreen) ?? .notch).caption) Applies per display: only the display where the app is in full screen counts.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         if fullscreen != FullscreenMode.all.rawValue {
-            Section("Mostrar mesmo em tela cheia") {
+            Section("Show even in full screen") {
                 ForEach(FullscreenItem.allCases) { FullscreenToggle(item: $0) }
-                Text("O item ligado aparece por cima do app, só enquanto dura; em tela cheia o notch não abre ao passar o mouse, só com clique. Sem os pedidos de permissão ligados, o agente pergunta no próprio terminal.")
+                Text("An item that is on appears over the app only while it lasts; in full screen the notch doesn’t open on hover, only on click. With permission requests off, the agent asks in its own terminal.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
-        Section("Forma do notch") {
+        Section("Notch Shape") {
             IslandPreview(island: previewIsland)
-            Picker("Ilha da câmera", selection: $island) {
+            Picker("Camera island", selection: $island) {
                 ForEach(IslandMode.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Text("A ilha é o notch solto da borda, com cantos redondos. Em Automático ela aparece nas telas cuja câmera é uma ilha; em telas externas, escolha \"Sempre ilha\" se preferir esse visual.")
+            Text("The island is the notch detached from the edge, with rounded corners. In Automatic it appears on displays whose camera is an island; on external displays, choose “Always island” if you prefer that look.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         NotchlessSettings()
@@ -375,7 +371,7 @@ private struct DisplaySettings: View {
     }
 
     private static func kind(of s: NSScreen) -> String {
-        s.safeAreaInsets.top > 0 ? "com notch" : "sem notch"
+        s.safeAreaInsets.top > 0 ? String(localized: "with notch") : String(localized: "no notch")
     }
 }
 
@@ -405,10 +401,10 @@ struct AreaSettings: View {
     }
 
     var body: some View {
-        Section("Área no notch") {
-            Toggle("Mostrar \(area.title) no menu de áreas", isOn: $shown)
+        Section("Area in the notch") {
+            Toggle("Show \(area.title) in the areas menu", isOn: $shown)
             // Só uma área é o ponto de partida: desmarcar volta ao Nook.
-            Toggle("Abrir o notch em \(area.title)", isOn: Binding(
+            Toggle("Open the notch on \(area.title)", isOn: Binding(
                 get: { openWorkspace == area.rawValue },
                 set: { openWorkspace = $0 ? area.rawValue : Workspace.nook.rawValue }))
                 .disabled(!shown)
@@ -433,60 +429,60 @@ private struct MusicSettings: View {
 
     var body: some View {
         AreaSettings(area: .music, key: Pref.musicArea,
-                     text: "O player sozinho, numa área do menu, com o mesmo layout e a mesma fonte do Nook.")
-        Section("Tocando agora") {
-            Toggle("Mostrar a música com o notch fechado", isOn: $closedMusic)
-            Toggle("Mostrar o título quando a faixa mudar", isOn: $songPeek).disabled(!closedMusic)
-            Toggle("Ocultar quando o app da música estiver na frente", isOn: $hideWhenFront).disabled(!closedMusic)
-            LabeledContent("Depois de pausar, some em") {
+                     text: String(localized: "The player on its own, in a menu area, with the same layout and media source as Home."))
+        Section("Now Playing") {
+            Toggle("Show music with the notch closed", isOn: $closedMusic)
+            Toggle("Show the title when the track changes", isOn: $songPeek).disabled(!closedMusic)
+            Toggle("Hide when the music app is in front", isOn: $hideWhenFront).disabled(!closedMusic)
+            LabeledContent("After pausing, disappear in") {
                 Slider(value: $timeout, in: 0...60, step: 1) { EmptyView() }
                 Text("\(Int(timeout)) s").monospacedDigit().frame(width: 52)
             }
             .onChange(of: timeout) { _, _ in ClosedMusicService.shared.timeoutChanged() }
             .disabled(!closedMusic)
-            Text("Funciona com qualquer player que apareça no \"Tocando agora\" do macOS (Spotify, Apple Music, navegadores, VLC…). Deslize dois dedos para os lados, sobre o player ou o notch fechado, para trocar de faixa.")
+            Text("Works with any player that shows up in macOS “Now Playing” (Spotify, Apple Music, browsers, VLC…). Swipe two fingers sideways, over the player or the closed notch, to change tracks.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Player") {
-            Picker("Fonte de mídia", selection: $source) {
+            Picker("Media source", selection: $source) {
                 ForEach(MediaSource.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Picker("Layout do player", selection: $layout) {
+            Picker("Player layout", selection: $layout) {
                 ForEach(PlayerLayout.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Picker("Botão extra", selection: $action) {
+            Picker("Extra button", selection: $action) {
                 ForEach(PlayerAction.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Text("Com Spotify ou Apple Music, o Beiral mostra só aquele app, por Apple Events. O botão extra aparece onde o player permite: aleatório e repetir no Music e no Spotify, curtir no Music. Na primeira vez, o macOS pede a permissão de Automação.")
+            Text("With Spotify or Apple Music, Beiral shows only that app, through Apple Events. The extra button appears where the player allows it: shuffle and repeat in Music and Spotify, like in Music. The first time, macOS asks for the Automation permission.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Letra") {
-            Toggle("Mostrar letra sincronizada", isOn: $lyrics)
-            Text("Com a opção ligada, o título, o artista, o álbum e a duração da música que está no player são enviados ao LRCLIB (lrclib.net), uma base comunitária de letras. Em navegadores e outros players que não são de música, só vai o que informa o álbum (vídeos comuns não informam). Quando há letra, aparece um \"L\" ao lado do título.")
+        Section("Lyrics") {
+            Toggle("Show synced lyrics", isOn: $lyrics)
+            Text("With this on, the title, artist, album and duration of the song in the player are sent to LRCLIB (lrclib.net), a community lyrics database. In browsers and other non-music players, only what reports the album is sent (ordinary videos don’t). When there are lyrics, an “L” appears next to the title.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("No notch fechado") {
+        Section("On the Closed Notch") {
             VisualizationOptions()
         }
         .disabled(!closedMusic)
-        Section("Barras de música") {
-            Toggle("Espectro de áudio em tempo real", isOn: $spectrum)
+        Section("Music bars") {
+            Toggle("Real-time audio spectrum", isOn: $spectrum)
             if spectrum && !hasPermission {
                 HStack {
-                    Label("Falta a permissão de Gravação de Tela e Áudio do Sistema.", systemImage: "exclamationmark.triangle")
+                    Label("The Screen & System Audio Recording permission is missing.", systemImage: "exclamationmark.triangle")
                         .font(.callout).foregroundStyle(.orange)
                     Spacer()
                     if asked {
-                        Button("Abrir Ajustes") { NSWorkspace.shared.open(AppPermission.screenAudio.settingsURL) }
+                        Button("Open Settings") { NSWorkspace.shared.open(AppPermission.screenAudio.settingsURL) }
                     } else {
-                        Button("Conceder") {
+                        Button("Grant") {
                             AppPermission.screenAudio.request()
                             hasPermission = SpectrumAnalyzer.hasPermission
                         }
                     }
                 }
             }
-            Text("As barras passam a seguir o som de verdade, capturando o áudio do sistema só enquanto há música tocando e o notch está à vista (com um app em tela cheia, para). Sem a permissão, ou com a opção desligada, elas usam a animação simulada. Depois de conceder, reabra o Beiral.")
+            Text("The bars then follow the actual sound, capturing system audio only while music is playing and the notch is visible (it stops with a full-screen app). Without the permission, or with the option off, they use a simulated animation. After granting it, relaunch Beiral.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .onAppear { hasPermission = SpectrumAnalyzer.hasPermission }
@@ -507,22 +503,22 @@ private struct VisualizationOptions: View {
         let kind = MusicVisual(rawValue: visual) ?? .bars
         let gif = gifs.image
         VisualizationPreview(visual: kind, radius: radius, gif: gif)
-        Picker("Visualização", selection: $visual) {
+        Picker("Visualizer", selection: $visual) {
             ForEach(MusicVisual.allCases) { Text($0.title).tag($0.rawValue) }
         }
         if kind == .gif {
-            LabeledContent("Seu GIF") {
+            LabeledContent("Your GIF") {
                 HStack {
-                    Text(gif == nil ? "Nenhum (ficam as barras)" : "Escolhido").foregroundStyle(.secondary)
-                    Button("Escolher…", action: choose)
-                    if gif != nil { Button("Remover") { try? FileManager.default.removeItem(at: CustomGIF.url); gifs.reload() } }
+                    Text(gif == nil ? "None (keeps the bars)" : "Chosen").foregroundStyle(.secondary)
+                    Button("Choose…", action: choose)
+                    if gif != nil { Button("Remove") { try? FileManager.default.removeItem(at: CustomGIF.url); gifs.reload() } }
                 }
             }
             if let error { Text(error).font(.callout).foregroundStyle(.red) }
         } else {
-            Toggle("Usar a cor da capa", isOn: $colors)
+            Toggle("Use the artwork color", isOn: $colors)
         }
-        LabeledContent("Cantos da capa") {
+        LabeledContent("Artwork corners") {
             Slider(value: $radius, in: 0...12, step: 1) { EmptyView() }
             Text("\(Int(radius))").monospacedDigit().frame(width: 52)
         }
@@ -552,55 +548,55 @@ private struct HUDSettings: View {
     @State private var trusted = HUDService.hasAccessibility
 
     var body: some View {
-        Section("HUD no notch") {
-            Toggle("Mostrar volume, brilho e Caps Lock no notch", isOn: $enabled)
+        Section("HUD in the Notch") {
+            Toggle("Show volume, brightness and Caps Lock in the notch", isOn: $enabled)
             HUDPreview(style: HUDStyle(rawValue: style) ?? .classic, labels: labels)
                 .opacity(enabled ? 1 : 0.4)
-            Picker("Estilo", selection: $style) {
+            Picker("Style", selection: $style) {
                 ForEach(HUDStyle.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
             .disabled(!enabled)
-            Text("Classic abre uma barra segmentada embaixo do notch; Inline usa as laterais do notch, na altura da câmera. Com o notch aberto, o HUD aparece no cabeçalho.")
+            Text("Classic opens a segmented bar below the notch; Inline uses the sides of the notch, at camera height. With the notch open, the HUD appears in the header.")
                 .font(.callout).foregroundStyle(.secondary)
             if style == HUDStyle.inline.rawValue {
-                Toggle("Escrever Volume, Brilho e Caps Lock ao lado do ícone", isOn: $labels).disabled(!enabled)
+                Toggle("Write Volume, Brightness and Caps Lock next to the icon", isOn: $labels).disabled(!enabled)
             }
-            Toggle("Cores na barra de volume", isOn: $colors).disabled(!enabled)
-            Toggle("Mostrar em todas as telas", isOn: $allScreens).disabled(!enabled)
-            SettingsText("Desligado, o HUD aparece só nas telas que têm o notch do Beiral (Ajustes > Telas).")
+            Toggle("Colors in the volume bar", isOn: $colors).disabled(!enabled)
+            Toggle("Show on all displays", isOn: $allScreens).disabled(!enabled)
+            SettingsText(String(localized: "When off, the HUD appears only on displays that have the Beiral notch (Settings > Displays)."))
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("O que mostrar") {
+        Section("What to Show") {
             Toggle("Volume", isOn: $volume)
-            Toggle("Brilho", isOn: $brightness)
+            Toggle("Brightness", isOn: $brightness)
             Toggle("Caps Lock", isOn: $caps)
         }
         .disabled(!enabled)
-        Section("HUD do sistema") {
-            Toggle("Substituir o HUD do macOS", isOn: $replace)
+        Section("System HUD") {
+            Toggle("Replace the macOS HUD", isOn: $replace)
                 .onChange(of: replace) { _, on in
                     if on && !HUDService.hasAccessibility { HUDService.requestAccessibility() }
                 }
                 .disabled(!enabled)
             if replace && enabled && !trusted {
                 HStack {
-                    Label("Falta a permissão de Acessibilidade.", systemImage: "exclamationmark.triangle")
+                    Label("The Accessibility permission is missing.", systemImage: "exclamationmark.triangle")
                         .font(.callout).foregroundStyle(.orange)
                     Spacer()
-                    Button("Conceder") {
+                    Button("Grant") {
                         HUDService.requestAccessibility()
                         trusted = HUDService.hasAccessibility
                     }
                 }
             }
-            Picker("Som ao mudar o volume", selection: $sound) {
+            Picker("Sound when changing the volume", selection: $sound) {
                 ForEach(VolumeSound.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .disabled(!enabled || !replace)
-            Text("\"Como no macOS\" segue Ajustes do Sistema > Som. Segurar ⇧ ao mudar o volume inverte a escolha naquele toque. No zero, o som é silenciado.")
+            Text("“Like macOS” follows System Settings > Sound. Holding ⇧ while changing the volume inverts the choice for that press. At zero, the sound is muted.")
                 .font(.callout).foregroundStyle(.secondary)
-            Text("Com a permissão, o Beiral intercepta as teclas de volume, mudo e brilho (⇧⌥ juntos dão passos menores) e o HUD do macOS deixa de aparecer. Sem ela, o notch ainda mostra o HUD, mas junto com o do sistema.")
+            Text("With the permission, Beiral intercepts the volume, mute and brightness keys (⇧⌥ together take smaller steps) and the macOS HUD stops appearing. Without it, the notch still shows the HUD, but along with the system one.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .task {
@@ -616,12 +612,12 @@ private struct HUDSettings: View {
 private struct PermissionSettings: View {
     var body: some View {
         Section {
-            Text("Todas são opcionais: cada uma libera só o recurso descrito. O macOS pergunta uma vez; depois de negar, a mudança é nos Ajustes do Sistema. Algumas só valem depois de reabrir o Beiral.")
+            Text("All of them are optional: each one only unlocks the feature described. macOS asks once; after a denial, the change is made in System Settings. Some only take effect after relaunching Beiral.")
                 .font(.callout).foregroundStyle(.secondary)
             PermissionRows()
         }
         Section {
-            Button("Ver o tour de boas-vindas") { AppWindowController.showTour() }
+            Button("View the Welcome Tour") { AppWindowController.showTour() }
         }
     }
 }
@@ -633,23 +629,23 @@ private struct AboutSettings: View {
 
     var body: some View {
         Section {
-            LabeledContent("Versão", value: AppVersion.current)
-            Text("Uma área prática no notch para arquivos, notas e atividades do dia.")
+            LabeledContent("Version", value: AppVersion.current)
+            Text("A handy area in the notch for files, notes and the day’s activities.")
                 .foregroundStyle(.secondary)
-            Button("Novidades") { AppWindowController.showNews() }
+            Button("What’s New") { AppWindowController.showNews() }
         }
-        Section("Atualização") {
-            Toggle("Avisar quando houver versão nova", isOn: $updates)
+        Section("Updates") {
+            Toggle("Notify me when there is a new version", isOn: $updates)
                 .onChange(of: updates) { _, _ in checker.preferenceChanged() }
-            if updates { ActivitiesOffNotice(what: "a versão nova só aparece aqui e no menu da barra") }
+            if updates { ActivitiesOffNotice(what: String(localized: "the new version only shows up here and in the menu bar")) }
             LabeledContent {
-                Button("Verificar agora") { checker.check() }.disabled(checker.state == .checking)
+                Button("Check Now") { checker.check() }.disabled(checker.state == .checking)
             } label: {
                 status
             }
             if !skipped.isEmpty {
-                LabeledContent("A versão \(skipped) não aparece mais no notch") {
-                    Button("Voltar a avisar") {
+                LabeledContent("Version \(skipped) no longer appears in the notch") {
+                    Button("Notify Again") {
                         skipped = ""
                         UserDefaults.standard.removeObject(forKey: Pref.updateNotified)
                         checker.preferenceChanged()
@@ -657,19 +653,19 @@ private struct AboutSettings: View {
                 }
             }
             if checker.available != nil {
-                LabeledContent("Para atualizar, rode no Terminal") {
-                    Button("Copiar comando") {
+                LabeledContent("To update, run in Terminal") {
+                    Button("Copy Command") {
                         NSPasteboard.general.clearForOwnWrite()
                         NSPasteboard.general.setString(UpdateChecker.updateCommand, forType: .string)
                     }
                 }
                 Text(UpdateChecker.updateCommand).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             }
-            Text("Uma vez por dia o Beiral pede ao gh (GitHub CLI) instalado neste Mac a versão escrita na main do seu repositório privado. Ele não baixa nem instala nada.")
+            Text("Once a day Beiral asks the gh (GitHub CLI) installed on this Mac for the version written on the main branch of your private repository. It doesn’t download or install anything.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Privacidade") {
-            Text("O Beiral não coleta dados de uso e não tem servidor próprio. Ele só usa a internet para buscar a capa da música quando o player entrega apenas o endereço, baixar o vídeo que você pedir (yt-dlp), buscar a previsão do widget Clima no Open-Meteo (se você o ligar), a letra da música (se ligar) e conferir a versão nova no GitHub. O que os seus atalhos, scripts e o Terminal fizerem é por sua conta.")
+        Section("Privacy") {
+            Text("Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -677,12 +673,12 @@ private struct AboutSettings: View {
     @ViewBuilder private var status: some View {
         switch checker.state {
         case .available(let v):
-            Label("Versão \(v) disponível", systemImage: "arrow.down.circle.fill").foregroundStyle(.blue)
-        case .checking: Text("Verificando…")
-        case .upToDate: Text("Você está na versão mais nova.")
+            Label("Version \(v) available", systemImage: "arrow.down.circle.fill").foregroundStyle(.blue)
+        case .checking: Text("Checking…")
+        case .upToDate: Text("You’re on the latest version.")
         case .failed(let why): Text(why).foregroundStyle(.orange)
         case .idle:
-            Text(checker.lastCheck.map { "Última verificação: \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Ainda não verificado")
+            Text(checker.lastCheck.map { "Last checked: \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Not checked yet")
                 .foregroundStyle(.secondary)
         }
     }
@@ -703,29 +699,29 @@ private struct ActivitySettings: View {
 
     var body: some View {
         Section("Live Activities") {
-            Toggle("Mostrar atividades no notch", isOn: $enabled)
+            Toggle("Show activities in the notch", isOn: $enabled)
             ActivityPreview(activity: ActivityPreview.battery, style: ClosedStyle(rawValue: closedStyle) ?? .compact, bubble: bubble)
                 .opacity(enabled ? 1 : 0.4)
-            Toggle("Segunda bolha ao lado do notch", isOn: $bubble).disabled(!enabled)
-            Text("Quando há duas coisas acontecendo (por exemplo, um download e música), a segunda sai do notch como uma bolha.")
+            Toggle("Second bubble next to the notch", isOn: $bubble).disabled(!enabled)
+            Text("When two things are happening (for example, a download and music), the second one comes out of the notch as a bubble.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("O que mostrar") {
-            Toggle("Bateria (carregador, carga completa, bateria fraca)", isOn: $battery)
-            Toggle("Fones e acessórios Bluetooth (AirPods…)", isOn: $bluetooth)
+        Section("What to Show") {
+            Toggle("Battery (charger, full charge, low battery)", isOn: $battery)
+            Toggle("Headphones and Bluetooth accessories (AirPods…)", isOn: $bluetooth)
             if bluetooth { BluetoothDeniedNotice() }
             Toggle("Downloads (Safari, Chrome, Firefox, Arc…)", isOn: $downloads)
-            Toggle("Timers e cronômetro em andamento", isOn: $timer)
-            Toggle("Música tocando no notch fechado", isOn: $musicClosed)
+            Toggle("Running timers and stopwatch", isOn: $timer)
+            Toggle("Music playing on the closed notch", isOn: $musicClosed)
         }
         .disabled(!enabled)
-        Section("Bateria") {
+        Section("Battery") {
             BatteryOptions()
         }
         .disabled(!enabled || !battery)
-        Section("Fones") {
-            Toggle("Cartão com a bateria ao conectar, que depois recolhe", isOn: $headsetCard)
-            Text("O aviso do próprio macOS continua aparecendo: não há forma pública de um app escondê-lo. No estilo Inline não há cartão.")
+        Section("Headphones") {
+            Toggle("Card with the battery level on connect, which then collapses", isOn: $headsetCard)
+            Text("The macOS notice still appears: there is no public way for an app to hide it. The Inline style has no card.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .disabled(!enabled || !bluetooth)
@@ -736,19 +732,19 @@ private struct ActivitySettings: View {
             HStack {
                 Stepper(value: $minutes, in: 1...180, step: 1) { Text("\(Int(minutes)) min") }
                 Spacer()
-                Button("Cronômetro") { timerService.startStopwatch() }.disabled(timerService.isFull)
-                Button("Iniciar") { timerService.start(minutes: minutes) }.disabled(timerService.isFull)
+                Button("Stopwatch") { timerService.startStopwatch() }.disabled(timerService.isFull)
+                Button("Start") { timerService.start(minutes: minutes) }.disabled(timerService.isFull)
             }
             if !timerService.timers.isEmpty {
-                LabeledContent("\(timerService.timers.count) no notch") {
-                    Button("Parar todos") { timerService.cancelAll() }
+                LabeledContent("\(timerService.timers.count) in the notch") {
+                    Button("Stop All") { timerService.cancelAll() }
                 }
             }
-            Text("Nomes, durações livres e a régua estão no widget Timers. Passe o mouse no tempo, ao lado do notch fechado, para pausar ou cancelar. Ao terminar, um cartão abre sob o notch com Parar e Repetir, mesmo com a contagem desligada.")
+            Text("Names, custom durations and the ruler are in the Timers widget. Hover the time next to the closed notch to pause or cancel. When it ends, a card opens under the notch with Stop and Repeat, even with the countdown off.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section {
-            Text("Ao ligar Downloads ou Fones, o macOS pede a permissão correspondente. Downloads lê só os nomes e tamanhos dos arquivos temporários da pasta; Fones usa o Bluetooth do sistema e mostra a bateria quando o macOS a informa (AirPods, Beats e parte dos outros fones).")
+            Text("When you turn on Downloads or Headphones, macOS asks for the matching permission. Downloads reads only the names and sizes of the temporary files in the folder; Headphones uses the system Bluetooth and shows the battery when macOS reports it (AirPods, Beats and some other headphones).")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -762,11 +758,11 @@ private struct BatteryOptions: View {
     @AppStorage(Pref.batteryLow) private var low = 20
 
     var body: some View {
-        Toggle("Ao conectar o carregador", isOn: $plugged)
-        Toggle("Ao desconectar o carregador", isOn: $unplugged)
-        Toggle("Quando a carga chegar a 100%", isOn: $full)
-        Toggle("Quando a bateria ficar fraca", isOn: $lowWarn)
-        Stepper("Bateria fraca a partir de \(low)%", value: $low, in: 5...50, step: 5).disabled(!lowWarn)
+        Toggle("When the charger is connected", isOn: $plugged)
+        Toggle("When the charger is disconnected", isOn: $unplugged)
+        Toggle("When the charge reaches 100%", isOn: $full)
+        Toggle("When the battery gets low", isOn: $lowWarn)
+        Stepper("Low battery from \(low)%", value: $low, in: 5...50, step: 5).disabled(!lowWarn)
     }
 }
 
@@ -781,15 +777,15 @@ private struct DownloadOptions: View {
     var body: some View {
         let current = DownloadStyle(rawValue: style) ?? .ring
         ActivityPreview(activity: ActivityPreview.download, style: ClosedStyle(rawValue: closedStyle) ?? .compact)
-        Picker("Ao lado do notch", selection: $style) {
+        Picker("Next to the notch", selection: $style) {
             ForEach(DownloadStyle.allCases) { Text($0.title).tag($0.rawValue) }
         }
         .pickerStyle(.segmented)
         .disabled(!browserOn)
-        Text("\(current.caption). A porcentagem e o tempo restante dependem de o navegador informar o tamanho total (o Safari informa); sem isso aparece o tamanho já baixado.")
+        Text("\(current.caption). The percentage and time remaining depend on the browser reporting the total size (Safari does); without it, the size downloaded so far is shown.")
             .font(.callout).foregroundStyle(.secondary)
-        Toggle("Cartão ao concluir um download ou um vídeo de link", isOn: $card)
-        Toggle("Clique no cartão para mostrar o arquivo no Finder", isOn: $reveal).disabled(!card || !browserOn)
+        Toggle("Card when a download or link video finishes", isOn: $card)
+        Toggle("Click the card to show the file in Finder", isOn: $reveal).disabled(!card || !browserOn)
     }
 }
 
@@ -832,7 +828,7 @@ private struct TraySettings: View {
         let panel = NSOpenPanel()
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowedContentTypes = [.application]
-        panel.prompt = "Ignorar"
+        panel.prompt = String(localized: "Ignore")
         guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier,
               !ignoredApps.contains(id) else { return }
         setIgnored(ignoredApps + [id])
@@ -843,82 +839,82 @@ private struct TraySettings: View {
     }
 
     var body: some View {
-        Section("Tray") {
-            Toggle("Abrir o Tray ao arrastar arquivos até o notch", isOn: $openOnDrag)
-            Toggle("Mostrar a contagem de arquivos na barra de menus", isOn: $badge)
-            Toggle("Mostrar os arquivos ao lado do notch fechado", isOn: $beside)
+        Section("Shelf") {
+            Toggle("Open the Shelf when files are dragged to the notch", isOn: $openOnDrag)
+            Toggle("Show the file count in the menu bar", isOn: $badge)
+            Toggle("Show the files next to the closed notch", isOn: $beside)
             if beside {
-                Picker("Ao lado do notch", selection: $besideStyle) {
+                Picker("Next to the notch", selection: $besideStyle) {
                     ForEach(TrayBesideStyle.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
-                Text("Ícone e contador mostra quantos arquivos o Tray guarda. Miniaturas mostra os três primeiros, que dá para arrastar dali.")
+                Text("Icon and counter shows how many files the Shelf holds. Thumbnails shows the first three, which you can drag from there.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Picker("Ver os arquivos em", selection: $asList) {
-                Text("Grade").tag(false)
-                Text("Lista").tag(true)
+            Picker("View files as", selection: $asList) {
+                Text("Grid").tag(false)
+                Text("List").tag(true)
             }
             .pickerStyle(.segmented)
-            LabeledContent("Arquivos guardados", value: "\(store.items.count)")
-            Button("Mostrar a pasta no Finder") { NSWorkspace.shared.open(store.directory) }
-            Text("Os arquivos soltos no Tray são copiados para a pasta do Beiral; os originais não são movidos. Links e textos viram atalhos da web e TXT, e saem de novo como link e texto ao serem arrastados. Arquivos soltos juntos formam uma pilha. Clique para selecionar (AirDrop e Converter agem nos selecionados, ou em todos); duplo clique abre; o botão direito fixa, empilha, separa, renomeia e compacta. Esvaziar deixa os fixados, e o botão de desfazer traz de volta o que saiu por último.")
+            LabeledContent("Stored files", value: "\(store.items.count)")
+            Button("Show Folder in Finder") { NSWorkspace.shared.open(store.directory) }
+            Text("Files dropped on the Shelf are copied into Beiral’s folder; the originals aren’t moved. Links and text become web shortcuts and TXT files, and come out as link and text again when dragged. Files dropped together form a stack. Click to select (AirDrop and Convert act on the selected ones, or on all); double-click opens; right-click pins, stacks, splits, renames and compresses. Empty leaves the pinned ones, and the undo button brings back the last removed.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Arrastar") {
-            Picker("Segurando esta tecla, o arrasto não abre o notch nem um Pocket", selection: $skipKey) {
+        Section("Dragging") {
+            Picker("While holding this key, dragging opens neither the notch nor a Basket", selection: $skipKey) {
                 ForEach(DragSkipKey.allCases) { Text($0.title).tag($0) }
             }
-            Picker("Ao arrastar uma imagem para fora, oferecer também", selection: $dragFormat) {
+            Picker("When dragging an image out, also offer", selection: $dragFormat) {
                 ForEach(DragFormat.allCases) { Text($0.title).tag($0) }
             }
-            LabeledContent("Apps em que o arrasto não abre nada") {
-                Button("Adicionar app…") { addIgnoredApp() }
+            LabeledContent("Apps in which dragging opens nothing") {
+                Button("Add App…") { addIgnoredApp() }
             }
             ForEach(ignoredApps, id: \.self) { id in
                 LabeledContent(appName(id)) {
-                    Button("Remover") { setIgnored(ignoredApps.filter { $0 != id }) }
+                    Button("Remove") { setIgnored(ignoredApps.filter { $0 != id }) }
                 }
             }
         }
-        Section("Tamanho") {
-            TunableSlider("Largura do Tray", .trayWidth, preview: .area(.tray)) { "\(Int($0.rounded())) células" }
-            Text("A largura do Tray não depende dos widgets do Nook. Com o menu de áreas \"No notch\", ele não fica mais estreito do que o menu pede.")
+        Section("Size") {
+            TunableSlider(String(localized: "Shelf width"), .trayWidth, preview: .area(.tray)) { String(localized: "\(Int($0.rounded())) cells") }
+            Text("The Shelf width doesn’t depend on the Home widgets. With the areas menu set to “In the notch”, it never gets narrower than the menu needs.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Converter") {
-            Picker("Qualidade", selection: $quality) {
+        Section("Convert") {
+            Picker("Quality", selection: $quality) {
                 ForEach(FileConverter.Quality.allCases) { Text($0.title).tag($0) }
             }
-            Text("Imagens, PDF, documentos (DOCX, DOC, RTF, ODT, TXT), áudio e vídeo, tudo no próprio Mac. Média e Pequena reduzem imagens e vídeos; assim dá para converter um arquivo para o mesmo formato só para diminuir. WebP e GIF usam o cwebp e o ffmpeg, se já estiverem instalados.")
+            Text("Images, PDF, documents (DOCX, DOC, RTF, ODT, TXT), audio and video, all on your Mac. Medium and Small shrink images and videos, so you can convert a file to the same format just to make it smaller. WebP and GIF use cwebp and ffmpeg, if already installed.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Pocket") {
-            Toggle("Sacudir o que estou arrastando abre um Pocket", isOn: $pocket)
-            Toggle("Aparecer assim que começo a arrastar", isOn: $instant).disabled(!pocket)
-            Picker("Sensibilidade da sacudida", selection: $sensitivity) {
+        Section("Basket") {
+            Toggle("Shaking what I’m dragging opens a Basket", isOn: $pocket)
+            Toggle("Appear as soon as I start dragging", isOn: $instant).disabled(!pocket)
+            Picker("Shake sensitivity", selection: $sensitivity) {
                 ForEach(ShakeSensitivity.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .disabled(!pocket || instant)
-            Toggle("Atalho \(ShortcutAction.pocket.label) para abrir, esconder e trazer de volta", isOn: $shortcut)
-            Toggle("Minimizar sozinho depois de 8 segundos sem o mouse", isOn: $autoHide)
+            Toggle("Shortcut \(ShortcutAction.pocket.label) to open, hide and bring back", isOn: $shortcut)
+            Toggle("Minimize by itself after 8 seconds without the pointer", isOn: $autoHide)
                 .onChange(of: autoHide) { _, _ in PocketController.shared.autoHideChanged() }
-            Toggle("Permitir vários Pockets ao mesmo tempo", isOn: $multiple)
-            Toggle("Restaurar os Pockets ao abrir o Beiral", isOn: $restore)
-            Toggle("Copiar para o Tray o que entrar num Pocket", isOn: $sync)
-            LabeledContent("\(pockets.minimized.count) Pocket(s) minimizado(s)") {
-                Button("Mostrar") { PocketController.shared.showAll() }.disabled(pockets.minimized.isEmpty)
-                Button("Fechar todos", role: .destructive) { pockets.closeAll() }.disabled(pockets.filled.isEmpty)
+            Toggle("Allow several Baskets at once", isOn: $multiple)
+            Toggle("Restore Baskets when Beiral opens", isOn: $restore)
+            Toggle("Copy into the Shelf what goes into a Basket", isOn: $sync)
+            LabeledContent("\(pockets.minimized.count) minimized Basket(s)") {
+                Button("Show") { PocketController.shared.showAll() }.disabled(pockets.minimized.isEmpty)
+                Button("Close All", role: .destructive) { pockets.closeAll() }.disabled(pockets.filled.isEmpty)
             }
-            Text("O Pocket não move nada: guarda o caminho dos arquivos para você soltá-los depois. Fechar o Pocket deixa os originais onde estão.")
+            Text("The Basket moves nothing: it keeps the path of the files so you can drop them later. Closing the Basket leaves the originals where they are.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Entradas") {
-            Toggle("⌘C duas vezes seguidas guarda na Bandeja", isOn: $doubleCopy)
-            Toggle("No atalho da Bandeja (\(ShortcutAction.tray.label)): toque duplo guarda o que foi copiado; segurar restaura o último removido",
+        Section("Ways In") {
+            Toggle("⌘C twice in a row stores in the Shelf", isOn: $doubleCopy)
+            Toggle("On the Shelf shortcut (\(ShortcutAction.tray.label)): double-tap stores what was copied; holding restores the last removed",
                    isOn: $gestures)
-            Toggle("“Beiral” no menu PDF das janelas de impressão", isOn: Binding(
+            Toggle("“Beiral” in the PDF menu of print dialogs", isOn: Binding(
                 get: { pdfState == .installed },
                 set: { on in
                     do { if on { try PDFService().install() } else { try PDFService().remove() }; pdfError = nil }
@@ -926,39 +922,39 @@ private struct TraySettings: View {
                     pdfState = PDFService().state
                 }))
             if let pdfError { Text(pdfError).font(.callout).foregroundStyle(.orange) }
-            Text("Também dá para usar Compartilhar > Beiral, “Abrir com > Beiral” no Finder, o menu Serviços (“Adicionar à Bandeja do Beiral”) e o botão + da Bandeja (colar ou importar do iPhone ou iPad). Para o Beiral aparecer no Compartilhar, ligue-o uma vez em Ajustes do Sistema > Geral > Itens de Início e Extensões > Compartilhamento.")
+            Text("You can also use Share > Beiral, “Open With > Beiral” in Finder, the Services menu (“Add to Beiral Shelf”) and the Shelf’s + button (paste or import from iPhone or iPad). For Beiral to appear in Share, turn it on once in System Settings > General > Login Items & Extensions > Sharing.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Teclado na Bandeja") {
-            Text("Depois de clicar num item: Espaço mostra a visualização rápida, ↩ abre, ⌘C copia, ⌘V cola para dentro, ⌘A seleciona tudo, Delete manda para a Lixeira, ⌘Z restaura, as setas andam (com ⇧, somam) e Esc limpa a seleção.")
+        Section("Keyboard in the Shelf") {
+            Text("After clicking an item: Space shows Quick Look, ↩ opens, ⌘C copies, ⌘V pastes in, ⌘A selects all, Delete moves to Trash, ⌘Z restores, the arrows move (with ⇧, extend) and Esc clears the selection.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Baixar vídeo de link copiado") {
-            Toggle("Oferecer o download ao copiar o link de um vídeo", isOn: $video)
+        Section("Download Video from Copied Link") {
+            Toggle("Offer the download when a video link is copied", isOn: $video)
             if VideoDownloader.ytdlp == nil {
-                Label("O yt-dlp não está instalado neste Mac; sem ele a oferta não aparece.", systemImage: "exclamationmark.triangle")
+                Label("yt-dlp isn’t installed on this Mac; without it the offer doesn’t appear.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange)
             }
-            Picker("Qualidade", selection: $videoQuality) {
+            Picker("Quality", selection: $videoQuality) {
                 ForEach(VideoQuality.available(ffmpeg: VideoTrimmer.ffmpeg != nil)) { Text($0.title).tag($0) }
             }
-            LabeledContent("Salvar em") {
+            LabeledContent("Save to") {
                 HStack {
-                    Text(videoFolder.isEmpty ? "Downloads" : (videoFolder as NSString).abbreviatingWithTildeInPath)
+                    Text(videoFolder.isEmpty ? String(localized: "Downloads") : (videoFolder as NSString).abbreviatingWithTildeInPath)
                         .lineLimit(1).truncationMode(.middle).help(videoFolder.isEmpty ? VideoFolder.downloads.path : videoFolder)
-                    Button("Escolher…") { VideoFolder.choose() }
-                    if !videoFolder.isEmpty { Button("Usar Downloads") { videoFolder = "" } }
+                    Button("Choose…") { VideoFolder.choose() }
+                    if !videoFolder.isEmpty { Button("Use Downloads") { videoFolder = "" } }
                 }
             }
             if !videoFolder.isEmpty, VideoFolder.current().path != videoFolder {
-                Label("A pasta escolhida não está disponível; os vídeos vão para Downloads.", systemImage: "exclamationmark.triangle")
+                Label("The chosen folder isn’t available; videos go to Downloads.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange)
             }
-            Toggle("Abrir o editor de corte quando o download terminar", isOn: $autoTrim)
-            LabeledContent("\(videos.available.count) vídeo(s) no histórico") {
-                Button("Abrir Vídeos…") { AppWindowController.showVideos() }
+            Toggle("Open the trim editor when the download finishes", isOn: $autoTrim)
+            LabeledContent("\(videos.available.count) video(s) in history") {
+                Button("Open Videos…") { AppWindowController.showVideos() }
             }
-            Text("Funciona com YouTube, Vimeo, TikTok, Instagram, X, Facebook, Reddit e outros. O vídeo é salvo em MP4; na qualidade Automática, na maior resolução que o Mac reproduz sem converter (em geral 1080p). Usa o yt-dlp e o ffmpeg já instalados; o Beiral não instala nada. O corte cria um arquivo novo e não altera o original.")
+            Text("Works with YouTube, Vimeo, TikTok, Instagram, X, Facebook, Reddit and others. The video is saved as MP4; in Automatic quality, at the highest resolution the Mac plays without converting (usually 1080p). Uses the yt-dlp and ffmpeg already installed; Beiral installs nothing. Trimming creates a new file and doesn’t change the original.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -976,53 +972,53 @@ private struct MessageSettings: View {
     @ObservedObject private var contacts = ContactNames.shared
 
     var body: some View {
-        Section("Mensagens") {
-            Toggle("Mostrar mensagens no notch", isOn: $enabled)
-            Toggle("Avisar no notch fechado quando chegar uma mensagem", isOn: $activity).disabled(!enabled)
-            if enabled { ActivitiesOffNotice(what: "nenhum aviso de mensagem aparece") }
-            Picker("Como avisar", selection: $style) {
+        Section("Messages") {
+            Toggle("Show messages in the notch", isOn: $enabled)
+            Toggle("Notify on the closed notch when a message arrives", isOn: $activity).disabled(!enabled)
+            if enabled { ActivitiesOffNotice(what: String(localized: "no message notice appears")) }
+            Picker("How to notify", selection: $style) {
                 ForEach(MessageStyle.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented).disabled(!enabled || !activity)
-            Picker("Mostrar por", selection: $seconds) {
+            Picker("Show for", selection: $seconds) {
                 ForEach(MessageStyle.durations, id: \.self) { Text("\($0) s").tag($0) }
             }
             .pickerStyle(.segmented).disabled(!enabled || !activity)
-            Toggle("Esconder o texto no aviso", isOn: $hideText).disabled(!enabled || !activity)
-            Toggle("Não avisar com o app Mensagens na frente", isOn: $quiet).disabled(!enabled || !activity)
+            Toggle("Hide the text in the notice", isOn: $hideText).disabled(!enabled || !activity)
+            Toggle("Don’t notify with the Messages app in front", isOn: $quiet).disabled(!enabled || !activity)
             ActivityPreview(activity: ActivityPreview.message(hidden: hideText, style: MessageStyle(rawValue: style) ?? .card),
                             style: ClosedStyle(rawValue: closedStyle) ?? .compact)
                 .opacity(enabled && activity ? 1 : 0.4)
-            Text("Passe o mouse no aviso para ele esperar. Feche no X ou deslizando para os lados. Conversas com \u{201C}Ocultar Alertas\u{201D} no app Mensagens não avisam. Esconder o texto é útil ao compartilhar a tela.")
+            Text("Hover the notice to make it wait. Close it with the X or by swiping sideways. Conversations with “Hide Alerts” on in Messages don’t notify. Hiding the text is useful when sharing your screen.")
                 .font(.caption).foregroundStyle(.secondary)
-            LabeledContent("Banner do macOS") {
-                Button("Abrir Notificações") {
+            LabeledContent("macOS Banner") {
+                Button("Open Notifications") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { NSWorkspace.shared.open(url) }
                 }
             }
-            Text("O aviso do próprio macOS aparece junto; se quiser só o do notch, desligue os banners das Mensagens ali.")
+            Text("The macOS notice appears too; if you only want the notch one, turn off Messages banners there.")
                 .font(.caption).foregroundStyle(.secondary)
-            Text("Lê o banco local do app Mensagens (iMessage, SMS e RCS), somente leitura, e envia pelo próprio app Mensagens. O Beiral não manda nada para servidor nenhum. As notas de voz e as cópias dos anexos ficam em Imagens/Beiral e são apagadas depois de um dia. Desligar para de ler e limpa a área na hora.")
+            Text("Reads the local database of the Messages app (iMessage, SMS and RCS), read-only, and sends through Messages itself. Beiral sends nothing to any server. Voice notes and attachment copies are kept in Pictures/Beiral and deleted after a day. Turning this off stops reading and clears the area right away.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Permissões") {
-            LabeledContent("Acesso total ao disco") {
+        Section("Permissions") {
+            LabeledContent("Full Disk Access") {
                 HStack {
-                    Text(!enabled ? "Desligado" : store.access == .ok ? "Concedido" : store.access == .denied ? "Necessário" : "Verificando")
+                    Text(!enabled ? "Off" : store.access == .ok ? LocalizedStringKey("granted.masculine") : store.access == .denied ? "Required" : "Checking")
                         .foregroundStyle(store.access == .ok ? .green : .secondary)
-                    Button("Abrir Ajustes do Sistema") { MessagesStore.openFullDiskAccess() }
-                    Button("Verificar") { store.retryAccess() }
+                    Button("Open System Settings") { MessagesStore.openFullDiskAccess() }
+                    Button("Check") { store.retryAccess() }
                 }
             }
-            LabeledContent("Contatos (nomes no lugar de números)") {
+            LabeledContent("Contacts (names instead of numbers)") {
                 HStack {
-                    Text(contacts.isAuthorized ? "Concedido" : "Não concedido").foregroundStyle(contacts.isAuthorized ? .green : .secondary)
-                    if !contacts.isAuthorized { Button("Conceder") { contacts.request() } }
+                    Text(contacts.isAuthorized ? String(localized: "granted.masculine", defaultValue: "Granted") : String(localized: "notGranted.masculine", defaultValue: "Not granted")).foregroundStyle(contacts.isAuthorized ? .green : .secondary)
+                    if !contacts.isAuthorized { Button("Grant") { contacts.request() } }
                 }
             }
             .onAppear { contacts.refreshStatus() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in contacts.refreshStatus() }
-            Text("O Acesso total ao disco é exigido pelo macOS para ler ~/Library/Messages. Adicione o Beiral em Privacidade e Segurança > Acesso total ao disco e reabra o app se a área continuar pedindo. Na primeira resposta, o macOS também pede permissão para o Beiral controlar o app Mensagens.")
+            Text("Full Disk Access is required by macOS to read ~/Library/Messages. Add Beiral in Privacy & Security > Full Disk Access and relaunch the app if the area keeps asking. On the first reply, macOS also asks for permission for Beiral to control the Messages app.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -1050,68 +1046,68 @@ private struct AgentSettings: View {
     @ObservedObject private var store = AgentStore.shared
 
     var body: some View {
-        Section("Agentes de IA") {
-            Toggle("Acompanhar agentes no notch", isOn: $enabled)
-            Toggle("Mostrar o agente trabalhando no notch fechado", isOn: $activity).disabled(!enabled)
-            if enabled { ActivitiesOffNotice(what: "no notch fechado só aparecem os pedidos de aprovação") }
-            Toggle("Anel do limite restante em volta do indicador", isOn: $limitRing).disabled(!enabled || !activity)
-            Toggle("Tocar um som quando um agente precisar de você ou terminar", isOn: $sound).disabled(!enabled)
-            Toggle("Aprovar pedidos, perguntas e planos no notch", isOn: $approvals).disabled(!enabled)
-            Toggle("Modo privacidade: ocultar prompts e comandos", isOn: $privacy).disabled(!enabled)
-            Toggle("Incluir os pedidos do Copilot CLI", isOn: $copilotApprovals).disabled(!enabled || !approvals)
-            Text("Vale para o Claude Code e o Codex. O Copilot fica à parte porque ele consulta o notch antes de toda ferramenta que não é leitura, mesmo as que você já liberou. Cursor, Antigravity e Grok não têm um hook de pedido de permissão: deles o notch só acompanha.")
+        Section("AI Agents") {
+            Toggle("Follow agents in the notch", isOn: $enabled)
+            Toggle("Show the agent working on the closed notch", isOn: $activity).disabled(!enabled)
+            if enabled { ActivitiesOffNotice(what: String(localized: "only approval requests appear on the closed notch")) }
+            Toggle("Remaining-limit ring around the indicator", isOn: $limitRing).disabled(!enabled || !activity)
+            Toggle("Play a sound when an agent needs you or finishes", isOn: $sound).disabled(!enabled)
+            Toggle("Approve requests, questions and plans in the notch", isOn: $approvals).disabled(!enabled)
+            Toggle("Privacy mode: hide prompts and commands", isOn: $privacy).disabled(!enabled)
+            Toggle("Include Copilot CLI requests", isOn: $copilotApprovals).disabled(!enabled || !approvals)
+            Text("Applies to Claude Code and Codex. Copilot is separate because it consults the notch before every tool that isn’t read-only, even the ones you already allowed. Cursor, Antigravity and Grok have no permission request hook: the notch only follows them.")
                 .font(.callout).foregroundStyle(.secondary)
-            Picker("Cartão de conclusão fica aberto", selection: $doneSeconds) {
+            Picker("Completion card stays open", selection: $doneSeconds) {
                 ForEach(DoneCardTime.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
             .disabled(!enabled)
-            Picker("Esperar sua resposta quando o agente termina", selection: $replyWindow) {
-                Text("Não esperar").tag(0)
-                Text("30 segundos").tag(30)
-                Text("1 minuto").tag(60)
-                Text("5 minutos").tag(300)
+            Picker("Wait for your reply when the agent finishes", selection: $replyWindow) {
+                Text("Don’t wait").tag(0)
+                Text("30 seconds").tag(30)
+                Text("1 minute").tag(60)
+                Text("5 minutes").tag(300)
             }
             .disabled(!enabled)
-            Text("Durante a espera, a sessão concluída ganha um campo na área Agentes e o que você escrever volta para o agente. Enquanto isso, o terminal dele mostra o hook rodando (Esc encerra).")
+            Text("While waiting, the finished session gets a field in the Agents area and what you type goes back to the agent. Meanwhile, its terminal shows the hook running (Esc ends it).")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("O que cada sessão mostra") {
-            Toggle("Velocidade (tokens por segundo)", isOn: $showSpeed)
-            Toggle("Tokens e custo estimado", isOn: $showTokens)
-            Toggle("Duração", isOn: $showDuration)
-            Toggle("Modelo", isOn: $showModel)
-            Picker("Agente principal", selection: $primary) {
+        Section("What Each Session Shows") {
+            Toggle("Speed (tokens per second)", isOn: $showSpeed)
+            Toggle("Tokens and estimated cost", isOn: $showTokens)
+            Toggle("Duration", isOn: $showDuration)
+            Toggle("Model", isOn: $showModel)
+            Picker("Main agent", selection: $primary) {
                 ForEach(AgentKind.withUsage) { Text($0.title).tag($0.rawValue) }
             }
-            Text("O principal vem primeiro em Uso, Limites, Visão geral e no widget Uso de IA. O anel do notch fechado mostra o limite mais apertado do agente que está trabalhando; para o Claude Code ele precisa da barra de status abaixo.")
+            Text("The main one comes first in Usage, Limits, Overview and the AI Usage widget. The closed notch ring shows the tightest limit of the agent that is working; for Claude Code it needs the status line below.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .disabled(!enabled)
         AgentStyleSettings().disabled(!enabled)
-        Section("Limites do Claude") {
-            LabeledContent("Barra de status do Claude Code") {
+        Section("Claude Limits") {
+            LabeledContent("Claude Code status line") {
                 HStack {
-                    Text(statusline ? "Instalada" : "Não instalada").foregroundStyle(statusline ? .green : .secondary)
+                    Text(statusline ? String(localized: "installed.feminine", defaultValue: "Installed") : String(localized: "notInstalled.feminine", defaultValue: "Not installed")).foregroundStyle(statusline ? .green : .secondary)
                     if statusline {
-                        Button("Remover") { run { try HookInstaller.uninstallStatusline(); AgentUsage.shared.refreshClaudeLimits() } }
+                        Button("Remove") { run { try HookInstaller.uninstallStatusline(); AgentUsage.shared.refreshClaudeLimits() } }
                     } else {
-                        Button("Instalar") { run { try HookInstaller.installStatusline() } }
+                        Button("Install") { run { try HookInstaller.installStatusline() } }
                     }
                 }
             }
-            Text("O Claude Code só informa os limites de 5 horas e de 7 dias à barra de status dele (planos Pro e Max). Instalar põe em ~/.claude/settings.json um script que guarda essa leitura no Beiral e chama a barra que você já tinha; Remover a devolve. Nenhuma senha ou credencial é lida, e nada sai do Mac. Os limites do Codex vêm dos registros dele, sem instalar nada.")
+            Text("Claude Code only reports the 5-hour and 7-day limits to its status line (Pro and Max plans). Installing puts in ~/.claude/settings.json a script that saves that reading in Beiral and calls the status line you already had; Remove gives it back. No password or credential is read, and nothing leaves the Mac. Codex limits come from its own logs, with nothing to install.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Agentes e hooks") {
+        Section("Agents and Hooks") {
             ForEach(AgentKind.allCases) { k in
                 AgentHookRow(kind: k, installed: installed[k] == true, outdated: outdated[k] == true, enabled: enabled) { run($0) }
             }
             if let error { Text(error).font(.callout).foregroundStyle(.red) }
-            LabeledContent("Receptor") {
-                Text(store.isServing ? "Ouvindo" : "Parado").foregroundStyle(store.isServing ? .green : .secondary)
+            LabeledContent("Receiver") {
+                Text(store.isServing ? "Listening" : "Stopped").foregroundStyle(store.isServing ? .green : .secondary)
             }
-            Text("Instalar adiciona hooks ao arquivo do agente: ~/.claude/settings.json, ~/.codex/hooks.json, ~/.cursor/hooks.json, ~/.copilot/hooks/meunotch.json, ~/.gemini/config/hooks.json ou ~/.grok/hooks/meunotch.json (o que já existe é preservado, com uma cópia do original ao lado, de sufixo .meunotch-backup). Os hooks chamam um script que só repassa o evento ao Beiral e não faz nada se ele estiver fechado. Sessões já abertas precisam ser reiniciadas. “Desatualizado” quer dizer que faltam os avisos de interrupção, subagentes e tarefas: clique em Atualizar. No Codex, confirme o hook novo em /hooks no primeiro uso.")
+            Text("Install adds hooks to the agent’s file: ~/.claude/settings.json, ~/.codex/hooks.json, ~/.cursor/hooks.json, ~/.copilot/hooks/\(Rename.oldName.lowercased()).json, ~/.gemini/config/hooks.json or ~/.grok/hooks/\(Rename.oldName.lowercased()).json (what’s already there is kept, with a copy of the original next to it, suffixed .\(Rename.oldName.lowercased())-backup). The hooks call a script that only passes the event on to Beiral and does nothing if it is closed. Sessions already open need to be restarted. “Outdated” means the interruption, subagent and task notices are missing: click Update. In Codex, confirm the new hook in /hooks on first use.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .onAppear(perform: refresh)
@@ -1126,7 +1122,7 @@ private struct AgentSettings: View {
     }
 
     private func run(_ action: () throws -> Void) {
-        do { try action(); error = nil } catch { self.error = "Não foi possível alterar o arquivo: \(error.localizedDescription)" }
+        do { try action(); error = nil } catch { self.error = String(localized: "Couldn’t change the file: \(error.localizedDescription)") }
         refresh()
     }
 }
@@ -1138,8 +1134,8 @@ private struct AgentStyleSettings: View {
     @AppStorage(Pref.agentChartParticles) private var particles = false
 
     var body: some View {
-        Section("Animações") {
-            LabeledContent("Ícone de pensamento") {
+        Section("Animations") {
+            LabeledContent("Thinking icon") {
                 HStack(spacing: 8) {
                     ForEach(ThinkingIcon.allCases) { style in
                         card(style.title, selected: icon == style.rawValue) { icon = style.rawValue } preview: {
@@ -1148,7 +1144,7 @@ private struct AgentStyleSettings: View {
                     }
                 }
             }
-            LabeledContent("Efeito de tarefa") {
+            LabeledContent("Task effect") {
                 HStack(spacing: 8) {
                     ForEach(TaskEffect.allCases) { style in
                         card(style.title, selected: effect == style.rawValue) { effect = style.rawValue } preview: {
@@ -1157,8 +1153,8 @@ private struct AgentStyleSettings: View {
                     }
                 }
             }
-            Toggle("Partículas no gráfico de uso", isOn: $particles)
-            Text("O ícone aparece enquanto um agente trabalha e o efeito, na sessão dele. As partículas desenham os gráficos de linha e de área quando a página Uso abre. Com “Reduzir movimento”, tudo fica parado.")
+            Toggle("Particles in the usage chart", isOn: $particles)
+            Text("The icon appears while an agent works and the effect, in its session. Particles draw the line and area charts when the Usage page opens. With “Reduce motion”, everything stays still.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -1201,13 +1197,13 @@ private struct AgentHookRow: View {
     var body: some View {
         LabeledContent {
             HStack {
-                Text(installed ? (outdated ? "Desatualizado" : "Instalado") : "Não instalado")
+                Text(installed ? (outdated ? "Outdated" : "Installed") : "Not installed")
                     .foregroundStyle(installed ? (outdated ? .orange : .green) : .secondary)
-                if outdated { Button("Atualizar") { run { try HookInstaller.install(kind) } } }
+                if outdated { Button("Update") { run { try HookInstaller.install(kind) } } }
                 if installed {
-                    Button("Remover") { run { try HookInstaller.uninstall(kind) } }
+                    Button("Remove") { run { try HookInstaller.uninstall(kind) } }
                 } else {
-                    Button("Instalar") { run { try HookInstaller.install(kind) } }
+                    Button("Install") { run { try HookInstaller.install(kind) } }
                 }
             }
         } label: {
@@ -1234,35 +1230,35 @@ private struct WidgetSettings: View {
     @ObservedObject private var nook = NookStore.shared
 
     var body: some View {
-        Section("Fileira do Nook") {
+        Section("Home Row") {
             let items = nook.visible
             ForEach(Array(items.enumerated()), id: \.element) { index, item in
                 HStack {
                     Label(item.title, systemImage: item.symbol)
-                    Text("\(item.cells) células").font(.callout).foregroundStyle(.secondary)
+                    Text("\(item.cells) cells").font(.callout).foregroundStyle(.secondary)
                     Spacer()
                     Button { nook.move(item, to: index - 1) } label: { Image(systemName: "arrow.up") }
-                        .disabled(index == 0).help("Mais à esquerda")
+                        .disabled(index == 0).help("Further left")
                     Button { nook.move(item, to: index + 1) } label: { Image(systemName: "arrow.down") }
-                        .disabled(index == items.count - 1).help("Mais à direita")
-                    Button { nook.remove(item) } label: { Image(systemName: "minus.circle") }.help("Tirar do Nook")
+                        .disabled(index == items.count - 1).help("Further right")
+                    Button { nook.remove(item) } label: { Image(systemName: "minus.circle") }.help("Remove from Home")
                 }
                 .buttonStyle(.borderless)
             }
             HStack {
-                Menu("Adicionar ao Nook") {
+                Menu("Add to Home") {
                     ForEach(nook.missing) { item in Button(item.title) { nook.add(item); revision += 1 } }
                 }
                 .disabled(nook.missing.isEmpty)
                 .fixedSize()
                 Spacer()
-                Button("Restaurar padrão") { nook.restoreDefaults(); revision += 1 }
+                Button("Restore Default") { nook.restoreDefaults(); revision += 1 }
             }
-            Toggle("Mostrar divisões entre widgets", isOn: $nook.dividers)
-            Text("O primeiro da lista fica à esquerda. No notch, clique com o botão direito e escolha Editar espaço de trabalho para arrastar os widgets. O notch aberto cresce com a fileira, até a largura da tela; o que não couber rola de lado.")
+            Toggle("Show dividers between widgets", isOn: $nook.dividers)
+            Text("The first in the list is on the left. In the notch, right-click and choose Edit Workspace to drag the widgets. The open notch grows with the row, up to the screen width; what doesn’t fit scrolls sideways.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Widgets ligados") {
+        Section("Widgets On") {
             ForEach(WidgetKind.allCases) { k in
                 Toggle(isOn: Binding(
                     get: { UserDefaults.standard.bool(forKey: k.prefKey) },
@@ -1276,48 +1272,48 @@ private struct WidgetSettings: View {
                     Label(k.title, systemImage: k.symbol)
                 }
             }
-            LabeledContent("Desligar o widget Clipboard não para o histórico") {
-                Button("Área de transferência…") { SettingsWindowController.shared.show(page: .clipboard) }
+            LabeledContent("Turning off the Clipboard widget doesn’t stop the history") {
+                Button("Clipboard…") { SettingsWindowController.shared.show(page: .clipboard) }
             }
-            Text("Widget desligado some do Nook e da área Widgets. Os ligados que não estão na fileira (Terminal e Prompter, sempre) ficam na área Widgets.")
+            Text("A widget that is off disappears from Home and the Widgets area. The ones that are on but not in the row (Terminal and Prompter, always) are in the Widgets area.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Pomodoro") {
-            Stepper("Foco: \(focus) min", value: $focus, in: 1...120)
-            Stepper("Pausa curta: \(short) min", value: $short, in: 1...60)
-            Stepper("Pausa longa: \(long) min", value: $long, in: 1...120)
-            Toggle("Começar a próxima fase sozinho", isOn: $autoStart)
-            Picker("Som durante a pausa", selection: $breakSound) {
+            Stepper("Focus: \(focus) min", value: $focus, in: 1...120)
+            Stepper("Short break: \(short) min", value: $short, in: 1...60)
+            Stepper("Long break: \(long) min", value: $long, in: 1...120)
+            Toggle("Start the next phase automatically", isOn: $autoStart)
+            Picker("Sound during breaks", selection: $breakSound) {
                 ForEach(AmbientSound.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Picker("Som durante o foco", selection: $focusSound) {
+            Picker("Sound during focus", selection: $focusSound) {
                 ForEach(AmbientSound.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Slider(value: $ambientVolume, in: 0.05...1) { Text("Volume desses sons") }
+            Slider(value: $ambientVolume, in: 0.05...1) { Text("Volume of these sounds") }
         }
         .onChange(of: [breakSound, focusSound]) { _, _ in PomodoroService.shared.updateAmbient() }
         .onChange(of: ambientVolume) { _, _ in PomodoroService.shared.updateAmbient() }
-        Section("Aviso de fim (timers e Pomodoro)") {
-            Picker("Som", selection: $alarm) {
+        Section("End sound (timers and Pomodoro)") {
+            Picker("Sound", selection: $alarm) {
                 ForEach(AlarmSound.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .onChange(of: alarm) { _, _ in AlarmSound.current.play() }
-            Button("Ouvir") { AlarmSound.current.play() }
+            Button(String(localized: "play.sound", defaultValue: "Play")) { AlarmSound.current.play() }
         }
         .onChange(of: focus) { _, _ in PomodoroService.shared.refreshDurations(.focus) }
         .onChange(of: short) { _, _ in PomodoroService.shared.refreshDurations(.shortBreak) }
         .onChange(of: long) { _, _ in PomodoroService.shared.refreshDurations(.longBreak) }
         Section("Terminal") {
-            Picker("Tema", selection: $theme) {
+            Picker("Theme", selection: $theme) {
                 ForEach(TerminalTheme.all) { Text($0.name).tag($0.id) }
             }
-            Picker("Fonte", selection: $font) {
-                Text("Do sistema (SF Mono)").tag("")
+            Picker("Font", selection: $font) {
+                Text("System (SF Mono)").tag("")
                 ForEach(fonts, id: \.self) { Text($0).tag($0) }
             }
-            Stepper("Tamanho: \(fontSize) pt", value: $fontSize, in: TerminalFont.sizes)
+            Stepper("Size: \(fontSize) pt", value: $fontSize, in: TerminalFont.sizes)
             let preview = TerminalTheme.named(theme)
-            Text("~ $ ls -la   Ação 0O 1lI |")
+            Text(String(localized: "~ $ ls -la   Action 0O 1lI |"))
                 .font(Font(TerminalFont.font(family: font, size: fontSize)))
                 .foregroundStyle(Color(nsColor: NSColor(hex: preview.foreground)))
                 .padding(8).frame(maxWidth: .infinity, alignment: .leading)
@@ -1330,8 +1326,8 @@ private struct WidgetSettings: View {
         PulseSettings()
         ActionSettings()
         WeatherSettings()
-        Section("Permissões") {
-            Text("O Calendário e os Lembretes pedem a permissão do macOS quando você clica para permitir no widget; o Mirror pede a da Câmera na primeira vez que você liga o espelho.")
+        Section("Permissions") {
+            Text("Calendar and Reminders ask for macOS permission when you click to allow it in the widget; Mirror asks for the Camera the first time you turn the mirror on.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

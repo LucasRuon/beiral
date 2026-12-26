@@ -12,13 +12,13 @@ struct UsageLimit: Equatable, Sendable {
     }
 
     var windowTitle: String {
-        windowMinutes >= 1440 ? "\(windowMinutes / 1440) dias" : "\(max(windowMinutes / 60, 1)) h"
+        windowMinutes >= 1440 ? String(localized: "\(windowMinutes / 1440) days") : "\(max(windowMinutes / 60, 1)) h"
     }
     /// "Sessão" e "Semana", como os provedores chamam as duas janelas.
     var name: String {
         switch windowMinutes {
-        case ...360: "Sessão"
-        case 10080: "Semana"
+        case ...360: String(localized: "Session")
+        case 10080: String(localized: "Week")
         default: windowTitle
         }
     }
@@ -46,32 +46,32 @@ struct UsageLimit: Equatable, Sendable {
 
     func paceText(now: Date = Date()) -> String? {
         switch pace(now: now) {
-        case .exhausted: "Limite atingido"
-        case .lasts(let p): "No ritmo atual, dura até renovar (cerca de \(p)% lá)"
-        case .runsOut(let s): "No ritmo atual, acaba em \(Self.duration(s)), antes de renovar"
+        case .exhausted: String(localized: "Limit reached")
+        case .lasts(let p): String(localized: "At the current pace, it lasts until reset (about \(p)% by then)")
+        case .runsOut(let s): String(localized: "At the current pace, it runs out in \(Self.duration(s)), before resetting")
         case nil: nil
         }
     }
 
-    /// "em 2 h 10 min", "amanhã às 09:00", "28/12 às 00:13".
-    func resetText(now: Date = Date(), calendar: Calendar = .current) -> String {
+    /// "at 10:10 AM (in 2 h 10 min)", "tomorrow at 9:00 AM", "Jan 5 at 12:13 AM"; in Portuguese "05/01" and 24 hours.
+    func resetText(now: Date = Date(), calendar: Calendar = .current, language: AppLanguage = .current) -> String {
         let time = DateFormatter()
-        time.locale = Locale(identifier: "pt_BR"); time.calendar = calendar; time.timeZone = calendar.timeZone
-        time.dateFormat = "HH:mm"
+        time.locale = language.locale; time.calendar = calendar; time.timeZone = calendar.timeZone
+        time.setLocalizedDateFormatFromTemplate("jmm")
         let left = resetsAt.timeIntervalSince(now)
-        if left <= 0 { return "já renovou" }
-        if calendar.isDate(resetsAt, inSameDayAs: now) { return "às \(time.string(from: resetsAt)) (em \(Self.duration(left)))" }
+        if left <= 0 { return String(localized: "already reset") }
+        if calendar.isDate(resetsAt, inSameDayAs: now) { return String(localized: "at \(time.string(from: resetsAt)) (in \(Self.duration(left)))") }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(resetsAt, inSameDayAs: tomorrow) {
-            return "amanhã às \(time.string(from: resetsAt))"
+            return String(localized: "tomorrow at \(time.string(from: resetsAt))")
         }
         let date = time.copy() as! DateFormatter
-        date.dateFormat = "dd/MM"
-        return "\(date.string(from: resetsAt)) às \(time.string(from: resetsAt))"
+        date.setLocalizedDateFormatFromTemplate(language == .portuguese ? "ddMM" : "MMMd")
+        return String(localized: "\(date.string(from: resetsAt)) at \(time.string(from: resetsAt))")
     }
 
     static func duration(_ seconds: TimeInterval) -> String {
         let minutes = max(Int(seconds / 60), 1)
-        if minutes >= 2880 { return "\(minutes / 1440) dias" }
+        if minutes >= 2880 { return String(localized: "\(minutes / 1440) days") }
         if minutes >= 60 { return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min" }
         return "\(minutes) min"
     }

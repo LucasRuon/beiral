@@ -31,9 +31,9 @@ struct EditorTopBar: View {
             HStack(spacing: 8) {
                 HStack(spacing: 2) {
                     toolButton(.crop)
-                    panelButton("arrow.up.left.and.arrow.down.right", "Redimensionar", on: doc.outputSize != nil) { showResize.toggle() }
+                    panelButton("arrow.up.left.and.arrow.down.right", String(localized: "Resize"), on: doc.outputSize != nil) { showResize.toggle() }
                         .popover(isPresented: $showResize, arrowEdge: .bottom) { ResizePopover(doc: doc) }
-                    panelButton("square.on.square.dashed", "Fundo (B)", on: doc.background != nil) { showBackground.toggle() }
+                    panelButton("square.on.square.dashed", String(localized: "Background (B)"), on: doc.background != nil) { showBackground.toggle() }
                         .popover(isPresented: $showBackground, arrowEdge: .bottom) { BackgroundPopover(doc: doc) }
                 }
                 .padding(3)
@@ -51,21 +51,21 @@ struct EditorTopBar: View {
                             .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
-                    .help("Cor e espessura (= e - mudam o tamanho)")
-                    .accessibilityLabel("Cor e espessura")
+                    .help("Color and thickness (= and - change the size)")
+                    .accessibilityLabel("Color and thickness")
                     .popover(isPresented: $showStyle, arrowEdge: .bottom) { stylePopover }
                     Button(action: doc.undo) { Image(systemName: "arrow.uturn.backward").frame(width: 28, height: 30) }
-                        .buttonStyle(.plain).disabled(!doc.canUndo).help("Desfazer (⌘Z)")
+                        .buttonStyle(.plain).disabled(!doc.canUndo).help("Undo (⌘Z)")
                     Button(action: doc.redo) { Image(systemName: "arrow.uturn.forward").frame(width: 28, height: 30) }
-                        .buttonStyle(.plain).disabled(!doc.canRedo).help("Refazer (⇧⌘Z)")
+                        .buttonStyle(.plain).disabled(!doc.canRedo).help("Redo (⇧⌘Z)")
                 }
                 .padding(3)
                 .glassEffect(.regular, in: .capsule)
 
                 Spacer(minLength: 0)
 
-                Button("Salvar como…", action: actions.saveAs).buttonStyle(.glass)
-                Button("Concluir", action: actions.done).buttonStyle(.glassProminent).help("Salvar, copiar e fechar (⌘↩)")
+                Button("Save As…", action: actions.saveAs).buttonStyle(.glass)
+                Button("Done", action: actions.done).buttonStyle(.glassProminent).help("Save, copy and close (⌘↩)")
             }
         }
         .padding(.vertical, 6)
@@ -112,15 +112,15 @@ struct EditorTopBar: View {
                         .overlay(Circle().strokeBorder(selected ? Color.accentColor : .white.opacity(0.3), lineWidth: selected ? 3 : 1))
                         .onTapGesture { doc.color = color.cgColor }
                 }
-                ColorPicker("Outra cor", selection: $doc.color, supportsOpacity: false).labelsHidden()
+                ColorPicker("Other color", selection: $doc.color, supportsOpacity: false).labelsHidden()
             }
             HStack {
-                Text("Espessura").font(.system(size: 12))
+                Text("Thickness").font(.system(size: 12))
                 Slider(value: $doc.lineWidth, in: 1...16, step: 1)
                 Text("\(Int(doc.lineWidth))").font(.system(size: 12).monospacedDigit()).frame(width: 22)
             }
             if doc.tool == .counter {
-                Stepper("Começar a contar em \(doc.counterStart)", value: $doc.counterStart, in: 0...999)
+                Stepper("Start counting at \(doc.counterStart)", value: $doc.counterStart, in: 0...999)
                     .font(.system(size: 12))
             }
         }
@@ -143,14 +143,14 @@ private struct BackgroundPopover: View {
 
     var body: some View {
         Form {
-            Toggle("Fundo", isOn: enabled)
+            Toggle("Background", isOn: enabled)
             Group {
-                Picker("Estilo", selection: bind(\.style)) {
+                Picker("Style", selection: bind(\.style)) {
                     ForEach(WindowBackground.allCases.filter { $0 != .transparent }) { Text($0.title).tag($0) }
                 }
-                Slider(value: bind(\.padding), in: 8...160, step: 4) { Text("Margem") }
-                Slider(value: bind(\.cornerRadius), in: 0...40, step: 2) { Text("Cantos") }
-                Toggle("Sombra", isOn: bind(\.shadow))
+                Slider(value: bind(\.padding), in: 8...160, step: 4) { Text("Margin") }
+                Slider(value: bind(\.cornerRadius), in: 0...40, step: 2) { Text("Corners") }
+                Toggle("Shadow", isOn: bind(\.shadow))
             }
             .disabled(doc.background == nil)
         }
@@ -172,30 +172,30 @@ private struct ResizePopover: View {
 
     var body: some View {
         Form {
-            Picker("Unidade", selection: $percent) {
+            Picker("Unit", selection: $percent) {
                 Text("Pixels").tag(false)
-                Text("Porcentagem").tag(true)
+                Text("Percentage").tag(true)
             }
             .pickerStyle(.segmented)
-            TextField("Largura", value: $width, format: .number.precision(.fractionLength(0)))
+            TextField("Width", value: $width, format: .number.precision(.fractionLength(0)))
                 .onChange(of: width) { _, w in
                     guard keepRatio else { return }
                     let h = percent ? w : (w * natural.height / max(1, natural.width)).rounded()
                     if abs(h - height) > 0.5 { height = h }
                 }
-            TextField("Altura", value: $height, format: .number.precision(.fractionLength(0)))
+            TextField("Height", value: $height, format: .number.precision(.fractionLength(0)))
                 .onChange(of: height) { _, h in
                     guard keepRatio else { return }
                     let w = percent ? h : (h * natural.width / max(1, natural.height)).rounded()
                     if abs(w - width) > 0.5 { width = w }
                 }
-            Toggle("Manter a proporção", isOn: $keepRatio)
-            Text(tooLarge ? "Grande demais." : "Original: \(Int(natural.width)) × \(Int(natural.height)) px")
+            Toggle("Keep proportions", isOn: $keepRatio)
+            Text(tooLarge ? "Too large." : "Original: \(Int(natural.width)) × \(Int(natural.height)) px")
                 .font(.caption).foregroundStyle(tooLarge ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
             HStack {
-                Button("Tamanho original") { doc.outputSize = nil; load() }
+                Button("Original size") { doc.outputSize = nil; load() }
                 Spacer()
-                Button("Aplicar") {
+                Button("Apply") {
                     let size = percent
                         ? CGSize(width: natural.width * width / 100, height: natural.height * height / 100)
                         : CGSize(width: width, height: height)
@@ -231,13 +231,13 @@ struct EditorBottomBar: View {
         GlassEffectContainer(spacing: 8) {
             HStack(spacing: 8) {
                 Menu {
-                    Button("Ajustar à janela", action: actions.fit)
+                    Button("Fit to Window", action: actions.fit)
                     Divider()
                     ForEach([0.5, 1, 2, 4], id: \.self) { z in
                         Button("\(Int(z * 100))%") { doc.zoom = z }
                     }
                 } label: {
-                    Text(doc.zoom.map { "\(Int(($0 * 100).rounded()))%" } ?? "Ajustar")
+                    Text(doc.zoom.map { "\(Int(($0 * 100).rounded()))%" } ?? "Fit")
                         .font(.system(size: 12, weight: .medium).monospacedDigit())
                         .frame(width: 64)
                 }
@@ -246,21 +246,21 @@ struct EditorBottomBar: View {
                 .fixedSize()
 
                 Menu {
-                    Button("De um arquivo… (⌘I)", action: actions.addFile)
-                    Button("Nova captura (⇧⌘I)", action: actions.addCapture)
-                    Button("Colar (⌘V)", action: actions.paste)
+                    Button("From a File… (⌘I)", action: actions.addFile)
+                    Button("New Capture (⇧⌘I)", action: actions.addCapture)
+                    Button("Paste (⌘V)", action: actions.paste)
                 } label: {
-                    Label("Juntar imagem", systemImage: "photo.badge.plus").font(.system(size: 12, weight: .medium))
+                    Label("Add Image", systemImage: "photo.badge.plus").font(.system(size: 12, weight: .medium))
                 }
                 .menuStyle(.button)
                 .buttonStyle(.glass)
                 .fixedSize()
 
                 if doc.isCropped {
-                    Button("Desfazer o corte", systemImage: "crop", action: doc.resetCrop).buttonStyle(.glass)
+                    Button("Undo Crop", systemImage: "crop", action: doc.resetCrop).buttonStyle(.glass)
                 }
                 if let size = doc.outputSize {
-                    Text("Saída: \(Int(size.width)) × \(Int(size.height)) px")
+                    Text("Output: \(Int(size.width)) × \(Int(size.height)) px")
                         .font(.system(size: 11).monospacedDigit())
                         .padding(.horizontal, 10).frame(height: 28)
                         .glassEffect(.regular, in: .capsule)
@@ -271,14 +271,14 @@ struct EditorBottomBar: View {
                 FileDragHandle(provider: actions.exportFile)
                     .frame(width: 150, height: 32)
                     .glassEffect(.regular.interactive(), in: .capsule)
-                    .help("Arraste para outro app")
+                    .help("Drag to another app")
 
                 Spacer(minLength: 0)
 
                 HStack(spacing: 2) {
-                    ShareButton(provider: actions.exportFile).frame(width: 32, height: 30).help("Compartilhar")
-                    iconButton("doc.on.doc", "Copiar (⌘C)", actions.copy)
-                    iconButton("square.and.arrow.down", "Salvar (⌘S)", actions.save)
+                    ShareButton(provider: actions.exportFile).frame(width: 32, height: 30).help("Share")
+                    iconButton("doc.on.doc", String(localized: "Copy (⌘C)"), actions.copy)
+                    iconButton("square.and.arrow.down", String(localized: "Save (⌘S)"), actions.save)
                 }
                 .padding(3)
                 .glassEffect(.regular, in: .capsule)
@@ -306,7 +306,7 @@ private struct FileDragHandle: NSViewRepresentable {
 
     final class HandleView: NSView, NSDraggingSource, EditorDragSource {
         var provider: () -> URL?
-        private let label = NSTextField(labelWithString: "≡  Arraste  ≡")
+        private let label = NSTextField(labelWithString: String(localized: "≡  Drag  ≡"))
 
         init(provider: @escaping () -> URL?) {
             self.provider = provider
@@ -345,7 +345,7 @@ private struct ShareButton: NSViewRepresentable {
     let provider: () -> URL?
 
     func makeNSView(context: Context) -> NSButton {
-        let button = NSButton(image: NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: "Compartilhar")!,
+        let button = NSButton(image: NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: String(localized: "Share"))!,
                               target: context.coordinator, action: #selector(Coordinator.share(_:)))
         button.isBordered = false
         return button

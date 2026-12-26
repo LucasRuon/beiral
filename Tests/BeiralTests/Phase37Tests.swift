@@ -153,10 +153,11 @@ import Testing
     }
 
     @Test func rotulos() {
-        #expect(TrimRange.label(0) == "0:00,0")
-        #expect(TrimRange.label(62.46) == "1:02,5")
-        #expect(TrimRange.label(3661) == "1:01:01,0")
-        #expect(TrimRange.label(59.96) == "1:00,0")
+        for (seconds, english, portuguese) in [(0, "0:00.0", "0:00,0"), (62.46, "1:02.5", "1:02,5"),
+                                               (3661, "1:01:01.0", "1:01:01,0"), (59.96, "1:00.0", "1:00,0")] {
+            #expect(TrimRange.label(seconds, language: .english) == english)
+            #expect(TrimRange.label(seconds, language: .portuguese) == portuguese)
+        }
     }
 
     @Test func taxaPeloTamanho() {
@@ -178,7 +179,7 @@ import Testing
         range.setStart(1)
         range.setEnd(2.5)
         let cut = try await VideoTrimmer.export(source, range: range)
-        #expect(cut.lastPathComponent == "v [a] (corte).mp4")
+        #expect(cut.lastPathComponent == "v [a] (trimmed).mp4")
         let seconds = try await AVURLAsset(url: cut).load(.duration).seconds
         #expect(abs(seconds - 1.5) < 0.15)
         #expect(try Data(contentsOf: source) == before)

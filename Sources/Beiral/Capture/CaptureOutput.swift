@@ -28,7 +28,7 @@ final class CaptureItem: ObservableObject, Identifiable {
     }
 
     /// Para uma gravação sem quadro legível.
-    static let blank = CaptureSource.drawing(CGSize(width: 160, height: 100), label: "Gravação")
+    static let blank = CaptureSource.drawing(CGSize(width: 160, height: 100), label: String(localized: "Recording"))
 
     init(image: CGImage, fileURL: URL, scale: CGFloat, isSaved: Bool, isExternal: Bool = false, kind: Kind = .image) {
         self.kind = kind
@@ -47,7 +47,7 @@ final class CaptureItem: ObservableObject, Identifiable {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch {
-            CaptureNotice.error("Não consegui salvar: \(error.localizedDescription)")
+            CaptureNotice.error(String(localized: "Couldn’t save: \(error.localizedDescription)"))
             return false
         }
         let destination = TrayStore.freeURL(for: fileURL.lastPathComponent, in: folder)
@@ -74,7 +74,7 @@ final class CaptureItem: ObservableObject, Identifiable {
             CaptureRecents.replace(old, with: destination)
             return true
         } catch {
-            CaptureNotice.error("Não consegui salvar: \(error.localizedDescription)")
+            CaptureNotice.error(String(localized: "Couldn’t save: \(error.localizedDescription)"))
             return false
         }
     }
@@ -82,22 +82,35 @@ final class CaptureItem: ObservableObject, Identifiable {
 
 /// Nomes, formatos e gravação. Portado do Printou.
 enum CaptureOutput {
-    static let defaultPattern = "Captura {data} às {hora}"
+    /// Factory names of captures and recordings, in the interface language. A pattern you saved stays as it is.
+    static func defaultPattern(_ language: AppLanguage = .current) -> String {
+        language == .portuguese ? "Captura {data} às {hora}" : "Capture {date} at {time}"
+    }
 
-    /// Troca {data}, {hora} e {app}; o que não pode num nome de arquivo sai.
-    static func baseName(pattern: String, date: Date = Date(), app: String) -> String {
+    static func recordingPattern(_ language: AppLanguage = .current) -> String {
+        language == .portuguese ? "Gravação {data} às {hora}" : "Recording {date} at {time}"
+    }
+
+    /// Replaces {date}/{data}, {time}/{hora} and {app}; what a file name cannot hold is removed.
+    /// `fallback` (the capture pattern by default) names the file when nothing is left.
+    static func baseName(pattern: String, date: Date = Date(), app: String, language: AppLanguage = .current,
+                         fallback: String? = nil) -> String {
         let day = DateFormatter(), time = DateFormatter()
         day.locale = Locale(identifier: "en_US_POSIX")
         time.locale = day.locale
         day.dateFormat = "yyyy-MM-dd"
         time.dateFormat = "HH.mm.ss"
         func expand(_ text: String) -> String {
-            sanitized(text.replacingOccurrences(of: "{data}", with: day.string(from: date))
-                .replacingOccurrences(of: "{hora}", with: time.string(from: date))
-                .replacingOccurrences(of: "{app}", with: app))
+            var text = text
+            for (placeholder, value) in [("{date}", day.string(from: date)), ("{data}", day.string(from: date)),
+                                         ("{time}", time.string(from: date)), ("{hora}", time.string(from: date)),
+                                         ("{app}", app)] {
+                text = text.replacingOccurrences(of: placeholder, with: value)
+            }
+            return sanitized(text)
         }
         let name = expand(pattern)
-        return name.isEmpty ? expand(defaultPattern) : name
+        return name.isEmpty ? expand(fallback ?? defaultPattern(language)) : name
     }
 
     /// Sem barras nem dois-pontos, e sem ponto no começo (o arquivo sumiria no Finder).

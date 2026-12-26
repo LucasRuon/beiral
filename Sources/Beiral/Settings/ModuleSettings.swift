@@ -62,13 +62,13 @@ private struct ModuleRow: View {
 
 struct ModuleSettings: View {
     var body: some View {
-        Section("Módulos") {
+        Section("Modules") {
             ModuleRows()
         }
         Section {
-            Text("Desligado, um módulo sai do notch e do menu e não deixa atalho nem vigia ligados. O que ele guardou continua no Mac e volta quando você ligar. Desligar a gravação no meio salva o que já foi gravado.")
+            Text("A module that is off leaves the notch and the menu and keeps no shortcut or watcher on. What it stored stays on the Mac and comes back when you turn it on. Turning off recording midway saves what was already recorded.")
                 .font(.callout).foregroundStyle(.secondary)
-            Text("Prancheta, Printou, Ledge e Entalhe podem ficar abertos: o Beiral avisa, deixa os atalhos com eles e nunca os encerra.")
+            Text("Prancheta, Printou, Ledge and Entalhe may stay open: Beiral warns you, leaves the shortcuts to them and never quits them.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

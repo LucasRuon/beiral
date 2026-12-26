@@ -44,9 +44,9 @@ struct Phase66Tests {
     }
 
     @Test func ajustesNoTextoViramLinkParaAPagina() {
-        let text = SettingsText.linked("Ligue em Ajustes > Área de transferência ou Ajustes > Telas.")
+        let text = SettingsText.linked("Turn it on in Settings > Clipboard or Settings > Displays.")
         #expect(text.runs.compactMap(\.link).compactMap(SettingsText.page) == [.clipboard, .displays])
-        #expect(SettingsText.linked("Ajustes do Sistema > Som").runs.allSatisfy { $0.link == nil })
+        #expect(SettingsText.linked("System Settings > Sound").runs.allSatisfy { $0.link == nil })
         #expect(SettingsText.page(URL(string: "https://x.com")!) == nil)
     }
 
@@ -64,6 +64,27 @@ struct Phase66Tests {
         }
         // Tela pequena demais para a fileira: aí rola.
         #expect(NookLayout.scrolls(NookItem.allCases, available: 1000))
+    }
+
+    @Test func oControleDoNookOfereceSoOQueCabe() {
+        let bounds = Tunable.nookWidth.range
+        let row = NookLayout.defaults
+        let wide = NookLayout.sliderRange(for: row, limit: 1455, bounds: bounds)
+        #expect(wide == Double(NookLayout.minWidth(for: row))...1455)
+        // Fileira maior que a tela: nada acima do limite, e uma largura só.
+        #expect(NookLayout.sliderRange(for: NookItem.allCases, limit: 1000, bounds: bounds) == 1000...1000)
+        #expect(NookLayout.sliderRange(for: row, limit: 500, bounds: bounds) == 640...640)
+        // As pontas quebradas são alcançáveis; o meio anda de 10 em 10.
+        let range = 826.0...1455.0
+        #expect(NookLayout.snap(826, to: 10, in: range) == 826)
+        #expect(NookLayout.snap(1455, to: 10, in: range) == 1455)
+        #expect(NookLayout.snap(1452, to: 10, in: range) == 1455)
+        #expect(NookLayout.snap(1003, to: 10, in: range) == 1000)
+        // Intervalo mais curto que meio passo: as duas pontas continuam alcançáveis.
+        #expect(NookLayout.snap(640, to: 10, in: 640...644) == 640)
+        #expect(NookLayout.snap(641, to: 10, in: 640...644) == 640)
+        #expect(NookLayout.snap(643, to: 10, in: 640...644) == 644)
+        #expect(NookLayout.snap(644, to: 10, in: 640...644) == 644)
     }
 
     @Test func aSessaoDoGhosttyEhReconhecida() throws {

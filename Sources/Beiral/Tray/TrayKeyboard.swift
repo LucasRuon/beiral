@@ -139,7 +139,7 @@ enum TrayFiles {
                     else { try FileManager.default.copyItem(at: url, to: target) }
                     done += 1
                 } catch {
-                    NSLog("Tray: não consegui levar \(url.path): \(error.localizedDescription)")
+                    NSLog("Shelf: couldn’t take \(url.path): \(error.localizedDescription)")
                 }
             }
         }
@@ -151,7 +151,7 @@ enum TrayFiles {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = move ? "Mover" : "Copiar"
+        panel.prompt = move ? String(localized: "Move") : String(localized: "Copy")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         // Vídeo grande: a cópia não pode congelar o notch.

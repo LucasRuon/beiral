@@ -10,9 +10,9 @@ final class PomodoroService: ObservableObject {
         case focus, shortBreak, longBreak
         var title: String {
             switch self {
-            case .focus: "Foco"
-            case .shortBreak: "Pausa curta"
-            case .longBreak: "Pausa longa"
+            case .focus: String(localized: "Focus")
+            case .shortBreak: String(localized: "Short break")
+            case .longBreak: String(localized: "Long break")
             }
         }
         var tint: Color { self == .focus ? .red : .green }
@@ -239,8 +239,13 @@ final class PomodoroService: ObservableObject {
         save()
         LiveActivityService.shared.post(LiveActivity(
             id: "pomodoro", kind: .timer, symbol: finished.symbol, tint: finished.tint, title: finished.title,
-            detail: finished == .focus ? "Pausa!" : "Foco!", progress: nil, priority: 9), duration: 6)
+            detail: Self.finishedDetail(finished), progress: nil, priority: 9), duration: 6)
         if UserDefaults.standard.bool(forKey: Pref.pomoAutoStart) { start() }
+    }
+
+    /// What the notch says when a phase ends.
+    nonisolated static func finishedDetail(_ finished: Phase) -> String {
+        finished == .focus ? String(localized: "Break!") : String(localized: "Focus!")
     }
 
     private func advance(completed: Bool) {
@@ -280,7 +285,7 @@ struct PomodoroWidget: View {
             Text("\(pomo.phase.title): \(Int(pomo.total / 60)) min")
                 .font(.system(size: 15, weight: .semibold, design: .rounded).monospacedDigit())
             ruler()
-            Button("Pronto") { editing = false }.controlSize(.small)
+            Button(String(localized: "done.ready", defaultValue: "Done")) { editing = false }.controlSize(.small)
         }
         .frame(maxWidth: 300)
     }
@@ -303,9 +308,9 @@ struct PomodoroWidget: View {
                 stopwatchRow(watch)
             } else if idle {
                 HStack(spacing: 4) {
-                    chip("Foco", .focus)
-                    chip("Pausa", .shortBreak)
-                    chip("Longa", .longBreak)
+                    chip(String(localized: "Focus"), .focus)
+                    chip(String(localized: "Break"), .shortBreak)
+                    chip(String(localized: "Long"), .longBreak)
                     Spacer(minLength: 2)
                     Text(TimerService.clock(pomo.remaining))
                         .font(.system(size: 24, weight: .bold, design: .rounded).monospacedDigit())
@@ -314,17 +319,17 @@ struct PomodoroWidget: View {
                 }
                 ruler(horizontalOnly: true)
                 HStack(spacing: 6) {
-                    startButton("Iniciar timer", height: 30)
+                    startButton(String(localized: "Start timer"), height: 30)
                     roundAmbientMenu
-                    roundButton("forward.end.fill", help: "Pular fase") { pomo.skip() }
-                    roundButton("stopwatch", help: "Cronômetro") {
+                    roundButton("forward.end.fill", help: String(localized: "Skip phase")) { pomo.skip() }
+                    roundButton("stopwatch", help: String(localized: "Stopwatch")) {
                         if let id = timers.startStopwatch() { stopwatchID = id.uuidString }
                     }
                 }
             } else {
                 HStack(spacing: 6) {
-                    roundButton(pomo.isRunning ? "pause.fill" : "play.fill", help: pomo.isRunning ? "Pausar" : "Retomar") { pomo.toggle() }
-                    roundButton("xmark", help: "Reiniciar") { pomo.reset() }
+                    roundButton(pomo.isRunning ? "pause.fill" : "play.fill", help: pomo.isRunning ? String(localized: "Pause") : String(localized: "Resume")) { pomo.toggle() }
+                    roundButton("xmark", help: String(localized: "Restart")) { pomo.reset() }
                     Spacer(minLength: 4)
                     VStack(alignment: .trailing, spacing: -2) {
                         Text(TimerService.clock(pomo.remaining))
@@ -339,7 +344,7 @@ struct PomodoroWidget: View {
                     focusDots
                     Spacer(minLength: 0)
                     roundAmbientMenu
-                    roundButton("forward.end.fill", help: "Pular fase") { pomo.skip() }
+                    roundButton("forward.end.fill", help: String(localized: "Skip phase")) { pomo.skip() }
                 }
             }
         }
@@ -353,15 +358,15 @@ struct PomodoroWidget: View {
     /// No lugar da régua enquanto o cronômetro existir, como no original: pausar, fechar e o tempo grande.
     private func stopwatchRow(_ watch: NotchTimer) -> some View {
         HStack(spacing: 6) {
-            roundButton(watch.isRunning ? "pause.fill" : "play.fill", help: watch.isRunning ? "Pausar" : "Retomar") { timers.toggle(watch.id) }
-            roundButton("xmark", help: "Fechar o cronômetro") { timers.cancel(watch.id) }
+            roundButton(watch.isRunning ? "pause.fill" : "play.fill", help: watch.isRunning ? String(localized: "Pause") : String(localized: "Resume")) { timers.toggle(watch.id) }
+            roundButton("xmark", help: String(localized: "Close the stopwatch")) { timers.cancel(watch.id) }
             Spacer(minLength: 4)
             TimelineView(.periodic(from: .now, by: 0.5)) { context in
                 VStack(alignment: .trailing, spacing: -2) {
                     Text(watch.clock(at: context.date))
                         .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
                         .lineLimit(1).minimumScaleFactor(0.6)
-                    Text("Cronômetro").font(.system(size: 12, weight: .semibold))
+                    Text("Stopwatch").font(.system(size: 12, weight: .semibold))
                 }
                 .foregroundStyle(.orange)
             }
@@ -397,7 +402,7 @@ struct PomodoroWidget: View {
                 Circle().fill(i < pomo.completedFocus % 4 || (pomo.completedFocus > 0 && pomo.completedFocus % 4 == 0 && pomo.phase != .focus) ? Color.red : .white.opacity(0.2))
                     .frame(width: 8, height: 8)
             }
-            Text("\(pomo.completedFocus) foco(s) hoje").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
+            Text("\(pomo.completedFocus) focus session(s) today").font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).fixedSize()
         }
     }
 
@@ -419,21 +424,21 @@ struct PomodoroWidget: View {
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { if !pomo.isRunning { editing = true } }
-                .help(pomo.isRunning ? "Pause para mudar a duração" : "Mudar a duração na régua")
+                .help(pomo.isRunning ? "Pause to change the duration" : "Change the duration on the ruler")
             }
             .frame(width: 128, height: 128)
 
             VStack(alignment: .leading, spacing: 10) {
                 Picker("", selection: Binding(get: { pomo.phase }, set: { pomo.select($0) })) {
-                    Text("Foco").tag(PomodoroService.Phase.focus)
-                    Text("Pausa").tag(PomodoroService.Phase.shortBreak)
-                    Text("Longa").tag(PomodoroService.Phase.longBreak)
+                    Text("Focus").tag(PomodoroService.Phase.focus)
+                    Text("Break").tag(PomodoroService.Phase.shortBreak)
+                    Text("Long").tag(PomodoroService.Phase.longBreak)
                 }
                 .pickerStyle(.segmented).labelsHidden()
                 HStack(spacing: 8) {
-                    startButton(pomo.isRunning ? "Pausar" : "Iniciar", height: 30)
-                    roundButton("arrow.counterclockwise", help: "Reiniciar") { pomo.reset() }
-                    roundButton("forward.end.fill", help: "Pular fase") { pomo.skip() }
+                    startButton(pomo.isRunning ? String(localized: "Pause") : String(localized: "Start"), height: 30)
+                    roundButton("arrow.counterclockwise", help: String(localized: "Restart")) { pomo.reset() }
+                    roundButton("forward.end.fill", help: String(localized: "Skip phase")) { pomo.skip() }
                 }
                 HStack(spacing: 5) {
                     focusDots
@@ -461,13 +466,13 @@ struct PomodoroWidget: View {
 
     private func ambientChoices<L: View>(@ViewBuilder label: () -> L) -> some View {
         Menu {
-            Picker("Som desta fase", selection: ambient) {
+            Picker("Sound for this phase", selection: ambient) {
                 ForEach(AmbientSound.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.inline)
         } label: { label() }
         .menuIndicator(.hidden).fixedSize()
-        .help("Som desta fase")
+        .help("Sound for this phase")
         .onChange(of: ambient.wrappedValue) { _, _ in pomo.updateAmbient() }
     }
 

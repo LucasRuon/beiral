@@ -12,10 +12,10 @@ struct NookView: View {
         if items.isEmpty {
             VStack(spacing: 8) {
                 if model.isEditingNook {
-                    Text("Arraste um widget para cá.").font(.system(size: 13, weight: .semibold))
+                    Text("Drag a widget here.").font(.system(size: 13, weight: .semibold))
                 } else {
-                    Text("O Nook está vazio.").font(.system(size: 13, weight: .semibold))
-                    Button("Editar espaço de trabalho") { model.editNook() }
+                    Text("Home is empty.").font(.system(size: 13, weight: .semibold))
+                    Button("Edit Workspace") { model.editNook() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -134,7 +134,7 @@ private struct BackToPlayer: ViewModifier {
                 Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                     .frame(width: 24, height: 24).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).foregroundStyle(.secondary).help("Voltar ao player")
+            .buttonStyle(.plain).foregroundStyle(.secondary).help("Back to the player")
         }
     }
 }

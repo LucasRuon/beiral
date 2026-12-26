@@ -7,16 +7,16 @@ enum DownloadStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .ring: "Anel"
-        case .file: "Arquivo"
-        case .bar: "Barra"
+        case .ring: String(localized: "Ring")
+        case .file: String(localized: "File")
+        case .bar: String(localized: "Bar")
         }
     }
     var caption: String {
         switch self {
-        case .ring: "Anel e porcentagem"
-        case .file: "Ícone do arquivo e tempo restante"
-        case .bar: "Barra de progresso"
+        case .ring: String(localized: "Ring and percentage")
+        case .file: String(localized: "File icon and time remaining")
+        case .bar: String(localized: "Progress bar")
         }
     }
 }
@@ -41,7 +41,7 @@ struct DownloadRate {
         let s = Int(seconds.rounded(.up))
         if s < 60 { return "\(max(s, 1)) s" }
         let m = Int((Double(s) / 60).rounded())
-        return m < 60 ? "\(m) min" : "\(m / 60) h \(m % 60) min"
+        return m < 60 ? String(localized: "\(m) min") : String(localized: "\(m / 60) h \(m % 60) min")
     }
 }
 
@@ -175,7 +175,7 @@ final class DownloadsMonitor {
         let card = d.bool(forKey: Pref.downloadCard)
         LiveActivityService.shared.post(
             LiveActivity(id: "download-done", kind: .download, symbol: "checkmark.circle.fill", tint: .green,
-                         title: url.lastPathComponent, detail: "Concluído", progress: nil, priority: 35,
+                         title: url.lastPathComponent, detail: String(localized: "Completed"), progress: nil, priority: 35,
                          card: card ? .download(url, reveal: d.bool(forKey: Pref.downloadReveal)) : nil),
             duration: card ? 7 : 4)
     }

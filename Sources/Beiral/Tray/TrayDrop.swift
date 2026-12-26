@@ -116,7 +116,7 @@ enum TrayDrop {
 
     /// O que o iPhone mandou e o nome que o arquivo leva. Lê a área de transferência, sem gravar nada.
     nonisolated static func captured(on pasteboard: NSPasteboard) -> (data: Data, type: UTType, name: String)? {
-        let kinds: [(UTType, String)] = [(.pdf, "Digitalização"), (.jpeg, "Foto"), (.heic, "Foto"), (.png, "Foto"), (.tiff, "Foto")]
+        let kinds: [(UTType, String)] = [(.pdf, String(localized: "Scan")), (.jpeg, String(localized: "Photo")), (.heic, String(localized: "Photo")), (.png, String(localized: "Photo")), (.tiff, String(localized: "Photo"))]
         for (type, name) in kinds {
             if let data = pasteboard.data(forType: .init(type.identifier)), !data.isEmpty { return (data, type, name) }
         }
@@ -141,7 +141,7 @@ enum TrayDrop {
     nonisolated static func writeLink(_ url: URL, title: String?, into directory: URL) -> URL? {
         guard let data = try? PropertyListSerialization.data(fromPropertyList: ["URL": url.absoluteString], format: .xml, options: 0)
         else { return nil }
-        let name = fileName(title ?? url.host(), fallback: "Link")
+        let name = fileName(title ?? url.host(), fallback: String(localized: "Link"))
         return TrayStore.place("\(name).webloc", in: directory) {
             guard (try? data.write(to: $0, options: .withoutOverwriting)) != nil else { return false }
             TrayOrigin.link.mark($0)
@@ -153,7 +153,7 @@ enum TrayDrop {
     nonisolated static func write(text: String, into directory: URL) -> URL? {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         if let link = webLink(in: text) { return writeLink(link, title: nil, into: directory) }
-        let name = fileName(text, fallback: "Texto")
+        let name = fileName(text, fallback: String(localized: "Text"))
         return TrayStore.place("\(name).txt", in: directory) {
             guard (try? Data(text.utf8).write(to: $0, options: .withoutOverwriting)) != nil else { return false }
             TrayOrigin.text.mark($0)

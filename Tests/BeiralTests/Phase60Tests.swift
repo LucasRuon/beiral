@@ -118,7 +118,7 @@ struct Phase60Tests {
             throw Full()
         }
         #expect(result.problem != nil)
-        #expect(result.files.map(\.lastPathComponent) == ["Gravação (parte 1).mp4", "Gravação (parte 2).mp4"])
+        #expect(result.files.map(\.lastPathComponent) == ["Gravação (part 1).mp4", "Gravação (part 2).mp4"])
         for file in result.files { #expect(await RecordingAssembly.isPlayable(file)) }
         #expect(try FileManager.default.contentsOfDirectory(atPath: out.path).count == 2) // o meio arquivo saiu
     }
@@ -222,10 +222,10 @@ struct Phase60Tests {
 
     @Test func oNotchMostraTempoEEstado() {
         let a = RecordingController.activity(phase: .recording, elapsed: 75, gif: false)
-        #expect(a.detail == "01:15" && a.title == "Gravando" && !a.isDismissible)
+        #expect(a.detail == "01:15" && a.title == "Recording" && !a.isDismissible)
         #expect(a.kind.isAllowed(master: false)) // aparece mesmo com as atividades desligadas
         #expect(RecordingController.activity(phase: .paused, elapsed: 3700, gif: true).detail == "1:01:40")
-        #expect(RecordingController.activity(phase: .saving, elapsed: 0, gif: true).title == "Criando o GIF")
+        #expect(RecordingController.activity(phase: .saving, elapsed: 0, gif: true).title == "Creating the GIF")
         #expect(FullscreenItem.recording.defaultValue)
     }
 
@@ -248,7 +248,7 @@ struct Phase60Tests {
 
     @Test func nomeEAtalho() {
         let date = Date(timeIntervalSince1970: 0)
-        #expect(RecordingController.baseName(pattern: nil, date: date, app: "Mac").hasPrefix("Gravação "))
+        #expect(RecordingController.baseName(pattern: nil, date: date, app: "Mac").hasPrefix("Recording "))
         #expect(RecordingController.baseName(pattern: "x {app}", date: date, app: "Mac") == "x Mac")
         #expect(ShortcutAction.shotRecord.captureAction == .record)
         #expect(ShortcutAction.shotRecord.standard.label == "⌃⇧9")

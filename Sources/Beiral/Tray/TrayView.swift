@@ -48,8 +48,8 @@ struct TrayView: View {
     private var emptyState: some View {
         VStack(spacing: 6) {
             Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 26))
-            Text("Solte arquivos aqui").font(.system(size: 13, weight: .semibold))
-            Text("Arquivos, links e textos ficam no Tray até você tirá-los. Copie um link de vídeo para baixar.")
+            Text("Drop files here").font(.system(size: 13, weight: .semibold))
+            Text("Files, links and text stay in the Shelf until you remove them. Copy a video link to download it.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .padding(.horizontal, 24)
         }
@@ -77,15 +77,15 @@ struct TrayView: View {
     }
 
     private var layoutButton: some View {
-        cornerButton(asList ? "square.grid.2x2" : "list.bullet", asList ? "Ver em grade" : "Ver em lista") { asList.toggle() }
+        cornerButton(asList ? "square.grid.2x2" : "list.bullet", asList ? String(localized: "View as Grid") : String(localized: "View as List")) { asList.toggle() }
     }
 
     private var addButton: some View {
-        cornerButton("plus", "Adicionar à Bandeja") { TrayActions.showAddMenu() }
+        cornerButton("plus", String(localized: "Add to Shelf")) { TrayActions.showAddMenu() }
     }
 
     private var restoreButton: some View {
-        cornerButton("arrow.uturn.backward", "Restaurar o último removido") { store.restoreLastRemoved() }
+        cornerButton("arrow.uturn.backward", String(localized: "Restore the last removed")) { store.restoreLastRemoved() }
     }
 
     private func cornerButton(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
@@ -118,34 +118,34 @@ struct TrayView: View {
                 .disabled(targets.isEmpty)
             Menu {
                 ForEach(formats) { f in
-                    Button("Para \(f.title)") { conversion.convert(urls, to: f) }
+                    Button("To \(f.title)") { conversion.convert(urls, to: f) }
                 }
                 ForEach(FileConverter.external(for: urls)) { e in
                     if let missing = e.missing {
                         Button("\(e.target.title): \(missing)") {}.disabled(true)
                     } else {
-                        Button("Para \(e.target.title)") { conversion.convert(urls, to: e.target) }
+                        Button("To \(e.target.title)") { conversion.convert(urls, to: e.target) }
                     }
                 }
-                if merge { Button("Juntar em um PDF") { conversion.merge(urls) } }
-                Button("Compactar em ZIP") { conversion.compress(urls) }
+                if merge { Button("Merge into one PDF") { conversion.merge(urls) } }
+                Button("Compress to ZIP") { conversion.compress(urls) }
                 Divider()
-                Picker("Qualidade", selection: $quality) {
+                Picker("Quality", selection: $quality) {
                     ForEach(FileConverter.Quality.allCases) { Text($0.title).tag($0) }
                 }
             } label: {
-                ActionLabel(symbol: "arrow.triangle.2.circlepath", title: "Converter")
+                ActionLabel(symbol: "arrow.triangle.2.circlepath", title: String(localized: "Convert"))
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
             .disabled(targets.isEmpty)
-            ActionButton(symbol: "trash", title: "Esvaziar") { store.clear() }
+            ActionButton(symbol: "trash", title: String(localized: "Empty")) { store.clear() }
                 .disabled(store.entries.allSatisfy(\.pinned))
-                .help("Os fixados ficam")
-            ActionButton(symbol: "film.stack", title: "Vídeos") { AppWindowController.showVideos() }
+                .help("Pinned ones stay")
+            ActionButton(symbol: "film.stack", title: String(localized: "Videos")) { AppWindowController.showVideos() }
             if let status = conversion.status {
                 Text(status).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(3).help(status)
             } else if !store.selection.isEmpty {
-                Text("\(store.selection.count) selecionado(s)").font(.system(size: 10)).foregroundStyle(.secondary)
+                Text(String(localized: "selected.count", defaultValue: "\(store.selection.count) selected")).font(.system(size: 10)).foregroundStyle(.secondary)
             }
         }
     }
@@ -183,7 +183,7 @@ struct NookTrayWidget: View {
             if store.items.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 22))
-                    Text("Solte arquivos aqui").font(.system(size: 11, weight: .semibold))
+                    Text("Drop files here").font(.system(size: 11, weight: .semibold))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -196,7 +196,7 @@ struct NookTrayWidget: View {
             HStack(spacing: 6) {
                 button("airplayaudio", "AirDrop") { store.airDrop(store.targets.map(\.url)) }
                     .disabled(store.items.isEmpty)
-                button("arrow.up.left.and.arrow.down.right", "Abrir") {
+                button("arrow.up.left.and.arrow.down.right", String(localized: "Open")) {
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.workspace = .tray }
                 }
             }
@@ -213,7 +213,7 @@ struct NookTrayWidget: View {
                 Button { store.restoreLastRemoved() } label: {
                     Image(systemName: "arrow.uturn.backward").font(.system(size: 10, weight: .semibold)).padding(8).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help("Restaurar o último removido")
+                .buttonStyle(.plain).help("Restore the last removed")
             }
         }
         .onAppear { store.reload() }
@@ -232,7 +232,7 @@ struct NookTrayWidget: View {
 
 /// O nome mostrado: a primeira linha do texto, o endereço do link ou o nome do arquivo.
 @MainActor private func title(_ entry: TrayStore.Entry, _ face: TrayFace) -> String {
-    if entry.isStack { return "\(entry.items.count) itens" }
+    if entry.isStack { return String(localized: "\(entry.items.count) items") }
     switch face {
     case .text(let s):
         return s.split(whereSeparator: \.isNewline).first.map { String($0.prefix(80)) } ?? entry.items[0].name
@@ -373,7 +373,7 @@ private struct RemoveButton: View {
                 .symbolRenderingMode(.palette).foregroundStyle(.white, .black.opacity(0.7))
         }
         .buttonStyle(.plain)
-        .help("Mover para a Lixeira")
+        .help("Move to Trash")
     }
 }
 
@@ -383,7 +383,7 @@ private struct RenameField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        TextField("Nome", text: $name)
+        TextField("Name", text: $name)
             .textFieldStyle(.roundedBorder).font(.system(size: 11))
             .focused($focused)
             .onSubmit { TrayStore.shared.rename(item, to: name) }
@@ -400,16 +400,16 @@ private extension View {
     /// Para o VoiceOver o quadro é um botão com as ações do menu.
     @MainActor func trayAccessibility(_ entry: TrayStore.Entry, _ title: String) -> some View {
         accessibilityElement(children: .contain)
-            .accessibilityLabel([title, entry.isStack ? "pilha" : nil, entry.pinned ? "fixado" : nil]
+            .accessibilityLabel([title, entry.isStack ? String(localized: "stack") : nil, entry.pinned ? String(localized: "pinned") : nil]
                 .compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(entry.items.allSatisfy { TrayStore.shared.selection.contains($0.id) } ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { TrayActions.open(entry) }
-            .accessibilityAction(named: "Selecionar ou desmarcar") { TrayActions.toggle(entry) }
-            .accessibilityAction(named: "Visualização rápida") { TrayQuickLook.shared.show(entry.items.map(\.url)) }
-            .accessibilityAction(named: "Copiar") { TrayFiles.copy(entry.items.map(\.url)) }
-            .accessibilityAction(named: "Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting(entry.items.map(\.url)) }
-            .accessibilityAction(named: entry.pinned ? "Desafixar" : "Fixar") { TrayStore.shared.togglePin(entry) }
-            .accessibilityAction(named: "Mover para a Lixeira") { TrayStore.shared.remove(entry.items) }
+            .accessibilityAction(named: "Select or Deselect") { TrayActions.toggle(entry) }
+            .accessibilityAction(named: "Quick Look") { TrayQuickLook.shared.show(entry.items.map(\.url)) }
+            .accessibilityAction(named: "Copy") { TrayFiles.copy(entry.items.map(\.url)) }
+            .accessibilityAction(named: "Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting(entry.items.map(\.url)) }
+            .accessibilityAction(named: entry.pinned ? "Unpin" : "Pin") { TrayStore.shared.togglePin(entry) }
+            .accessibilityAction(named: "Move to Trash") { TrayStore.shared.remove(entry.items) }
     }
 }
 
@@ -432,12 +432,12 @@ private extension View {
         NotchManager.current?.beginTyping()
         let menu = NSMenu()
         var pasted = false
-        menu.addItem(MenuAction("Colar da área de transferência") {
+        menu.addItem(MenuAction(String(localized: "Paste from Clipboard")) {
             pasted = true
             if !TrayIntake.add(from: ClipboardHistory.defaultPasteboard) { NSSound.beep() }
         })
         // O macOS preenche este com os aparelhos por perto.
-        let device = NSMenuItem(title: "Importar do iPhone ou iPad", action: nil, keyEquivalent: "")
+        let device = NSMenuItem(title: String(localized: "Import from iPhone or iPad"), action: nil, keyEquivalent: "")
         device.identifier = NSMenuItem.importFromDeviceIdentifier
         menu.addItem(device)
         // Preso a uma vista da janela, o AppKit sobe por ela até achar quem receba a foto do iPhone.
@@ -459,10 +459,10 @@ private extension View {
         let store = TrayStore.shared
         let urls = entry.items.map(\.url)
         let menu = NSMenu()
-        menu.addItem(MenuAction("Abrir") { open(entry) })
+        menu.addItem(MenuAction(String(localized: "Open")) { open(entry) })
         let openers = TrayFiles.openers(for: urls)
         if !openers.isEmpty {
-            let with = NSMenuItem(title: "Abrir com", action: nil, keyEquivalent: "")
+            let with = NSMenuItem(title: String(localized: "Open With"), action: nil, keyEquivalent: "")
             let sub = NSMenu()
             for app in openers {
                 let entry = MenuAction(FileManager.default.displayName(atPath: app.path)) {
@@ -476,26 +476,26 @@ private extension View {
             with.submenu = sub
             menu.addItem(with)
         }
-        menu.addItem(MenuAction("Visualização rápida") { TrayQuickLook.shared.show(urls) })
-        menu.addItem(MenuAction("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) })
+        menu.addItem(MenuAction(String(localized: "Quick Look")) { TrayQuickLook.shared.show(urls) })
+        menu.addItem(MenuAction(String(localized: "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(urls) })
         menu.addItem(.separator())
-        menu.addItem(MenuAction("Copiar") { TrayFiles.copy(urls) })
+        menu.addItem(MenuAction(String(localized: "Copy")) { TrayFiles.copy(urls) })
         let share = NSSharingServicePicker(items: urls).standardShareMenuItem
-        share.title = "Compartilhar…"
+        share.title = String(localized: "Share…")
         menu.addItem(share)
-        menu.addItem(MenuAction("Mover para…") { TrayFiles.choose(urls, move: true) })
-        menu.addItem(MenuAction("Copiar para…") { TrayFiles.choose(urls, move: false) })
+        menu.addItem(MenuAction(String(localized: "Move To…")) { TrayFiles.choose(urls, move: true) })
+        menu.addItem(MenuAction(String(localized: "Copy To…")) { TrayFiles.choose(urls, move: false) })
         menu.addItem(.separator())
-        menu.addItem(MenuAction(entry.pinned ? "Desafixar" : "Fixar") { store.togglePin(entry) })
-        if entry.isStack { menu.addItem(MenuAction("Separar a pilha") { store.split(entry) }) }
+        menu.addItem(MenuAction(entry.pinned ? String(localized: "Unpin") : String(localized: "Pin")) { store.togglePin(entry) })
+        if entry.isStack { menu.addItem(MenuAction(String(localized: "Split Stack")) { store.split(entry) }) }
         if store.selection.count > 1, entry.items.allSatisfy({ store.selection.contains($0.id) }) {
-            menu.addItem(MenuAction("Juntar em uma pilha") { store.stackSelection() })
+            menu.addItem(MenuAction(String(localized: "Combine into a Stack")) { store.stackSelection() })
         }
         menu.addItem(.separator())
-        if !entry.isStack { menu.addItem(MenuAction("Renomear…") { store.startRenaming(entry.items[0]) }) }
-        menu.addItem(MenuAction("Compactar em ZIP") { ConversionCenter.shared.compress(urls) })
+        if !entry.isStack { menu.addItem(MenuAction(String(localized: "Rename…")) { store.startRenaming(entry.items[0]) }) }
+        menu.addItem(MenuAction(String(localized: "Compress to ZIP")) { ConversionCenter.shared.compress(urls) })
         menu.addItem(.separator())
-        menu.addItem(MenuAction("Mover para a Lixeira") { store.remove(entry.items) })
+        menu.addItem(MenuAction(String(localized: "Move to Trash")) { store.remove(entry.items) })
         return menu
     }
 }
@@ -581,33 +581,33 @@ private struct VideoCard: View {
                 if case .done = job.phase {
                     Spacer(minLength: 0)
                     Button { video.dismissDone() } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).foregroundStyle(.secondary).help("Fechar")
+                        .buttonStyle(.plain).foregroundStyle(.secondary).help("Close")
                 }
             }
             Text(job.title ?? job.url.host ?? job.url.absoluteString).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
             switch job.phase {
             case .offer:
                 HStack {
-                    pill("Baixar", prominent: true) { video.download() }
-                    pill("Dispensar") { video.dismiss() }
+                    pill(String(localized: "Download"), prominent: true) { video.download() }
+                    pill(String(localized: "Dismiss")) { video.dismiss() }
                 }
             case .downloading(let f):
                 if let f { ProgressView(value: min(max(f, 0), 1)) } else { ProgressView().controlSize(.small) }
-                pill("Cancelar") { video.cancel() }
+                pill(String(localized: "Cancel")) { video.cancel() }
             case .done(let file):
-                Label("Salvo em \(VideoFolder.name(of: file.deletingLastPathComponent()))", systemImage: "checkmark.circle.fill")
+                Label("Saved to \(VideoFolder.name(of: file.deletingLastPathComponent()))", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 11)).foregroundStyle(.green).lineLimit(1)
                 HStack {
-                    pill(copied == file ? "Copiado" : "Copiar") { if VideoClipboard.copy(file) { copied = file } }
-                    pill("Cortar") { AppWindowController.showVideos(trimming: file); video.dismissDone() }
+                    pill(copied == file ? String(localized: "Copied") : String(localized: "Copy")) { if VideoClipboard.copy(file) { copied = file } }
+                    pill(String(localized: "Trim")) { AppWindowController.showVideos(trimming: file); video.dismissDone() }
                 }
                 HStack {
-                    pill("Mostrar") { NSWorkspace.shared.activateFileViewerSelecting([file]); video.dismissDone() }
-                    pill("No Tray") { video.keepInTray() }
+                    pill(String(localized: "Show")) { NSWorkspace.shared.activateFileViewerSelecting([file]); video.dismissDone() }
+                    pill(String(localized: "In Shelf")) { video.keepInTray() }
                 }
             case .failed(let m):
                 Text(m).font(.system(size: 10)).foregroundStyle(.orange).lineLimit(3).help(m)
-                pill("Fechar") { video.dismissDone() }
+                pill(String(localized: "Close")) { video.dismissDone() }
             }
         }
         .padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -616,10 +616,10 @@ private struct VideoCard: View {
 
     private var heading: String {
         switch job.phase {
-        case .offer: "Link de vídeo"
-        case .downloading: job.converting ? "Convertendo para o Mac" : "Baixando"
-        case .done: "Vídeo salvo"
-        case .failed: "Falha no download"
+        case .offer: String(localized: "Video link")
+        case .downloading: job.converting ? String(localized: "Converting for the Mac") : String(localized: "Downloading")
+        case .done: String(localized: "Video saved")
+        case .failed: String(localized: "Download failed")
         }
     }
 

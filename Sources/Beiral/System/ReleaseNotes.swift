@@ -16,8 +16,8 @@ struct ReleaseNote: Identifiable, Equatable {
 
     static let all: [ReleaseNote] = [
         ReleaseNote(version: "1.0.0", date: "25/12/2026", items: [
-            Item(symbol: "sparkles", title: "Bem-vindo ao Beiral",
-                 text: "Arquivos, notas, histórico e atividades do dia em uma área prática no notch."),
+            Item(symbol: "sparkles", title: String(localized: "Welcome to Beiral"),
+                 text: String(localized: "Files, notes, history and the day’s activities in a handy area in the notch.")),
         ]),
     ]
 

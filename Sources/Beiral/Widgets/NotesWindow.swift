@@ -20,20 +20,20 @@ struct NotesWindowView: View {
             sidebar.frame(width: 230)
             Divider()
             if let note = current { page(note) } else {
-                Text("Crie uma nota para começar.")
+                Text("Create a note to get started.")
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .onChange(of: query) { _, _ in
             if let first = shown.first, !shown.contains(where: { $0.id == store.selected }) { store.selected = first.id }
         }
-        .alert("Apagar esta nota?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Apagar", role: .destructive) { if let deleting { store.delete(deleting) } }
-            Button("Cancelar", role: .cancel) {}
+        .alert("Delete this note?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button(String(localized: "delete.apagar", defaultValue: "Delete"), role: .destructive) { if let deleting { store.delete(deleting) } }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Ela não vai para o lixo: some de vez.")
+            Text("The note doesn’t go to the Trash: it is gone for good.")
         }
-        .alert("Notas", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+        .alert("Notes", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
             Button("OK") {}
         } message: {
             Text(message ?? "")
@@ -43,9 +43,9 @@ struct NotesWindowView: View {
     private var sidebar: some View {
         VStack(spacing: 8) {
             HStack(spacing: 6) {
-                SearchField(prompt: "Buscar nas notas", text: $query)
+                SearchField(prompt: String(localized: "Search notes"), text: $query)
                 Button { query = ""; store.create() } label: { Image(systemName: "square.and.pencil") }
-                    .help("Nova nota (⌘N)")
+                    .help("New note (⌘N)")
                     .keyboardShortcut("n")
             }
             .padding([.horizontal, .top], 10)
@@ -53,7 +53,7 @@ struct NotesWindowView: View {
                 LazyVStack(spacing: 2) {
                     ForEach(shown) { note in row(note) }
                     if shown.isEmpty && !query.isEmpty {
-                        Text("Nada encontrado.").font(.callout).foregroundStyle(.secondary).padding(.top, 20)
+                        Text("No results.").font(.callout).foregroundStyle(.secondary).padding(.top, 20)
                     }
                 }
                 .padding(.horizontal, 8).padding(.bottom, 8)
@@ -77,7 +77,7 @@ struct NotesWindowView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .contextMenu { Button("Apagar…", role: .destructive) { deleting = note.id } }
+        .contextMenu { Button(String(localized: "delete.apagar.ellipsis", defaultValue: "Delete…"), role: .destructive) { deleting = note.id } }
     }
 
     private func page(_ note: Note) -> some View {
@@ -88,12 +88,12 @@ struct NotesWindowView: View {
                 Menu {
                     ForEach(NoteExport.Format.allCases) { f in Button(f.title) { export(note.id, as: f) } }
                     Divider()
-                    Button("Enviar ao app Notas") { send(note.id) }
+                    Button("Send to Notes") { send(note.id) }
                 } label: {
-                    Label("Exportar", systemImage: "square.and.arrow.up")
+                    Label("Export", systemImage: "square.and.arrow.up")
                 }
                 .fixedSize()
-                Button { deleting = note.id } label: { Image(systemName: "trash") }.help("Apagar nota")
+                Button { deleting = note.id } label: { Image(systemName: "trash") }.help("Delete Note")
             }
             .padding(10)
             Divider()
@@ -119,7 +119,7 @@ struct NotesWindowView: View {
                 guard let data = NoteExport.data(note, as: format) else { throw CocoaError(.fileWriteUnknown) }
                 try data.write(to: url, options: .atomic)
             } catch {
-                message = "Não foi possível exportar: \(error.localizedDescription)"
+                message = String(localized: "Couldn’t export: \(error.localizedDescription)")
             }
         }
     }
@@ -129,7 +129,7 @@ struct NotesWindowView: View {
         // A primeira vez espera o diálogo de Automação: fora da thread principal, o notch não congela.
         Task {
             let failure = await Task.detached { NoteExport.sendToAppleNotes(note) }.value
-            message = failure ?? "Nota criada no app Notas."
+            message = failure ?? String(localized: "Note created in Notes.")
         }
     }
 }
@@ -148,13 +148,13 @@ struct NoteColorPicker: View {
     let note: Note
     var body: some View {
         Menu {
-            Button("Sem cor") { NotesStore.shared.setTint(nil, for: note.id) }
+            Button("No color") { NotesStore.shared.setTint(nil, for: note.id) }
             ForEach(NoteTint.allCases) { t in Button(t.title) { NotesStore.shared.setTint(t, for: note.id) } }
         } label: {
-            Label(note.tint?.title ?? "Cor", systemImage: "paintpalette")
+            Label(note.tint?.title ?? String(localized: "Color"), systemImage: "paintpalette")
         }
         .fixedSize()
-        .help("Cor da nota")
+        .help("Note color")
     }
 }
 
@@ -164,12 +164,12 @@ enum NoteTint: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .yellow: "Amarelo"
-        case .orange: "Laranja"
-        case .red: "Vermelho"
-        case .purple: "Roxo"
-        case .blue: "Azul"
-        case .green: "Verde"
+        case .yellow: String(localized: "Yellow")
+        case .orange: String(localized: "Orange")
+        case .red: String(localized: "Red")
+        case .purple: String(localized: "Purple")
+        case .blue: String(localized: "Blue")
+        case .green: String(localized: "Green")
         }
     }
     var color: Color {

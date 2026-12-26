@@ -72,13 +72,13 @@ struct NotesWidget: View {
                 VStack(spacing: 6) {
                     HStack(spacing: 4) {
                         Button { store.create() } label: {
-                            Label("Nova nota", systemImage: "square.and.pencil")
+                            Label("New Note", systemImage: "square.and.pencil")
                                 .font(.system(size: 11, weight: .semibold))
                                 .frame(maxWidth: .infinity).frame(height: 26)
                                 .background(.white.opacity(0.12), in: Capsule())
                         }
                         .buttonStyle(.plain)
-                        barButton("macwindow", "Abrir a janela de Notas") { AppWindowController.showNotes() }
+                        barButton("macwindow", String(localized: "Open the Notes window")) { AppWindowController.showNotes() }
                     }
                     ScrollView(showsIndicators: false) {
                         VStack(spacing: 2) {
@@ -98,17 +98,17 @@ struct NotesWidget: View {
 
     private var compactBar: some View {
         HStack(spacing: 4) {
-            Menu(store.notes.first { $0.id == store.selected }?.title ?? "Notas") {
+            Menu(store.notes.first { $0.id == store.selected }?.title ?? String(localized: "Notes")) {
                 ForEach(sorted) { n in Button(n.title) { store.selected = n.id } }
             }
             .menuStyle(.borderlessButton)
             .font(.system(size: 12, weight: .semibold))
             .frame(maxWidth: .infinity, alignment: .leading)
-            barButton("square.and.pencil", "Nova nota") { store.create() }
-            barButton("macwindow", "Abrir a janela de Notas") { AppWindowController.showNotes() }
+            barButton("square.and.pencil", String(localized: "New note")) { store.create() }
+            barButton("macwindow", String(localized: "Open the Notes window")) { AppWindowController.showNotes() }
             if let id = store.selected {
                 if confirming == id {
-                    Button("Apagar?") { store.delete(id); confirming = nil }
+                    Button(String(localized: "delete.apagar.confirm", defaultValue: "Delete?")) { store.delete(id); confirming = nil }
                         .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red)
                         .task {
                             // Sem o segundo clique, volta a ser lixeira.
@@ -116,7 +116,7 @@ struct NotesWidget: View {
                             if !Task.isCancelled { confirming = nil }
                         }
                 } else {
-                    barButton("trash", "Apagar nota") { confirming = id }
+                    barButton("trash", String(localized: "Delete note")) { confirming = id }
                 }
             }
         }
@@ -139,7 +139,7 @@ struct NotesWidget: View {
                     .id(note.id)
             }
         } else {
-            Text("Crie uma nota para começar.")
+            Text("Create a note to get started.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Texto em que cada "Ajustes > Página" é um link para ela.
+/// Text in which every "Settings > Page" is a link to that page.
 struct SettingsText: View {
     let text: String
     init(_ text: String) { self.text = text }
@@ -22,8 +22,11 @@ struct SettingsText: View {
         var result = AttributedString(text)
         for page in SettingsPage.allCases {
             var from = result.startIndex
-            while let r = result[from...].range(of: "Ajustes > " + page.title) {
-                result[r].link = URL(string: "\(scheme)://\(page.rawValue)")
+            while let r = result[from...].range(of: String(localized: "Settings > \(page.title)")) {
+                // "System Settings > …" is Apple's app, not ours (only the English reads alike).
+                if !String(result[..<r.lowerBound].characters).hasSuffix("System ") {
+                    result[r].link = URL(string: "\(scheme)://\(page.rawValue)")
+                }
                 from = r.upperBound
             }
         }

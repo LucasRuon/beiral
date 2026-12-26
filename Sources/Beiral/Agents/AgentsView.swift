@@ -10,21 +10,29 @@ struct AgentsView: View {
     @State private var listing = false
 
     enum Tab: String, CaseIterable, Identifiable {
-        case sessions = "Sessões", usage = "Uso", limits = "Limites", overview = "Visão geral"
+        case sessions, usage, limits, overview
         var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .sessions: String(localized: "Sessions")
+            case .usage: String(localized: "Usage")
+            case .limits: String(localized: "Limits")
+            case .overview: String(localized: "Overview")
+            }
+        }
     }
 
     var body: some View {
         VStack(spacing: 8) {
             HStack {
                 Picker("", selection: $tab) {
-                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
+                    ForEach(Tab.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 290)
                 Spacer()
                 if tab == .sessions, listing, !store.approvals.isEmpty {
                     Button { listing = false } label: {
-                        Label("\(store.approvals.count) esperando", systemImage: "hand.raised.fill")
+                        Label("\(store.approvals.count) waiting", systemImage: "hand.raised.fill")
                             .font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
                     }
                     .buttonStyle(.plain)
@@ -36,7 +44,7 @@ struct AgentsView: View {
                         .frame(width: 24, height: 20).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(privacy ? "Modo privacidade ligado: prompts e comandos ocultos" : "Ocultar prompts e comandos (para compartilhar a tela)")
+                .help(privacy ? "Privacy mode on: prompts and commands hidden" : "Hide prompts and commands (for screen sharing)")
             }
             switch tab {
             case .sessions:
@@ -82,11 +90,11 @@ private struct SessionsList: View {
 
     @ViewBuilder private var content: some View {
         if !enabled {
-            placeholder("Agentes desligados", "Ligue em Ajustes > Agentes para acompanhar os seus agentes.")
+            placeholder(String(localized: "Agents off"), String(localized: "Turn on in Settings > Agents to follow your agents."))
         } else if store.sessions.isEmpty, archive.items.isEmpty {
-            placeholder("Nenhum agente ativo", hooksInstalled
-                        ? "Abra um agente com os hooks instalados e a sessão aparece aqui."
-                        : "Instale os hooks em Ajustes > Agentes para as sessões aparecerem aqui.")
+            placeholder(String(localized: "No active agent"), hooksInstalled
+                        ? String(localized: "Open an agent with the hooks installed and the session shows up here.")
+                        : String(localized: "Install the hooks in Settings > Agents so sessions show up here."))
         } else {
             ScrollView {
                 VStack(spacing: 6) {
@@ -108,13 +116,13 @@ private struct SessionsList: View {
         if !archive.items.isEmpty {
             HStack(spacing: 6) {
                 Button { showFinished.toggle() } label: {
-                    Label("Concluídas (\(archive.items.count))", systemImage: showFinished ? "chevron.down" : "chevron.right")
+                    Label("Finished (\(archive.items.count))", systemImage: showFinished ? "chevron.down" : "chevron.right")
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 Spacer()
-                if showFinished { PillButton("Arquivar todas") { archive.clear() } }
+                if showFinished { PillButton(String(localized: "Archive All")) { archive.clear() } }
             }
             .padding(.horizontal, 4).padding(.top, 2)
             if showFinished {
@@ -128,7 +136,7 @@ private struct SessionsList: View {
             Image(systemName: "sparkles").font(.system(size: 22)).foregroundStyle(.white.opacity(0.5))
             Text(title).font(.system(size: 13, weight: .semibold))
             SettingsText(text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
-            Button("Abrir Ajustes") { SettingsWindowController.shared.show(page: .agents) }.buttonStyle(.link).font(.system(size: 11))
+            Button("Open Settings") { SettingsWindowController.shared.show(page: .agents) }.buttonStyle(.link).font(.system(size: 11))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -160,7 +168,7 @@ private struct SessionRow: View {
                         StatePill(state: session.state)
                         if let f = session.stats?.contextFraction, !expanded {
                             Text("\(Int((f * 100).rounded()))%").font(.system(size: 10).monospacedDigit())
-                                .foregroundStyle(f > 0.8 ? .orange : .white.opacity(0.5)).help("Contexto usado")
+                                .foregroundStyle(f > 0.8 ? .orange : .white.opacity(0.5)).help("Context used")
                         }
                         if !session.steps.isEmpty {
                             Text("\(session.steps.filter { $0.status == .done }.count)/\(session.steps.count)")
@@ -175,7 +183,7 @@ private struct SessionRow: View {
                         .font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                 }
                 Spacer(minLength: 8)
-                if waiting { PillButton("Ver pedido", .orange.opacity(0.8), action: showRequest) }
+                if waiting { PillButton(String(localized: "View Request"), .orange.opacity(0.8), action: showRequest) }
                 if session.state == .working, let since = session.workingSince {
                     if showDuration {
                         Text(since, style: .timer).font(.system(size: 11, design: .rounded).monospacedDigit())
@@ -218,7 +226,7 @@ private struct SessionRow: View {
             HStack(spacing: 5) {
                 Spinner(color: session.kind.tint, size: 8)
                 Text(sub.type).fontWeight(.semibold)
-                Text((privacy ? nil : sub.step) ?? "Trabalhando").foregroundStyle(.white.opacity(0.6)).lineLimit(1)
+                Text((privacy ? nil : sub.step) ?? String(localized: "Working")).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             }
             .font(.system(size: 11))
         }
@@ -228,17 +236,17 @@ private struct SessionRow: View {
         }
         HStack(spacing: 6) {
             if let text = session.lastReply {
-                copyButton("Copiar mensagem", text)
-                if let code = CodeBlocks.extract(text) { copyButton("Copiar código", code) }
+                copyButton(String(localized: "Copy Message"), text)
+                if let code = CodeBlocks.extract(text) { copyButton(String(localized: "Copy Code"), code) }
             }
             Spacer(minLength: 0)
-            if session.terminal != nil { PillButton("Abrir a sessão") { store.reveal(session) } }
+            if session.terminal != nil { PillButton(String(localized: "Open the Session")) { store.reveal(session) } }
         }
         if store.canType(session) || store.sends[session.id] != nil { TerminalField(session: session) }
     }
 
     private func copyButton(_ title: String, _ text: String) -> some View {
-        PillButton(copied == title ? "Copiado" : title) {
+        PillButton(copied == title ? String(localized: "Copied") : title) {
             store.copy(text)
             copied = title
         }
@@ -258,19 +266,19 @@ private struct TerminalField: View {
         VStack(alignment: .leading, spacing: 3) {
             if store.canType(session) {
                 HStack(spacing: 6) {
-                    TextField(direct ? "Escrever na sessão…" : "Escrever e copiar para a sessão…", text: $text)
+                    TextField(direct ? "Type into the session…" : "Type and copy for the session…", text: $text)
                         .textFieldStyle(.plain).font(.system(size: 11.5))
                         .padding(.horizontal, 8).padding(.vertical, 5)
                         .background(.white.opacity(0.1), in: Capsule())
                         .onSubmit(send)
-                    PillButton(direct ? "Enviar" : "Copiar e abrir", .blue, action: send)
+                    PillButton(direct ? String(localized: "Send") : String(localized: "Copy and Open"), .blue, action: send)
                         .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty || state == .sending)
                 }
             }
             switch state {
-            case .sending: Text("Enviando…").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
-            case .typed: Text("Digitado no terminal (este agente não confirma o recebimento).").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
-            case .sent: Text("Enviado").font(.system(size: 10, weight: .semibold)).foregroundStyle(.green)
+            case .sending: Text("Sending…").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+            case .typed: Text("Typed in the terminal (this agent doesn’t confirm receipt).").font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
+            case .sent: Text("Sent").font(.system(size: 10, weight: .semibold)).foregroundStyle(.green)
             case .failed(let why): Text(why).font(.system(size: 10)).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             case nil: EmptyView()
             }
@@ -316,15 +324,15 @@ private struct ReplyField: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            TextField("Responder e continuar…", text: text)
+            TextField("Reply and continue…", text: text)
                 .textFieldStyle(.plain).font(.system(size: 11.5))
                 .padding(.horizontal, 8).padding(.vertical, 5)
                 .background(.white.opacity(0.1), in: Capsule())
                 .onSubmit(send)
             Text(window.deadline, style: .timer).font(.system(size: 10, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.45)).frame(width: 34)
-            button("Enviar", .blue, send).disabled(window.draft.trimmingCharacters(in: .whitespaces).isEmpty)
-            button("Encerrar", .white.opacity(0.16)) { AgentStore.shared.closeReply(window.sessionKey) }
+            button(String(localized: "Send"), .blue, send).disabled(window.draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            button(String(localized: "End"), .white.opacity(0.16)) { AgentStore.shared.closeReply(window.sessionKey) }
         }
     }
 

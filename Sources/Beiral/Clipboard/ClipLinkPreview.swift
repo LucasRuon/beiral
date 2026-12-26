@@ -103,7 +103,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
     private func load(_ url: URL) async {
         deadline = Task { [weak self] in
             try? await Task.sleep(for: Self.timeout)
-            if !Task.isCancelled, self?.phase == .loading { self?.fail("A página demorou demais.") }
+            if !Task.isCancelled, self?.phase == .loading { self?.fail(String(localized: "The page took too long.")) }
         }
         do {
             let filter = try PreviewNetwork()
@@ -118,7 +118,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
             page = view
             view.load(URLRequest(url: url, timeoutInterval: 10))
         } catch {
-            if !Task.isCancelled { fail("Não foi possível preparar a prévia.") }
+            if !Task.isCancelled { fail(String(localized: "The preview couldn’t be prepared.")) }
         }
     }
 
@@ -199,7 +199,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
         if frame.isMainFrame, phase != .loading { return .cancel }
         guard let url = action.request.url, action.navigationType == .other, action.request.httpMethod == "GET",
               !action.shouldPerformDownload, Self.allows(url) else {
-            if frame.isMainFrame { fail("Este destino não permite prévia.") }
+            if frame.isMainFrame { fail(String(localized: "This destination doesn’t allow previews.")) }
             return .cancel
         }
         return .allow
@@ -212,7 +212,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
             .trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("attachment") == true
         guard let http, (200...299).contains(http.statusCode), let url = http.url, Self.allows(url),
               response.canShowMIMEType, !attachment else {
-            if response.isForMainFrame { fail("O site não deixa mostrar este conteúdo.") }
+            if response.isForMainFrame { fail(String(localized: "The site doesn’t allow this content to be shown.")) }
             return .cancel
         }
         if response.isForMainFrame { displayedHost = url.host() }
@@ -226,15 +226,15 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        if page === webView { fail("Não foi possível carregar a página.") }
+        if page === webView { fail(String(localized: "The page couldn’t be loaded.")) }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        if page === webView { fail("Não foi possível carregar a página.") }
+        if page === webView { fail(String(localized: "The page couldn’t be loaded.")) }
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        if page === webView { fail("O processo da página terminou.") }
+        if page === webView { fail(String(localized: "The page process ended.")) }
     }
 
     func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge) async
@@ -264,9 +264,9 @@ struct LinkPreviewBody: View {
                 Spacer()
                 if links.eligible(item) != nil, links.phase != .consent {
                     let on = links.phase != .local
-                    Button(on ? "Só título e imagem" : "Ligar a prévia interativa") { links.choose(!on, for: item) }
+                    Button(on ? "Title and image only" : "Turn On Interactive Preview") { links.choose(!on, for: item) }
                 }
-                Button("Abrir no navegador") {
+                Button("Open in Browser") {
                     guard let url = URL(string: item.text.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
                     ClipShelfController.shared.hide()
                     NSWorkspace.shared.open(url)
@@ -299,18 +299,18 @@ struct LinkPreviewBody: View {
             Text(item.shownText).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
             switch links.phase {
             case .consent:
-                Text("A prévia interativa abre a página aqui dentro: o site e terceiros dele podem registrar a visita, também a dos próximos links em que você parar.")
+                Text("The interactive preview opens the page right here: the site and its third parties may record the visit, including for the next links you stop on.")
                     .font(.system(size: 11)).multilineTextAlignment(.center).frame(maxWidth: 420)
                 HStack {
-                    Button("Só título e imagem") { links.choose(false, for: item) }
-                    Button("Ligar a prévia interativa") { links.choose(true, for: item) }.buttonStyle(.borderedProminent)
+                    Button("Title and image only") { links.choose(false, for: item) }
+                    Button("Turn On Interactive Preview") { links.choose(true, for: item) }.buttonStyle(.borderedProminent)
                 }
             case .failed(let reason): Text(reason).font(.system(size: 11)).foregroundStyle(.orange)
             case .loading: ProgressView().controlSize(.small)
             case .local, .ready: EmptyView()
             }
             if !enabled {
-                Text("Título e imagem dos links estão desligados (Ajustes > Área de transferência).")
+                Text("Link titles and images are off (Settings > Clipboard).")
                     .font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }

@@ -124,7 +124,7 @@ private func tempDir() -> URL {
     @Test func headsetLevels() {
         let both = AccessoryBattery.Headset(name: "A", left: 80, right: 70, caseLevel: 50)
         #expect(HeadsetLevel.of(both).map(\.level) == [80, 70, 50])
-        #expect(HeadsetLevel.of(.init(name: "B", single: 40)).map(\.name) == ["Carga"])
+        #expect(HeadsetLevel.of(.init(name: "B", single: 40)).map(\.name) == ["Charge"])
         #expect(HeadsetLevel.of(nil).isEmpty)
     }
 }

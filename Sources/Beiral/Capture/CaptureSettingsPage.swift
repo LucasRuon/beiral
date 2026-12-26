@@ -15,7 +15,7 @@ struct CaptureSettingsPage: View {
     @AppStorage(Pref.captureExpandCanvas) private var expandCanvas = false
     @AppStorage(Pref.captureFormat) private var format = CaptureFormat.png.rawValue
     @AppStorage(Pref.captureFolder) private var folder = ""
-    @AppStorage(Pref.captureNamePattern) private var pattern = CaptureOutput.defaultPattern
+    @AppStorage(Pref.captureNamePattern) private var pattern = CaptureOutput.defaultPattern()
     @AppStorage(Pref.captureAskName) private var askName = false
     @AppStorage(Pref.captureRetinaSuffix) private var suffix = false
     @AppStorage(Pref.captureOneX) private var oneX = false
@@ -56,118 +56,118 @@ struct CaptureSettingsPage: View {
     @AppStorage(Pref.recordToTray) private var recordToTray = false
 
     var body: some View {
-        Section("Área do notch") {
-            Toggle("Área Captura no menu", isOn: $area)
-            SettingsText("Os atalhos ficam em Ajustes > Atalhos. A permissão de Gravação de Tela é pedida na primeira captura.")
+        Section("Notch Area") {
+            Toggle("Capture area in the menu", isOn: $area)
+            SettingsText(String(localized: "Shortcuts are in Settings > Shortcuts. The Screen Recording permission is requested on the first capture."))
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Depois de capturar") {
-            Toggle("Mostrar a miniatura de acesso rápido", isOn: $quickAccess)
-            Toggle("Salvar na pasta de capturas", isOn: $save)
-            Toggle("Copiar a imagem", isOn: $copy)
-            Toggle("Ao copiar uma captura salva, levar também o arquivo", isOn: $copyFile)
-            Toggle("Guardar na Bandeja", isOn: $toTray)
-            Toggle("Abrir no editor, no lugar da miniatura", isOn: $annotate)
+        Section("After Capturing") {
+            Toggle("Show the quick access thumbnail", isOn: $quickAccess)
+            Toggle("Save to the captures folder", isOn: $save)
+            Toggle("Copy the image", isOn: $copy)
+            Toggle("When copying a saved capture, take the file too", isOn: $copyFile)
+            Toggle("Keep in the Shelf", isOn: $toTray)
+            Toggle("Open in the editor, instead of the thumbnail", isOn: $annotate)
         }
-        Section("Editor de imagem") {
-            Toggle("Seta apontando para onde o arrasto começou (⌥ inverte)", isOn: $inverseArrow)
-            Toggle("Sombra nos objetos", isOn: $objectShadow)
-            Toggle("A tela cresce para caber o que passa da borda", isOn: $expandCanvas)
+        Section("Image Editor") {
+            Toggle("Arrow points to where the drag started (⌥ inverts)", isOn: $inverseArrow)
+            Toggle("Shadow on objects", isOn: $objectShadow)
+            Toggle("The canvas grows to fit what goes past the edge", isOn: $expandCanvas)
         }
-        Section("Arquivo") {
-            LabeledContent("Pasta") {
+        Section("File") {
+            LabeledContent("Folder") {
                 HStack {
                     Text((folder.isEmpty ? CaptureFolders.standard.path : folder) as String)
                         .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
-                    Button("Escolher…", action: choose)
-                    if !folder.isEmpty { Button("Padrão") { folder = "" } }
+                    Button("Choose…", action: choose)
+                    if !folder.isEmpty { Button("Default") { folder = "" } }
                 }
             }
-            options("Formato", CaptureFormat.self, $format)
-            TextField("Nome", text: $pattern)
-            Text("{data}, {hora} e {app} são trocados. Exemplo: \(CaptureOutput.baseName(pattern: pattern, app: "Safari"))")
+            options(String(localized: "Format"), CaptureFormat.self, $format)
+            TextField("Name", text: $pattern)
+            Text("{date}, {time} and {app} are replaced. Example: \(CaptureOutput.baseName(pattern: pattern, app: "Safari"))")
                 .font(.callout).foregroundStyle(.secondary)
-            Toggle("Perguntar o nome ao salvar", isOn: $askName)
-            Toggle("Terminar o nome com @2x em telas Retina", isOn: $suffix)
-            Toggle("Reduzir telas Retina para 1x", isOn: $oneX)
-            Toggle("Converter as cores para sRGB", isOn: $sRGB)
-            Toggle("Contorno fino na imagem", isOn: $border)
+            Toggle("Ask for the name when saving", isOn: $askName)
+            Toggle("End the name with @2x on Retina displays", isOn: $suffix)
+            Toggle("Scale Retina displays down to 1x", isOn: $oneX)
+            Toggle("Convert colors to sRGB", isOn: $sRGB)
+            Toggle("Thin outline on the image", isOn: $border)
         }
-        Section("Na hora de capturar") {
-            Toggle("Congelar a tela enquanto escolho", isOn: $freeze)
-            Toggle("Incluir o ponteiro (tela inteira)", isOn: $cursor)
-            Toggle("Esconder os ícones da mesa", isOn: $hideIcons)
+        Section("When Capturing") {
+            Toggle("Freeze the screen while I choose", isOn: $freeze)
+            Toggle("Include the pointer (full screen)", isOn: $cursor)
+            Toggle("Hide desktop icons", isOn: $hideIcons)
             Stepper("Timer: \(timer) s", value: $timer, in: 1...60)
-            Toggle("Som", isOn: $sound)
-            options("Qual som", CaptureShutter.self, $shutter)
+            Toggle("Sound", isOn: $sound)
+            options(String(localized: "Which sound"), CaptureShutter.self, $shutter)
                 .disabled(!sound)
                 .onChange(of: shutter) { _, raw in CaptureShutter(rawValue: raw)?.play() }
         }
-        Section("Gravação de tela") {
-            Toggle("Mostrar a barra de opções antes de gravar", isOn: $prepBar)
-            Toggle("Contar 3 segundos antes", isOn: $countdown)
-            Picker("Quadros por segundo", selection: $fps) {
+        Section("Screen Recording") {
+            Toggle("Show the options bar before recording", isOn: $prepBar)
+            Toggle("3-second countdown", isOn: $countdown)
+            Picker("Frames per second", selection: $fps) {
                 Text("30").tag(30)
                 Text("60").tag(60)
             }
-            options("Resolução", RecordingResolution.self, $resolution)
-            Toggle("Mostrar o ponteiro", isOn: $recordCursor)
-            Toggle("Destacar os cliques", isOn: $clicks)
-            options("Teclas no vídeo", KeystrokeMode.self, $keys)
+            options(String(localized: "Resolution"), RecordingResolution.self, $resolution)
+            Toggle("Show the pointer", isOn: $recordCursor)
+            Toggle("Highlight clicks", isOn: $clicks)
+            options(String(localized: "Keys in the video"), KeystrokeMode.self, $keys)
                 .onChange(of: keys) { _, raw in
                     // Pedida só quando você liga.
                     if raw != KeystrokeMode.off.rawValue, !CaptureSource.isFake, !KeyTap.hasPermission { CGRequestListenEventAccess() }
                 }
-            Text("Mostrar teclas pede a permissão de Monitoramento de Entrada. O que aparece fica gravado no vídeo.")
+            Text("Showing keys requires the Input Monitoring permission. What appears is recorded into the video.")
                 .font(.callout).foregroundStyle(.secondary)
-            Toggle("Anotar cliques para o zoom automático", isOn: $studio)
-            Text("Guarda só neste Mac onde o ponteiro esteve e quando houve cliques e teclas (nunca quais teclas), para o editor de vídeo aproximar sozinho.")
+            Toggle("Record clicks for automatic zoom", isOn: $studio)
+            Text("Keeps, only on this Mac, where the pointer was and when there were clicks and keys (never which keys), so the video editor can zoom in by itself.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Som e câmera da gravação") {
-            Toggle("Áudio do sistema", isOn: $systemAudio)
-            Toggle("Microfone", isOn: $microphone)
-            if microphone { devices("Qual microfone", CaptureDevices.microphones, $microphoneID) }
-            Toggle("Câmera", isOn: $camera)
-            if camera { devices("Qual câmera", MirrorSession.cameras(), $cameraID) }
-            Text("GIF não tem som.").font(.callout).foregroundStyle(.secondary)
+        Section("Recording Sound and Camera") {
+            Toggle("System audio", isOn: $systemAudio)
+            Toggle("Microphone", isOn: $microphone)
+            if microphone { devices(String(localized: "Which microphone"), CaptureDevices.microphones, $microphoneID) }
+            Toggle("Camera", isOn: $camera)
+            if camera { devices(String(localized: "Which camera"), MirrorSession.cameras(), $cameraID) }
+            Text("GIF has no sound.").font(.callout).foregroundStyle(.secondary)
         }
-        Section("Depois de gravar") {
-            Text("A gravação é sempre salva na pasta de capturas.").font(.callout).foregroundStyle(.secondary)
-            Toggle("Copiar o arquivo", isOn: $recordCopy)
-            Toggle("Guardar uma cópia na Bandeja", isOn: $recordToTray)
-            Picker("Quadros por segundo do GIF", selection: $gifFPS) {
+        Section("After Recording") {
+            Text("The recording is always saved in the captures folder.").font(.callout).foregroundStyle(.secondary)
+            Toggle("Copy the file", isOn: $recordCopy)
+            Toggle("Keep a copy in the Shelf", isOn: $recordToTray)
+            Picker("GIF frames per second", selection: $gifFPS) {
                 ForEach([10, 15, 20, 30], id: \.self) { Text("\($0)").tag($0) }
             }
-            Picker("Largura máxima do GIF", selection: $gifWidth) {
+            Picker("Maximum GIF width", selection: $gifWidth) {
                 ForEach([480, 640, 800, 960, 1280], id: \.self) { Text("\($0) px").tag($0) }
             }
         }
-        Section("Texto e código QR") {
-            options("Idioma", CaptureTextLanguage.self, $language)
-            Toggle("Manter as quebras de linha", isOn: $lineBreaks)
-            Text("A leitura é feita neste Mac; o resultado vai para a área de transferência.")
+        Section("Text and QR Code") {
+            options(String(localized: "Language"), CaptureTextLanguage.self, $language)
+            Toggle("Keep line breaks", isOn: $lineBreaks)
+            Text("Reading happens on this Mac; the result goes to the clipboard.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Captura de janela") {
-            options("Fundo", WindowBackground.self, $background)
-            LabeledContent("Margem") {
-                Slider(value: $padding, in: 0...120, step: 4) { Text("Margem") }.labelsHidden()
+        Section("Window Capture") {
+            options(String(localized: "Background"), WindowBackground.self, $background)
+            LabeledContent("Margin") {
+                Slider(value: $padding, in: 0...120, step: 4) { Text("Margin") }.labelsHidden()
             }
             .disabled(background == WindowBackground.transparent.rawValue)
-            Toggle("Sombra da janela", isOn: $shadow)
-            Text("⇧ ao clicar na janela captura sem o fundo.").font(.callout).foregroundStyle(.secondary)
+            Toggle("Window shadow", isOn: $shadow)
+            Text("⇧ while clicking the window captures without the background.").font(.callout).foregroundStyle(.secondary)
         }
-        Section("Miniatura de acesso rápido") {
-            options("Lado", QuickAccessSide.self, $side)
-            LabeledContent("Tamanho") {
-                Slider(value: $size, in: 0.6...1.6, step: 0.1) { Text("Tamanho") }.labelsHidden()
+        Section("Quick Access Thumbnail") {
+            options(String(localized: "Side"), QuickAccessSide.self, $side)
+            LabeledContent("Size") {
+                Slider(value: $size, in: 0.6...1.6, step: 0.1) { Text("Size") }.labelsHidden()
             }
-            options("Sem uso", QuickAccessTimeout.self, $timeout)
+            options(String(localized: "When unused"), QuickAccessTimeout.self, $timeout)
             if timeout != QuickAccessTimeout.never.rawValue {
-                Stepper("Depois de \(Int(seconds)) s", value: $seconds, in: 5...300, step: 5)
+                Stepper("After \(Int(seconds)) s", value: $seconds, in: 5...300, step: 5)
             }
-            Toggle("Fechar depois de arrastar para fora (⌥ mantém)", isOn: $closeAfterDrag)
+            Toggle("Close after dragging out (⌥ keeps it)", isOn: $closeAfterDrag)
         }
     }
 
@@ -179,7 +179,7 @@ struct CaptureSettingsPage: View {
 
     private func devices(_ title: String, _ list: [AVCaptureDevice], _ value: Binding<String>) -> some View {
         Picker(title, selection: value) {
-            Text("Padrão do sistema").tag("")
+            Text("System default").tag("")
             ForEach(list, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
         }
     }
@@ -189,7 +189,7 @@ struct CaptureSettingsPage: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
-        panel.prompt = "Usar esta pasta"
+        panel.prompt = String(localized: "Use This Folder")
         if panel.runModal() == .OK, let url = panel.url { folder = url.path }
     }
 }

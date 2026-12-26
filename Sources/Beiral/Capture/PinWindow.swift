@@ -34,7 +34,7 @@ final class PinWindow: NSPanel {
     }
 
     static func toggleAll() {
-        guard !open.isEmpty else { return CaptureNotice.info("Não há imagem fixada.") }
+        guard !open.isEmpty else { return CaptureNotice.info(String(localized: "There’s no pinned image.")) }
         setHidden(!board.hidden)
     }
 
@@ -77,7 +77,7 @@ final class PinWindow: NSPanel {
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        title = "Imagem fixada"
+        title = String(localized: "Pinned image")
         contentView = PinView(pin: self)
     }
 
@@ -112,7 +112,7 @@ final class PinWindow: NSPanel {
                 MainActor.assumeIsolated { fade() }
                 return event
             }) { monitors.append(m) }
-            CaptureNotice.info("Imagem travada. Para destravar, use a área Captura.")
+            CaptureNotice.info(String(localized: "Image locked. To unlock it, use the Capture area."))
         } else {
             alphaValue = opacity
         }
@@ -140,12 +140,12 @@ final class PinWindow: NSPanel {
 
     func copyImage() {
         CaptureOutput.copy(item.image, scale: item.scale, fileURL: item.isSaved ? item.fileURL : nil, to: ClipboardHistory.defaultPasteboard)
-        CaptureNotice.info("Copiada")
+        CaptureNotice.info(String(localized: "copied.feminine", defaultValue: "Copied"))
     }
 
     func save() {
         if item.isSaved { return NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) }
-        if item.saveToFolder() { CaptureNotice.info("Salva em \(item.fileURL.deletingLastPathComponent().lastPathComponent)") }
+        if item.saveToFolder() { CaptureNotice.info(String(localized: "Saved in \(item.fileURL.deletingLastPathComponent().lastPathComponent)")) }
     }
 
     func annotate() {
@@ -168,7 +168,7 @@ final class PinWindow: NSPanel {
             layer?.borderColor = NSColor.white.withAlphaComponent(0.25).cgColor
             setAccessibilityElement(true)
             setAccessibilityRole(.image)
-            setAccessibilityLabel("Imagem fixada: \(pin.item.fileURL.lastPathComponent)")
+            setAccessibilityLabel(String(localized: "Pinned image: \(pin.item.fileURL.lastPathComponent)"))
         }
 
         required init?(coder: NSCoder) { fatalError() }
@@ -191,9 +191,9 @@ final class PinWindow: NSPanel {
 
         override func menu(for event: NSEvent) -> NSMenu? {
             let menu = NSMenu()
-            menu.addItem(ClosureMenuItem("Copiar") { [weak pin] in pin?.copyImage() })
-            menu.addItem(ClosureMenuItem(pin.item.isSaved ? "Mostrar no Finder" : "Salvar") { [weak pin] in pin?.save() })
-            menu.addItem(ClosureMenuItem("Anotar") { [weak pin] in pin?.annotate() })
+            menu.addItem(ClosureMenuItem(String(localized: "Copy")) { [weak pin] in pin?.copyImage() })
+            menu.addItem(ClosureMenuItem(pin.item.isSaved ? String(localized: "Show in Finder") : String(localized: "Save")) { [weak pin] in pin?.save() })
+            menu.addItem(ClosureMenuItem(String(localized: "Annotate")) { [weak pin] in pin?.annotate() })
             menu.addItem(.separator())
             let sub = NSMenu()
             for v in [100, 75, 50, 25] {
@@ -201,11 +201,11 @@ final class PinWindow: NSPanel {
                 item.state = Int((pin.opacity * 100).rounded()) == v ? .on : .off
                 sub.addItem(item)
             }
-            menu.addItem(withTitle: "Opacidade", action: nil, keyEquivalent: "").submenu = sub
-            menu.addItem(ClosureMenuItem("Tamanho original") { [weak pin] in pin?.setZoom(1) })
-            menu.addItem(ClosureMenuItem("Travar (os cliques passam)") { [weak pin] in pin?.setLocked(true) })
+            menu.addItem(withTitle: String(localized: "Opacity"), action: nil, keyEquivalent: "").submenu = sub
+            menu.addItem(ClosureMenuItem(String(localized: "Original Size")) { [weak pin] in pin?.setZoom(1) })
+            menu.addItem(ClosureMenuItem(String(localized: "Lock (clicks pass through)")) { [weak pin] in pin?.setLocked(true) })
             menu.addItem(.separator())
-            menu.addItem(ClosureMenuItem("Fechar") { [weak pin] in pin?.closePin() })
+            menu.addItem(ClosureMenuItem(String(localized: "Close")) { [weak pin] in pin?.closePin() })
             return menu
         }
     }

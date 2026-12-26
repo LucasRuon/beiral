@@ -131,18 +131,18 @@ final class QuickAccess {
         func copy() {
             if item.kind != .image {
                 CaptureOutput.copyFile(item.fileURL, to: ClipboardHistory.defaultPasteboard)
-                CaptureNotice.info("Copiada")
+                CaptureNotice.info(String(localized: "copied.feminine", defaultValue: "Copied"))
                 return close()
             }
             let file = item.isSaved && d.bool(forKey: Pref.captureCopyFile) ? item.fileURL : nil
             CaptureOutput.copy(item.image, scale: item.scale, fileURL: file, to: ClipboardHistory.defaultPasteboard)
-            CaptureNotice.info("Copiada")
+            CaptureNotice.info(String(localized: "copied.feminine", defaultValue: "Copied"))
             close()
         }
 
         func save() {
             if item.isSaved { reveal() } else if saveToFolder() {
-                CaptureNotice.info("Salva em \(item.fileURL.deletingLastPathComponent().lastPathComponent)")
+                CaptureNotice.info(String(localized: "Saved in \(item.fileURL.deletingLastPathComponent().lastPathComponent)"))
             }
         }
 
@@ -161,7 +161,7 @@ final class QuickAccess {
                 do {
                     let data = try Data(contentsOf: item.fileURL)
                     try data.write(to: destination, options: .atomic)
-                } catch { CaptureNotice.error("Não consegui salvar: \(error.localizedDescription)") }
+                } catch { CaptureNotice.error(String(localized: "Couldn’t save: \(error.localizedDescription)")) }
             } else {
                 item.move(to: destination)
             }
@@ -169,7 +169,7 @@ final class QuickAccess {
 
         func addToTray() {
             TrayStore.shared.add([item.fileURL]) { copied in
-                if copied > 0 { CaptureNotice.info("Na Bandeja") } else { CaptureNotice.error("Não consegui pôr na Bandeja.") }
+                if copied > 0 { CaptureNotice.info(String(localized: "In the Shelf")) } else { CaptureNotice.error(String(localized: "Couldn’t put it in the Shelf.")) }
             }
         }
 
@@ -209,7 +209,7 @@ final class QuickAccess {
                 try FileManager.default.trashItem(at: item.fileURL, resultingItemURL: nil)
                 CaptureRecents.remove(item.fileURL)
                 close()
-            } catch { CaptureNotice.error("Não consegui mover para a Lixeira: \(error.localizedDescription)") }
+            } catch { CaptureNotice.error(String(localized: "Couldn’t move to the Trash: \(error.localizedDescription)")) }
         }
 
         /// Depois de arrastar para fora, a miniatura sai (⌥ mantém).
@@ -230,7 +230,7 @@ final class QuickAccess {
         var body: some View {
             ZStack {
                 DragThumbnail(item: item, card: card)
-                    .accessibilityLabel("\(item.kind == .image ? "Captura" : "Gravação") \(item.fileURL.lastPathComponent)")
+                    .accessibilityLabel("\(item.kind == .image ? String(localized: "Capture") : String(localized: "Recording")) \(item.fileURL.lastPathComponent)")
                 if item.kind != .image, !hovering {
                     Image(systemName: item.kind == .gif ? "photo.stack.fill" : "play.circle.fill")
                         .font(.system(size: 30)).foregroundStyle(.white).shadow(radius: 4).allowsHitTesting(false)
@@ -238,23 +238,23 @@ final class QuickAccess {
                 if hovering {
                     Color.black.opacity(0.35).allowsHitTesting(false)
                     VStack(spacing: 8) {
-                        Button("Copiar") { card.copy() }.buttonStyle(.glass)
-                        Button(item.isSaved ? "Mostrar no Finder" : "Salvar") { card.save() }.buttonStyle(.glass)
+                        Button("Copy") { card.copy() }.buttonStyle(.glass)
+                        Button(item.isSaved ? "Show in Finder" : "Save") { card.save() }.buttonStyle(.glass)
                     }
                     VStack {
                         HStack {
-                            CircleIcon(symbol: "xmark", help: "Fechar") { card.close() }
+                            CircleIcon(symbol: "xmark", help: String(localized: "Close")) { card.close() }
                             Spacer()
-                            if AppModule.tray.isOn() { CircleIcon(symbol: "tray.and.arrow.down", help: "Adicionar à Bandeja") { card.addToTray() } }
+                            if AppModule.tray.isOn() { CircleIcon(symbol: "tray.and.arrow.down", help: String(localized: "Add to Shelf")) { card.addToTray() } }
                         }
                         Spacer()
                         HStack {
                             if item.kind != .gif {
-                                CircleIcon(symbol: "pencil", help: item.kind == .image ? "Anotar" : "Editar vídeo") { card.annotate() }
+                                CircleIcon(symbol: "pencil", help: item.kind == .image ? String(localized: "Annotate") : String(localized: "Edit Video")) { card.annotate() }
                             }
                             Spacer()
                             if item.kind == .image {
-                                CircleIcon(symbol: "pin", help: "Fixar na tela") { card.pin() }
+                                CircleIcon(symbol: "pin", help: String(localized: "Pin to Screen")) { card.pin() }
                             }
                         }
                     }
@@ -383,28 +383,28 @@ enum QuickAccessMenu {
         func add(_ title: String, to target: NSMenu? = nil, _ action: @escaping () -> Void) {
             (target ?? menu).addItem(ClosureMenuItem(title, handler: action))
         }
-        add("Visualizar (clique e Espaço)", quickLook)
-        add("Abrir") { card.open() }
+        add(String(localized: "Preview (click and Space)"), quickLook)
+        add(String(localized: "Open")) { card.open() }
         let openWith = NSMenu()
         for app in NSWorkspace.shared.urlsForApplications(toOpen: card.item.fileURL).prefix(15) where app != Bundle.main.bundleURL {
             add(FileManager.default.displayName(atPath: app.path), to: openWith) { card.open(with: app) }
         }
         if openWith.numberOfItems > 0 {
-            let item = menu.addItem(withTitle: "Abrir com", action: nil, keyEquivalent: "")
+            let item = menu.addItem(withTitle: String(localized: "Open With"), action: nil, keyEquivalent: "")
             item.submenu = openWith
         }
         menu.addItem(.separator())
-        if card.item.kind != .gif { add(card.item.kind == .image ? "Anotar" : "Editar vídeo") { card.annotate() } }
-        add("Copiar") { card.copy() }
-        if card.item.kind == .image { add("Fixar na tela") { card.pin() } }
-        if card.item.kind == .image { add("Copiar texto (OCR e QR)") { CaptureCoordinator.shared.readText(card.item.image) } }
-        if !card.item.isSaved { add("Salvar") { card.save() } }
-        add("Salvar como…") { card.saveAs() }
-        if AppModule.tray.isOn() { add("Adicionar à Bandeja") { card.addToTray() } }
-        add("Mostrar no Finder") { card.reveal() }
+        if card.item.kind != .gif { add(card.item.kind == .image ? String(localized: "Annotate") : String(localized: "Edit Video")) { card.annotate() } }
+        add(String(localized: "Copy")) { card.copy() }
+        if card.item.kind == .image { add(String(localized: "Pin to Screen")) { card.pin() } }
+        if card.item.kind == .image { add(String(localized: "Copy Text (OCR and QR)")) { CaptureCoordinator.shared.readText(card.item.image) } }
+        if !card.item.isSaved { add(String(localized: "Save")) { card.save() } }
+        add(String(localized: "Save As…")) { card.saveAs() }
+        if AppModule.tray.isOn() { add(String(localized: "Add to Shelf")) { card.addToTray() } }
+        add(String(localized: "Show in Finder")) { card.reveal() }
         menu.addItem(.separator())
-        if !card.item.isExternal { add("Mover para a Lixeira") { card.trash() } }
-        add("Fechar") { card.close() }
+        if !card.item.isExternal { add(String(localized: "Move to Trash")) { card.trash() } }
+        add(String(localized: "Close")) { card.close() }
         return menu
     }
 }

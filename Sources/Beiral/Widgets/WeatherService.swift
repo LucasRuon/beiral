@@ -53,7 +53,7 @@ final class WeatherService: ObservableObject {
     var placeName: String {
         switch source {
         case .city: city?.name ?? ""
-        case .current: "Local atual"
+        case .current: String(localized: "Current location")
         case .none: ""
         }
     }
@@ -256,7 +256,7 @@ final class LocationProvider: NSObject, @preconcurrency CLLocationManagerDelegat
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let c = locations.last?.coordinate else { return }
-        finish(.success(WeatherPlace(name: "Local atual", latitude: c.latitude, longitude: c.longitude)))
+        finish(.success(WeatherPlace(name: String(localized: "Current location"), latitude: c.latitude, longitude: c.longitude)))
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

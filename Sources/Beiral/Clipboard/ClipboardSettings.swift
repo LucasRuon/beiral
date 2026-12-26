@@ -42,32 +42,32 @@ struct ClipboardSettings: View {
     @ObservedObject private var history = ClipboardHistory.shared
 
     var body: some View {
-        Section("Área de transferência") {
-            Toggle("Guardar o histórico do que eu copiar", isOn: $enabled)
-            Toggle("Capturar cópias novas", isOn: $capture).disabled(!enabled)
-            Toggle("Som ao guardar uma cópia", isOn: $copySound).disabled(!enabled)
+        Section("Clipboard") {
+            Toggle("Keep a history of what I copy", isOn: $enabled)
+            Toggle("Capture new copies", isOn: $capture).disabled(!enabled)
+            Toggle("Sound when storing a copy", isOn: $copySound).disabled(!enabled)
             if !enabled && persist {
-                Text("Desligado, o histórico salvo fica no disco como estava; o prazo de retenção volta a valer quando você religar.")
+                Text("When off, the saved history stays on disk as it was; the retention period applies again when you turn it back on.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             if enabled, let until = history.pausedUntil {
-                LabeledContent("Captura pausada até \(until.formatted(date: .omitted, time: .shortened))") {
-                    Button("Retomar") { history.unpause() }
+                LabeledContent("Capture paused until \(until.formatted(date: .omitted, time: .shortened))") {
+                    Button("Resume") { history.unpause() }
                 }
                 .foregroundStyle(.orange)
             }
-            Toggle("Abrir o histórico com \(ShortcutAction.clipboard.label)", isOn: $shortcut).disabled(!enabled)
-            Picker("O atalho abre", selection: $inNotch) {
-                Text("A prateleira").tag(false)
-                Text("O notch").tag(true)
+            Toggle("Open the history with \(ShortcutAction.clipboard.label)", isOn: $shortcut).disabled(!enabled)
+            Picker("The shortcut opens", selection: $inNotch) {
+                Text("The Clipboard panel").tag(false)
+                Text("The notch").tag(true)
             }
             .pickerStyle(.segmented)
             .disabled(!enabled || !shortcut)
             if enabled, shortcut, WorkspaceHotKeys.shared.failed.contains(.clipboard) {
-                Text("Outro app já usa \(ShortcutAction.clipboard.label): o atalho não foi registrado.").font(.callout).foregroundStyle(.orange)
+                Text("Another app already uses \(ShortcutAction.clipboard.label): the shortcut wasn’t registered.").font(.callout).foregroundStyle(.orange)
             }
             // Só uma área é o ponto de partida: desmarcar volta ao Nook.
-            Toggle("Abrir o notch na área de transferência", isOn: Binding(
+            Toggle("Open the notch on the clipboard", isOn: Binding(
                 get: { openWorkspace == Pref.openClipboard },
                 set: { on in
                     openWorkspace = on ? Pref.openClipboard : Workspace.nook.rawValue
@@ -75,138 +75,138 @@ struct ClipboardSettings: View {
                     if on { UserDefaults.standard.set(true, forKey: WidgetKind.clipboard.prefKey) }
                 }))
                 .disabled(!enabled)
-            Button("Abrir a prateleira agora") { ClipShelfController.shared.show() }.disabled(!enabled)
+            Button("Open the Clipboard Panel Now") { ClipShelfController.shared.show() }.disabled(!enabled)
         }
-        Section("Colar") {
-            Toggle("Colar direto no app ao escolher um item", isOn: $pasteDirect).disabled(!enabled)
+        Section("Pasting") {
+            Toggle("Paste directly into the app when choosing an item", isOn: $pasteDirect).disabled(!enabled)
             Text(pasteDirect
-                 ? "Clique, ↩ ou ⌘1–⌘9 colam no app em que você estava; com ⇧, sem formatação. ⌘C só copia. O histórico dentro do notch só copia."
-                 : "Clique, ↩ ou ⌘1–⌘9 só copiam. \"Colar\" continua no botão direito.")
+                 ? "Click, ↩ or ⌘1–⌘9 paste into the app you were in; with ⇧, without formatting. ⌘C only copies. The history inside the notch only copies."
+                 : "Click, ↩ or ⌘1–⌘9 only copy. “Paste” remains in the right-click menu.")
                 .font(.callout).foregroundStyle(.secondary)
-            Toggle("Colar e arrastar sempre sem formatação", isOn: $plainText).disabled(!enabled)
+            Toggle("Always paste and drag without formatting", isOn: $plainText).disabled(!enabled)
             if pasteDirect, !HUDService.hasAccessibility {
-                LabeledContent("Sem Acessibilidade, o item só é copiado") {
-                    Button("Conceder…") { HUDService.requestAccessibility() }
+                LabeledContent("Without Accessibility, the item is only copied") {
+                    Button("Grant…") { HUDService.requestAccessibility() }
                 }
                 .foregroundStyle(.orange)
             }
-            LabeledContent("Pilha: cada ⌘V cola o próximo item (\(ShortcutAction.stack.label))") {
-                Button("Ligar ou desligar") { ClipStackController.shared.toggle() }.disabled(!enabled)
+            LabeledContent("Stack: each ⌘V pastes the next item (\(ShortcutAction.stack.label))") {
+                Button("Turn On or Off") { ClipStackController.shared.toggle() }.disabled(!enabled)
             }
         }
-        Section("Histórico") {
-            Toggle("Salvar o histórico neste Mac", isOn: $persist)
+        Section("History") {
+            Toggle("Save history on this Mac", isOn: $persist)
             Text(persist
-                 ? "Fica cifrado em Application Support, com a chave guardada nas Chaves do macOS, e fora do Time Machine. Desligar apaga o arquivo (um histórico trancado vai para a Lixeira)."
-                 : "O histórico fica só na memória e é apagado ao sair do Beiral.")
+                 ? "It is encrypted in Application Support, with the key kept in the macOS Keychain, and excluded from Time Machine. Turning it off deletes the file (a locked history goes to the Trash)."
+                 : "The history stays only in memory and is deleted when Beiral quits.")
                 .font(.callout).foregroundStyle(.secondary)
             if let problem = history.locked {
-                Text("\(problem.message) Nada do que está salvo foi alterado; enquanto isso, o histórico novo fica só na memória.")
+                Text("\(problem.message) Nothing that is saved was changed; meanwhile, the new history stays only in memory.")
                     .font(.callout).foregroundStyle(.orange)
                 HStack {
-                    Button("Tentar de novo") { history.retryUnlock() }
+                    Button("Try Again") { history.retryUnlock() }
                     Spacer()
                     if problem.canStartOver {
-                        Button("Começar um histórico novo…", role: .destructive) { confirmStartOver = true }
+                        Button("Start a New History…", role: .destructive) { confirmStartOver = true }
                     }
                 }
             }
-            Picker("Tamanho", selection: $limit) {
-                ForEach([30, 50, 100, 200, 500, 1000], id: \.self) { Text("\($0) itens").tag($0) }
-                Text("Sem limite").tag(0)
+            Picker("Size", selection: $limit) {
+                ForEach([30, 50, 100, 200, 500, 1000], id: \.self) { Text("\($0) items").tag($0) }
+                Text("No limit").tag(0)
             }
-            Picker("Manter itens por", selection: $keep) {
+            Picker("Keep items for", selection: $keep) {
                 ForEach(ClipRetention.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Toggle("Limpar o histórico ao sair", isOn: $clearOnQuit)
+            Toggle("Clear the history on quit", isOn: $clearOnQuit)
             HStack {
-                Text("\(history.entries.count) item(ns) guardados")
+                Text("\(history.entries.count) item(s) stored")
                 Spacer()
-                Button("Limpar histórico") { history.clearHistory() }
-                Button("Limpar tudo…", role: .destructive) { confirmClear = true }
+                Button("Clear History") { history.clearHistory() }
+                Button("Clear Everything…", role: .destructive) { confirmClear = true }
             }
-            Text("Favoritos e itens de pinboards ficam, a menos que você limpe tudo.").font(.callout).foregroundStyle(.secondary)
+            Text("Favorites and pinboard items are kept, unless you clear everything.").font(.callout).foregroundStyle(.secondary)
         }
         .onChange(of: limit) { _, _ in history.prune() }
         .onChange(of: keepImages) { _, _ in history.sync(); history.prune() }
         .onChange(of: spaceMB) { _, _ in history.prune() }
         .onChange(of: keep) { _, _ in history.prune() }
-        .alert("Limpar tudo?", isPresented: $confirmClear) {
-            Button("Limpar tudo", role: .destructive) { history.clearAll() }
-            Button("Cancelar", role: .cancel) {}
+        .alert("Clear everything?", isPresented: $confirmClear) {
+            Button("Clear All", role: .destructive) { history.clearAll() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Favoritos, pinboards e os itens deles também são apagados.")
+            Text("Favorites, pinboards and their items are deleted too.")
         }
-        .alert("Começar um histórico novo?", isPresented: $confirmStartOver) {
-            Button("Começar novo", role: .destructive) { history.startOver() }
-            Button("Cancelar", role: .cancel) {}
+        .alert("Start a new history?", isPresented: $confirmStartOver) {
+            Button("Start New", role: .destructive) { history.startOver() }
+            Button("Cancel", role: .cancel) {}
         } message: {
-            Text("O histórico salvo, que não pôde ser aberto, vai para a Lixeira.")
+            Text("The saved history, which couldn’t be opened, goes to the Trash.")
         }
         ClipBackupSettings()
-        Section("Encontrar e ver") {
-            Toggle("Ler o texto das imagens (OCR), para buscar", isOn: $ocr).disabled(!enabled)
-            Text("A leitura das imagens copiadas é feita neste Mac, em segundo plano (arquivos copiados no Finder não são abertos). Se o texto tiver dado sensível, não é guardado. Desligar apaga os textos já lidos.")
+        Section("Finding and Viewing") {
+            Toggle("Read the text in images (OCR), for searching", isOn: $ocr).disabled(!enabled)
+            Text("Copied images are read on this Mac, in the background (files copied in Finder aren’t opened). If the text has sensitive data, it isn’t kept. Turning it off deletes the text already read.")
                 .font(.callout).foregroundStyle(.secondary)
-            Toggle("Buscar título e imagem dos links", isOn: $linkPreviews).disabled(!enabled)
-            Text("Usa a internet: ao copiar um link, o Beiral abre a página, e o site vê seu endereço IP e o link (sem os parâmetros de rastreio conhecidos). Ficam de fora links sensíveis, da rede local e os que parecem de uso único.")
+            Toggle("Fetch link titles and images", isOn: $linkPreviews).disabled(!enabled)
+            Text("Uses the internet: when you copy a link, Beiral opens the page, and the site sees your IP address and the link (without the known tracking parameters). Sensitive links, local network links and those that look single-use are left out.")
                 .font(.callout).foregroundStyle(linkPreviews ? .orange : .secondary)
-            Toggle("Prévia interativa na prévia grande", isOn: Binding(get: { linkInteractive == true }, set: { linkInteractive = $0 }))
+            Toggle("Interactive preview in the large preview", isOn: Binding(get: { linkInteractive == true }, set: { linkInteractive = $0 }))
                 .disabled(!enabled || !linkPreviews)
-            Text("Na busca valem app:, tipo: (texto, link, cor, imagem, arquivo, sensível) e data: (hoje, ontem, semana, mês ou dd/mm). Espaço abre a prévia grande.")
+            Text("Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, month, \(ClipSearch.slashOrder()) or yyyy-mm-dd). Space opens the large preview.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Imagens") {
-            Picker("Qualidade das imagens novas", selection: $imageQuality) {
+        Section("Images") {
+            Picker("Quality of new images", selection: $imageQuality) {
                 ForEach(ClipImageQuality.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Picker("Manter imagens por", selection: $keepImages) {
+            Picker("Keep images for", selection: $keepImages) {
                 ForEach(ClipImageRetention.allCases) { Text($0.title).tag($0.rawValue) }
             }
-            Picker("Limite de espaço", selection: $spaceMB) {
+            Picker("Space limit", selection: $spaceMB) {
                 ForEach(ClipSpace.choices, id: \.self) { Text(ClipSpace.title($0)).tag($0) }
             }
-            Text("Em uso: \(history.storedBytes.formatted(.byteCount(style: .file))). Acima do limite saem as imagens mais antigas; favoritos e itens de pinboards ficam. Colar e arrastar saem sempre em PNG.")
+            Text("In use: \(history.storedBytes.formatted(.byteCount(style: .file))). Above the limit, the oldest images go; favorites and pinboard items stay. Pasting and dragging always come out as PNG.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Privacidade") {
-            Toggle("Reconhecer dados sensíveis", isOn: $sensitive)
+        Section("Privacy") {
+            Toggle("Recognize sensitive data", isOn: $sensitive)
             if sensitive {
-                Picker("Ao copiar um deles", selection: $sensitiveAction) {
+                Picker("When copying one of them", selection: $sensitiveAction) {
                     ForEach(SensitiveAction.allCases) { Text($0.title).tag($0.rawValue) }
                 }
                 if sensitiveAction == SensitiveAction.expire.rawValue {
-                    Picker("Apagar depois de", selection: $sensitiveSeconds) {
-                        Text("1 minuto").tag(60)
-                        Text("5 minutos").tag(300)
-                        Text("15 minutos").tag(900)
-                        Text("1 hora").tag(3600)
+                    Picker("Delete after", selection: $sensitiveSeconds) {
+                        Text("1 minute").tag(60)
+                        Text("5 minutes").tag(300)
+                        Text("15 minutes").tag(900)
+                        Text("1 hour").tag(3600)
                     }
                 }
-                Toggle("Senhas", isOn: $detectPasswords)
-                Toggle("Chaves e tokens", isOn: $detectTokens)
-                Toggle("Cartões", isOn: $detectCards)
-                Toggle("CPF e CNPJ", isOn: $detectDocuments)
-                Text("A detecção é por formato, neste Mac: pode deixar passar ou esconder demais. Senhas são só escondidas, sem prazo. Favoritos e itens de pinboards não se apagam.")
+                Toggle("Passwords", isOn: $detectPasswords)
+                Toggle("Keys and tokens", isOn: $detectTokens)
+                Toggle("Cards", isOn: $detectCards)
+                Toggle("CPF and CNPJ", isOn: $detectDocuments)
+                Text("Detection is by format, on this Mac: it may miss some or hide too much. Passwords are only hidden, with no deadline. Favorites and pinboard items aren’t deleted.")
                     .font(.callout).foregroundStyle(.secondary)
             }
-            Toggle("Limpar links de rastreio ao copiar", isOn: $cleanLinks).disabled(!enabled || !capture)
-            Toggle("Mostrar a área de transferência ao compartilhar a tela", isOn: $showInSharing)
-            Text("Desligado, a prateleira e o histórico no notch pedem ao macOS para não entrar em capturas. Alguns apps de chamada e gravação ignoram esse pedido.")
+            Toggle("Clean tracking links when copying", isOn: $cleanLinks).disabled(!enabled || !capture)
+            Toggle("Show the clipboard when sharing the screen", isOn: $showInSharing)
+            Text("When off, the Clipboard panel and the history in the notch ask macOS to stay out of captures. Some call and recording apps ignore that request.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Prateleira") {
-            Picker("Tamanho dos cartões", selection: $cardSize) {
+        Section("Clipboard Panel") {
+            Picker("Card size", selection: $cardSize) {
                 ForEach(ClipCardSize.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
-            Toggle("Ocultar depois de só copiar", isOn: $hideAfterCopy)
-            Toggle("Focar na busca ao abrir", isOn: $focusSearch)
-            Toggle("Mostrar filtros de tipo", isOn: $filters)
-            Toggle("Mostrar pinboards", isOn: $categories)
-            Toggle("Mostrar o ícone do app de origem", isOn: $icons)
+            Toggle("Hide after only copying", isOn: $hideAfterCopy)
+            Toggle("Focus the search on open", isOn: $focusSearch)
+            Toggle("Show type filters", isOn: $filters)
+            Toggle("Show pinboards", isOn: $categories)
+            Toggle("Show the source app icon", isOn: $icons)
         }
-        Section("Apps ignorados") {
+        Section("Ignored Apps") {
             ForEach(ignored, id: \.self) { id in
                 HStack {
                     let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
@@ -217,18 +217,18 @@ struct ClipboardSettings: View {
                     }
                     Spacer()
                     Button { save(ignored.filter { $0 != id }) } label: { Image(systemName: "minus.circle") }
-                        .buttonStyle(.borderless).help("Deixar de ignorar")
+                        .buttonStyle(.borderless).help("Stop Ignoring")
                 }
             }
             HStack {
-                Button("Adicionar app…", action: addApp)
+                Button("Add App…", action: addApp)
                 Spacer()
-                Button("Restaurar padrão") {
+                Button("Restore Default") {
                     UserDefaults.standard.removeObject(forKey: Pref.clipboardIgnored)
                     ignored = UserDefaults.standard.stringArray(forKey: Pref.clipboardIgnored) ?? []
                 }
             }
-            Text("O que você copia com um destes apps na frente nunca é guardado. Itens que gerenciadores de senha marcam como sensíveis são ignorados sempre.")
+            Text("What you copy with one of these apps in front is never kept. Items that password managers mark as sensitive are always ignored.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         .onAppear { ignored = UserDefaults.standard.stringArray(forKey: Pref.clipboardIgnored) ?? [] }
@@ -244,7 +244,7 @@ struct ClipboardSettings: View {
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         panel.allowsMultipleSelection = true
-        panel.prompt = "Ignorar"
+        panel.prompt = String(localized: "Ignore")
         guard panel.runModal() == .OK else { return }
         let new = panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier }.filter { !ignored.contains($0) }
         save(ignored + new)
@@ -262,17 +262,17 @@ private struct ClipBackupSettings: View {
 
     var body: some View {
         Section("Backup") {
-            Toggle("Incluir itens sensíveis ao exportar", isOn: $includeSensitive)
+            Toggle("Include sensitive items when exporting", isOn: $includeSensitive)
             HStack {
-                Button("Exportar .zip…", action: export).disabled(history.locked != nil || history.entries.isEmpty)
+                Button("Export .zip…", action: export).disabled(history.locked != nil || history.entries.isEmpty)
                 Spacer()
-                Button("Importar .zip…", action: load).disabled(!enabled || !persist || history.locked != nil)
+                Button("Import .zip…", action: load).disabled(!enabled || !persist || history.locked != nil)
             }
             .disabled(progress != nil)
             if let progress { ProgressView(value: progress) }
             if let result { Text(result.text).font(.callout).foregroundStyle(result.failed ? .orange : .secondary) }
-            Text("Importa o backup exportado pela Prancheta (Ajustes dela > Backup) ou pelo Beiral; o banco da Prancheta não é lido nem alterado. O .zip não é cifrado: guarde-o em lugar seguro."
-                 + (persist ? "" : " Para importar, ligue “Salvar o histórico neste Mac”."))
+            Text(String(localized: "Imports the backup exported by Prancheta (its Settings > Backup) or by Beiral; the Prancheta database isn’t read or changed. The .zip isn’t encrypted: keep it somewhere safe.")
+                 + (persist ? "" : String(localized: " To import, turn on “Save history on this Mac”.")))
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -280,18 +280,18 @@ private struct ClipBackupSettings: View {
     private func export() {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.zip]
-        panel.nameFieldStringValue = "Beiral-historico-\(Date().formatted(.iso8601.year().month().day())).zip"
+        panel.nameFieldStringValue = ClipBackup.fileName()
         guard panel.runModal() == .OK, let url = panel.url else { return }
         run {
             let done = try await history.exportBackup(to: url, includeSensitive: includeSensitive)
-            return "\(done.items) item(ns) exportados" + (done.skippedSensitive > 0 ? "; \(done.skippedSensitive) sensíveis ficaram de fora." : ".")
+            return String(localized: "\(done.items) item(s) exported") + (done.skippedSensitive > 0 ? String(localized: "; \(done.skippedSensitive) sensitive items were left out.") : ".")
         }
     }
 
     private func load() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.zip]
-        panel.prompt = "Importar"
+        panel.prompt = String(localized: "Import")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         run { try await history.importBackup(url) { progress = $0 }.text }
     }

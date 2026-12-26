@@ -142,11 +142,19 @@ final class NotchWindowController {
         // Não abre sobre um app em tela cheia.
         guard !model.isFullscreen, AppModule.tray.isOn() else { return }
         openWork?.cancel(); openWork = nil
+        // O mouse já tinha saído: cancelado o fechamento, é o fim da prévia que o recolhe.
+        let closing = closeWork != nil
         closeWork?.cancel(); closeWork = nil
         let wasOpen = model.isOpen
         model.open(showing: .tray)
         guard !isOverOpenNotch(NSEvent.mouseLocation) else { return }
-        if held { heldByKeyboard = true } else if !wasOpen {
+        if held {
+            previewWork?.cancel(); previewWork = nil
+            model.isPreviewing = false
+            previewReturn = nil
+            heldByKeyboard = true
+        } else if !wasOpen || closing || previewWork != nil {
+            // Fim já agendado: outra chegada renova o prazo. Controle sendo arrastado não tem fim, e não ganha um.
             model.isPreviewing = true
             schedulePreviewEnd(after: 5)
         }
@@ -401,14 +409,17 @@ final class NotchWindowController {
     }
 
     private var previewWork: DispatchWorkItem?
-    /// A área de antes da prévia, se foi ela que abriu o notch.
+    /// A área de antes da prévia, se foi ela que abriu o notch. Fica até ser restaurada.
     private var previewReturn: Workspace?
 
     /// Um ajuste de tamanho ou de aparência mudando: mostra o notch de verdade com ele. `held` enquanto o controle
     /// está sendo arrastado; solto, a prévia some sozinha.
     func preview(_ target: NotchPreview, held: Bool) {
         sampleSides(target == .closedSides, held: held)
-        guard shown, !model.isFullscreen, !model.isEditingNook, !isTyping, !isRecording else { return }
+        guard shown, !model.isFullscreen, !model.isEditingNook, !isTyping, !isRecording else {
+            if !held && model.isPreviewing { schedulePreviewEnd(after: 2) }
+            return
+        }
         previewWork?.cancel(); previewWork = nil
         demoWork?.cancel(); demoWork = nil
         guard let area = target.workspace(current: model.workspace, isOpen: model.isOpen) else { return endPreview() }
@@ -449,17 +460,20 @@ final class NotchWindowController {
 
     private func endPreview() {
         previewWork?.cancel(); previewWork = nil
-        let back = previewReturn
-        previewReturn = nil
         guard model.isPreviewing else { return }
         model.isPreviewing = false
-        // Preso com ⌘L, ou com o mouse em cima: continua aberto, na área em que está.
-        guard model.isOpen, !model.isLocked, !isOverOpenNotch(NSEvent.mouseLocation) else { return }
+        let back = previewReturn
+        // Em uso, preso com ⌘L ou com o mouse em cima: continua aberto, na área em que está.
+        guard model.isOpen, !model.isLocked, !isTyping, !isRecording, !heldByKeyboard, !model.isEditingNook,
+              !DurationRulerView.isDragging, !isOverOpenNotch(NSEvent.mouseLocation) else { previewReturn = nil; return }
         close()
+        // Outra prévia antes da restauração ainda precisa da área de antes, e não desta que está sendo mostrada.
+        previewReturn = back
         // Depois de recolher: trocar já mudaria o conteúdo no meio da animação.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            guard let self, let back, !self.model.isOpen else { return }
-            self.model.workspace = back
+            guard let self, !self.model.isPreviewing else { return }
+            self.previewReturn = nil
+            if let back, !self.model.isOpen { self.model.workspace = back }
         }
     }
 
@@ -496,6 +510,7 @@ final class NotchWindowController {
     private func close() {
         closeWork?.cancel(); closeWork = nil
         previewWork?.cancel(); previewWork = nil
+        previewReturn = nil
         if model.isPreviewing { model.isPreviewing = false }
         heldByKeyboard = false
         areaGrace = nil

@@ -1,0 +1,372 @@
+import Foundation
+import Testing
+@testable import Beiral
+
+@Test func languageFollowsTheFirstSupportedPreference() {
+    #expect(AppLanguage.system.resolve(["de-DE"]) == .english)
+    #expect(AppLanguage.system.resolve(["pt-PT", "en"]) == .portuguese)
+    #expect(AppLanguage.system.resolve(["fr-FR", "pt-BR"]) == .portuguese)
+    #expect(AppLanguage.system.resolve(["en-US", "pt-BR"]) == .english)
+}
+
+private let utc: Calendar = {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    return calendar
+}()
+
+private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+    utc.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+}
+
+private func search(_ query: String, region: String = "pt_BR") -> ClipSearch {
+    ClipSearch(query, now: date(2026, 6, 15), calendar: utc, locale: Locale(identifier: region))
+}
+
+@Test func searchFiltersAcceptBothLanguages() {
+    #expect(search("type:image date:today") == search("tipo:imagem data:hoje"))
+    #expect(search("type:sensitive") == search("tipo:sensível"))
+    #expect(search("app:safari") == search("APP:Safari"))
+    for (english, portuguese) in [("text", "texto"), ("link", "link"), ("color", "cor"), ("image", "imagem"),
+                                  ("file", "arquivo"), ("sensitive", "sensível")] {
+        for key in ["type", "tipo"] {
+            #expect(search("\(key):\(english)") == search("tipo:\(portuguese)"), "\(key):\(english)")
+            #expect(search("\(key):\(portuguese)").types.count == 1, "\(key):\(portuguese)")
+        }
+    }
+    for (english, portuguese) in [("today", "hoje"), ("yesterday", "ontem"), ("week", "semana"), ("month", "mês")] {
+        for key in ["date", "data", "quando"] {
+            #expect(search("\(key):\(english)") == search("data:\(portuguese)"), "\(key):\(english)")
+            #expect(search("\(key):\(portuguese)").dates.count == 1, "\(key):\(portuguese)")
+        }
+    }
+    for key in ["pinboard", "category", "categoria"] {
+        #expect(search("\(key):work").categories == ["work"], "\(key)")
+    }
+    let word = search("date:tomorrow")
+    #expect(word.dates.isEmpty && word.terms == [Array("date:tomorrow".utf8)])
+}
+
+@Test func searchSuggestionsFollowTheInterface() {
+    func options(_ query: String, _ language: AppLanguage) -> [String]? {
+        ClipSearch.suggestions(for: query, apps: [], language: language)?.options
+    }
+    #expect(options("ty", .english) == ["type:"])
+    #expect(options("da", .english) == ["date:"])
+    #expect(options("ti", .portuguese) == ["tipo:"])
+    #expect(options("da", .portuguese) == ["data:"])
+    #expect(options("type:", .english) == ["type:text ", "type:link ", "type:color ", "type:image ", "type:file "])
+    #expect(options("type:sen", .english) == ["type:sensitive "])
+    #expect(options("tipo:sen", .portuguese) == ["tipo:sensível "])
+    #expect(options("date:", .english) == ["date:today ", "date:yesterday ", "date:week ", "date:month "])
+    #expect(options("data:", .portuguese) == ["data:hoje ", "data:ontem ", "data:semana ", "data:mês "])
+    // The key typed in the other language is accepted and comes out in the interface's.
+    #expect(options("tipo:ima", .english) == ["type:image "])
+    #expect(options("date:ho", .portuguese) == ["data:hoje "])
+}
+
+@Test func slashDatesFollowTheRegion() {
+    let christmas = utc.startOfDay(for: date(2026, 12, 25))
+    #expect(search("date:12/25", region: "en_US").dates.map(\.lowerBound) == [christmas])
+    #expect(search("data:25/12", region: "pt_BR").dates.map(\.lowerBound) == [christmas])
+    for malformed in ["12/x/25", "12//25", "/12/25", "12/25/", "2026--25", "12/25-26"] {
+        let word = search("date:\(malformed)", region: "en_US")
+        #expect(word.dates.isEmpty && word.terms == [Array("date:\(malformed)".utf8)], "\(malformed)")
+    }
+    let word = search("data:12/25", region: "pt_BR")
+    #expect(word.dates.isEmpty && word.terms == [Array("data:12/25".utf8)])
+    for region in ["en_US", "pt_BR"] {
+        #expect(search("date:2026-12-25", region: region).dates.map(\.lowerBound) == [christmas], "\(region)")
+    }
+}
+
+@MainActor @Test func datesListsAndLanguageNamesFollowTheInterface() {
+    let apps = ["Prancheta", "Printou", "Ledge"]
+    #expect(ModuleService.list(apps, language: .english) == "Prancheta, Printou, and Ledge")
+    #expect(ModuleService.list(apps, language: .portuguese) == "Prancheta, Printou e Ledge")
+
+    let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: Date())!
+    #expect(VideoRecord.when(yesterday, language: .english) == "yesterday")
+    #expect(VideoRecord.when(yesterday, language: .portuguese) == "ontem")
+
+    let now = date(2026, 6, 15), later = date(2026, 6, 20)
+    #expect(TodoList.dueLabel(later, now: now, calendar: utc, language: .english) == "Jun 20")
+    #expect(TodoList.dueLabel(later, now: now, calendar: utc, language: .portuguese).contains("jun"))
+
+    #expect(PrompterLanguages.name("de-DE", language: .english) == "German (Germany)")
+    #expect(PrompterLanguages.name("de-DE", language: .portuguese) == "alemão (Alemanha)")
+}
+
+@Test func defaultFileNamesFollowTheInterface() {
+    let when = date(2026, 6, 15)
+    #expect(CaptureOutput.defaultPattern(.english) == "Capture {date} at {time}")
+    #expect(CaptureOutput.defaultPattern(.portuguese) == "Captura {data} às {hora}")
+    #expect(CaptureOutput.recordingPattern(.english) == "Recording {date} at {time}")
+    #expect(CaptureOutput.recordingPattern(.portuguese) == "Gravação {data} às {hora}")
+    // With nothing saved, the file that comes out uses the factory name of the interface.
+    func capture(_ language: AppLanguage) -> String {
+        CaptureOutput.baseName(pattern: "", date: when, app: "Safari", language: language)
+    }
+    func recording(_ language: AppLanguage) -> String {
+        RecordingController.baseName(pattern: nil, date: when, app: "Safari", language: language)
+    }
+    #expect(capture(.english).hasPrefix("Capture 2026-06-15 at "))
+    #expect(capture(.portuguese).hasPrefix("Captura 2026-06-15 às "))
+    #expect(recording(.english).hasPrefix("Recording 2026-06-15 at "))
+    #expect(recording(.portuguese).hasPrefix("Gravação 2026-06-15 às "))
+    // A cleared field, spaces or a pattern that leaves nothing still name a recording as a recording.
+    for blank in ["", "   ", "..."] {
+        #expect(RecordingController.baseName(pattern: blank, date: when, app: "", language: .english).hasPrefix("Recording 2026"))
+        #expect(RecordingController.baseName(pattern: blank, date: when, app: "", language: .portuguese).hasPrefix("Gravação 2026"))
+    }
+}
+
+@Test func fileNamePlaceholdersAcceptBothLanguages() {
+    let when = date(2026, 6, 15)
+    for language in [AppLanguage.english, .portuguese] {
+        let english = CaptureOutput.baseName(pattern: "{app} {date} {time}", date: when, app: "Mail", language: language)
+        let portuguese = CaptureOutput.baseName(pattern: "{app} {data} {hora}", date: when, app: "Mail", language: language)
+        #expect(english == portuguese)
+        #expect(english.hasPrefix("Mail 2026-06-15 ") && !english.contains("{"))
+        // A saved pattern is used as written, for captures and recordings alike.
+        #expect(RecordingController.baseName(pattern: "Tela {data}", date: when, app: "Mac", language: language)
+            == "Tela 2026-06-15")
+    }
+}
+
+@Test func attachmentOnlySnippetWorksInBothLanguages() throws {
+    for placeholder in ["Attachment", "Anexo"] {
+        let fake = FakeDB()
+        fake.chat(1); fake.chat(2)
+        // Chat 1 ends with a photo and no text; chat 2 ends with an attachment the database no longer has.
+        fake.message(1, "earlier", ago: 30)
+        let photo = fake.message(1, nil, ago: 10)
+        fake.attach(photo, "photo.jpg", mime: "image/jpeg")
+        fake.message(2, nil, ago: 20, attachment: true)
+        let db = try fake.open()
+        db.attachmentPlaceholder = placeholder
+        let chats = try db.conversations()
+        #expect(chats.map(\.id) == [1, 2])
+        #expect(chats.map(\.snippet) == [MessageAttachment.Kind.image.label, placeholder])
+        #expect(try db.messages(chat: 2, limit: 10).last?.text == placeholder)
+    }
+}
+
+@Test func finishedAgentStepRestartsInBothLanguages() {
+    for done in ["Done", "Concluído"] {
+        var session = AgentSession(kind: .claude, sessionId: "s", cwd: "/tmp")
+        session.toolStarted("Reading Package.swift")
+        session.toolStarted(nil)
+        #expect(session.step == "Reading Package.swift")
+        session.finishTurn(label: done)
+        #expect(session.step == done && session.state == .done)
+        session.toolStarted(nil)
+        #expect(session.step == "Thinking")
+    }
+}
+
+@MainActor @Test func copiedNoticeIsSuccessInBothLanguages() {
+    let state = ClipShelfState()
+    for copied in ["Copied", "Copiado"] {
+        state.showCopied(copied)
+        #expect(state.notice == copied && state.isCopiedNotice)
+        state.notice = "No space left"
+        #expect(!state.isCopiedNotice)
+    }
+}
+
+@Test func savedUsageMetricSurvivesTheLanguageChange() {
+    // What earlier versions saved in `agentUsageMetric`, whatever the interface speaks now.
+    #expect(UsageMetric(rawValue: "Custo") == .cost)
+    #expect(UsageMetric(rawValue: "Tokens") == .tokens)
+    #expect(UsageMetric.allCases.map(\.rawValue) == ["Custo", "Tokens"])
+    #expect(UsageMetric.cost.title == "Cost" && UsageMetric.tokens.title == "Tokens")
+}
+
+/// A defaults domain of its own, removed at the end.
+private func withDomain(_ body: (UserDefaults, String) throws -> Void) rethrows {
+    let name = "beiral-test-language-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
+    try body(defaults, name)
+}
+
+/// A Mac whose global list is Portuguese: any key missing from the app's domain reads as that list.
+private final class PortugueseMac: UserDefaults {
+    override func object(forKey key: String) -> Any? { super.object(forKey: key) ?? ["pt-BR"] }
+    override func array(forKey key: String) -> [Any]? { object(forKey: key) as? [Any] }
+    override func stringArray(forKey key: String) -> [String]? { object(forKey: key) as? [String] }
+}
+
+@Test func prompterLanguageDefaultsToTheInterface() {
+    withDomain { defaults, _ in
+        #expect(PrompterLanguages.chosen(defaults, interface: .english) == "en-US")
+        #expect(PrompterLanguages.chosen(defaults, interface: .portuguese) == "pt-BR")
+        defaults.set("es-ES", forKey: Pref.prompterLanguage)
+        #expect(PrompterLanguages.chosen(defaults, interface: .english) == "es-ES")
+        #expect(PrompterLanguages.chosen(defaults, interface: .portuguese) == "es-ES")
+    }
+    // Nothing registers a factory value that would win over the interface.
+    #expect(Preferences.factory[Pref.prompterLanguage] == nil)
+}
+
+@Test func languagePickerReadsOnlyTheAppDomain() {
+    let name = "beiral-test-language-\(UUID().uuidString)"
+    let defaults = PortugueseMac(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
+    #expect(AppLanguage.saved(defaults, domain: name) == .system)
+    defaults.set(["en"], forKey: "AppleLanguages")
+    #expect(AppLanguage.saved(defaults, domain: name) == .english)
+    defaults.set(["pt-BR"], forKey: "AppleLanguages")
+    #expect(AppLanguage.saved(defaults, domain: name) == .portuguese)
+}
+
+@Test func languageChoiceWritesAppleLanguages() {
+    withDomain { defaults, name in
+        func written() -> [String]? { defaults.persistentDomain(forName: name)?["AppleLanguages"] as? [String] }
+        AppLanguage.english.save(defaults)
+        #expect(written() == ["en"])
+        AppLanguage.portuguese.save(defaults)
+        #expect(written() == ["pt-BR"])
+        AppLanguage.system.save(defaults)
+        #expect(written() == nil)
+    }
+}
+
+@Test func relaunchIsOfferedOnlyWhenTheLanguageChanges() {
+    #expect(!AppLanguage.english.requiresRelaunch(current: .english, system: ["pt-BR"]))
+    #expect(AppLanguage.portuguese.requiresRelaunch(current: .english, system: ["en-US"]))
+    #expect(!AppLanguage.portuguese.requiresRelaunch(current: .portuguese, system: ["en-US"]))
+    #expect(AppLanguage.english.requiresRelaunch(current: .portuguese, system: ["pt-BR"]))
+    // "System" only asks for a relaunch when the Mac's list leads to another language.
+    #expect(!AppLanguage.system.requiresRelaunch(current: .english, system: ["de-DE"]))
+    #expect(AppLanguage.system.requiresRelaunch(current: .english, system: ["pt-PT", "en"]))
+}
+
+@MainActor @Test func relaunchWaitsForTheRecordingToBeSaved() async {
+    var events: [String] = []
+    func relaunch(confirm: Bool = true, saved: Bool = true, reopens: Bool = true) async {
+        events = []
+        await Relaunch.now(confirm: {
+                               AppDelegate.editsDiscarded = confirm
+                               return confirm
+                           },
+                           saveRecording: {
+                               events.append("saving")
+                               try? await Task.sleep(for: .milliseconds(200))
+                               events.append("saved")
+                               return saved
+                           },
+                           reopen: {
+                               guard reopens else { throw CocoaError(.fileNoSuchFile) }
+                               events.append("reopen")
+                           },
+                           failed: { _ in events.append("failed") },
+                           quit: { events.append("quit") })
+    }
+    defer { AppDelegate.editsDiscarded = false }
+    await relaunch()
+    #expect(events == ["saving", "saved", "reopen", "quit"])
+    // Keeping unsaved edits cancels the relaunch altogether.
+    await relaunch(confirm: false)
+    #expect(events.isEmpty)
+    // A recording without a file, or an app that cannot be reopened, keeps the app open, and the next quit asks
+    // about unsaved edits again.
+    await relaunch(saved: false)
+    #expect(events == ["saving", "saved"] && !AppDelegate.editsDiscarded)
+    await relaunch(reopens: false)
+    #expect(events == ["saving", "saved", "failed"] && !AppDelegate.editsDiscarded)
+}
+
+@Test func citySearchAnswersInTheInterfaceLanguage() {
+    #expect(OpenMeteo.searchURL("Lisbon", language: .english).absoluteString.contains("language=en"))
+    #expect(OpenMeteo.searchURL("Lisboa", language: .portuguese).absoluteString.contains("language=pt"))
+}
+
+@Test func resetKeepsTheChosenLanguage() {
+    withDomain { defaults, name in
+        AppLanguage.portuguese.save(defaults)
+        defaults.set(false, forKey: Pref.openOnHover)
+        Preferences.resetAll(defaults)
+        #expect(defaults.persistentDomain(forName: name)?["AppleLanguages"] as? [String] == ["pt-BR"])
+        #expect(defaults.persistentDomain(forName: name)?[Pref.openOnHover] == nil)
+    }
+}
+
+@Test func pomodoroAnnouncesTheNextPhaseInTheInterfaceLanguage() {
+    #expect(PomodoroService.finishedDetail(.focus) == "Break!")
+    #expect(PomodoroService.finishedDetail(.shortBreak) == "Focus!")
+    #expect(PomodoroService.finishedDetail(.longBreak) == "Focus!")
+}
+
+@Test func voiceNotesAreNamedInTheInterfaceLanguageAndBothAreSwept() throws {
+    #expect(VoiceRecorder.prefix(.english) == "Voice note ")
+    #expect(VoiceRecorder.prefix(.portuguese) == "Nota de voz ")
+    let dir = TempDir()
+    let english = dir.write("v/Voice note 2026-12-20 10.00.00.m4a", "a"), portuguese = dir.write("v/Nota de voz 2026-12-20 10.00.01.m4a", "b")
+    let recent = dir.write("v/Voice note 2026-12-20 10.00.02.m4a", "c"), other = dir.write("v/song.m4a", "d")
+    let personal = dir.write("v/Voice note meeting.m4a", "e")
+    for file in [english, portuguese, other, personal] {
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 86_400)],
+                                              ofItemAtPath: file.path)
+    }
+    VoiceRecorder.sweep(dir.url.appendingPathComponent("v"))
+    #expect(!FileManager.default.fileExists(atPath: english.path))
+    #expect(!FileManager.default.fileExists(atPath: portuguese.path))
+    #expect(FileManager.default.fileExists(atPath: recent.path))
+    #expect(FileManager.default.fileExists(atPath: other.path))
+    #expect(FileManager.default.fileExists(atPath: personal.path))
+}
+
+@Test func pinboardColorsAreNamedInTheInterfaceLanguage() {
+    #expect(ClipPinboard.palette.first { $0.hex == "#64D2FF" }?.name == "Light Blue")
+}
+
+@MainActor @Test func clipboardPreviewKeepsEachTitleWithItsDetail() {
+    let rows = NookPreviewCard.clipboardRows.map { [$0.0, $0.1, $0.2] }
+    #expect(rows == [["link", "example.com/page", "Safari · 2 min"],
+                     ["text.alignleft", "Meeting agenda", "Notes · 12 min"]])
+}
+
+@Test func exportedBackupIsNamedInTheInterfaceLanguage() {
+    let when = date(2026, 6, 15)
+    #expect(ClipBackup.fileName(date: when, language: .english) == "Beiral-history-2026-06-15.zip")
+    #expect(ClipBackup.fileName(date: when, language: .portuguese) == "Beiral-historico-2026-06-15.zip")
+}
+
+@Test func decimalSeparatorFollowsTheInterface() {
+    #expect(PrompterWidget.minutes(225, 150, language: .english) == "1.5")
+    #expect(PrompterWidget.minutes(225, 150, language: .portuguese) == "1,5")
+    #expect(TrimRange.label(62.46, language: .english) == "1:02.5")
+    #expect(TrimRange.label(62.46, language: .portuguese) == "1:02,5")
+}
+
+@Test func searchHelpNamesTheDateOrderOfTheRegion() {
+    #expect(ClipSearch.slashOrder(Locale(identifier: "en_US")) == "mm/dd")
+    #expect(ClipSearch.slashOrder(Locale(identifier: "pt_BR")) == "dd/mm")
+}
+
+@Test func searchAcceptsTheEnglishPluralsOfTheTypes() {
+    for (english, portuguese) in [("texts", "textos"), ("photo", "foto"), ("photos", "imagens"), ("links", "links"),
+                                  ("colors", "cores"), ("images", "imagens"), ("files", "arquivos"),
+                                  ("passwords", "senhas")] {
+        #expect(search("type:\(english)") == search("tipo:\(portuguese)"), "\(english)")
+        #expect(search("type:\(english)").types.count == 1, "\(english)")
+    }
+}
+
+@Test func englishTextsReadNaturally() {
+    #expect(UsageFormat.tokens(1_500_000) == "1.5M")
+    #expect(AgentState.idle.title == "Idle")
+    #expect(SettingsIndex.search("launch at login").map(\.page) == [.general])
+}
+
+@Test func universalClipboardSourceIsTranslatedOnScreenOnly() {
+    let item = ClipPasteboard.item(.text("x"), app: ClipPasteboard.remoteSource, appName: "iPhone ou iPad")
+    #expect(item.appName == "iPhone ou iPad")
+    #expect(item.sourceName == "iPhone or iPad")
+}
+
+@Test func imageSizesHaveNoThousandsSeparator() {
+    #expect(ClipItem(kind: .image, width: 1920, height: 1080, digest: "a").stackTitle == "Image 1920×1080")
+}

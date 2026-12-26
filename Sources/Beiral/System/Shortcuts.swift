@@ -44,7 +44,7 @@ struct KeyShortcut: Equatable, Hashable {
     }
 
     private static let named: [Int: String] = [
-        kVK_Space: "Espaço", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_ForwardDelete: "⌦", kVK_Escape: "⎋",
+        kVK_Space: String(localized: "Space"), kVK_Return: "↩", kVK_Tab: "⇥", kVK_Delete: "⌫", kVK_ForwardDelete: "⌦", kVK_Escape: "⎋",
         kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓", kVK_Home: "↖", kVK_End: "↘",
         kVK_PageUp: "⇞", kVK_PageDown: "⇟",
     ]
@@ -58,7 +58,7 @@ struct KeyShortcut: Equatable, Hashable {
         if let name = named[code] { return name }
         if let i = functionKeys.firstIndex(of: code) { return "F\(i + 1)" }
         guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return "tecla \(code)" }
+              let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return String(localized: "key \(code)") }
         let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
         var dead: UInt32 = 0
         var chars = [UniChar](repeating: 0, count: 4)
@@ -67,7 +67,7 @@ struct KeyShortcut: Equatable, Hashable {
             UCKeyTranslate(bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress!, UInt16(code), UInt16(kUCKeyActionDisplay), 0,
                            UInt32(LMGetKbdType()), OptionBits(kUCKeyTranslateNoDeadKeysMask), &dead, chars.count, &length, &chars)
         }
-        guard status == noErr, length > 0 else { return "tecla \(code)" }
+        guard status == noErr, length > 0 else { return String(localized: "key \(code)") }
         return String(utf16CodeUnits: chars, count: length).uppercased()
     }
 
@@ -75,10 +75,10 @@ struct KeyShortcut: Equatable, Hashable {
         case needsModifier, apps, system, taken(ShortcutAction)
         var message: String {
             switch self {
-            case .needsModifier: "Use ⌃ ou ⌘ junto (ou uma tecla F)."
-            case .apps: "⌘ sozinho com uma tecla é dos apps. Junte ⌃, ⌥ ou ⇧."
-            case .system: "Esse atalho é do macOS."
-            case .taken(let a): "Já está em \"\(a.title)\"."
+            case .needsModifier: String(localized: "Add ⌃ or ⌘ (or an F key).")
+            case .apps: String(localized: "⌘ alone with a key belongs to apps. Add ⌃, ⌥ or ⇧.")
+            case .system: String(localized: "That shortcut belongs to macOS.")
+            case .taken(let a): String(localized: "Already used by “\(a.title)”.")
             }
         }
     }
@@ -134,22 +134,22 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .clipboard: "Área de transferência"
-        case .pocket: "Pocket"
-        case .stack: "Pilha"
-        case .shotArea: "Capturar área"
-        case .shotWindow: "Capturar janela"
-        case .shotFullscreen: "Capturar a tela"
-        case .shotPrevious: "Capturar a área anterior"
-        case .shotAllInOne: "Tudo em um"
-        case .shotTimer: "Capturar com timer"
-        case .shotRestore: "Reabrir a última captura"
-        case .shotScroll: "Captura com rolagem"
-        case .shotText: "Copiar texto da tela"
-        case .shotDesktopIcons: "Esconder ícones da mesa"
-        case .shotHistory: "Histórico de capturas"
-        case .shotPin: "Fixar imagem na tela"
-        case .shotRecord: "Gravar a tela ou parar"
+        case .clipboard: String(localized: "Clipboard")
+        case .pocket: String(localized: "Basket")
+        case .stack: String(localized: "Stack")
+        case .shotArea: String(localized: "Capture Area")
+        case .shotWindow: String(localized: "Capture Window")
+        case .shotFullscreen: String(localized: "Capture Screen")
+        case .shotPrevious: String(localized: "Capture Previous Area")
+        case .shotAllInOne: String(localized: "All-in-One")
+        case .shotTimer: String(localized: "Capture with Timer")
+        case .shotRestore: String(localized: "Reopen Last Capture")
+        case .shotScroll: String(localized: "Scrolling Capture")
+        case .shotText: String(localized: "Copy Text from Screen")
+        case .shotDesktopIcons: String(localized: "Hide Desktop Icons")
+        case .shotHistory: String(localized: "Capture History")
+        case .shotPin: String(localized: "Pin Image to Screen")
+        case .shotRecord: String(localized: "Record Screen or Stop")
         default: workspace?.title ?? rawValue
         }
     }
@@ -221,7 +221,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
     }
 
     /// Para os textos da interface.
-    var label: String { current()?.label ?? "sem atalho" }
+    var label: String { current()?.label ?? String(localized: "no shortcut") }
 
     static func all(_ d: UserDefaults = .standard) -> [ShortcutAction: KeyShortcut] {
         Dictionary(uniqueKeysWithValues: allCases.compactMap { a in a.current(d).map { (a, $0) } })

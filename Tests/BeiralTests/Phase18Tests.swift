@@ -56,8 +56,8 @@ import Testing
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
         let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 22))!
-        #expect(NextEvent.when(start: now.addingTimeInterval(-60), now: now, calendar: cal) == "Agora")
-        #expect(NextEvent.when(start: now.addingTimeInterval(4 * 3600), now: now, calendar: cal).hasPrefix("Amanhã "))
-        #expect(!NextEvent.when(start: now.addingTimeInterval(1800), now: now, calendar: cal).hasPrefix("Amanhã"))
+        #expect(NextEvent.when(start: now.addingTimeInterval(-60), now: now, calendar: cal) == "Now")
+        #expect(NextEvent.when(start: now.addingTimeInterval(4 * 3600), now: now, calendar: cal).hasPrefix("Tomorrow "))
+        #expect(!NextEvent.when(start: now.addingTimeInterval(1800), now: now, calendar: cal).hasPrefix("Tomorrow"))
     }
 }

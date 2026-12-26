@@ -46,7 +46,7 @@ struct CaptureSource {
         let line = 56, top = offset * 2
         for n in (top / line)...((top + h) / line) {
             let width = 6 + (n * 37) % 23
-            let text = "\(n + 1). Linha de mentira " + String(repeating: "▇", count: width)
+            let text = String(localized: "\(n + 1). Fake line ") + String(repeating: "▇", count: width)
             text.draw(at: CGPoint(x: 24, y: h - (n * line - top) - line), withAttributes: [
                 .font: NSFont.systemFont(ofSize: 30, weight: n % 7 == 0 ? .heavy : .regular), .foregroundColor: NSColor.black,
             ])
@@ -56,20 +56,20 @@ struct CaptureSource {
     }
 
     static let fake = CaptureSource(
-        all: { screens in screens.map { ScreenSnapshot(screen: $0, image: drawing($0.frame.size, label: "Tela de mentira")) } },
+        all: { screens in screens.map { ScreenSnapshot(screen: $0, image: drawing($0.frame.size, label: String(localized: "Fake screen"))) } },
         screen: { screen, rect, _ in
             // Um trecho pedido repetidas vezes (a captura com rolagem) vai descendo por uma página de mentira.
             guard let rect, ScrollingCaptureSession.current != nil else {
-                return drawing(rect?.size ?? screen.frame.size, label: "Trecho de mentira")
+                return drawing(rect?.size ?? screen.frame.size, label: String(localized: "Fake region"))
             }
             fakeScroll += 1
             return page(rect.size, offset: min(fakeScroll, 30) * Int(rect.height / 3))
         },
         windows: {
-            [WindowInfo(id: 1, frame: CGRect(x: 200, y: 200, width: 700, height: 450), ownerName: "Janela de mentira",
-                        title: "Teste", isPanel: false)]
+            [WindowInfo(id: 1, frame: CGRect(x: 200, y: 200, width: 700, height: 450), ownerName: String(localized: "Fake window"),
+                        title: String(localized: "Test"), isPanel: false)]
         },
-        window: { _, _ in (drawing(CGSize(width: 700, height: 450), label: "Janela de mentira"), 2) })
+        window: { _, _ in (drawing(CGSize(width: 700, height: 450), label: String(localized: "Fake window")), 2) })
 
     /// Um degradê com o nome e o tamanho em pontos, em 2x.
     static func drawing(_ size: CGSize, label: String) -> CGImage {

@@ -35,7 +35,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             let item = CaptureItem(image: doc.base, fileURL: url, scale: doc.pixelScale, isSaved: true, isExternal: true)
             show(EditorWindowController(doc: doc, item: item, projectURL: url))
         } catch {
-            CaptureNotice.error("Não consegui abrir o projeto: \(error.localizedDescription)")
+            CaptureNotice.error(String(localized: "Couldn’t open the project: \(error.localizedDescription)"))
         }
     }
 
@@ -145,7 +145,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private func rendered() -> CGImage? {
         canvas.commitText()
         guard let image = doc.render() else {
-            CaptureNotice.error("Não consegui montar a imagem.")
+            CaptureNotice.error(String(localized: "Couldn’t build the image."))
             return nil
         }
         return image
@@ -154,7 +154,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     func copyImage() {
         guard let image = rendered() else { return }
         CaptureOutput.copy(image, scale: doc.pixelScale, fileURL: nil, to: ClipboardHistory.defaultPasteboard)
-        CaptureNotice.info("Copiada")
+        CaptureNotice.info(String(localized: "copied.feminine", defaultValue: "Copied"))
     }
 
     /// Grava o projeto, ou a imagem no destino de `EditorSave`. `false` quando não deu.
@@ -177,7 +177,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try data.write(to: url, options: .atomic)
         } catch {
-            CaptureNotice.error("Não consegui salvar: \(error.localizedDescription)")
+            CaptureNotice.error(String(localized: "Couldn’t save: \(error.localizedDescription)"))
             return false
         }
         let old = item.fileURL
@@ -195,7 +195,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         CaptureCoordinator.shared.recentsChanged()
         doc.markSaved()
         window?.title = url.lastPathComponent
-        CaptureNotice.info("Salva em \(url.deletingLastPathComponent().lastPathComponent)")
+        CaptureNotice.info(String(localized: "Saved in \(url.deletingLastPathComponent().lastPathComponent)"))
         return true
     }
 
@@ -204,13 +204,13 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             guard let project = EditorProject(doc: doc) else { throw CaptureError.encodingFailed }
             try project.write(to: url)
         } catch {
-            CaptureNotice.error("Não consegui salvar o projeto: \(error.localizedDescription)")
+            CaptureNotice.error(String(localized: "Couldn’t save the project: \(error.localizedDescription)"))
             return false
         }
         projectURL = url
         doc.markSaved()
         window?.title = url.lastPathComponent
-        CaptureNotice.info("Projeto salvo: dá para editar depois")
+        CaptureNotice.info(String(localized: "Project saved: you can edit it later"))
         return true
     }
 
@@ -222,8 +222,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         panel.allowsOtherFileTypes = false
         panel.nameFieldStringValue = item.fileURL.deletingPathExtension().lastPathComponent
         panel.directoryURL = CaptureFolders.save()
-        panel.message = "O formato de projeto mantém as anotações editáveis e guarda a imagem original inteira, "
-            + "inclusive o que foi cortado, borrado ou pixelado."
+        panel.message = String(localized: "The project format keeps annotations editable and stores the whole original image, including what was cropped, blurred or pixelated.")
         panel.showsContentTypes = true
         panel.beginSheetModal(for: window) { [weak self] response in
             guard response == .OK, let url = panel.url, let self else { return }
@@ -271,7 +270,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             guard response == .OK else { return }
             for url in panel.urls {
                 guard let (image, scale) = CaptureOutput.read(CGImageSourceCreateWithURL(url as CFURL, nil)) else {
-                    CaptureNotice.error("Não consegui abrir \(url.lastPathComponent).")
+                    CaptureNotice.error(String(localized: "Couldn’t open \(url.lastPathComponent)."))
                     continue
                 }
                 self?.insert(image, scale: scale)
@@ -291,14 +290,14 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func insert(_ image: CGImage, scale: CGFloat) {
-        if !doc.insertImage(image, scale: scale) { CaptureNotice.error("Imagem grande demais para juntar a esta.") }
+        if !doc.insertImage(image, scale: scale) { CaptureNotice.error(String(localized: "Image too large to add to this one.")) }
     }
 
     /// Salva, copia e fecha.
     func done() {
         guard saveDocument(), let image = rendered() else { return }
         CaptureOutput.copy(image, scale: doc.pixelScale, fileURL: nil, to: ClipboardHistory.defaultPasteboard)
-        CaptureNotice.info("Salva e copiada")
+        CaptureNotice.info(String(localized: "Saved and copied"))
         let showCard = projectURL == nil && UserDefaults.standard.bool(forKey: Pref.captureQuickAccess)
         window?.close()
         if showCard { QuickAccess.shared.show(item) }
@@ -311,11 +310,11 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         guard doc.isDirty else { return true }
         guard sender.attachedSheet == nil else { return false }
         let alert = NSAlert()
-        alert.messageText = "Salvar as mudanças?"
-        alert.informativeText = "Sem salvar, as anotações se perdem."
-        alert.addButton(withTitle: "Salvar")
-        alert.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: "Descartar")
+        alert.messageText = String(localized: "Save changes?")
+        alert.informativeText = String(localized: "Without saving, the annotations are lost.")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: String(localized: "Discard"))
         alert.window.preventsApplicationTerminationWhenModal = false
         alert.beginSheetModal(for: sender) { [weak self] response in
             switch response {

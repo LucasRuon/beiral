@@ -28,12 +28,12 @@ struct AIUsageWidget: View {
 
     @ViewBuilder private var content: some View {
         if !enabled {
-            SettingsText("Ligue os agentes em Ajustes > Agentes para ver o uso.")
+            SettingsText(String(localized: "Turn on agents in Settings > Agents to see usage."))
                 .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
         } else {
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(shown) { k in provider(k, detailed: shown.count == 1) }
-                if shown.isEmpty { Text("Nenhum provedor acompanhado.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)) }
+                if shown.isEmpty { Text("No provider being followed.").font(.system(size: 11)).foregroundStyle(.white.opacity(0.55)) }
             }
         }
     }
@@ -45,9 +45,9 @@ struct AIUsageWidget: View {
                 Image(systemName: kind.symbol).font(.system(size: 9, weight: .bold)).foregroundStyle(kind.tint)
                 Text(kind.title).font(.system(size: 11, weight: .semibold))
                 Spacer(minLength: 4)
-                Text("hoje \(UsageFormat.money(today.cost))")
+                Text("today \(UsageFormat.money(today.cost))")
                     .font(.system(size: 9.5).monospacedDigit()).foregroundStyle(.white.opacity(0.55))
-                    .help("\(UsageFormat.tokens(today.tokens)) tokens hoje")
+                    .help("\(UsageFormat.tokens(today.tokens)) tokens today")
             }
             .lineLimit(1)
             ForEach(Array(limits.enumerated()), id: \.offset) { _, l in
@@ -59,10 +59,10 @@ struct AIUsageWidget: View {
                     }
                     .font(.system(size: 9.5))
                     if detailed {
-                        Text("Renova \(l.resetText())").font(.system(size: 9)).foregroundStyle(.white.opacity(0.45))
+                        Text("Resets \(l.resetText())").font(.system(size: 9)).foregroundStyle(.white.opacity(0.45))
                     }
                 }
-                .help("Renova \(l.resetText())")
+                .help("Resets \(l.resetText())")
             }
         }
     }

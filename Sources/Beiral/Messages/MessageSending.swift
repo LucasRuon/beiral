@@ -80,7 +80,7 @@ struct Outgoing: Equatable {
     func run() -> String? {
         if case .attachment(let url) = content {
             AttachmentStaging.sweep()
-            guard let copy = try? AttachmentStaging.stage(url) else { return "Não foi possível ler o arquivo escolhido." }
+            guard let copy = try? AttachmentStaging.stage(url) else { return String(localized: "Couldn’t read the chosen file.") }
             let error = Outgoing(content: .file(copy), target: target).run()
             // Não saiu: a cópia não tem por que ficar.
             if error != nil { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
@@ -92,12 +92,12 @@ struct Outgoing: Equatable {
             try? (old + script + "\n\n").write(to: log, atomically: true, encoding: .utf8)
             return nil
         }
-        guard let script = NSAppleScript(source: script) else { return "Não foi possível montar o envio." }
+        guard let script = NSAppleScript(source: script) else { return String(localized: "Couldn’t prepare the message.") }
         var info: NSDictionary?
         script.executeAndReturnError(&info)
         guard let info else { return nil }
         let code = (info[NSAppleScript.errorNumber] as? Int) ?? 0
-        if code == -1743 { return "Permita o Beiral controlar o app Mensagens em Ajustes do Sistema > Privacidade e Segurança > Automação." }
-        return (info[NSAppleScript.errorMessage] as? String) ?? "Não foi possível enviar."
+        if code == -1743 { return String(localized: "Allow Beiral to control the Messages app in System Settings > Privacy & Security > Automation.") }
+        return (info[NSAppleScript.errorMessage] as? String) ?? String(localized: "Couldn’t send.")
     }
 }

@@ -21,15 +21,15 @@ struct QuickActionsWindowView: View {
             sidebar.frame(width: 230)
             Divider()
             if let action = current { editor(action) } else {
-                Text("Adicione um atalho, um script ou um app para começar.")
+                Text("Add a shortcut, a script or an app to get started.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).padding()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task { installed = await QuickActionStore.installedShortcuts() }
-        .alert("Remover \"\(deleting?.name ?? "")\"?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-            Button("Remover", role: .destructive) { if let deleting { store.remove(deleting) } }
-            Button("Cancelar", role: .cancel) {}
+        .alert("Remove “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Remove", role: .destructive) { if let deleting { store.remove(deleting) } }
+            Button("Cancel", role: .cancel) {}
         }
     }
 
@@ -37,14 +37,14 @@ struct QuickActionsWindowView: View {
         VStack(spacing: 8) {
             List(selection: Binding(get: { current?.id }, set: { if let id = $0 { selection.id = id } })) {
                 ForEach(store.actions) { a in
-                    Label(a.name.isEmpty ? "Sem nome" : a.name, systemImage: a.kind.symbol).lineLimit(1)
+                    Label(a.name.isEmpty ? String(localized: "No name") : a.name, systemImage: a.kind.symbol).lineLimit(1)
                         .tag(a.id)
-                        .contextMenu { Button("Remover…", role: .destructive) { deleting = a } }
+                        .contextMenu { Button("Remove…", role: .destructive) { deleting = a } }
                 }
                 .onMove { store.move(from: $0, to: $1) }
             }
             HStack {
-                Menu("Adicionar") {
+                Menu("Add") {
                     ForEach(QuickAction.Kind.allCases) { kind in
                         Button(kind.title) {
                             let new = QuickAction(name: "", kind: kind, command: "")
@@ -55,7 +55,7 @@ struct QuickActionsWindowView: View {
                 }
                 .fixedSize()
                 Spacer()
-                Text("Arraste para reordenar").font(.caption).foregroundStyle(.secondary)
+                Text("Drag to reorder").font(.caption).foregroundStyle(.secondary)
             }
             .padding([.horizontal, .bottom], 10)
         }
@@ -72,8 +72,8 @@ struct QuickActionsWindowView: View {
 
     private func editor(_ action: QuickAction) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextField("Nome", text: field(action, \.name)).textFieldStyle(.roundedBorder)
-            Picker("Tipo", selection: field(action, \.kind)) {
+            TextField("Name", text: field(action, \.name)).textFieldStyle(.roundedBorder)
+            Picker("Type", selection: field(action, \.kind)) {
                 ForEach(QuickAction.Kind.allCases) { Text($0.title).tag($0) }
             }
             if action.kind == .script {
@@ -81,13 +81,13 @@ struct QuickActionsWindowView: View {
                     .padding(6)
                     .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .id(action.id)
-                Text("Roda no zsh, como login, e é interrompido depois de 60 s.")
+                Text("Runs in zsh as a login shell, and is stopped after 60 s.")
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 HStack {
                     TextField(action.kind.placeholder, text: field(action, \.command)).textFieldStyle(.roundedBorder)
                     if action.kind == .shortcut && !installed.isEmpty {
-                        Menu("Escolher") {
+                        Menu("Choose") {
                             ForEach(installed, id: \.self) { name in
                                 Button(name) {
                                     field(action, \.command).wrappedValue = name
@@ -103,13 +103,13 @@ struct QuickActionsWindowView: View {
             HStack {
                 switch store.results[action.id] {
                 case .running: ProgressView().controlSize(.small)
-                case .ok: Label("Deu certo", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                case .ok: Label("It worked", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                 case .failed(let why): Label(why, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).lineLimit(2)
                 case nil: EmptyView()
                 }
                 Spacer()
-                Button("Remover…", role: .destructive) { deleting = action }
-                Button("Executar") { store.run(action) }
+                Button("Remove…", role: .destructive) { deleting = action }
+                Button("Run") { store.run(action) }
                     .disabled(action.command.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }

@@ -45,7 +45,7 @@ enum EditorSave {
         if isSaved, !isExternal, let format = format(for: url) { return (url, format, true) }
         let own = isExternal ? nil : format(for: url)
         let format = own ?? preferred
-        let name = url.deletingPathExtension().lastPathComponent + (isExternal ? " (editada)" : "")
+        let name = url.deletingPathExtension().lastPathComponent + (isExternal ? String(localized: " (edited)") : "")
         return (TrayStore.freeURL(for: "\(name).\(format.fileExtension)", in: folder), format, false)
     }
 }

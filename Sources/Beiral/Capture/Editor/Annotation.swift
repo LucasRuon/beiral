@@ -28,21 +28,21 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .select: "Selecionar e mover"
-        case .arrow: "Seta"
-        case .line: "Linha"
-        case .rectangle: "Retângulo"
-        case .filledRectangle: "Retângulo cheio"
-        case .ellipse: "Elipse"
-        case .pen: "Caneta"
-        case .highlighter: "Marca-texto"
-        case .text: "Texto"
-        case .counter: "Contador"
-        case .pixelate: "Pixelar"
-        case .blur: "Borrar"
-        case .spotlight: "Holofote"
-        case .crop: "Cortar"
-        case .image: "Imagem"
+        case .select: String(localized: "Select and Move")
+        case .arrow: String(localized: "Arrow")
+        case .line: String(localized: "Line")
+        case .rectangle: String(localized: "Rectangle")
+        case .filledRectangle: String(localized: "Filled Rectangle")
+        case .ellipse: String(localized: "Ellipse")
+        case .pen: String(localized: "Pen")
+        case .highlighter: String(localized: "Highlighter")
+        case .text: String(localized: "Text")
+        case .counter: String(localized: "Counter")
+        case .pixelate: String(localized: "Pixelate")
+        case .blur: String(localized: "Blur")
+        case .spotlight: String(localized: "Spotlight")
+        case .crop: String(localized: "Crop")
+        case .image: String(localized: "Image")
         }
     }
 

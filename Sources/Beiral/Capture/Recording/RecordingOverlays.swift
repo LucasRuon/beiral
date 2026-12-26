@@ -288,7 +288,7 @@ final class CameraWindow: NSPanel {
             DispatchQueue.global(qos: .userInitiated).async { running.startRunning() }
         } else {
             let drawing = CALayer()
-            drawing.contents = CaptureSource.drawing(CGSize(width: 200, height: 200), label: "Câmera de mentira")
+            drawing.contents = CaptureSource.drawing(CGSize(width: 200, height: 200), label: String(localized: "Fake camera"))
             view.content = drawing
         }
         contentView = view

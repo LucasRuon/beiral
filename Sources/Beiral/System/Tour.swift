@@ -7,56 +7,56 @@ enum TourPage: Int, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .welcome: "Este é o Beiral"
-        case .modules: "Use o que quiser"
-        case .music: "A música sem sair do que você faz"
-        case .agents: "Acompanhe seus agentes"
-        case .clipboard: "O que você copiou continua à mão"
-        case .videos: "Vídeo de link copiado"
-        case .pocket: "Sacuda para abrir um Pocket"
-        case .nook: "Monte o seu Nook"
-        case .prompter: "Roteiro perto da câmera"
-        case .devices: "Fones e bateria de relance"
-        case .displays: "Também em tela sem notch"
-        case .appearance: "Preto ou vidro"
-        case .hud: "Volume e brilho no notch"
-        case .permissions: "Permissões, só se você quiser"
-        case .ready: "Tudo pronto"
+        case .welcome: String(localized: "This is Beiral")
+        case .modules: String(localized: "Use what you want")
+        case .music: String(localized: "Music without leaving what you’re doing")
+        case .agents: String(localized: "Follow your agents")
+        case .clipboard: String(localized: "What you copied stays at hand")
+        case .videos: String(localized: "Video from a copied link")
+        case .pocket: String(localized: "Shake to open a Basket")
+        case .nook: String(localized: "Build your Home")
+        case .prompter: String(localized: "Script close to the camera")
+        case .devices: String(localized: "Headphones and battery at a glance")
+        case .displays: String(localized: "Also on displays without a notch")
+        case .appearance: String(localized: "Black or glass")
+        case .hud: String(localized: "Volume and brightness in the notch")
+        case .permissions: String(localized: "Permissions, only if you want")
+        case .ready: String(localized: "All set")
         }
     }
 
     var text: String {
         switch self {
         case .welcome:
-            "Música, arquivos, widgets e avisos no alto da tela. Leve o mouse até o meio da borda de cima para abrir. O app fica na barra de menus."
+            String(localized: "Music, files, widgets and notices at the top of the screen. Move the pointer to the middle of the top edge to open. The app lives in the menu bar.")
         case .modules:
-            "Bandeja, área de transferência e captura vieram do Ledge, da Prancheta e do Printou. Desligue o que não for usar; dá para mudar depois em Ajustes > Módulos."
+            String(localized: "Shelf, clipboard and capture came from Ledge, Prancheta and Printou. Turn off what you won’t use; you can change it later in Settings > Modules.")
         case .music:
-            "Capa, controles e barra de progresso no Nook, com o que estiver tocando no Mac. A letra sincronizada é opcional: ligada em Ajustes > Música, ela envia título, artista, álbum e duração ao LRCLIB."
+            String(localized: "Artwork, controls and progress bar in Home, with whatever is playing on the Mac. Synced lyrics are optional: turned on in Settings > Music, they send title, artist, album and duration to LRCLIB.")
         case .agents:
-            "Claude Code, Codex e outros aparecem enquanto trabalham. Onde o agente permite, você aprova ou nega pelo notch. Antes, instale os hooks em Ajustes > Agentes; nada é alterado sem o seu clique."
+            String(localized: "Claude Code, Codex and others appear while they work. Where the agent allows, you approve or deny from the notch. First, install the hooks in Settings > Agents; nothing is changed without your click.")
         case .clipboard:
-            "Um atalho sobe a prateleira do histórico, com busca e filtros. Clique num cartão para colar no app em que você estava. Itens marcados como ocultos, como senhas de gerenciadores, não são guardados."
+            String(localized: "A shortcut raises the history’s Clipboard panel, with search and filters. Click a card to paste into the app you were in. Items marked as hidden, like password manager passwords, aren’t kept.")
         case .videos:
-            "Copie o link de um vídeo e o Tray oferece baixar. O arquivo vai para a pasta Downloads, ou para a que você escolher, pronto para arrastar."
+            String(localized: "Copy a video link and the Shelf offers to download it. The file goes to the Downloads folder, or the one you choose, ready to drag.")
         case .pocket:
-            "Enquanto arrasta um arquivo, sacuda o mouse: um Pocket aparece perto do ponteiro. Guarde ali, envie por AirDrop ou converta, e arraste para o destino quando quiser."
+            String(localized: "While dragging a file, shake the mouse: a Basket appears near the pointer. Keep it there, send it by AirDrop or convert it, and drag it to its destination whenever you like.")
         case .nook:
-            "Clique com o botão direito no notch e escolha Editar espaço de trabalho. Arraste widgets para dentro, mude a ordem ou arraste para fora para tirar."
+            String(localized: "Right-click the notch and choose Edit Workspace. Drag widgets in, change their order or drag them out to remove.")
         case .prompter:
-            "O Prompter mostra o roteiro logo abaixo da câmera, rolando na velocidade que você escolher ou acompanhando a sua voz, reconhecida no próprio Mac."
+            String(localized: "Prompter shows the script just below the camera, scrolling at the speed you choose or following your voice, recognized on your Mac.")
         case .devices:
-            "Ao ligar o carregador, o notch fechado mostra a bateria. O aviso de fones vem desligado de fábrica: ao ligar, o macOS pede o Bluetooth, e a bateria deles aparece quando ele a informa."
+            String(localized: "When you connect the charger, the closed notch shows the battery. The headphones notice comes off by default: when you turn it on, macOS asks for Bluetooth, and their battery appears when it is reported.")
         case .displays:
-            "Monitores externos e Macs sem notch ganham um no alto da tela. Escolha em quais telas ele aparece em Ajustes > Telas."
+            String(localized: "External monitors and Macs without a notch get one at the top of the screen. Choose which displays show it in Settings > Displays.")
         case .appearance:
-            "Classic é preto, como a câmera. Glass deixa o papel de parede aparecer. A troca vale na hora e pode ser desfeita em Ajustes > Aparência."
+            String(localized: "Classic is black, like the camera. Glass lets the wallpaper show through. The switch applies right away and can be undone in Settings > Appearance.")
         case .hud:
-            "Classic abre uma barra abaixo do notch; Inline usa as laterais, na altura da câmera. Para esconder o aviso do próprio macOS, ligue a opção em Ajustes > HUD."
+            String(localized: "Classic opens a bar below the notch; Inline uses the sides, at camera height. To hide the macOS notice itself, turn on the option in Settings > HUD.")
         case .permissions:
-            "Cada uma libera só o recurso descrito, e o macOS só pergunta quando você clica. Dá para pular e decidir depois em Ajustes > Permissões."
+            String(localized: "Each one only unlocks the feature described, and macOS only asks when you click. You can skip and decide later in Settings > Permissions.")
         case .ready:
-            "O Beiral não coleta dados de uso, não tem conta nem servidor. Para rever este tour: Ajustes > Permissões."
+            String(localized: "Beiral collects no usage data and has no account or server. To see this tour again: Settings > Permissions.")
         }
     }
 
@@ -164,12 +164,12 @@ struct TourView: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel("Página \(page.rawValue + 1) de \(TourPage.allCases.count)")
+        .accessibilityLabel("Page \(page.rawValue + 1) of \(TourPage.allCases.count)")
     }
 
     private var buttons: some View {
         HStack {
-            Button("Voltar") { go(to: page.moved(by: -1)) }
+            Button("Back") { go(to: page.moved(by: -1)) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
                 .opacity(page.isFirst ? 0 : 1)
                 .disabled(page.isFirst)
@@ -178,12 +178,12 @@ struct TourView: View {
             Button {
                 if page.isLast { close() } else { go(to: page.moved(by: 1)) }
             } label: {
-                Text(page.isLast ? "Começar a usar" : "Continuar").frame(minWidth: 150)
+                Text(page.isLast ? "Get Started" : "Continue").frame(minWidth: 150)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
             Spacer()
-            Button("Pular o tour") { close() }
+            Button("Skip Tour") { close() }
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(.link)
                 // Some na última página sem ser desabilitado: botão desabilitado não responde ao Esc.
@@ -215,37 +215,37 @@ private struct TourExtra: View {
     var body: some View {
         switch page {
         case .agents:
-            Button("Abrir os Ajustes dos agentes") { SettingsWindowController.shared.show(page: .agents) }
+            Button("Open Agent Settings") { SettingsWindowController.shared.show(page: .agents) }
         case .clipboard:
             if clipboard {
-                Button("Abrir a área de transferência (\(ShortcutAction.clipboard.label))") { ClipShelfController.shared.show() }
+                Button("Open Clipboard (\(ShortcutAction.clipboard.label))") { ClipShelfController.shared.show() }
             } else {
-                Text("O histórico está desligado em Ajustes > Área de transferência.").font(.callout).foregroundStyle(.orange)
+                Text("The history is off in Settings > Clipboard.").font(.callout).foregroundStyle(.orange)
             }
         case .devices:
             if activities && headphones {
-                Text("O aviso de fones está ligado.").font(.callout).foregroundStyle(.secondary)
+                Text("The headphones notice is on.").font(.callout).foregroundStyle(.secondary)
             } else {
-                Button("Ligar o aviso de fones") { AppPermission.bluetooth.request() }
+                Button("Turn On Headphones Notice") { AppPermission.bluetooth.request() }
             }
         case .hud:
             if !hud {
-                Text("O HUD no notch está desligado em Ajustes > HUD.").font(.callout).foregroundStyle(.orange)
+                Text("The HUD in the notch is off in Settings > HUD.").font(.callout).foregroundStyle(.orange)
             }
         case .videos:
             if VideoDownloader.ytdlp == nil {
-                Text("Precisa do yt-dlp, que não está instalado neste Mac.").font(.callout).foregroundStyle(.orange)
+                Text("Requires yt-dlp, which isn’t installed on this Mac.").font(.callout).foregroundStyle(.orange)
             }
         case .prompter:
             if prompter {
-                Button("Abrir os roteiros") { AppWindowController.showScripts() }
+                Button("Open Scripts") { AppWindowController.showScripts() }
             } else {
-                Button("Ligar o Prompter") { prompter = true; revision += 1 }
+                Button("Turn On Prompter") { prompter = true; revision += 1 }
             }
         case .ready:
             VStack(alignment: .leading, spacing: 8) {
                 LoginItemRows()
-                Toggle("Avisar quando houver versão nova (consulta o GitHub)", isOn: $updates)
+                Toggle("Notify me when there is a new version (checks GitHub)", isOn: $updates)
                     .onChange(of: updates) { _, _ in UpdateChecker.shared.preferenceChanged() }
             }
             .toggleStyle(.switch)

@@ -8,7 +8,10 @@ import SwiftUI
 final class PrompterService: ObservableObject {
     static let shared = PrompterService()
 
-    enum Mode: String, CaseIterable { case speed = "Velocidade", voice = "Voz" }
+    enum Mode: CaseIterable {
+        case speed, voice
+        var title: String { self == .speed ? String(localized: "Speed") : String(localized: "Voice") }
+    }
     enum VoiceState: Equatable { case off, starting, listening, denied(String) }
 
     /// `script` é o texto do roteiro carregado: fica gravado para uma versão anterior do app continuar abrindo o arquivo.
@@ -252,7 +255,7 @@ final class PrompterService: ObservableObject {
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard status == .authorized else {
-                        self.voiceState = .denied("Sem permissão de Reconhecimento de Fala. Libere o Beiral em Ajustes do Sistema > Privacidade e Segurança.")
+                        self.voiceState = .denied(String(localized: "No Speech Recognition permission. Allow Beiral in System Settings > Privacy & Security."))
                         self.isRunning = false; return
                     }
                     self.requestMic()
@@ -280,7 +283,7 @@ final class PrompterService: ObservableObject {
         func go(_ ok: Bool) {
             guard wantsVoice else { return }
             if ok { beginRecognition() } else {
-                voiceState = .denied("Sem permissão do microfone. Libere o Beiral em Ajustes do Sistema > Privacidade e Segurança > Microfone.")
+                voiceState = .denied(String(localized: "No microphone permission. Allow Beiral in System Settings > Privacy & Security > Microphone."))
                 isRunning = false
             }
         }
@@ -296,16 +299,16 @@ final class PrompterService: ObservableObject {
 
     private func beginRecognition() {
         guard wantsVoice else { return }
-        let language = UserDefaults.standard.string(forKey: Pref.prompterLanguage) ?? "pt-BR"
+        let language = PrompterLanguages.chosen()
         if recognizer?.locale.identifier(.bcp47) != language { recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) }
         let name = PrompterLanguages.name(language)
         guard let rec = recognizer, rec.isAvailable else {
-            voiceState = .denied("O reconhecimento de fala em \(name) não está disponível agora.")
+            voiceState = .denied(String(localized: "Speech recognition in \(name) isn’t available right now."))
             isRunning = false; return
         }
         // Privacidade: o áudio só é reconhecido no próprio Mac. Sem modelo local, não usa os servidores da Apple.
         guard rec.supportsOnDeviceRecognition else {
-            voiceState = .denied("O reconhecimento de fala em \(name) no aparelho não está disponível, e o Beiral não envia o seu áudio à Apple. Baixe o idioma do ditado em Ajustes do Sistema > Teclado > Ditado.")
+            voiceState = .denied(String(localized: "On-device speech recognition in \(name) isn’t available, and Beiral doesn’t send your audio to Apple. Download the dictation language in System Settings > Keyboard > Dictation."))
             isRunning = false; return
         }
         let eng = engine ?? AVAudioEngine()
@@ -327,13 +330,13 @@ final class PrompterService: ObservableObject {
         input.removeTap(onBus: 0)
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0 else {
-            voiceState = .denied("Nenhum microfone disponível.")
+            voiceState = .denied(String(localized: "No microphone available."))
             isRunning = false; return
         }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
         eng.prepare()
         do { try eng.start() } catch {
-            voiceState = .denied("Não foi possível abrir o microfone.")
+            voiceState = .denied(String(localized: "The microphone couldn’t be opened."))
             isRunning = false; return
         }
         voiceState = .listening
@@ -367,7 +370,7 @@ final class PrompterService: ObservableObject {
         guard wantsVoice else { return }
         // Erros seguidos sem nenhuma fala: espera crescente e desiste (nada de abrir e fechar o microfone sem parar).
         if voiceFailures >= 4 {
-            voiceState = .denied("O reconhecimento de fala parou de responder. Tente de novo em instantes.")
+            voiceState = .denied(String(localized: "Speech recognition stopped responding. Try again in a moment."))
             wantsVoice = false; isRunning = false; return
         }
         let delay = 0.2 * pow(2.0, Double(voiceFailures))
@@ -429,12 +432,12 @@ struct PrompterWidget: View {
         VStack(spacing: 6) {
             HStack(spacing: 8) {
                 Menu {
-                    Picker("Roteiro", selection: Binding(get: { p.library.selected }, set: { p.selectScript($0) })) {
+                    Picker("Script", selection: Binding(get: { p.library.selected }, set: { p.selectScript($0) })) {
                         ForEach(p.library.scripts) { Text($0.title).tag($0.id) }
                     }
                     .pickerStyle(.inline)
                     Divider()
-                    Button("Novo roteiro") { p.newScript() }
+                    Button("New script") { p.newScript() }
                 } label: {
                     Label(p.library.current.title, systemImage: "doc.text").lineLimit(1)
                 }
@@ -442,13 +445,13 @@ struct PrompterWidget: View {
                 .fixedSize()
                 Spacer(minLength: 0)
                 Button { AppWindowController.showScripts() } label: {
-                    Label("Roteiros…", systemImage: "macwindow").font(.system(size: 11))
+                    Label("Scripts…", systemImage: "macwindow").font(.system(size: 11))
                         .padding(.horizontal, 8).padding(.vertical, 3)
                         .background(.white.opacity(0.12), in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("Escrever e organizar os roteiros numa janela")
+                .help("Write and organize scripts in a window")
             }
             .font(.system(size: 11, weight: .medium))
             ZStack(alignment: .topLeading) {
@@ -457,18 +460,18 @@ struct PrompterWidget: View {
                     .scrollContentBackground(.hidden)
                     .padding(4)
                 if p.script.isEmpty {
-                    Text("Cole ou escreva o roteiro aqui. Linhas em branco separam parágrafos.")
+                    Text("Paste or write the script here. Blank lines separate paragraphs.")
                         .font(.system(size: 12)).foregroundStyle(.secondary)
                         .padding(.horizontal, 9).padding(.vertical, 12).allowsHitTesting(false)
                 }
             }
             .widgetCard(padding: 4)
             HStack(spacing: 10) {
-                Text("\(p.words.count) palavras · ~\(Self.minutes(p.words.count, p.wpm)) min")
+                Text("\(p.words.count) words · ~\(Self.minutes(p.words.count, p.wpm)) min")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
                 Spacer()
                 Button { p.play() } label: {
-                    Label("Ler", systemImage: "play.fill").font(.system(size: 11, weight: .semibold))
+                    Label("Read", systemImage: "play.fill").font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(p.words.isEmpty ? Color.white.opacity(0.1) : Color.accentColor, in: Capsule())
                         .contentShape(Capsule())   // a cápsula inteira clica, não só o desenho do texto
@@ -479,8 +482,9 @@ struct PrompterWidget: View {
         }
     }
 
-    private static func minutes(_ n: Int, _ wpm: Double) -> String {
-        String(format: "%.1f", Double(n) / max(wpm, 1)).replacingOccurrences(of: ".", with: ",")
+    /// Reading time, with the interface's decimal separator.
+    nonisolated static func minutes(_ n: Int, _ wpm: Double, language: AppLanguage = .current) -> String {
+        String(format: "%.1f", locale: language.locale, Double(n) / max(wpm, 1))
     }
 
 }
@@ -536,9 +540,9 @@ struct PrompterReader: View {
             }
             .overlay(alignment: .topTrailing) {
                 HStack(spacing: 4) {
-                    cornerButton("arrow.left.and.right.righttriangle.left.righttriangle.right", "Espelhar o texto", on: p.mirrored) { p.mirrored.toggle() }
+                    cornerButton("arrow.left.and.right.righttriangle.left.righttriangle.right", String(localized: "Mirror the text"), on: p.mirrored) { p.mirrored.toggle() }
                     if !inWindow {
-                        cornerButton("macwindow.on.rectangle", "Ler numa janela flutuante", on: p.windowOpen) { PrompterWindowController.shared.toggle() }
+                        cornerButton("macwindow.on.rectangle", String(localized: "Read in a floating window"), on: p.windowOpen) { PrompterWindowController.shared.toggle() }
                     }
                 }
                 .padding(5)
@@ -558,21 +562,21 @@ struct PrompterReader: View {
 
     private var controls: some View {
         HStack(spacing: 6) {
-            if !inWindow { roundButton("pencil", "Editar roteiro") { p.pause(); p.isEditing = true } }
-            roundButton("backward.end.fill", "Voltar ao início") { p.restart() }
-            roundButton("gobackward.10", "Voltar 10 palavras") { p.jump(by: -10) }
+            if !inWindow { roundButton("pencil", String(localized: "Edit script")) { p.pause(); p.isEditing = true } }
+            roundButton("backward.end.fill", String(localized: "Back to the beginning")) { p.restart() }
+            roundButton("gobackward.10", String(localized: "Back 10 words")) { p.jump(by: -10) }
             Button { p.toggle() } label: {
                 Image(systemName: p.isRunning ? "pause.fill" : "play.fill")
                     .font(.system(size: 12, weight: .bold))
                     .frame(width: 30, height: 24)
                     .background(Color.accentColor, in: Capsule())
             }.buttonStyle(.plain)
-            roundButton("goforward.10", "Avançar 10 palavras") { p.jump(by: 10) }
+            roundButton("goforward.10", String(localized: "Forward 10 words")) { p.jump(by: 10) }
 
             HStack(spacing: 0) {
                 ForEach(PrompterService.Mode.allCases, id: \.self) { m in
                     Button { p.setMode(m) } label: {
-                        Text(m.rawValue).font(.system(size: 10, weight: .medium))
+                        Text(m.title).font(.system(size: 10, weight: .medium))
                             .padding(.horizontal, 8).frame(height: 22)
                             .background(p.mode == m ? Color.accentColor : .clear, in: Capsule())
                             .contentShape(Capsule())
@@ -583,7 +587,7 @@ struct PrompterReader: View {
 
             if p.mode == .speed {
                 Slider(value: $p.wpm, in: 60...300, step: 5).controlSize(.mini).frame(width: inWindow ? 110 : 70)
-                Text("\(Int(p.wpm)) ppm").font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                Text("\(Int(p.wpm)) wpm").font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
             } else {
                 Image(systemName: p.voiceState == .listening ? "mic.fill" : "mic.slash")
                     .font(.system(size: 11))
@@ -604,10 +608,10 @@ struct PrompterReader: View {
 
     private var voiceLabel: String {
         switch p.voiceState {
-        case .off: "Toque em ▶ e fale"
-        case .starting: "Iniciando…"
-        case .listening: "Ouvindo"
-        case .denied: "Sem acesso"
+        case .off: String(localized: "Press ▶ and speak")
+        case .starting: String(localized: "Starting…")
+        case .listening: String(localized: "Listening")
+        case .denied: String(localized: "No access")
         }
     }
 

@@ -72,22 +72,22 @@ import Testing
             #expect(p.action(for: .granted) == .none)
             #expect(p.settingsURL.absoluteString.contains("Privacy_"))
         }
-        #expect(AppPermission.calendar.action(for: .notAsked) == .request("Permitir"))
+        #expect(AppPermission.calendar.action(for: .notAsked) == .request("Allow"))
         #expect(AppPermission.fullDisk.action(for: .notAsked) == .openSettings)
-        #expect(AppPermission.downloads.action(for: .off) == .request("Ligar"))
+        #expect(AppPermission.downloads.action(for: .off) == .request("Turn On"))
     }
 
     @Test func permissaoSemORecursoOfereceLigar() {
         #expect(AppPermission.feature(on: false) == .off)
-        #expect(AppPermission.accessibility.action(for: AppPermission.feature(on: false)) == .request("Ligar"))
+        #expect(AppPermission.accessibility.action(for: AppPermission.feature(on: false)) == .request("Turn On"))
         #expect(AppPermission.screenAudio.action(for: .denied) == .openSettings)
-        #expect(AppPermission.screenAudio.title(for: .denied) == "Não concedida")
+        #expect(AppPermission.screenAudio.title(for: .denied) == "Not granted")
     }
 
     @Test func previaDaMensagemUsaOTextoDoAviso() {
         #expect(MessagesStore.noticeDetail(text: "oi", count: 1, hidden: false) == "oi")
-        #expect(MessagesStore.noticeDetail(text: "oi", count: 1, hidden: true) == "Nova mensagem")
-        #expect(MessagesStore.noticeDetail(text: "oi", count: 3, hidden: true) == "3 mensagens")
+        #expect(MessagesStore.noticeDetail(text: "oi", count: 1, hidden: true) == "New message")
+        #expect(MessagesStore.noticeDetail(text: "oi", count: 3, hidden: true) == "3 messages")
     }
 
     @Test func bancoInexistenteOuLegivel() throws {

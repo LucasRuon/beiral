@@ -50,7 +50,7 @@ import Testing
         ])
         let h = try #require(r.first)
         #expect(r.count == 1 && h.name == "AirPods" && h.level == 80)
-        #expect(h.summary == "E 90% D 80% · estojo 60%")
+        #expect(h.summary == "L 90% R 80% · case 60%")
     }
 
     @Test func umLadoSoEFoneComum() {

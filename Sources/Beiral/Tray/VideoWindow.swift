@@ -30,27 +30,27 @@ private struct VideoHistoryView: View {
         let shown = history.available
         VStack(spacing: 0) {
             if shown.isEmpty {
-                ContentUnavailableView(history.records.isEmpty ? "Nenhum vídeo ainda" : "Arquivos não encontrados",
+                ContentUnavailableView(history.records.isEmpty ? "No videos yet" : "Files not found",
                                        systemImage: "film",
                                        description: Text(history.records.isEmpty
-                                            ? "Copie o link de um vídeo e baixe pelo Tray."
-                                            : "Os vídeos desta lista foram movidos ou apagados."))
+                                            ? "Copy a video link and download it from the Shelf."
+                                            : "The videos in this list were moved or deleted."))
                     .frame(maxHeight: .infinity)
             } else {
                 List(shown) { row($0) }
             }
             Divider()
             HStack {
-                Text("Só os dados dos arquivos ficam guardados (até \(VideoHistory.limit)). Tirar da lista não apaga o vídeo.")
+                Text("Only the file details are kept (up to \(VideoHistory.limit)). Removing from the list doesn’t delete the video.")
                     .font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                Button("Limpar lista…") { confirming = true }.disabled(history.records.isEmpty)
+                Button("Clear List…") { confirming = true }.disabled(history.records.isEmpty)
             }
             .padding(10)
         }
-        .confirmationDialog("Limpar a lista de vídeos?", isPresented: $confirming) {
-            Button("Limpar", role: .destructive) { history.clear() }
-        } message: { Text("Os arquivos continuam onde estão.") }
+        .confirmationDialog("Clear the video list?", isPresented: $confirming) {
+            Button("Clear", role: .destructive) { history.clear() }
+        } message: { Text("The files stay where they are.") }
     }
 
     private func row(_ record: VideoRecord) -> some View {
@@ -61,17 +61,17 @@ private struct VideoHistoryView: View {
                 Text(record.summary).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button(copied == record.id ? "Copiado" : "Copiar") { if VideoClipboard.copy(record.file) { copied = record.id } }
-            Button("Cortar") { VideoWindowModel.shared.trimming = record.file }
+            Button(copied == record.id ? "Copied" : "Copy") { if VideoClipboard.copy(record.file) { copied = record.id } }
+            Button("Trim") { VideoWindowModel.shared.trimming = record.file }
             Menu {
-                Button("Abrir") { NSWorkspace.shared.open(record.file) }
-                Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([record.file]) }
-                if AppModule.tray.isOn() { Button("Guardar no Tray") { TrayStore.shared.add([record.file]) } }
+                Button("Open") { NSWorkspace.shared.open(record.file) }
+                Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([record.file]) }
+                if AppModule.tray.isOn() { Button("Keep in Shelf") { TrayStore.shared.add([record.file]) } }
                 Divider()
-                Button("Tirar da lista") { history.remove(record) }
+                Button("Remove from List") { history.remove(record) }
             } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.button).menuIndicator(.hidden).fixedSize()
-                .help("Mais ações")
+                .help("More actions")
         }
         .padding(.vertical, 2)
         .onDrag { NSItemProvider(contentsOf: record.file) ?? NSItemProvider() }
@@ -129,7 +129,7 @@ private struct VideoTrimView: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack {
-                Button(action: close) { Label("Vídeos", systemImage: "chevron.left") }
+                Button(action: close) { Label("Videos", systemImage: "chevron.left") }
                 Text(file.lastPathComponent).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
                 Spacer()
             }
@@ -141,13 +141,13 @@ private struct VideoTrimView: View {
                     .frame(height: 48)
                     .disabled(exporter.isRunning)
                 HStack {
-                    Text("\(TrimRange.label(range.start)) a \(TrimRange.label(range.end))")
+                    Text("\(TrimRange.label(range.start)) to \(TrimRange.label(range.end))")
                     Spacer()
-                    Text("Trecho de \(TrimRange.label(range.length))").foregroundStyle(.secondary)
+                    Text("\(TrimRange.label(range.length)) clip").foregroundStyle(.secondary)
                 }
                 .font(.system(size: 12).monospacedDigit())
             } else if loaded {
-                Text("O macOS não toca este formato; não dá para cortar.").foregroundStyle(.orange)
+                Text("macOS can’t play this format; it can’t be trimmed.").foregroundStyle(.orange)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -166,7 +166,7 @@ private struct VideoTrimView: View {
 
     private var footer: some View {
         HStack {
-            Button("Ver o trecho") {
+            Button("Preview Clip") {
                 seek(range.start)
                 player.play()
                 previewing = true
@@ -174,13 +174,13 @@ private struct VideoTrimView: View {
             .disabled(range.duration == 0)
             if exporter.isRunning {
                 ProgressView().controlSize(.small)
-                Text("Salvando o trecho…").font(.callout).foregroundStyle(.secondary)
-                Button("Cancelar") { exporter.cancel() }
+                Text("Saving the clip…").font(.callout).foregroundStyle(.secondary)
+                Button("Cancel") { exporter.cancel() }
             } else if let saved {
-                Label("Salvo: \(saved.lastPathComponent)", systemImage: "checkmark.circle.fill")
+                Label("Saved: \(saved.lastPathComponent)", systemImage: "checkmark.circle.fill")
                     .foregroundStyle(.green).lineLimit(1).truncationMode(.middle)
-                Button("Mostrar") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
-                if AppModule.tray.isOn() { Button("No Tray") { TrayStore.shared.add([saved]) } }
+                Button("Show") { NSWorkspace.shared.activateFileViewerSelecting([saved]) }
+                if AppModule.tray.isOn() { Button("In Shelf") { TrayStore.shared.add([saved]) } }
             } else if let text = notice ?? failure {
                 Text(text).font(.callout).foregroundStyle(.orange).lineLimit(2)
             } else if VideoTrimmer.ffmpeg == nil {
@@ -188,9 +188,9 @@ private struct VideoTrimView: View {
             }
             Spacer()
             // Sem cortar nada, "Copiar" leva o próprio arquivo.
-            Button(range.isWhole ? "Copiar vídeo" : "Copiar corte") { save(copy: true) }
+            Button(range.isWhole ? "Copy Video" : "Copy Clip") { save(copy: true) }
                 .disabled(!range.isValid || (!range.isWhole && saved == nil && (exporter.isRunning || VideoTrimmer.ffmpeg == nil)))
-            Button("Salvar corte") { save(copy: false) }
+            Button("Save Clip") { save(copy: false) }
                 .buttonStyle(.borderedProminent)
                 .disabled(exporter.isRunning || saved != nil || !range.isValid || range.isWhole || VideoTrimmer.ffmpeg == nil)
         }
@@ -235,7 +235,7 @@ private struct VideoTrimView: View {
     private func save(copy: Bool) {
         // O trecho já salvo (ou o vídeo inteiro) só precisa ir para a área de transferência.
         if copy, let ready = range.isWhole ? file : saved {
-            notice = VideoClipboard.copy(ready) ? (range.isWhole ? "Vídeo copiado." : nil) : "O arquivo não está mais no lugar."
+            notice = VideoClipboard.copy(ready) ? (range.isWhole ? String(localized: "Video copied.") : nil) : String(localized: "The file is no longer there.")
             return
         }
         player.pause()
@@ -297,7 +297,7 @@ private struct TrimTimeline: View {
                     .offset(x: x(range.start)).allowsHitTesting(false)
                 Rectangle().fill(.white).frame(width: 2, height: geo.size.height)
                     .offset(x: x(min(max(position, 0), range.duration)) - 1).allowsHitTesting(false)
-                grip("chevron.compact.left", height: geo.size.height, label: "Começo do trecho", value: range.start) { delta in
+                grip("chevron.compact.left", height: geo.size.height, label: String(localized: "Clip start"), value: range.start) { delta in
                     range.setStart(range.start + delta)
                     seek(range.start)
                 }
@@ -306,7 +306,7 @@ private struct TrimTimeline: View {
                     range.setStart(time($0.location.x + Self.handle / 2))
                     seek(range.start)
                 })
-                grip("chevron.compact.right", height: geo.size.height, label: "Fim do trecho", value: range.end) { delta in
+                grip("chevron.compact.right", height: geo.size.height, label: String(localized: "Clip end"), value: range.end) { delta in
                     range.setEnd(range.end + delta)
                     seek(range.end)
                 }

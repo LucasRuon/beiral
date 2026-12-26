@@ -3,7 +3,7 @@ import Foundation
 enum NotchStyle: String, CaseIterable, Identifiable {
     case classic, glass
     var id: String { rawValue }
-    var title: String { self == .classic ? "Classic" : "Glass" }
+    var title: String { self == .classic ? String(localized: "Classic") : String(localized: "Glass") }
 }
 
 /// O que aparece no notch fechado (atividades e música): Compacto usa ícone e texto curto; Inline põe nome e valor
@@ -11,14 +11,14 @@ enum NotchStyle: String, CaseIterable, Identifiable {
 enum ClosedStyle: String, CaseIterable, Identifiable {
     case compact, inline
     var id: String { rawValue }
-    var title: String { self == .compact ? "Compacto" : "Inline" }
+    var title: String { self == .compact ? String(localized: "Compact") : String(localized: "Inline") }
 }
 
 /// Como os arquivos do Tray aparecem ao lado do notch fechado.
 enum TrayBesideStyle: String, CaseIterable, Identifiable {
     case count, thumbnails
     var id: String { rawValue }
-    var title: String { self == .count ? "Ícone e contador" : "Miniaturas" }
+    var title: String { self == .count ? String(localized: "Icon and counter") : String(localized: "Thumbnails") }
 }
 
 /// Som ao mudar o volume pelas teclas, quando o Beiral substitui o HUD do macOS.
@@ -27,9 +27,9 @@ enum VolumeSound: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .system: "Como no macOS"
-        case .always: "Sempre"
-        case .never: "Nunca"
+        case .system: String(localized: "Like macOS")
+        case .always: String(localized: "Always")
+        case .never: String(localized: "Never")
         }
     }
 
@@ -53,22 +53,22 @@ enum FullscreenItem: String, CaseIterable, Identifiable {
     var defaultValue: Bool { self == .hud || self == .timerDone || self == .recording }
     var title: String {
         switch self {
-        case .hud: "Volume, brilho e Caps Lock"
-        case .timerDone: "Fim do timer"
-        case .timer: "Contagem do timer e Pomodoro"
-        case .calendar: "Próximos eventos e reuniões"
-        case .music: "Música tocando"
-        case .battery: "Bateria"
-        case .bluetooth: "Fones e acessórios Bluetooth"
-        case .downloads: "Downloads"
-        case .messages: "Mensagens"
-        case .agents: "Agentes trabalhando"
-        case .approvals: "Pedidos de permissão dos agentes"
-        case .unlock: "Cadeado ao desbloquear"
-        case .updates: "Aviso de versão nova"
-        case .conversion: "Conversão de arquivos"
-        case .trayFiles: "Arquivos do Tray ao lado do notch"
-        case .recording: "Gravação de tela"
+        case .hud: String(localized: "Volume, brightness and Caps Lock")
+        case .timerDone: String(localized: "Timer ended")
+        case .timer: String(localized: "Timer and Pomodoro countdown")
+        case .calendar: String(localized: "Upcoming events and meetings")
+        case .music: String(localized: "Music playing")
+        case .battery: String(localized: "Battery")
+        case .bluetooth: String(localized: "Headphones and Bluetooth accessories")
+        case .downloads: String(localized: "Downloads")
+        case .messages: String(localized: "Messages")
+        case .agents: String(localized: "Agents working")
+        case .approvals: String(localized: "Agent permission requests")
+        case .unlock: String(localized: "Padlock on unlock")
+        case .updates: String(localized: "New version notice")
+        case .conversion: String(localized: "File conversion")
+        case .trayFiles: String(localized: "Shelf files next to the notch")
+        case .recording: String(localized: "Screen recording")
         }
     }
     func isOn(_ d: UserDefaults = .standard) -> Bool { d.bool(forKey: prefKey) }
@@ -80,9 +80,9 @@ enum IslandMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .auto: "Automático"
-        case .always: "Sempre ilha"
-        case .never: "Sempre notch"
+        case .auto: String(localized: "Automatic")
+        case .always: String(localized: "Always island")
+        case .never: String(localized: "Always notch")
         }
     }
 }
@@ -92,10 +92,10 @@ enum DisplayChoice: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .notchScreen: "Tela com notch"
-        case .mainScreen: "Tela principal"
-        case .allScreens: "Todas as telas"
-        case .chosen: "Telas escolhidas"
+        case .notchScreen: String(localized: "Display with notch")
+        case .mainScreen: String(localized: "Main display")
+        case .allScreens: String(localized: "All displays")
+        case .chosen: String(localized: "Chosen displays")
         }
     }
 }
@@ -713,7 +713,7 @@ enum Preferences {
             Pref.captureExpandCanvas: false,
             Pref.captureFormat: CaptureFormat.png.rawValue,
             Pref.captureFolder: "",
-            Pref.captureNamePattern: CaptureOutput.defaultPattern,
+            Pref.captureNamePattern: CaptureOutput.defaultPattern(),
             Pref.captureAskName: false,
             Pref.captureRetinaSuffix: false,
             Pref.captureOneX: false,
@@ -765,7 +765,6 @@ enum Preferences {
             Pref.terminalTheme: "dark",
             Pref.terminalFont: "",
             Pref.terminalFontSize: 11,
-            Pref.prompterLanguage: "pt-BR",
             Pref.prompterCountdown: true,
             Pref.prompterShowWords: false,
             Pref.terminalDirectory: "",
@@ -840,6 +839,8 @@ enum Preferences {
     private static let unregistered = [
         Pref.nookItems, Pref.nookDividers, Pref.nookWidth, Pref.chosenDisplays, Pref.calendarHidden, Pref.appVolumes, Pref.hideInFullscreen,
         Pref.weatherCity, Pref.videoFolder,
+        // Without a choice it follows the interface language (PrompterLanguages.chosen).
+        Pref.prompterLanguage,
     ]
 
     /// Só preferências: notas, tarefas, roteiros, atalhos escolhidos e arquivos não passam por aqui.

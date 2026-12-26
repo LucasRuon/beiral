@@ -57,20 +57,20 @@ private func writeImage(_ url: URL, width: Int, height: Int, type: UTType = .png
         try writeImage(a, width: 200, height: 100)
         try writeImage(b, width: 100, height: 200, type: .jpeg, orientation: 6)
         let pdf = try await FileConverter.merge([a, b], quality: .medium)
-        #expect(pdf.lastPathComponent == "a (junto).pdf")
+        #expect(pdf.lastPathComponent == "a (merged).pdf")
         let doc = try #require(PDFDocument(url: pdf))
         #expect(doc.pageCount == 2)
         // A orientação da câmera é aplicada: a foto "em pé" com giro 6 sai deitada.
         #expect(doc.page(at: 1)?.bounds(for: .mediaBox).size == CGSize(width: 200, height: 100))
         let pages = try await FileConverter.convert(pdf, to: .png)
-        #expect(pages.map(\.lastPathComponent) == ["a (junto) p1.png", "a (junto) p2.png"])
+        #expect(pages.map(\.lastPathComponent) == ["a (merged) p1.png", "a (merged) p2.png"])
     }
 
     @Test func juntarSegueAOrdemDosNomes() async throws {
         let pages = ["p10", "p2", "p1"].enumerated().map { i, name in (dir.url.appendingPathComponent("\(name).png"), 100 + i * 100) }
         for (url, width) in pages { try writeImage(url, width: width, height: 100) }
         let pdf = try await FileConverter.merge(pages.map(\.0))
-        #expect(pdf.lastPathComponent == "p1 (junto).pdf")
+        #expect(pdf.lastPathComponent == "p1 (merged).pdf")
         let doc = try #require(PDFDocument(url: pdf))
         #expect((0..<3).map { doc.page(at: $0)?.bounds(for: .mediaBox).width } == [300, 200, 100])
     }
@@ -121,10 +121,10 @@ private func writeImage(_ url: URL, width: Int, height: Int, type: UTType = .png
     }
 
     @Test func resumoDaConversao() {
-        #expect(ConversionCenter.summary(done: 1, failures: []) == "1 convertido")
-        #expect(ConversionCenter.summary(done: 3, failures: []) == "3 convertidos")
+        #expect(ConversionCenter.summary(done: 1, failures: []) == "1 converted")
+        #expect(ConversionCenter.summary(done: 3, failures: []) == "3 converted")
         #expect(ConversionCenter.summary(done: 0, failures: ["PDF protegido por senha"]) == "PDF protegido por senha")
-        #expect(ConversionCenter.summary(done: 2, failures: ["x"]) == "2 ok, 1 com erro: x")
+        #expect(ConversionCenter.summary(done: 2, failures: ["x"]) == "2 ok, 1 failed: x")
     }
 
     @Test(arguments: [FileConverter.Target.jpeg, .heic])

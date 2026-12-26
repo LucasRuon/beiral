@@ -23,7 +23,7 @@ struct NookPreviewCard: View {
         case .todos: todos
         case .pomodoro: pomodoro
         case .timers: timers
-        case .clipboard: rows([("link", "exemplo.com/pagina", "Safari · 2 min"), ("text.alignleft", "Pauta da reunião", "Notas · 12 min")])
+        case .clipboard: rows(Self.clipboardRows)
         case .mirror: mirror
         case .pulse: pulse
         case .shortcuts: shortcuts
@@ -34,6 +34,12 @@ struct NookPreviewCard: View {
         }
     }
 
+    /// (SF Symbol, title, detail) of the clipboard preview.
+    static var clipboardRows: [(String, String, String)] {
+        [("link", String(localized: "example.com/page"), String(localized: "Safari · 2 min")),
+         ("text.alignleft", String(localized: "Meeting agenda"), String(localized: "Notes · 12 min"))]
+    }
+
     private var media: some View {
         HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -41,8 +47,8 @@ struct NookPreviewCard: View {
                 .overlay(Image(systemName: "music.note").font(.system(size: 26)))
                 .frame(width: 80, height: 80)
             VStack(spacing: 4) {
-                Text("Chuva no telhado").font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text("Rádio tranquila").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("Rain on the roof").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                Text("Quiet Radio").font(.system(size: 11)).foregroundStyle(.secondary)
                 HStack(spacing: 14) {
                     Image(systemName: "backward.fill"); Image(systemName: "pause.fill"); Image(systemName: "forward.fill")
                 }
@@ -62,8 +68,8 @@ struct NookPreviewCard: View {
                         .frame(maxWidth: .infinity)
                 }
             }
-            event("Revisão do projeto", "11:30", .blue)
-            event("Almoço com a equipe", "12:30", .orange)
+            event(String(localized: "Project review"), "11:30", .blue)
+            event(String(localized: "Lunch with the team"), "12:30", .orange)
         }
     }
 
@@ -79,7 +85,7 @@ struct NookPreviewCard: View {
 
     private var notes: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Ideias").font(.system(size: 13, weight: .bold))
+            Text("Ideas").font(.system(size: 13, weight: .bold))
             ForEach([180.0, 150, 110], id: \.self) { Capsule().fill(.white.opacity(0.16)).frame(width: $0, height: 7) }
             Spacer(minLength: 0)
             HStack(spacing: 12) {
@@ -93,10 +99,10 @@ struct NookPreviewCard: View {
 
     private var todos: some View {
         VStack(alignment: .leading, spacing: 9) {
-            task("Enviar o relatório", done: false)
-            task("Regar as plantas", done: true)
-            task("Responder a Ana", done: false)
-            Label("Adicionar tarefa", systemImage: "plus").font(.system(size: 11)).foregroundStyle(.secondary)
+            task(String(localized: "Send the report"), done: false)
+            task(String(localized: "Water the plants"), done: true)
+            task(String(localized: "Reply to Ana"), done: false)
+            Label("Add task", systemImage: "plus").font(.system(size: 11)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -113,8 +119,8 @@ struct NookPreviewCard: View {
     private var pomodoro: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                pill("Foco", .orange.opacity(0.3))
-                pill("Pausa", .white.opacity(0.1))
+                pill(String(localized: "Focus"), .orange.opacity(0.3))
+                pill(String(localized: "Break"), .white.opacity(0.1))
                 Text("25:00").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(.orange)
             }
             HStack(spacing: 5) {
@@ -122,7 +128,7 @@ struct NookPreviewCard: View {
                     Capsule().fill(i == 12 ? .white : .orange.opacity(0.5)).frame(width: 2, height: i == 12 ? 22 : 16)
                 }
             }
-            pill("Iniciar", .orange.opacity(0.3))
+            pill(String(localized: "Start"), .orange.opacity(0.3))
         }
     }
 
@@ -134,8 +140,8 @@ struct NookPreviewCard: View {
 
     private var timers: some View {
         HStack(spacing: 24) {
-            ring(0.65, .orange, "3:00", "Chá")
-            ring(0.3, .green, "12:40", "Reunião")
+            ring(0.65, .orange, "3:00", String(localized: "Tea"))
+            ring(0.3, .green, "12:40", String(localized: "Meeting"))
         }
     }
 
@@ -173,7 +179,7 @@ struct NookPreviewCard: View {
         Circle().fill(.white.opacity(0.08))
             .overlay(VStack(spacing: 4) {
                 Image(systemName: "web.camera").font(.system(size: 24))
-                Text("Espelho").font(.system(size: 11, weight: .semibold))
+                Text("Mirror").font(.system(size: 11, weight: .semibold))
             })
             .frame(width: 96, height: 96)
     }
@@ -200,7 +206,7 @@ struct NookPreviewCard: View {
 
     private var shortcuts: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
-            ForEach(["Modo foco", "Capturar", "Abrir projeto", "Timer 5 min"], id: \.self) { name in
+            ForEach([String(localized: "Focus mode"), String(localized: "capture.verb", defaultValue: "Capture"), String(localized: "Open project"), String(localized: "5 min timer")], id: \.self) { name in
                 Label(name, systemImage: "bolt.fill")
                     .font(.system(size: 10, weight: .semibold)).lineLimit(1)
                     .frame(maxWidth: .infinity).frame(height: 40)
@@ -211,7 +217,7 @@ struct NookPreviewCard: View {
 
     private var tray: some View {
         HStack(spacing: 18) {
-            file("film", "vídeo.mov"); file("photo", "foto.png"); file("doc.richtext", "nota.pdf")
+            file("film", String(localized: "video.mov")); file("photo", String(localized: "photo.png")); file("doc.richtext", String(localized: "note.pdf"))
         }
     }
 
@@ -224,9 +230,9 @@ struct NookPreviewCard: View {
 
     private var volume: some View {
         VStack(spacing: 8) {
-            level("speaker.wave.2.fill", "Alto-falantes", 0.62)
-            level("music.note", "Música", 0.8)
-            level("globe", "Navegador", 0.4)
+            level("speaker.wave.2.fill", String(localized: "Speakers"), 0.62)
+            level("music.note", String(localized: "Music"), 0.8)
+            level("globe", String(localized: "Browser"), 0.4)
         }
     }
 
@@ -248,8 +254,8 @@ struct NookPreviewCard: View {
         HStack(spacing: 16) {
             ring(0.82, .green, "82%", "5 h")
             VStack(alignment: .leading, spacing: 4) {
-                Label("Uso de IA", systemImage: "sparkles").font(.system(size: 12, weight: .bold))
-                Text("82% restantes").font(.system(size: 11)).foregroundStyle(.secondary)
+                Label("AI usage", systemImage: "sparkles").font(.system(size: 12, weight: .bold))
+                Text("82% left").font(.system(size: 11)).foregroundStyle(.secondary)
             }
         }
     }
@@ -258,7 +264,7 @@ struct NookPreviewCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Sua cidade").font(.system(size: 11, weight: .semibold))
+                    Text("Your city").font(.system(size: 11, weight: .semibold))
                     Text("21°").font(.system(size: 30, weight: .light))
                 }
                 Spacer()
@@ -267,7 +273,8 @@ struct NookPreviewCard: View {
             HStack {
                 ForEach(17...21, id: \.self) { hour in
                     VStack(spacing: 3) {
-                        Text("\(hour)h").foregroundStyle(.secondary)
+                        Text(WeatherSnapshot.hourLabel(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: .now) ?? .now,
+                                                       timeZone: .current)).foregroundStyle(.secondary)
                         Text("\(hour + 4)°")
                     }
                     .font(.system(size: 10, weight: .semibold))

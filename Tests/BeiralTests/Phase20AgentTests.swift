@@ -19,8 +19,8 @@ import Testing
     }
 
     @Test func alcanceDoPedidoAparece() {
-        #expect(AgentText.summary(tool: "Bash", input: ["command": "ls", "dangerouslyDisableSandbox": true]) == "SEM SANDBOX: ls")
-        #expect(AgentText.summary(tool: "Grep", input: ["pattern": "key", "path": NSHomeDirectory() + "/.ssh"]) == "key em ~/.ssh")
+        #expect(AgentText.summary(tool: "Bash", input: ["command": "ls", "dangerouslyDisableSandbox": true]) == "NO SANDBOX: ls")
+        #expect(AgentText.summary(tool: "Grep", input: ["pattern": "key", "path": NSHomeDirectory() + "/.ssh"]) == "key in ~/.ssh")
     }
 
     @Test func quebrasEControlesFicamVisiveis() {

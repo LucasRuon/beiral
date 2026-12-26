@@ -1,15 +1,15 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// "Compartilhar > Beiral": entrega o que foi compartilhado à Bandeja e fecha. Tudo (arquivos, links, textos e
-/// dados sem arquivo) vai por uma área de transferência com nome próprio, e um `beiral://share` avisa o app.
-/// Os nomes têm de bater com os de `TrayShare`, no app. Portado do Ledge.
+/// "Share > Beiral": hands what was shared to the Shelf and closes. Everything (files, links, text and data without a
+/// file) goes through a privately named pasteboard, and a `beiral://share` tells the app.
+/// The names must match the ones in `TrayShare`, in the app. Ported from Ledge.
 @objc(BeiralShareViewController)
 final class ShareViewController: NSViewController {
     static let pasteboardPrefix = "com.lucasruon.beiral.share."
     static let nameType = NSPasteboard.PasteboardType("com.lucasruon.beiral.name")
 
-    private let label = NSTextField(labelWithString: "Adicionando à Bandeja…")
+    private let label = NSTextField(labelWithString: String(localized: "Adding to Shelf…"))
 
     override func loadView() {
         let icon = NSImageView(image: NSImage(systemSymbolName: "tray.and.arrow.down.fill", accessibilityDescription: nil) ?? NSImage())
@@ -77,7 +77,7 @@ final class ShareViewController: NSViewController {
             return finish(failed: true)
         }
         if unreadable > 0 {
-            label.stringValue = "Parte dos itens não pôde ser adicionada."
+            label.stringValue = String(localized: "Some items couldn’t be added.")
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.finish(failed: false) }
         } else {
             finish(failed: false)
@@ -89,7 +89,7 @@ final class ShareViewController: NSViewController {
             extensionContext?.completeRequest(returningItems: nil)
             return
         }
-        label.stringValue = "O Beiral não conseguiu receber isto."
+        label.stringValue = String(localized: "Beiral couldn’t receive this.")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
             self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
         }

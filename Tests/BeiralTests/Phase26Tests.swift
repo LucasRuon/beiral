@@ -16,7 +16,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         let d = ApprovalDetail.make(tool: "Bash", input: ["command": long, "dangerouslyDisableSandbox": true])
         #expect(d.complete && d.command == long && !d.fitsSummary)
         #expect(texts(d, .plain).joined() == long)
-        #expect(texts(d, .header).first?.hasPrefix("SEM SANDBOX") == true)
+        #expect(texts(d, .header).first?.hasPrefix("NO SANDBOX") == true)
         #expect(ApprovalDetail.make(tool: "Bash", input: ["command": "ls", "description": "lista", "timeout": 5]).fitsSummary)
     }
 
@@ -32,7 +32,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(texts(w, .plain) == ["outro=x"])
         let m = ApprovalDetail.make(tool: "MultiEdit", input: ["file_path": "/p/c", "edits": [["old_string": "1", "new_string": "2"], ["old_string": "3", "new_string": "4", "replace_all": true]]])
         #expect(texts(m, .remove) == ["1", "3"] && texts(m, .add) == ["2", "4"])
-        #expect(texts(m, .header).last?.hasSuffix("(todas as ocorrências)") == true)
+        #expect(texts(m, .header).last?.hasSuffix("(all occurrences)") == true)
     }
 
     @Test func patchSubagenteEFerramentaDesconhecida() {

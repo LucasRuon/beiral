@@ -31,7 +31,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         let path = url.standardizedFileURL
         if let existing = open.first(where: { $0.model.url.standardizedFileURL == path }) { return existing.present() }
         guard FileManager.default.fileExists(atPath: url.path) else {
-            return CaptureNotice.error("Não achei \(url.lastPathComponent).")
+            return CaptureNotice.error(String(localized: "Couldn’t find \(url.lastPathComponent)."))
         }
         let controller = VideoEditorWindowController(url: url, scale: scale)
         open.append(controller)
@@ -114,7 +114,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             do {
                 try await self?.model.load()
             } catch {
-                CaptureNotice.error("Não consegui abrir \(url.lastPathComponent) no editor de vídeo.")
+                CaptureNotice.error(String(localized: "Couldn’t open \(url.lastPathComponent) in the video editor."))
                 self?.window?.close()
             }
         }
@@ -221,7 +221,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         let name = model.url.deletingPathExtension().lastPathComponent
         let mine = model.url.deletingLastPathComponent().standardizedFileURL == CaptureFolders.save().standardizedFileURL
         let folder = mine ? model.url.deletingLastPathComponent() : CaptureFolders.save()
-        return TrayStore.freeURL(for: "\(name) (editado).\(ext)", in: folder)
+        return TrayStore.freeURL(for: String(localized: "\(name) (edited).\(ext)"), in: folder)
     }
 
     private func run(_ label: String, _ work: @escaping @MainActor () async throws -> Void) {
@@ -232,13 +232,13 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             do {
                 try await work()
             } catch is CancellationError {
-                self?.model.say("Exportação cancelada.")
+                self?.model.say(String(localized: "Export canceled."))
             } catch {
                 if Task.isCancelled {
-                    self?.model.say("Exportação cancelada.")
+                    self?.model.say(String(localized: "Export canceled."))
                 } else {
-                    self?.model.say("Não consegui exportar.")
-                    CaptureNotice.error("Não consegui exportar: \(error.localizedDescription)")
+                    self?.model.say(String(localized: "Couldn’t export."))
+                    CaptureNotice.error(String(localized: "Export failed: \(error.localizedDescription)"))
                 }
             }
             self?.model.busy = nil
@@ -246,32 +246,32 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func saveVideo() {
-        run("Exportando o vídeo…") { [self] in
+        run(String(localized: "Exporting the video…")) { [self] in
             let edit = model.edit, recipe = model.recipe, dest = destination("mp4")
             let saved = try await VideoExport.mp4(recipe, to: dest)
             model.markExported(edit)
             CaptureCoordinator.shared.exported(saved, scale: scale)
-            model.say("Salvo: \(saved.lastPathComponent)")
+            model.say(String(localized: "Saved: \(saved.lastPathComponent)"))
         }
     }
 
     private func saveGIF() {
-        run("Criando o GIF…") { [self] in
+        run(String(localized: "Creating the GIF…")) { [self] in
             let edit = model.edit, recipe = model.recipe, dest = destination("gif")
             let fps = max(1, UserDefaults.standard.integer(forKey: Pref.recordGIFFPS))
             let saved = try await VideoExport.gif(recipe, fps: fps, to: dest)
             model.markExported(edit)
             CaptureCoordinator.shared.exported(saved, scale: scale)
-            model.say("Salvo: \(saved.lastPathComponent)")
+            model.say(String(localized: "Saved: \(saved.lastPathComponent)"))
         }
     }
 
     /// O quadro sai como uma captura: com o destino, o formato e a miniatura dos Ajustes.
     private func saveFrame() {
-        run("Salvando o quadro…") { [self] in
+        run(String(localized: "Saving the frame…")) { [self] in
             let image = try await VideoExport.frame(model.recipe, at: model.playhead)
             CaptureCoordinator.shared.deliver(image, scale: scale)
-            model.say("Quadro salvo como captura.")
+            model.say(String(localized: "Frame saved as a capture."))
         }
     }
 
@@ -281,11 +281,11 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         guard model.isDirty || model.busy != nil else { return true }
         guard sender.attachedSheet == nil else { return false }
         let alert = NSAlert()
-        alert.messageText = model.busy != nil ? "Cancelar a exportação?" : "Fechar sem exportar?"
-        alert.informativeText = model.busy != nil ? "O arquivo que está sendo criado não será salvo."
-            : "Os cortes e zooms se perdem. O vídeo original continua como está."
-        alert.addButton(withTitle: "Voltar ao editor").keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: model.busy != nil ? "Cancelar e fechar" : "Descartar")
+        alert.messageText = model.busy != nil ? String(localized: "Cancel the export?") : String(localized: "Close without exporting?")
+        alert.informativeText = model.busy != nil ? String(localized: "The file being created won’t be saved.")
+            : String(localized: "The cuts and zooms are lost. The original video stays as it is.")
+        alert.addButton(withTitle: String(localized: "Back to Editor")).keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: model.busy != nil ? String(localized: "Cancel and Close") : String(localized: "Discard"))
         // Sem isto o AppKit não encerra com a folha aberta, nem pelo sinal do build.sh.
         alert.window.preventsApplicationTerminationWhenModal = false
         alert.beginSheetModal(for: sender) { response in

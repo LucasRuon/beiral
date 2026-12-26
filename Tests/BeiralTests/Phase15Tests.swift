@@ -19,10 +19,10 @@ import Testing
     @Test func velocidadeLegivel() {
         #expect(ByteCounters.speed(0) == "0 KB/s")
         #expect(ByteCounters.speed(340_400) == "340 KB/s")
-        #expect(ByteCounters.speed(999_600) == "1,0 MB/s")
-        #expect(ByteCounters.speed(12_400_000) == "12,4 MB/s")
+        #expect(ByteCounters.speed(999_600) == "1.0 MB/s")
+        #expect(ByteCounters.speed(12_400_000) == "12.4 MB/s")
         #expect(ByteCounters.speed(850_000_000) == "850 MB/s")
-        #expect(ByteCounters.speed(2_300_000_000) == "2,3 GB/s")
+        #expect(ByteCounters.speed(2_300_000_000) == "2.3 GB/s")
     }
 
     @Test func leiturasDoSistemaRespondem() {
@@ -157,7 +157,7 @@ import Testing
     @Test func tituloSemMarcador() {
         #expect(F.title(of: "\n  ☐ \n• Comprar pão\n") == "Comprar pão")
         #expect(F.title(of: "☑ feito") == "feito")
-        #expect(F.title(of: "   ") == "Nova nota")
+        #expect(F.title(of: "   ") == "New Note")
     }
 
     @Test @MainActor func editorAplicaEstiloELista() {

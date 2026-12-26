@@ -20,9 +20,9 @@ enum ThinkingIcon: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .orbits: "Órbitas"
-        case .globe: "Globo"
-        case .ring: "Anel"
+        case .orbits: String(localized: "Orbits")
+        case .globe: String(localized: "Globe")
+        case .ring: String(localized: "Ring")
         }
     }
 }
@@ -33,9 +33,9 @@ enum TaskEffect: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .dots: "Pontos"
-        case .wave: "Onda"
-        case .trails: "Trilhas"
+        case .dots: String(localized: "Dots")
+        case .wave: String(localized: "Wave")
+        case .trails: String(localized: "Trails")
         }
     }
 }

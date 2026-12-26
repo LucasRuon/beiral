@@ -7,15 +7,15 @@ enum Workspace: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .nook: "Nook"
-        case .music: "Música"
-        case .calendar: "Calendário"
-        case .tray: "Tray"
-        case .capture: "Captura"
-        case .widgets: "Widgets"
-        case .messages: "Mensagens"
-        case .agents: "Agentes"
-        case .terminal: "Terminal"
+        case .nook: String(localized: "Home")
+        case .music: String(localized: "Music")
+        case .calendar: String(localized: "Calendar")
+        case .tray: String(localized: "Shelf")
+        case .capture: String(localized: "Capture")
+        case .widgets: String(localized: "Widgets")
+        case .messages: String(localized: "Messages")
+        case .agents: String(localized: "Agents")
+        case .terminal: String(localized: "Terminal")
         }
     }
     var symbol: String {

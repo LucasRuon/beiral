@@ -16,8 +16,8 @@ struct ComposeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Text("Para:").font(.system(size: 11)).foregroundStyle(.secondary)
-                TextField("Nome, telefone com DDD ou e-mail", text: $store.composeTo)
+                Text("To:").font(.system(size: 11)).foregroundStyle(.secondary)
+                TextField("Name, phone with area code or email", text: $store.composeTo)
                     .textFieldStyle(.plain).font(.system(size: 12))
                     .focused($focus, equals: .to)
                     .onSubmit { if handle != nil { focus = .text } }
@@ -38,13 +38,13 @@ struct ComposeView: View {
 
             if let e = store.sendError, e.chat == nil { SendErrorText(e.text) }
             HStack(spacing: 6) {
-                TextField("Mensagem…", text: $store.composeText)
+                TextField("Message…", text: $store.composeText)
                     .textFieldStyle(.plain).font(.system(size: 12))
                     .focused($focus, equals: .text)
                     .padding(.horizontal, 10).frame(height: 26)
                     .background(.white.opacity(0.1), in: Capsule())
                     .onSubmit { store.sendNew() }
-                RoundButton(symbol: store.sending ? "ellipsis" : "arrow.up", color: .blue, help: "Enviar") { store.sendNew() }
+                RoundButton(symbol: store.sending ? "ellipsis" : "arrow.up", color: .blue, help: String(localized: "Send")) { store.sendNew() }
                     .disabled(!canSend)
                     .opacity(canSend ? 1 : 0.4)
             }
@@ -92,12 +92,12 @@ struct ComposeView: View {
             .scrollIndicators(.never)
         } else if let handle {
             let name = store.displayName(handle: handle)
-            Text(existing != nil ? "Vai para a conversa que já existe com \(name)." : "Conversa nova com \(name).")
+            Text(existing != nil ? "Goes to the existing conversation with \(name)." : "New conversation with \(name).")
                 .font(.system(size: 10.5)).foregroundStyle(.secondary).padding(.horizontal, 10)
         } else if !store.composeTo.isEmpty {
             Text(Recipient.normalize(store.composeTo) != nil
-                 ? "Número curto só vale para uma conversa que já existe."
-                 : "Escreva o número com DDD (ou +código do país) ou o e-mail do iMessage.")
+                 ? "A short number only works for an existing conversation."
+                 : "Type the number with area code (or +country code) or the iMessage email.")
                 .font(.system(size: 10.5)).foregroundStyle(.secondary).padding(.horizontal, 10)
         }
     }

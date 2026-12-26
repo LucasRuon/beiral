@@ -51,7 +51,9 @@ final class VoiceRecorder: ObservableObject {
 
     nonisolated static func sweep(_ folder: URL = folder, olderThan age: TimeInterval = 86400) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        for f in files where f.lastPathComponent.hasPrefix(prefix) && f.pathExtension == "m4a" {
+        // Notes recorded in either language are swept, whatever the interface speaks now.
+        let prefixes = [prefix(.english), prefix(.portuguese)]
+        for f in files where prefixes.contains(where: { isOurs(f.lastPathComponent, prefix: $0) }) {
             let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
             if let date, Date().timeIntervalSince(date) > age { try? FileManager.default.removeItem(at: f) }
         }
@@ -60,7 +62,18 @@ final class VoiceRecorder: ObservableObject {
             try? FileManager.default.removeItem(at: folder)
         }
     }
-    nonisolated private static let prefix = "Nota de voz "
+
+    /// Only the exact name Beiral writes: the folder is shared with captures, and a person may keep their own
+    /// "Voice note meeting.m4a" there.
+    nonisolated static func isOurs(_ name: String, prefix: String) -> Bool {
+        name.hasPrefix(prefix)
+            && name.dropFirst(prefix.count).wholeMatch(of: #/\d{4}-\d{2}-\d{2} \d{2}\.\d{2}\.\d{2}\.m4a/#) != nil
+    }
+
+    /// Start of a note's file name. Whoever receives the note sees it, so it follows the interface language.
+    nonisolated static func prefix(_ language: AppLanguage = .current) -> String {
+        language == .portuguese ? "Nota de voz " : "Voice note "
+    }
 
     /// Gravações paradas de outras conversas, esperando cada uma na sua.
     private var parked: [Int64: (url: URL, seconds: Int)] = [:]
@@ -114,7 +127,7 @@ final class VoiceRecorder: ObservableObject {
         }
     }
 
-    private static let denied = "Sem acesso ao microfone: libere em Ajustes do Sistema > Privacidade e Segurança > Microfone."
+    private static let denied = String(localized: "No microphone access: allow it in System Settings > Privacy & Security > Microphone.")
 
     private func record() {
         let folder = Self.folder
@@ -124,11 +137,11 @@ final class VoiceRecorder: ObservableObject {
         let stamp = DateFormatter()
         stamp.locale = Locale(identifier: "en_US_POSIX")
         stamp.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let url = folder.appendingPathComponent(Self.prefix + stamp.string(from: Date()) + ".m4a")
+        let url = folder.appendingPathComponent(Self.prefix() + stamp.string(from: Date()) + ".m4a")
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100,
                                        AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000]
         guard let r = try? AVAudioRecorder(url: url, settings: settings), r.record(forDuration: Self.limit) else {
-            state = .failed("Não foi possível gravar. Há um microfone ligado?")
+            state = .failed(String(localized: "Couldn’t record. Is a microphone connected?"))
             return
         }
         recorder = r

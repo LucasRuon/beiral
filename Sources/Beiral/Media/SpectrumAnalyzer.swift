@@ -134,7 +134,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
                     if self.wanted { self.stream = s } else { Task { try? await s.stopCapture() } }
                 }
             } catch {
-                NSLog("Beiral: espectro indisponível: \(error.localizedDescription)")
+                NSLog("Beiral: spectrum unavailable: \(error.localizedDescription)")
                 audioQueue.async { self.retryAfter = Date().addingTimeInterval(10) }
             }
         }

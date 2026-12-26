@@ -67,12 +67,12 @@ enum TodoList {
         return out
     }
 
-    static func dueLabel(_ due: Date, now: Date, calendar cal: Calendar = .current) -> String {
+    static func dueLabel(_ due: Date, now: Date, calendar cal: Calendar = .current, language: AppLanguage = .current) -> String {
         switch cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: due)).day ?? 0 {
-        case 0: "Hoje"
-        case 1: "Amanhã"
-        case -1: "Ontem"
-        default: due.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "pt_BR")))
+        case 0: String(localized: "Today")
+        case 1: String(localized: "Tomorrow")
+        case -1: String(localized: "Yesterday")
+        default: due.formatted(.dateTime.day().month(.abbreviated).locale(language.locale))
         }
     }
 

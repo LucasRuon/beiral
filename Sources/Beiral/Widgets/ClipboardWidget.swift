@@ -16,16 +16,16 @@ struct ClipboardWidget: View {
     @ViewBuilder private var content: some View {
         if !enabled {
             VStack(spacing: 6) {
-                Text("A área de transferência está desligada.").font(.system(size: 12)).foregroundStyle(.secondary)
-                Button("Ligar") { enabled = true }
+                Text("The clipboard is off.").font(.system(size: 12)).foregroundStyle(.secondary)
+                Button("Turn On") { enabled = true }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if history.entries.isEmpty {
             VStack(spacing: 6) {
                 Image(systemName: "doc.on.clipboard").font(.system(size: 24))
-                Text("Copie algo e ele aparece aqui.").font(.system(size: 12))
-                Text(history.locked != nil ? "Histórico salvo trancado: veja os Ajustes."
-                     : persist ? "O histórico é salvo cifrado neste Mac." : "O histórico fica só na memória e é apagado ao sair.")
+                Text("Copy something and it shows up here.").font(.system(size: 12))
+                Text(history.locked != nil ? "Saved history is locked: see Settings."
+                     : persist ? "The history is saved encrypted on this Mac." : "The history stays only in memory and is deleted on quit.")
                     .font(.system(size: 10)).foregroundStyle(.secondary)
             }
             .foregroundStyle(.white.opacity(0.8))
@@ -33,14 +33,14 @@ struct ClipboardWidget: View {
         } else {
             VStack(spacing: 6) {
                 HStack {
-                    Text(history.locked != nil ? "Histórico salvo trancado: veja os Ajustes"
-                         : "\(history.entries.count) item(ns) · clique para copiar")
+                    Text(history.locked != nil ? "Saved history is locked: see Settings"
+                         : "\(history.entries.count) item(s) · click to copy")
                         .font(.system(size: 10)).foregroundStyle(history.locked != nil ? .orange : .secondary).lineLimit(1)
                     Spacer()
-                    Button("Prateleira") { ClipShelfController.shared.show() }
-                        .help("Buscar e organizar (\(ShortcutAction.clipboard.label))")
-                    Button("Limpar") { history.clearHistory() }
-                        .help("Mantém favoritos e itens de pinboards")
+                    Button("Clipboard Panel") { ClipShelfController.shared.show() }
+                        .help("Search and organize (\(ShortcutAction.clipboard.label))")
+                    Button("Clear") { history.clearHistory() }
+                        .help("Keeps favorites and pinboard items")
                 }
                 .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
                 ScrollView(showsIndicators: false) {
@@ -73,7 +73,7 @@ private struct ClipRow: View {
                     if let i = ClipboardHistory.shared.thumbnail(entry) {
                         Image(nsImage: i).resizable().scaledToFill().frame(width: 28, height: 20).clipShape(RoundedRectangle(cornerRadius: 4))
                     }
-                    Text("Imagem \(entry.width)×\(entry.height)").font(.system(size: 12))
+                    Text("Image \(entry.width)×\(entry.height)").font(.system(size: 12))
                 case .color:
                     let c = RGBA(entry.text.trimmingCharacters(in: .whitespacesAndNewlines))
                     RoundedRectangle(cornerRadius: 4).fill(Color(.sRGB, red: c?.r ?? 0, green: c?.g ?? 0, blue: c?.b ?? 0, opacity: c?.a ?? 1))
@@ -90,8 +90,8 @@ private struct ClipRow: View {
                 }
                 Spacer(minLength: 6)
                 if copied {
-                    Label("Copiado", systemImage: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.green)
-                } else if let src = entry.appName {
+                    Label("Copied", systemImage: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.green)
+                } else if let src = entry.sourceName {
                     Text(src).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if entry.favorite { Image(systemName: "star.fill").font(.system(size: 9)).foregroundStyle(.yellow) }
@@ -110,9 +110,9 @@ private struct ClipRow: View {
         .onHover { hovering = $0 }
         .contextMenu {
             if entry.kind == .link, LinkCleaner.clean(entry.text) != nil {
-                Button("Copiar link limpo") { ClipboardHistory.shared.copyCleanLink(entry) }
+                Button("Copy Clean Link") { ClipboardHistory.shared.copyCleanLink(entry) }
             }
-            Button("Excluir", role: .destructive) { ClipboardHistory.shared.remove(entry) }
+            Button("Delete", role: .destructive) { ClipboardHistory.shared.remove(entry) }
         }
     }
 }

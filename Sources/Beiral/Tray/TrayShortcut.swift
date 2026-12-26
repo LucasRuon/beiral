@@ -26,8 +26,8 @@ final class TrayShortcut {
     }
 
     static func activity(_ ids: [String]) -> LiveActivity {
-        LiveActivity(id: "trayFiles", kind: .trayFiles, symbol: "tray.fill", tint: .blue, title: "Tray",
-                     detail: ids.count == 1 ? "1 arquivo" : "\(ids.count) arquivos", priority: 1,
+        LiveActivity(id: "trayFiles", kind: .trayFiles, symbol: "tray.fill", tint: .blue, title: String(localized: "Shelf"),
+                     detail: ids.count == 1 ? String(localized: "1 file") : String(localized: "\(ids.count) files"), priority: 1,
                      // As miniaturas mostram os três primeiros: trocar um deles redesenha.
                      target: ids.prefix(3).joined(separator: "\n"), inlineDetail: "\(ids.count)")
     }

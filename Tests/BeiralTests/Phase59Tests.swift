@@ -250,7 +250,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
     @Test func arquivoSeuNuncaEhSobrescrito() {
         let url = URL(fileURLWithPath: "/nao-existe/Fotos/ferias.jpg")
         let target = EditorSave.destination(for: url, isSaved: true, isExternal: true, folder: folder, preferred: .png)
-        #expect(target.url == folder.appendingPathComponent("ferias (editada).png") && !target.replaces)
+        #expect(target.url == folder.appendingPathComponent("ferias (edited).png") && !target.replaces)
     }
 
     @Test func temporariaVaiParaAPastaComONomeDela() {

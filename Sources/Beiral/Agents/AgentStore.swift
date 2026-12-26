@@ -5,10 +5,10 @@ enum AgentState: Equatable {
     case idle, working, waiting, done
     var title: String {
         switch self {
-        case .idle: "Parado"
-        case .working: "Trabalhando"
-        case .waiting: "Esperando você"
-        case .done: "Concluído"
+        case .idle: String(localized: "Idle")
+        case .working: String(localized: "Working")
+        case .waiting: String(localized: "Waiting for you")
+        case .done: String(localized: "Completed")
         }
     }
 }
@@ -19,8 +19,10 @@ struct AgentSession: Identifiable, Equatable {
     let sessionId: String
     var cwd: String
     var state: AgentState = .idle
-    /// Passo atual ("Lendo Package.swift").
-    var step: String?
+    /// Current step ("Reading Package.swift").
+    var step: String? { didSet { isStepDone = false } }
+    /// The step on screen is the "done" label of a finished turn: the next tool call restarts it.
+    private(set) var isStepDone = false
     var prompt: String?
     var note: String?
     var toolCount = 0
@@ -48,7 +50,7 @@ struct AgentSession: Identifiable, Equatable {
 
     var project: String {
         let name = (cwd as NSString).lastPathComponent
-        return name.isEmpty || cwd == "/" ? "Sessão" : name
+        return name.isEmpty || cwd == "/" ? String(localized: "Session") : name
     }
 }
 
@@ -74,9 +76,9 @@ struct AgentApproval: Identifiable {
     var isQuestion: Bool { questions != nil }
 
     var title: String {
-        if isQuestion { return "\(kind.title) está perguntando" }
-        if isPlan { return "\(kind.title) apresentou um plano" }
-        return "\(kind.title) quer usar \(tool)"
+        if isQuestion { return String(localized: "\(kind.title) is asking") }
+        if isPlan { return String(localized: "\(kind.title) presented a plan") }
+        return String(localized: "\(kind.title) wants to use \(tool)")
     }
     /// Dá para permitir direto do cartão fechado: o que ele mostra é o pedido inteiro.
     var cardAllows: Bool { !Preferences.agentPrivacy && fitsCard && !unreadable && detail.fitsSummary && !truncated && !opaque }
@@ -217,7 +219,7 @@ final class AgentStore: ObservableObject {
             let event = HookEvent(req)
             DispatchQueue.main.async { MainActor.assumeIsolated { AgentStore.shared.receive(event, responder) } }
         }
-        if s.start() { server = s } else { NSLog("Beiral: não consegui abrir o socket dos agentes (%@)", Self.socketPath) }
+        if s.start() { server = s } else { NSLog("Beiral: couldn’t open the agents socket (%@)", Self.socketPath) }
     }
 
     // MARK: Eventos
@@ -259,7 +261,7 @@ final class AgentStore: ObservableObject {
                 if let i = s.subagents.firstIndex(where: { $0.id == id }) {
                     if let step = event.step { s.subagents[i].step = step }
                 } else {
-                    s.subagents.append(AgentSubagent(id: id, type: event.agentType ?? "Subagente", step: event.step))
+                    s.subagents.append(AgentSubagent(id: id, type: event.agentType ?? String(localized: "Subagent"), step: event.step))
                 }
                 if s.state != .waiting { s.state = .working }
                 if s.workingSince == nil { s.workingSince = Date() }
@@ -278,7 +280,7 @@ final class AgentStore: ObservableObject {
             s.lastReply = nil
             // O fim de uma tarefa em segundo plano chega como um pedido interno: o seu continua na tela.
             if !event.prompt.hasPrefix("<task-notification>") { s.prompt = AgentText.clip(event.prompt, 140) }
-            s.step = "Pensando"; s.note = nil
+            s.step = String(localized: "Thinking"); s.note = nil
             // Uma lista toda concluída é do pedido anterior.
             if s.steps.allSatisfy({ $0.status == .done }) { s.steps = [] }
             if awaiting[key] == nil { sends[key] = nil }
@@ -287,7 +289,7 @@ final class AgentStore: ObservableObject {
         case "PreToolUse":
             s.state = .working
             if s.workingSince == nil { s.workingSince = Date() }
-            if let step = event.step { s.step = step } else if s.step == nil || s.step == "Concluído" { s.step = "Pensando" }
+            s.toolStarted(event.step)
             s.note = nil
         case "PostToolUse":
             // Não descarta aprovações: com ferramentas em paralelo, o fim de uma não responde pela outra.
@@ -305,7 +307,7 @@ final class AgentStore: ObservableObject {
             // Um pedido respondido no terminal também para o trabalho. O que já está no cartão não muda nada.
             if event.asks, !approvals.contains(where: { $0.sessionKey == key }) {
                 if s.state != .waiting { announceAttention(s) }
-                s.state = .waiting; s.step = event.message.isEmpty ? "Esperando você no terminal" : event.message
+                s.state = .waiting; s.step = event.message.isEmpty ? String(localized: "Waiting for you in the terminal") : event.message
             } else {
                 s.state = s.state.afterNotice
             }
@@ -316,13 +318,13 @@ final class AgentStore: ObservableObject {
             if event.backgroundSubagents == 0 { s.subagents = [] }
             if !s.subagents.isEmpty, event.backgroundSubagents != nil {
                 s.state = .working
-                s.step = s.subagents.count == 1 ? "Esperando o subagente" : "Esperando \(s.subagents.count) subagentes"
+                s.step = s.subagents.count == 1 ? String(localized: "Waiting for the subagent") : String(localized: "Waiting for \(s.subagents.count) subagents")
                 if let r = event.reply { s.lastReply = r }
                 break
             }
             // O Antigravity e o Cursor podem repetir o fim do turno; o aviso sai uma vez só.
             let first = s.state != .done
-            s.state = .done; s.step = "Concluído"; s.workingSince = nil
+            s.finishTurn(); s.workingSince = nil
             if let r = event.reply { s.lastReply = r }
             dropApprovals(for: key)
             let held = openReply(for: s, responder: responder)
@@ -332,7 +334,7 @@ final class AgentStore: ObservableObject {
             refreshActivity()
             return
         case "Cancelled":
-            s.state = .idle; s.step = "Interrompido"; s.workingSince = nil; s.subagents = []
+            s.state = .idle; s.step = String(localized: "Interrupted"); s.workingSince = nil; s.subagents = []
             dropApprovals(for: key)
         case "SessionEnd":
             dropApprovals(for: key)
@@ -357,7 +359,7 @@ final class AgentStore: ObservableObject {
         // Uma pergunta que não sabemos ler fica para o terminal: "Permitir" a soltaria sem resposta.
         if tool == "AskUserQuestion", event.questions == nil {
             responder.send()
-            s.state = .waiting; s.step = "Perguntando no terminal"
+            s.state = .waiting; s.step = String(localized: "Asking in the terminal")
             return
         }
         // Nenhuma tela pode mostrar o cartão (app em tela cheia): ele não apareceria e o hook ficaria
@@ -366,10 +368,10 @@ final class AgentStore: ObservableObject {
         // Com a tela bloqueada é o mesmo: ninguém veria o cartão.
         if LockScreenService.shared.isLocked { responder.send(); return }
         s.state = .waiting
-        s.step = event.questions != nil ? "Perguntando" : tool == "ExitPlanMode" ? "Esperando você aprovar o plano" : "Pedindo permissão"
+        s.step = event.questions != nil ? String(localized: "Asking") : tool == "ExitPlanMode" ? String(localized: "Waiting for you to approve the plan") : String(localized: "Asking for permission")
         // A pergunta diz o que é; o resumo genérico seria o JSON das opções.
         let shown = event.questions?.first.map { AgentText.line($0.question, 160) }
-            ?? (tool == "ExitPlanMode" ? "Abra o plano para ler e decidir." : summary)
+            ?? (tool == "ExitPlanMode" ? String(localized: "Open the plan to read and decide.") : summary)
         let approval = AgentApproval(sessionKey: s.id, kind: s.kind, project: s.project, tool: tool,
                                      summary: shown, always: event.questions == nil && tool != "ExitPlanMode" ? event.always : nil,
                                      opaque: event.opaque, detail: event.detail ?? ApprovalDetail(), questions: event.questions,
@@ -398,7 +400,7 @@ final class AgentStore: ObservableObject {
         if let i = sessions.firstIndex(where: { $0.id == a.sessionKey }), sessions[i].state == .waiting,
            !approvals.contains(where: { $0.sessionKey == a.sessionKey }) {
             sessions[i].state = .working
-            sessions[i].step = "Trabalhando"
+            sessions[i].step = String(localized: "Working")
         }
         refreshActivity()
     }
@@ -440,7 +442,7 @@ final class AgentStore: ObservableObject {
         approvals.removeAll { $0.id == a.id }
         if let i = sessions.firstIndex(where: { $0.id == a.sessionKey }), !approvals.contains(where: { $0.sessionKey == a.sessionKey }) {
             sessions[i].state = allow ? .working : .idle
-            sessions[i].step = allow ? "Trabalhando" : "Negado"
+            sessions[i].step = allow ? String(localized: "Working") : String(localized: "denied.masculine", defaultValue: "Denied")
         }
         refreshActivity()
     }
@@ -503,7 +505,7 @@ final class AgentStore: ObservableObject {
         replies[key] = nil
         if let i = sessions.firstIndex(where: { $0.id == key }) {
             sessions[i].state = .working; sessions[i].workingSince = Date(); sessions[i].lastEvent = Date()
-            sessions[i].step = "Continuando com a sua resposta"; sessions[i].prompt = AgentText.clip(t, 140)
+            sessions[i].step = String(localized: "Continuing with your reply"); sessions[i].prompt = AgentText.clip(t, 140)
         }
         LiveActivityService.shared.remove("agent-done-\(key)")
         refreshActivity()
@@ -547,7 +549,7 @@ final class AgentStore: ObservableObject {
                 MainActor.assumeIsolated {
                     guard let self, self.awaiting[key]?.id == id else { return }
                     self.awaiting[key] = nil
-                    self.sends[key] = .failed("Digitado, mas o agente não confirmou: confira no terminal.")
+                    self.sends[key] = .failed(String(localized: "Typed, but the agent didn’t confirm: check the terminal."))
                 }
             }
         case .unavailable, .denied:
@@ -555,8 +557,8 @@ final class AgentStore: ObservableObject {
             copy(text)
             TerminalSender.reveal(ref, cwd: cwd)
             sends[key] = .failed(outcome == .denied
-                                 ? "Sem a permissão de Automação para o terminal. A resposta foi copiada: cole na sessão."
-                                 : "Não dá para digitar nesta sessão daqui. A resposta foi copiada: cole nela.")
+                                 ? String(localized: "No Automation permission for the terminal. The reply was copied: paste it in the session.")
+                                 : String(localized: "This session can’t be typed into from here. The reply was copied: paste it there."))
         }
     }
 
@@ -664,7 +666,7 @@ final class AgentStore: ObservableObject {
         playSound()
         LiveActivityService.shared.post(LiveActivity(
             id: "agent-done-\(s.id)", kind: .agent, symbol: "checkmark.circle.fill", tint: .green,
-            title: "\(s.kind.title) terminou", detail: waitingReply ? "\(s.project) · responda no notch" : s.project,
+            title: String(localized: "\(s.kind.title) finished"), detail: waitingReply ? String(localized: "\(s.project) · reply in the notch") : s.project,
             progress: nil, priority: 45),
             duration: DoneCardTime.seconds(UserDefaults.standard.integer(forKey: Pref.agentDoneSeconds), waitingReply: waitingReply))
     }
@@ -673,7 +675,7 @@ final class AgentStore: ObservableObject {
         playSound()
         LiveActivityService.shared.post(LiveActivity(
             id: "agent-attention-\(s.id)", kind: .agent, symbol: "hand.raised.fill", tint: .orange,
-            title: "\(s.kind.title) precisa de você", detail: s.project, progress: nil, priority: 46), duration: 6)
+            title: String(localized: "\(s.kind.title) needs you"), detail: s.project, progress: nil, priority: 46), duration: 6)
     }
 
     /// Som do sistema, só com a opção ligada.
@@ -690,14 +692,14 @@ final class AgentStore: ObservableObject {
         if let a = approvals.first {
             live.post(LiveActivity(
                 id: "agent-approval", kind: .agentApproval, symbol: a.kind.symbol, tint: a.kind.tint,
-                title: a.title, detail: Preferences.agentPrivacy ? "Oculto" : a.summary, progress: nil, priority: 90))
+                title: a.title, detail: Preferences.agentPrivacy ? String(localized: "Hidden") : a.summary, progress: nil, priority: 90))
         } else {
             live.remove("agent-approval")
         }
         let working = sessions.filter { $0.state == .working }
         if let s = working.max(by: { $0.lastEvent < $1.lastEvent }) {
             // O passo traz o comando: no modo privacidade fica só o estado.
-            let detail = working.count > 1 ? "\(working.count) agentes" : ((Preferences.agentPrivacy ? nil : s.step) ?? "Trabalhando")
+            let detail = working.count > 1 ? String(localized: "\(working.count) agents") : ((Preferences.agentPrivacy ? nil : s.step) ?? String(localized: "Working"))
             live.post(LiveActivity(
                 id: "agent-working", kind: .agent, symbol: s.kind.symbol, tint: s.kind.tint,
                 title: s.project, detail: detail, progress: nil, priority: 30))
@@ -713,6 +715,17 @@ extension AgentState {
 }
 
 extension AgentSession {
+    /// A tool call: its own description, or "thinking" when there is none and nothing current is on screen.
+    mutating func toolStarted(_ description: String?) {
+        if let description { step = description } else if step == nil || isStepDone { step = String(localized: "Thinking") }
+    }
+
+    mutating func finishTurn(label: String = AgentState.done.title) {
+        state = .done
+        step = label
+        isStepDone = true
+    }
+
     /// Sessão que já pode sair da lista. "Esperando" só fica para sempre enquanto há um pedido no cartão.
     func expired(now: Date, hasApproval: Bool) -> Bool {
         let age = now.timeIntervalSince(lastEvent)

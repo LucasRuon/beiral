@@ -79,7 +79,7 @@ final class UpdateChecker: ObservableObject {
     func check(manual: Bool = true) {
         guard state != .checking else { return }
         guard let tool = Self.gh else {
-            state = .failed("O GitHub CLI (gh) não está instalado neste Mac.")
+            state = .failed(String(localized: "The GitHub CLI (gh) isn’t installed on this Mac."))
             return
         }
         let previous = state
@@ -96,7 +96,7 @@ final class UpdateChecker: ObservableObject {
         guard let remote else {
             // Sem rede não apaga um aviso que já existia.
             if case .available = previous { state = previous }
-            else { state = .failed("Não consegui consultar o repositório. Confira a rede e o `gh auth status`.") }
+            else { state = .failed(String(localized: "Couldn’t query the repository. Check the network and `gh auth status`.")) }
             return
         }
         // Só a consulta que deu certo conta o dia: sem rede, tenta de novo na próxima hora.
@@ -130,7 +130,7 @@ final class UpdateChecker: ObservableObject {
         if !force { d.set(version, forKey: Pref.updateNotified) }
         LiveActivityService.shared.post(
             LiveActivity(id: "update", kind: .update, symbol: "arrow.down.circle.fill", tint: .blue,
-                         title: "Versão nova", detail: version, progress: nil, priority: 30,
+                         title: String(localized: "New version"), detail: version, progress: nil, priority: 30,
                          inlineDetail: version, card: .update(version)),
             duration: 15)
     }

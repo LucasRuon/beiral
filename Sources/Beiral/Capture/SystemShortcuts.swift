@@ -121,27 +121,25 @@ enum SystemShortcuts {
     /// O clique em Ajustes: explica o que muda e pergunta.
     static func confirmAdopt() -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Usar ⇧⌘3, ⇧⌘4 e ⇧⌘5 no Beiral?"
-        var text = "⇧⌘3 passa a capturar a tela, ⇧⌘4 uma área e ⇧⌘5 abre o Tudo em um. Os três atalhos de captura do macOS "
-            + "são desligados até você devolver, aqui mesmo. Eles continuam desligados com o Beiral fechado. "
-            + "Os de copiar (⌃⇧⌘3 e ⌃⇧⌘4) continuam do macOS."
+        alert.messageText = String(localized: "Use ⇧⌘3, ⇧⌘4 and ⇧⌘5 in Beiral?")
+        var text = String(localized: "⇧⌘3 will capture the screen, ⇧⌘4 an area and ⇧⌘5 opens All-in-One. The three macOS capture shortcuts are turned off until you give them back, right here. They stay off with Beiral closed. The copy ones (⌃⇧⌘3 and ⌃⇧⌘4) remain with macOS.")
         if Rival.printou.isRunning {
-            text += "\n\nO Printou está aberto: se ele usar as mesmas teclas, feche-o ou troque os atalhos dele."
+            text += String(localized: "\n\nPrintou is open: if it uses the same keys, close it or change its shortcuts.")
         }
         if NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier?.lowercased().contains("cleanshot") == true }) {
-            text += "\n\nO CleanShot está aberto e usa as mesmas teclas: feche-o ou troque os atalhos dele."
+            text += String(localized: "\n\nCleanShot is open and uses the same keys: close it or change its shortcuts.")
         }
         alert.informativeText = text
         // Um ↩ de quem estava digitando não pode mudar os atalhos do Mac: confirmar é só no clique.
-        alert.addButton(withTitle: "Usar no Beiral").keyEquivalent = ""
-        alert.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: String(localized: "Use in Beiral")).keyEquivalent = ""
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         return alert.runModal() == .alertFirstButtonReturn
     }
 
     static func failed() {
         let alert = NSAlert()
-        alert.messageText = "Não consegui mudar os atalhos do macOS"
-        alert.informativeText = "Nada foi alterado. Dá para fazer à mão em Ajustes do Sistema > Teclado > Atalhos de Teclado > Capturas de Tela."
+        alert.messageText = String(localized: "Couldn’t change the macOS shortcuts")
+        alert.informativeText = String(localized: "Nothing was changed. You can do it by hand in System Settings > Keyboard > Keyboard Shortcuts > Screenshots.")
         alert.runModal()
     }
 }

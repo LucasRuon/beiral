@@ -33,7 +33,7 @@ extension DayEvent {
 
     init(_ e: EKEvent, id: Int) {
         let me = e.attendees?.first(where: \.isCurrentUser)
-        self.init(id: id, title: e.title ?? "Sem título", start: e.startDate, end: e.endDate, isAllDay: e.isAllDay,
+        self.init(id: id, title: e.title ?? String(localized: "Untitled"), start: e.startDate, end: e.endDate, isAllDay: e.isAllDay,
                   color: e.calendar?.cgColor, calendarID: e.calendar?.calendarIdentifier, itemID: e.calendarItemIdentifier,
                   meeting: MeetingLink.find([e.url?.absoluteString, e.location, e.notes]),
                   isRecurring: e.hasRecurrenceRules || e.isDetached,
@@ -173,7 +173,7 @@ final class CalendarService: ObservableObject {
         store.fetchReminders(matching: predicate) { found in
             let list = (found ?? []).compactMap { r -> DayReminder? in
                 guard let c = r.dueDateComponents, let due = Calendar.current.date(from: c), due < end else { return nil }
-                return DayReminder(id: r.calendarItemIdentifier, title: r.title ?? "Sem título", due: due,
+                return DayReminder(id: r.calendarItemIdentifier, title: r.title ?? String(localized: "Untitled"), due: due,
                                    hasTime: c.hour != nil, done: false, color: r.calendar?.cgColor)
             }
             DispatchQueue.main.async { MainActor.assumeIsolated {
@@ -229,7 +229,7 @@ final class CalendarService: ObservableObject {
         event.startDate = allDay ? Calendar.current.startOfDay(for: start) : start
         event.endDate = allDay ? event.startDate : start.addingTimeInterval(TimeInterval(minutes * 60))
         guard let calendar = id.flatMap(store.calendar(withIdentifier:)) ?? store.defaultCalendarForNewEvents else {
-            return "Nenhum calendário aceita eventos novos."
+            return String(localized: "No calendar accepts new events.")
         }
         event.calendar = calendar
         do { try store.save(event, span: .thisEvent) } catch { return error.localizedDescription }
@@ -241,7 +241,7 @@ final class CalendarService: ObservableObject {
         let reminder = EKReminder(eventStore: store)
         reminder.title = title
         guard let calendar = id.flatMap(store.calendar(withIdentifier:)) ?? store.defaultCalendarForNewReminders() else {
-            return "Nenhuma lista aceita lembretes novos."
+            return String(localized: "No list accepts new reminders.")
         }
         reminder.calendar = calendar
         let fields: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
@@ -301,13 +301,13 @@ final class CalendarService: ObservableObject {
 
     /// Exclui só esta ocorrência. Devolve a mensagem de erro, ou `nil` se deu certo.
     func delete(_ item: DayEvent) -> String? {
-        guard let id = item.itemID, let start = item.start else { return "Evento não encontrado." }
+        guard let id = item.itemID, let start = item.start else { return String(localized: "Event not found.") }
         let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-86400),
                                                  end: start.addingTimeInterval(86400), calendars: nil)
         // Numa série todas as ocorrências têm o mesmo identificador: o começo diz qual é.
         guard let event = store.events(matching: predicate).first(where: { $0.calendarItemIdentifier == id && $0.startDate == start }) else {
             reload()
-            return "O evento mudou. Tente de novo."
+            return String(localized: "The event changed. Try again.")
         }
         do { try store.remove(event, span: .thisEvent) } catch { return error.localizedDescription }
         reload()
@@ -553,21 +553,21 @@ struct CalendarWidget: View {
                         .frame(width: 24, height: 18).background(.white.opacity(0.12), in: Capsule())
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain).help("Novo evento ou lembrete")
+                .buttonStyle(.plain).help("New event or reminder")
             }
             switch service.access {
             case .denied where service.reminders.isEmpty:
-                note("calendar.badge.exclamationmark", "Sem acesso ao Calendário.", button: "Abrir Ajustes do Sistema") {
+                note("calendar.badge.exclamationmark", String(localized: "No access to Calendar."), button: String(localized: "Open System Settings")) {
                     CalendarWidget.openPrivacySettings("Calendars")
                 }
                 .onAppear { onContentHeight?(0) }
             case .unknown where service.reminders.isEmpty:
-                note("calendar", "Permita o acesso ao Calendário para ver seus eventos.", button: "Permitir") { service.requestAccess() }
+                note("calendar", String(localized: "Allow access to Calendar to see your events."), button: String(localized: "Allow")) { service.requestAccess() }
                     .onAppear { onContentHeight?(0) }
             default:
                 if service.events.isEmpty && service.reminders.isEmpty {
                     VStack(spacing: 6) {
-                        Text("Nada neste dia.").font(.system(size: 12)).foregroundStyle(.secondary)
+                        Text("Nothing on this day.").font(.system(size: 12)).foregroundStyle(.secondary)
                         remindersLink
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -622,7 +622,7 @@ struct CalendarWidget: View {
     /// Os lembretes pedem permissão própria: só quando você clica.
     @ViewBuilder private var remindersLink: some View {
         if service.reminderAccess == .unknown {
-            Button("Mostrar lembretes também") { service.requestReminderAccess() }
+            Button("Show reminders too") { service.requestReminderAccess() }
                 .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary).underline()
         }
     }
@@ -661,12 +661,12 @@ private struct EventRow: View {
                 Spacer(minLength: 0)
                 if let url = event.meeting, (event.end ?? .distantPast) > Date() {
                     Button { NSWorkspace.shared.open(url) } label: {
-                        Label("Participar", systemImage: "video.fill").font(.system(size: 10, weight: .semibold))
+                        Label("Join", systemImage: "video.fill").font(.system(size: 10, weight: .semibold))
                             .padding(.horizontal, 7).frame(height: 20)
                             .background(Color.accentColor.opacity(0.85), in: Capsule())
                             .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).fixedSize().help(url.host() ?? "Abrir a chamada")
+                    .buttonStyle(.plain).fixedSize().help(url.host() ?? String(localized: "Open the call"))
                 }
             }
         }
@@ -674,27 +674,27 @@ private struct EventRow: View {
         .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture(count: 2) { CalendarApp.open(event) }
-        .help("Clique duas vezes para abrir no Calendário")
+        .help("Double-click to open in Calendar")
         .contextMenu {
-            if let url = event.meeting { Button("Participar") { NSWorkspace.shared.open(url) } }
-            Button("Abrir no Calendário") { CalendarApp.open(event) }
+            if let url = event.meeting { Button("Join") { NSWorkspace.shared.open(url) } }
+            Button("Open in Calendar") { CalendarApp.open(event) }
             if event.canDelete {
-                Button("Excluir evento…", role: .destructive) { error = nil; confirming = true }
+                Button("Delete Event…", role: .destructive) { error = nil; confirming = true }
             }
         }
     }
 
     @ViewBuilder private var deletion: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(event.isRecurring ? "Só esta vez?" : "Excluir?")
+            Text(event.isRecurring ? "Just this one?" : "Delete?")
                 .font(.system(size: 11, weight: .semibold)).lineLimit(1)
             // O servidor do calendário pode mandar o aviso de cancelamento sozinho.
-            Text(event.hasGuests ? "Pode avisar convidados" : event.title)
+            Text(event.hasGuests ? String(localized: "May notify guests") : event.title)
                 .font(.system(size: 9)).foregroundStyle(event.hasGuests ? Color.orange : .secondary).lineLimit(1)
         }
         Spacer(minLength: 0)
-        choice("Cancelar", .white.opacity(0.16)) { confirming = false }
-        choice("Excluir", .red.opacity(0.85)) {
+        choice(String(localized: "Cancel"), .white.opacity(0.16)) { confirming = false }
+        choice(String(localized: "Delete"), .red.opacity(0.85)) {
             error = CalendarService.shared.delete(event)
             confirming = false
         }
@@ -709,7 +709,7 @@ private struct EventRow: View {
     }
 
     private var timeText: String {
-        if event.isAllDay { return "Dia inteiro" }
+        if event.isAllDay { return String(localized: "All day") }
         guard let s = event.start, let e = event.end else { return "" }
         return "\(s.formatted(date: .omitted, time: .shortened)) – \(e.formatted(date: .omitted, time: .shortened))"
     }
@@ -727,7 +727,7 @@ private struct ReminderRow: View {
                     .foregroundStyle(reminder.color.map(Color.init(cgColor:)) ?? .accentColor)
                     .frame(width: 18, height: 18).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help(reminder.done ? "Desmarcar" : "Concluir")
+            .buttonStyle(.plain).help(reminder.done ? "Mark as Incomplete" : "Complete")
             VStack(alignment: .leading, spacing: 1) {
                 Text(reminder.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
                     .strikethrough(reminder.done).foregroundStyle(reminder.done ? .secondary : .primary)
@@ -745,16 +745,19 @@ private struct ReminderRow: View {
     }
 
     private var when: String {
-        guard let due = reminder.due else { return "Lembrete" }
-        let time = reminder.hasTime ? due.formatted(date: .omitted, time: .shortened) : "Lembrete"
-        if overdue && !Calendar.current.isDateInToday(due) { return "Atrasado · \(due.formatted(.dateTime.day().month()))" }
+        guard let due = reminder.due else { return String(localized: "Reminder") }
+        let time = reminder.hasTime ? due.formatted(date: .omitted, time: .shortened) : String(localized: "Reminder")
+        if overdue && !Calendar.current.isDateInToday(due) { return String(localized: "Overdue · \(due.formatted(.dateTime.day().month()))") }
         return time
     }
 }
 
 /// Formulário de evento ou lembrete novo, no lugar da agenda. O dia é o escolhido no mês ao lado.
 private struct NewItemForm: View {
-    enum Kind: String, CaseIterable { case event = "Evento", reminder = "Lembrete" }
+    enum Kind: CaseIterable {
+        case event, reminder
+        var title: String { self == .event ? String(localized: "Event") : String(localized: "Reminder") }
+    }
 
     let day: Date
     let done: () -> Void
@@ -782,7 +785,7 @@ private struct NewItemForm: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Picker("", selection: $kind) {
-                    ForEach(Kind.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented).labelsHidden().controlSize(.small).fixedSize()
                 Spacer()
@@ -792,20 +795,20 @@ private struct NewItemForm: View {
             case .granted: fields
             case .unknown:
                 VStack(spacing: 8) {
-                    Text(kind == .event ? "Permita o acesso ao Calendário para criar eventos." : "Permita o acesso aos Lembretes para criar lembretes.")
+                    Text(kind == .event ? "Allow access to Calendar to create events." : "Allow access to Reminders to create reminders.")
                         .font(.system(size: 12)).multilineTextAlignment(.center)
                     HStack {
-                        Button("Cancelar", action: done)
-                        Button("Permitir") { kind == .event ? service.requestAccess() : service.requestReminderAccess() }
+                        Button("Cancel", action: done)
+                        Button("Allow") { kind == .event ? service.requestAccess() : service.requestReminderAccess() }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .denied:
                 VStack(spacing: 8) {
-                    Text("Sem acesso \(kind == .event ? "ao Calendário" : "aos Lembretes").").font(.system(size: 12))
+                    Text(kind == .event ? String(localized: "No access to Calendar.") : String(localized: "No access to Reminders.")).font(.system(size: 12))
                     HStack {
-                        Button("Cancelar", action: done)
-                        Button("Abrir Ajustes do Sistema") { CalendarWidget.openPrivacySettings(kind == .event ? "Calendars" : "Reminders") }
+                        Button("Cancel", action: done)
+                        Button("Open System Settings") { CalendarWidget.openPrivacySettings(kind == .event ? "Calendars" : "Reminders") }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -817,7 +820,7 @@ private struct NewItemForm: View {
     @ViewBuilder private var fields: some View {
         let choices = service.choices(for: type)
         let current = calendarID ?? choices.preferred
-        TextField(kind == .event ? "Título do evento" : "Lembrar de…", text: $title)
+        TextField(kind == .event ? "Event title" : "Remind me to…", text: $title)
             .textFieldStyle(.plain).font(.system(size: 13))
             .padding(.horizontal, 10).frame(height: 28)
             .background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -825,7 +828,7 @@ private struct NewItemForm: View {
             .onSubmit(add)
             .onAppear { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { focused = true } }
         HStack(spacing: 6) {
-            chip(allDay ? (kind == .event ? "Dia inteiro" : "Sem horário") : "Com horário", on: !allDay) { allDay.toggle() }
+            chip(allDay ? (kind == .event ? String(localized: "All day") : String(localized: "No time")) : String(localized: "With time"), on: !allDay) { allDay.toggle() }
             if !allDay {
                 step("minus") { chosenTime = minutesOfStart - 15 }
                 Text(start.formatted(date: .omitted, time: .shortened)).font(.system(size: 12, weight: .semibold).monospacedDigit())
@@ -841,7 +844,7 @@ private struct NewItemForm: View {
         }
         HStack(spacing: 6) {
             Image(systemName: kind == .event ? "calendar" : "list.bullet").font(.system(size: 10)).foregroundStyle(.secondary)
-            Menu(choices.list.first { $0.id == current }?.title ?? "Padrão") {
+            Menu(choices.list.first { $0.id == current }?.title ?? String(localized: "Default")) {
                 ForEach(choices.list) { c in Button(c.title) { calendarID = c.id } }
             }
             .menuStyle(.borderlessButton).font(.system(size: 11)).fixedSize()
@@ -850,8 +853,8 @@ private struct NewItemForm: View {
         if let error { Text(error).font(.system(size: 10)).foregroundStyle(.red).lineLimit(2) }
         HStack {
             Spacer()
-            chip("Cancelar", on: false, action: done)
-            chip("Adicionar", on: true, tint: .accentColor, action: add)
+            chip(String(localized: "Cancel"), on: false, action: done)
+            chip(String(localized: "Add"), on: true, tint: .accentColor, action: add)
                 .opacity(trimmed.isEmpty ? 0.5 : 1)
         }
     }
@@ -873,7 +876,7 @@ private struct NewItemForm: View {
     }
 
     private static func label(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes) min" }
+        if minutes < 60 { return String(localized: "\(minutes) min") }
         return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60)"
     }
 

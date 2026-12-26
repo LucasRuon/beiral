@@ -28,7 +28,7 @@ struct VolumeWidget: View {
                     Image(systemName: Self.speaker(system.muted ? 0 : system.volume))
                         .font(.system(size: 12, weight: .semibold)).frame(width: 20, height: 20).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(system.muted ? "Ativar o som" : "Silenciar")
+                .buttonStyle(.plain).help(system.muted ? "Unmute" : "Mute")
                 LevelBar(value: system.muted ? 0 : system.volume) { system.set($0) }
                     .disabled(!system.available).opacity(system.available ? 1 : 0.4)
                 Button { pickingOutput = true } label: {
@@ -37,7 +37,7 @@ struct VolumeWidget: View {
                         .frame(width: 26, height: 22).background(.white.opacity(0.1), in: Capsule())
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain).help("Saída de áudio")
+                .buttonStyle(.plain).help("Audio output")
             }
             Divider().overlay(.white.opacity(0.12))
             apps
@@ -45,7 +45,7 @@ struct VolumeWidget: View {
                 HStack(spacing: 4) {
                     Text(note).font(.system(size: 10)).foregroundStyle(.orange).lineLimit(2)
                     if service.permission == .denied {
-                        Button("Ajustes…") { NSWorkspace.shared.open(AppPermission.screenAudio.settingsURL) }
+                        Button("Settings…") { NSWorkspace.shared.open(AppPermission.screenAudio.settingsURL) }
                             .font(.system(size: 10))
                     }
                 }
@@ -56,17 +56,17 @@ struct VolumeWidget: View {
 
     private var note: String? {
         guard !service.volumes.isEmpty else { return nil }
-        if service.permission == .denied { return "Sem a permissão de Gravação de Áudio do Sistema." }
-        if service.permission == .notAsked { return "Autorize a Gravação de Áudio do Sistema para o ajuste valer." }
-        if service.permission == .unavailable { return "O volume por app não está disponível neste macOS." }
-        if !service.failed.isEmpty { return "Não foi possível ajustar um dos apps." }
+        if service.permission == .denied { return String(localized: "No System Audio Recording permission.") }
+        if service.permission == .notAsked { return String(localized: "Allow System Audio Recording for the adjustment to take effect.") }
+        if service.permission == .unavailable { return String(localized: "Per-app volume isn’t available on this macOS.") }
+        if !service.failed.isEmpty { return String(localized: "One of the apps couldn’t be adjusted.") }
         return nil
     }
 
     @ViewBuilder private var apps: some View {
         let list = service.visible
         if list.isEmpty {
-            Text("Nenhum app tocando agora.").font(.system(size: 11)).foregroundStyle(.secondary)
+            Text("No app is playing right now.").font(.system(size: 11)).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollView(showsIndicators: false) {
@@ -96,7 +96,7 @@ struct VolumeWidget: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(volume < 1 ? Color.accentColor : .secondary)
-            .help(volume < 1 ? "Voltar a 100%" : "Silenciar este app")
+            .help(volume < 1 ? "Back to 100%" : "Mute this app")
         }
     }
 
@@ -180,13 +180,13 @@ struct OutputList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Saída de áudio").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                Text("Audio output").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .bold))
                         .frame(width: 22, height: 20).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("Fechar")
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("Close")
             }
             ScrollView(showsIndicators: false) {
                 VStack(spacing: 2) {

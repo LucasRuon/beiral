@@ -59,10 +59,10 @@ struct MediaPlayerView: View {
                         .offset(x: nudge)
                         Spacer(minLength: 4)
                         if lyricsOn, lyrics.state.lines != nil {
-                            SmallButton(label: "L", help: "Letra") { show(.lyrics) }.padding(.top, 1)
+                            SmallButton(label: "L", help: String(localized: "Lyrics")) { show(.lyrics) }.padding(.top, 1)
                         }
                         if media.source?.isAppleMusic == true {
-                            SmallButton(symbol: "list.bullet", help: "Próximas") { show(.upcoming) }.padding(.top, 1)
+                            SmallButton(symbol: "list.bullet", help: String(localized: "Up Next")) { show(.upcoming) }.padding(.top, 1)
                         }
                         MusicBars(isPlaying: media.isPlaying).frame(width: 18, height: 16).padding(.top, 3)
                     }
@@ -110,21 +110,21 @@ struct OpenPlayerInvite: View {
         let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.inviteApp.rawValue)
         VStack(spacing: 8) {
             VStack(spacing: 2) {
-                Text("Nada tocando").font(.system(size: 12)).foregroundStyle(.secondary)
+                Text("Nothing playing").font(.system(size: 12)).foregroundStyle(.secondary)
                 // Fonte fixa num app que não está no Mac: não há o que oferecer.
-                Text(url != nil || source.invitesYouTube ? "Quer abrir um?" : "O \(source.inviteApp.appName) não está instalado")
+                Text(url != nil || source.invitesYouTube ? "Want to open one?" : "\(source.inviteApp.appName) isn’t installed")
                     .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
             }
             HStack(spacing: 14) {
                 if let url {
-                    InviteButton(help: "Abrir o \(source.inviteApp.appName)") {
+                    InviteButton(help: String(localized: "Open \(source.inviteApp.appName)")) {
                         NSWorkspace.shared.openApplication(at: url, configuration: .init())
                     } label: {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 40, height: 40)
                     }
                 }
                 if source.invitesYouTube {
-                    InviteButton(help: "Abrir o YouTube no navegador") {
+                    InviteButton(help: String(localized: "Open YouTube in the browser")) {
                         NSWorkspace.shared.open(URL(string: "https://www.youtube.com")!)
                     } label: {
                         Image(systemName: "play.rectangle.fill").symbolRenderingMode(.palette)
@@ -141,7 +141,7 @@ struct OpenPlayerInvite: View {
                     .frame(width: 28, height: 28).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help("Saída de áudio")
+            .help("Audio output")
             .padding(4)
         }
     }
@@ -290,8 +290,8 @@ struct LyricsView: View {
                     }
                 }
             } else {
-                Text(lyrics.state == .loading ? "Procurando a letra…"
-                     : lyrics.state == .failed ? "Não foi possível carregar a letra" : "Sem letra sincronizada para esta música")
+                Text(lyrics.state == .loading ? "Looking for lyrics…"
+                     : lyrics.state == .failed ? "Couldn’t load the lyrics" : "No synced lyrics for this song")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -337,9 +337,9 @@ struct UpcomingView: View {
     @EnvironmentObject var media: NowPlayingService
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Próximas").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            Text("Up Next").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
             if media.upcoming.isEmpty {
-                Text(media.upcomingShuffled ? "No aleatório, o Music não informa a fila" : "Nenhuma faixa na fila").font(.system(size: 11)).foregroundStyle(.tertiary)
+                Text(media.upcomingShuffled ? "On shuffle, Music doesn’t report the queue" : "No tracks in the queue").font(.system(size: 11)).foregroundStyle(.tertiary)
                 Spacer(minLength: 0)
             } else {
                 ForEach(media.upcoming.prefix(4)) { u in
@@ -439,7 +439,7 @@ struct PlaybackControls: View {
                         .frame(width: side, height: side).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("Saída de áudio")
+                .help("Audio output")
             }
             Spacer(minLength: 0)
         }

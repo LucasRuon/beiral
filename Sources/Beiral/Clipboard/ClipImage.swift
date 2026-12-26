@@ -7,9 +7,9 @@ enum ClipImageQuality: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .original: "Original (PNG)"
-        case .high: "Alta (HEIC)"
-        case .economy: "Compacta (HEIC, até 2000 px)"
+        case .original: String(localized: "Original (PNG)")
+        case .high: String(localized: "High (HEIC)")
+        case .economy: String(localized: "Compact (HEIC, up to 2000 px)")
         }
     }
     var maxPixels: Int? { self == .economy ? 2000 : nil }
@@ -22,11 +22,11 @@ enum ClipImageRetention: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .history: "Como o resto"
-        case .week: "7 dias"
-        case .month: "30 dias"
-        case .quarter: "3 meses"
-        case .year: "1 ano"
+        case .history: String(localized: "Like the rest")
+        case .week: String(localized: "7 days")
+        case .month: String(localized: "30 days")
+        case .quarter: String(localized: "3 months")
+        case .year: String(localized: "1 year")
         }
     }
     var maxAge: TimeInterval? {
@@ -45,7 +45,7 @@ enum ClipSpace {
     static let choices = [250, 500, 1024, 2048, 5120, 0]
     static let defaultMB = 1024
     static func title(_ mb: Int) -> String {
-        mb == 0 ? "Sem limite" : mb < 1024 ? "\(mb) MB" : "\(mb / 1024) GB"
+        mb == 0 ? String(localized: "No limit") : mb < 1024 ? String(localized: "\(mb) MB") : String(localized: "\(mb / 1024) GB")
     }
 }
 

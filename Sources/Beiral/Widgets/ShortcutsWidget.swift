@@ -8,9 +8,9 @@ struct QuickAction: Identifiable, Codable, Equatable {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .shortcut: "Atalho (app Atalhos)"
-            case .script: "Script de shell"
-            case .open: "Abrir app, arquivo ou link"
+            case .shortcut: String(localized: "Shortcut (Shortcuts app)")
+            case .script: String(localized: "Shell script")
+            case .open: String(localized: "Open app, file or link")
             }
         }
         var symbol: String {
@@ -22,9 +22,9 @@ struct QuickAction: Identifiable, Codable, Equatable {
         }
         var placeholder: String {
             switch self {
-            case .shortcut: "Nome do atalho"
-            case .script: "echo olá"
-            case .open: "https://… ou /Applications/Notas.app"
+            case .shortcut: String(localized: "Shortcut name")
+            case .script: String(localized: "echo hello")
+            case .open: String(localized: "https://… or /Applications/Notes.app")
             }
         }
     }
@@ -63,12 +63,12 @@ final class QuickActionStore: ObservableObject {
 
     func run(_ a: QuickAction) {
         // Vazio, "abrir" abriria a pasta em que o app está (a raiz do disco).
-        guard !Self.isBlank(a.command) else { flash(a, .failed("Falta preencher")); return }
+        guard !Self.isBlank(a.command) else { flash(a, .failed(String(localized: "Fill in the field"))); return }
         switch a.kind {
         case .open:
             let c = a.command.trimmingCharacters(in: .whitespaces)
             let url = c.contains("://") ? URL(string: c) : URL(fileURLWithPath: (c as NSString).expandingTildeInPath)
-            if let url, NSWorkspace.shared.open(url) { flash(a, .ok) } else { flash(a, .failed("Não consegui abrir")) }
+            if let url, NSWorkspace.shared.open(url) { flash(a, .ok) } else { flash(a, .failed(String(localized: "Couldn’t open"))) }
         case .shortcut: exec("/usr/bin/shortcuts", ["run", a.command], for: a)
         case .script: exec("/bin/zsh", ["-lc", a.command], for: a)
         }
@@ -94,10 +94,10 @@ final class QuickActionStore: ObservableObject {
         p.terminationHandler = { proc in
             err.fileHandleForReading.readabilityHandler = nil
             var result: Result = .ok
-            if box.timedOut { result = .failed("Demorou demais (60 s) e foi interrompido") }
+            if box.timedOut { result = .failed(String(localized: "Took too long (60 s) and was stopped")) }
             else if proc.terminationStatus != 0 {
                 let msg = box.text
-                result = .failed(msg.isEmpty ? "Código \(proc.terminationStatus)" : String(msg.prefix(80)))
+                result = .failed(msg.isEmpty ? String(localized: "Code \(proc.terminationStatus)") : String(msg.prefix(80)))
             }
             DispatchQueue.main.async { MainActor.assumeIsolated { self.flash(a, result) } }
         }
@@ -166,11 +166,11 @@ struct ShortcutsWidget: View {
             } else if store.actions.isEmpty {
                 VStack(spacing: 8) {
                     Image(systemName: "bolt.fill").font(.system(size: 24))
-                    Text("Nenhum atalho ainda").font(.system(size: 13, weight: .semibold))
-                    Text("Dispare atalhos do app Atalhos, scripts de shell ou abra apps e links com um clique.")
+                    Text("No shortcuts yet").font(.system(size: 13, weight: .semibold))
+                    Text("Run Shortcuts, shell scripts or open apps and links with one click.")
                         .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         .padding(.horizontal, compact ? 4 : 40)
-                    Button("Adicionar") { adding = true }
+                    Button("Add") { adding = true }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -178,20 +178,20 @@ struct ShortcutsWidget: View {
                     LazyVGrid(columns: grid, spacing: 8) {
                         ForEach(store.actions) { a in ActionTile(action: a) }
                         Button { adding = true } label: {
-                            Label(compact ? "Novo" : "Adicionar", systemImage: "plus").font(.system(size: 12, weight: .medium))
+                            Label(compact ? "New" : "Add", systemImage: "plus").font(.system(size: 12, weight: .medium))
                                 .frame(maxWidth: .infinity).frame(height: 44)
                                 .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                         }
                         .buttonStyle(.plain)
                         Button { AppWindowController.showActions() } label: {
-                            Label(compact ? "Editar" : "Editar…", systemImage: "pencil").font(.system(size: 12, weight: .medium))
+                            Label(compact ? "Edit" : "Edit…", systemImage: "pencil").font(.system(size: 12, weight: .medium))
                                 .frame(maxWidth: .infinity).frame(height: 44)
                                 .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .help("Editar e reordenar numa janela")
+                        .help("Edit and reorder in a window")
                     }
                 }
             }
@@ -234,11 +234,11 @@ private struct ActionTile: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .contextMenu {
-            Button("Editar…") { QuickActionSelection.shared.id = action.id; AppWindowController.showActions() }
-            Button("Mover para antes") { store.shift(action, by: -1) }.disabled(store.actions.first?.id == action.id)
-            Button("Mover para depois") { store.shift(action, by: 1) }.disabled(store.actions.last?.id == action.id)
+            Button("Edit…") { QuickActionSelection.shared.id = action.id; AppWindowController.showActions() }
+            Button("Move Earlier") { store.shift(action, by: -1) }.disabled(store.actions.first?.id == action.id)
+            Button("Move Later") { store.shift(action, by: 1) }.disabled(store.actions.last?.id == action.id)
             Divider()
-            Button("Remover", role: .destructive) { store.remove(action) }
+            Button("Remove", role: .destructive) { store.remove(action) }
         }
     }
 }
@@ -257,10 +257,10 @@ private struct AddActionForm: View {
         }
         .labelsHidden()
     }
-    private var nameField: some View { TextField("Nome", text: $name).textFieldStyle(.roundedBorder) }
+    private var nameField: some View { TextField("Name", text: $name).textFieldStyle(.roundedBorder) }
     private var commandField: some View { TextField(kind.placeholder, text: $command).textFieldStyle(.roundedBorder) }
     private var shortcutMenu: some View {
-        Menu("Escolher") {
+        Menu("Choose") {
             ForEach(installed, id: \.self) { s in Button(s) { command = s; if name.isEmpty { name = s } } }
         }
     }
@@ -282,9 +282,9 @@ private struct AddActionForm: View {
             }
             Spacer(minLength: 0)
             HStack {
-                Button("Cancelar", action: done)
+                Button("Cancel", action: done)
                 Spacer()
-                Button("Adicionar") {
+                Button("Add") {
                     let c = command.trimmingCharacters(in: .whitespacesAndNewlines)
                     let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
                     QuickActionStore.shared.add(QuickAction(name: n.isEmpty ? c : n, kind: kind, command: c))

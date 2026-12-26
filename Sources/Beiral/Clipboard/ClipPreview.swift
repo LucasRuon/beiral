@@ -91,10 +91,10 @@ private struct ClipPreviewView: View {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable().frame(width: 20, height: 20)
             }
             Text(item.title ?? item.linkTitle ?? item.kind.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-            if let name = item.appName { Text(name).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
+            if let name = item.sourceName { Text(name).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
             Spacer()
             Text(item.date, format: .relative(presentation: .named)).font(.system(size: 11)).foregroundStyle(.secondary)
-            Text("Espaço ou Esc fecha").font(.system(size: 10)).foregroundStyle(.tertiary)
+            Text("Space or Esc closes").font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 14).padding(.vertical, 9)
     }
@@ -104,7 +104,7 @@ private struct ClipPreviewView: View {
             VStack(spacing: 10) {
                 Image(systemName: "eye.slash").font(.system(size: 34)).foregroundStyle(.secondary)
                 Text(item.shownText).font(.system(size: 15, design: .monospaced))
-                Text("\(kind.label): escondido também aqui.").font(.system(size: 11)).foregroundStyle(.secondary)
+                Text("\(kind.label): hidden here too.").font(.system(size: 11)).foregroundStyle(.secondary)
             }
         } else {
             switch item.kind {
@@ -135,7 +135,7 @@ private struct ClipPreviewView: View {
                 if let path = item.paths.first, FileManager.default.fileExists(atPath: path) {
                     QuickLookView(url: URL(fileURLWithPath: path))
                 } else {
-                    Text("O arquivo não existe mais.").foregroundStyle(.secondary)
+                    Text("The file no longer exists.").foregroundStyle(.secondary)
                 }
             }
         }
@@ -144,9 +144,9 @@ private struct ClipPreviewView: View {
     private func recognized(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Texto na imagem", systemImage: "text.viewfinder").font(.system(size: 11, weight: .semibold))
+                Label("Text in the image", systemImage: "text.viewfinder").font(.system(size: 11, weight: .semibold))
                 Spacer()
-                Button("Copiar") { ClipShelfController.shared.copyText(text) }.controlSize(.small)
+                Button("Copy") { ClipShelfController.shared.copyText(text) }.controlSize(.small)
             }
             ScrollView {
                 Text(text).font(.system(size: 12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

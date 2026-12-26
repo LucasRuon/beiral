@@ -12,7 +12,7 @@ final class ScrollingCaptureSession {
         @Published var preview: CGImage?
     }
 
-    nonisolated static let idleStatus = "Role devagar para baixo ou de lado"
+    nonisolated static let idleStatus = String(localized: "Scroll slowly down or sideways")
     private static let previewBox = CGSize(width: 220, height: 420)
 
     private(set) static var current: ScrollingCaptureSession?
@@ -106,9 +106,9 @@ final class ScrollingCaptureSession {
         guard active else { return nil }
         stitcher = next
         switch result {
-        case .lost: model.status = "Perdi o alinhamento: role mais devagar."
-        case .full: model.status = "Tamanho máximo: clique em Concluir."
-        case .appended, .first: model.status = model.autoScrolling ? "Rolando sozinho…" : Self.idleStatus
+        case .lost: model.status = String(localized: "Lost alignment: scroll more slowly.")
+        case .full: model.status = String(localized: "Maximum size: click Done.")
+        case .appended, .first: model.status = model.autoScrolling ? String(localized: "Scrolling by itself…") : Self.idleStatus
         case .unchanged, .blank: break
         }
         model.length = Int(CGFloat(stitcher.totalLength) / scale)
@@ -220,12 +220,12 @@ final class ScrollingCaptureSession {
         guard Date().timeIntervalSince(stoppedByMouse) > 1 else { return }
         // Na tela de mentira a "rolagem" é do próprio desenho: nada é enviado ao sistema.
         guard CaptureSource.isFake || AXIsProcessTrusted() else {
-            model.status = "Para rolar sozinho, ligue o Beiral em Acessibilidade."
+            model.status = String(localized: "To scroll by itself, turn on Beiral in Accessibility.")
             NSWorkspace.shared.open(AppPermission.accessibility.settingsURL)
             return
         }
         model.autoScrolling = true
-        model.status = "Rolando sozinho…"
+        model.status = String(localized: "Scrolling by itself…")
         scrolling = Task { await autoScrollLoop() }
     }
 
@@ -244,7 +244,7 @@ final class ScrollingCaptureSession {
             // Mexeu o mouse: você retomou o controle, e a rolagem para.
             if !CaptureSource.isFake, let now = CGEvent(source: nil)?.location, hypot(now.x - center.x, now.y - center.y) > 30 {
                 stoppedByMouse = Date()
-                stopAutoScroll("Parei: você moveu o mouse.")
+                stopAutoScroll(String(localized: "Stopped: you moved the mouse."))
                 return
             }
             let result = await captureOnce()
@@ -255,7 +255,7 @@ final class ScrollingCaptureSession {
             }
             switch gate.next(result, undecided: stitcher.direction == .undecided) {
             case .finish: return finish()
-            case .stopLost: return stopAutoScroll("Parei: perdi o alinhamento. Conclua ou role você.")
+            case .stopLost: return stopAutoScroll(String(localized: "Stopped: lost alignment. Finish or scroll yourself."))
             case .go, .sideways: break
             }
             if !CaptureSource.isFake {
@@ -280,7 +280,7 @@ final class ScrollingCaptureSession {
         let stitcher = stitcher, scale = scale, deliver = deliver
         Task {
             guard let image = await Task.detached(priority: .userInitiated, operation: { stitcher.render() }).value else {
-                return CaptureNotice.error("Nada foi capturado.")
+                return CaptureNotice.error(String(localized: "Nothing was captured."))
             }
             deliver(image, scale)
         }
@@ -313,7 +313,7 @@ final class ScrollingCaptureSession {
 
         var body: some View {
             VStack(spacing: 8) {
-                Text("Prévia").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Text("Preview").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
                 ZStack {
                     if let image = model.preview {
                         Image(decorative: image, scale: 2)
@@ -342,7 +342,7 @@ final class ScrollingCaptureSession {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.status).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(model.horizontal ? "\(model.length) pt de largura" : "\(model.length) pt de altura")
+                        Text(model.horizontal ? "\(model.length) pt wide" : "\(model.length) pt tall")
                             .font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                     .frame(width: 260, alignment: .leading)
@@ -350,10 +350,10 @@ final class ScrollingCaptureSession {
                     .glassEffect(.regular, in: .capsule)
 
                     // Desenhados à mão: o estilo de vidro do sistema fica apagado num painel que não é a janela ativa.
-                    button(model.autoScrolling ? "Parar" : "Rolar sozinho", auto)
-                        .help("Rola até o fim da página (pede Acessibilidade)")
-                    button("Cancelar", cancel)
-                    button("Concluir", tint: .blue, done)
+                    button(model.autoScrolling ? String(localized: "Stop") : String(localized: "Auto Scroll"), auto)
+                        .help("Scrolls to the end of the page (requires Accessibility)")
+                    button(String(localized: "Cancel"), cancel)
+                    button(String(localized: "Done"), tint: .blue, done)
                 }
             }
         }

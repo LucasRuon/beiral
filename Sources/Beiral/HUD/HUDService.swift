@@ -5,7 +5,7 @@ import ApplicationServices
 enum HUDStyle: String, CaseIterable, Identifiable {
     case classic, inline
     var id: String { rawValue }
-    var title: String { self == .classic ? "Classic" : "Inline" }
+    var title: String { self == .classic ? String(localized: "Classic") : String(localized: "Inline") }
 }
 
 enum HUDKind { case volume, brightness, capsLock }
@@ -19,9 +19,9 @@ struct HUDEvent: Equatable {
 
     var title: String {
         switch kind {
-        case .volume: "Volume"
-        case .brightness: "Brilho"
-        case .capsLock: "Caps Lock"
+        case .volume: String(localized: "Volume")
+        case .brightness: String(localized: "Brightness")
+        case .capsLock: String(localized: "Caps Lock")
         }
     }
 

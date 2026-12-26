@@ -47,7 +47,7 @@ final class LockScreenService {
         if Preferences.unlockAnimation {
             LiveActivityService.shared.post(
                 LiveActivity(id: "unlock", kind: .unlock, symbol: "lock.open.fill", tint: .white,
-                             title: "Desbloqueado", detail: "Aberto", progress: nil, priority: 70),
+                             title: String(localized: "Unlocked"), detail: String(localized: "open.state", defaultValue: "Open"), progress: nil, priority: 70),
                 duration: 2.2)
         }
     }

@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 /// ZIP e renomear. O ZIP usa o `ditto` do sistema, o mesmo formato do "Comprimir" do Finder.
 enum Archive {
     nonisolated static func zipName(for urls: [URL]) -> String {
-        guard urls.count == 1, let u = urls.first else { return "Arquivos.zip" }
+        guard urls.count == 1, let u = urls.first else { return String(localized: "Files.zip") }
         let folder = (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
         return (folder ? u.lastPathComponent : u.deletingPathExtension().lastPathComponent) + ".zip"
     }
@@ -26,7 +26,7 @@ enum Archive {
                 }
                 arguments += [bundle.path, out.path]
             }
-            try await Tools.run(URL(fileURLWithPath: "/usr/bin/ditto"), arguments, failure: "Não consegui compactar")
+            try await Tools.run(URL(fileURLWithPath: "/usr/bin/ditto"), arguments, failure: String(localized: "Couldn’t compress"))
             return [out]
         }
         return made[0]
@@ -36,8 +36,8 @@ enum Archive {
         case invalid, taken
         var errorDescription: String? {
             switch self {
-            case .invalid: "Nome inválido: sem \"/\" ou \":\", e sem ponto no começo"
-            case .taken: "Já existe um arquivo com esse nome"
+            case .invalid: String(localized: "Invalid name: no “/” or “:”, and no dot at the start")
+            case .taken: String(localized: "A file with that name already exists")
             }
         }
     }
