@@ -107,6 +107,11 @@ private func search(_ query: String, region: String = "pt_BR") -> ClipSearch {
     #expect(capture(.portuguese).hasPrefix("Captura 2026-06-15 às "))
     #expect(recording(.english).hasPrefix("Recording 2026-06-15 at "))
     #expect(recording(.portuguese).hasPrefix("Gravação 2026-06-15 às "))
+    // A cleared field, spaces or a pattern that leaves nothing still name a recording as a recording.
+    for blank in ["", "   ", "..."] {
+        #expect(RecordingController.baseName(pattern: blank, date: when, app: "", language: .english).hasPrefix("Recording 2026"))
+        #expect(RecordingController.baseName(pattern: blank, date: when, app: "", language: .portuguese).hasPrefix("Gravação 2026"))
+    }
 }
 
 @Test func fileNamePlaceholdersAcceptBothLanguages() {
@@ -247,6 +252,16 @@ private final class PortugueseMac: UserDefaults {
     await Relaunch.now(confirm: { false }, saveRecording: { events.append("saving") },
                        reopen: { events.append("reopen") }, quit: { events.append("quit") })
     #expect(events.isEmpty)
+    // If the app cannot be reopened it does not quit: it says why.
+    await Relaunch.now(confirm: { true }, saveRecording: { events.append("saved") },
+                       reopen: { throw CocoaError(.fileNoSuchFile) }, failed: { _ in events.append("failed") },
+                       quit: { events.append("quit") })
+    #expect(events == ["saved", "failed"])
+}
+
+@Test func citySearchAnswersInTheInterfaceLanguage() {
+    #expect(OpenMeteo.searchURL("Lisbon", language: .english).absoluteString.contains("language=en"))
+    #expect(OpenMeteo.searchURL("Lisboa", language: .portuguese).absoluteString.contains("language=pt"))
 }
 
 @Test func resetKeepsTheChosenLanguage() {
@@ -269,9 +284,10 @@ private final class PortugueseMac: UserDefaults {
     #expect(VoiceRecorder.prefix(.english) == "Voice note ")
     #expect(VoiceRecorder.prefix(.portuguese) == "Nota de voz ")
     let dir = TempDir()
-    let english = dir.write("v/Voice note 1.m4a", "a"), portuguese = dir.write("v/Nota de voz 1.m4a", "b")
-    let recent = dir.write("v/Voice note 2.m4a", "c"), other = dir.write("v/song.m4a", "d")
-    for file in [english, portuguese, other] {
+    let english = dir.write("v/Voice note 2026-12-20 10.00.00.m4a", "a"), portuguese = dir.write("v/Nota de voz 2026-12-20 10.00.01.m4a", "b")
+    let recent = dir.write("v/Voice note 2026-12-20 10.00.02.m4a", "c"), other = dir.write("v/song.m4a", "d")
+    let personal = dir.write("v/Voice note meeting.m4a", "e")
+    for file in [english, portuguese, other, personal] {
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 86_400)],
                                               ofItemAtPath: file.path)
     }
@@ -280,6 +296,7 @@ private final class PortugueseMac: UserDefaults {
     #expect(!FileManager.default.fileExists(atPath: portuguese.path))
     #expect(FileManager.default.fileExists(atPath: recent.path))
     #expect(FileManager.default.fileExists(atPath: other.path))
+    #expect(FileManager.default.fileExists(atPath: personal.path))
 }
 
 @Test func pinboardColorsAreNamedInTheInterfaceLanguage() {

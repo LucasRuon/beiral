@@ -215,7 +215,10 @@ private struct GeneralSettings: View {
         WeatherService.shared.use(.none)
         Preferences.resetAll()
         // Os serviços leem os ajustes ao abrir: reabrir é o que aplica tudo de uma vez.
-        Relaunch.reopenAfterExit()
+        do { try Relaunch.reopenAfterExit() } catch {
+            NSAlert(error: error).runModal()
+            return
+        }
         NSApp.terminate(nil)
     }
 }
