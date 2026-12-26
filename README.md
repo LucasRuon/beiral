@@ -64,7 +64,8 @@ On the first launch, a welcome tour explains the main features and lets you turn
 - Video download from a copied link, through the `yt-dlp` you have installed.
 - Actions for the Shortcuts app, a Share extension, Services menu items and, if you turn it on, `beiral://` links.
 
-Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings.
+Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings. Home
+is always there, and Widgets appears while a widget you have on is neither in Home nor in an area of its own.
 
 ![The Shelf with a few files](docs/images/en/shelf.png)
 
@@ -77,8 +78,10 @@ Which areas appear in the menu of the open notch, and whether the menu shows the
 ## Permissions, data and network
 
 "On by default" is the factory setting. Every permission is optional and unlocks only the feature described. Each
-permission is requested only when you use the feature that needs it. "Private macOS API" means an interface Apple does
-not document, which a macOS update can change or remove.
+permission is requested only when you use the feature that needs it, with one exception in Music: if Spotify or Apple
+Music is open and the system has not reported a track yet, or does not answer, Beiral reads that app directly and macOS
+may ask for Automation on its own. "Private macOS API" means an interface Apple does not document, which a macOS update
+can change or remove.
 
 | Feature | Permission asked | Reads or writes | Internet | Private macOS API | On by default |
 |---|---|---|---|---|---|

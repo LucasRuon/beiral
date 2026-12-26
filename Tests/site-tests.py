@@ -6,6 +6,7 @@ never a CDN:
 
     npm install --prefix ~/.cache/beiral-site-tests axe-core@4
     python3 Tests/site-tests.py                      # AXE_JS=/path/to/axe.min.js points at another copy
+    python3 Tests/site-tests.py --without-c54        # says C54 was not checked; for the Action (pages.yml)
 
 C54 also needs Bun, the /reanimate scripts and, per movement (open, switch, drop), a recording of the real app under
 .reanimate/beiral/<movement>/ref/ (not versioned):
@@ -26,16 +27,41 @@ mock-up or of a re-encoded and resized capture of the page, with a manifest writ
 is answering for what source.json says.
 
 The motion is compared twice, after both sets of frames are cut to start at their own movement (a recording has no
-trigger time). /reanimate compare.ts: start, end and duration within 80 ms. Then, read from the pixels
-of both: which edges of the notch move (open) or which way the change travels (switch, drop), the average moment of
-each stage (the shape and the content; the header and the body), their order and spacing, and the kind of easing (the
-normalised curve, and whether it goes past the end). Stages closer than 20 ms in the recording have no order, a spacing
-may differ by 35 ms, and easing is told apart only by kind: two springs with close parameters look the same. Both
-comparisons read pixels: a recording whose colours have much more or less contrast than the page can fail on timing
-with the same motion, and then the crop or the recording has to be looked at, not the limits.
+trigger time). /reanimate compare.ts: start, end and duration within 80 ms. Then, read from the pixels of both: which
+edges of the notch move (open) or which way the change travels (switch, drop), the average moment of each stage (the
+shape and the content; the header and the body), their order and spacing, and the kind of easing of every stage that
+takes more than three frames (the normalised curve, and whether it goes past the end). Stages closer than 20 ms in the
+recording have no order, a spacing may differ by 35 ms, and easing is told apart only by kind: two springs with close
+parameters look the same. Both comparisons read pixels: a recording whose colours have much more or less contrast than
+the page can fail on timing with the same motion, and then the crop or the recording has to be looked at, not the
+limits.
+
+For a drop, compare.ts answers only for the start: its end is where under 0.2% of the frame changes, which depends on
+how large the few items that move are drawn, so the end is read from the item's own curve, also within 80 ms.
+
+A drop is compared from the arrival of the item, told by the count beside Shelf, with the highlight of the area and a
+dragged picture taken out: how long the pointer hovers, and how long the page waits before its "Drop a file" lands, are
+not compared. The highlight is checked apart: there before the arrival if the recording has it, and as gone at the end.
+
+How to record, one video per movement:
+
+1. A plain, light background behind the notch. A dark one fails.
+2. Music paused and nothing moving on the screen: artwork that animates before the click can fail "switch".
+3. The menu "In the notch" with names, only Home, Shelf, Capture and Widgets, with demonstration data only.
+4. 60 fps, about 0.5 s still before the movement and 1 s after it.
+5. A crop of 640 by 240 pt, centred at the top, the open notch as wide as the crop (on Retina, 1280 by 480 px). The
+   crop is the page's `#stage`.
+6. bun frames.ts --in <the video> --out ref/frames --fps 60 [--crop x,y,width,height] --width 640, then source.json,
+   with no capture.json beside them.
+7. open: move the pointer to the notch. switch: click from Home to Shelf. drop: with the Shelf open and holding files,
+   drag one more from below the notch onto it and let go; start recording before the dragged picture enters the crop,
+   and keep it and the pointer off the menu row, where the count is read.
+
+Within limits: start, end, duration and the moment of each stage 80 ms, spacing between stages 35 ms, curve 15% of the
+way, the same direction, and past the end in both or in neither.
 
 C57 compares the title, the description and every heading, paragraph, list item and table cell of the page (not the
-labels of the demonstration's buttons) with Tests/site-claims.json, where each claim is written in both languages beside
+labels of the demonstration's buttons), header and footer included, with Tests/site-claims.json, where each claim is written in both languages beside
 the README paragraph, bullet or table row that supports it. A change on either side fails until someone reads the claim
 against the README again and updates that file by hand. Entries without "readme" are headings and labels.
 
@@ -76,6 +102,8 @@ AXE = Path(os.environ.get("AXE_JS", "~/.cache/beiral-site-tests/node_modules/axe
 REANIMATE = Path(os.environ.get("REANIMATE_SCRIPTS", "~/.claude/skills/reanimate/scripts")).expanduser()
 REFERENCE = ROOT / ".reanimate" / "beiral"
 WIDTHS = (375, 768, 1440)
+# For the Action: the recording of the app is not versioned, so it cannot check C54, and says so.
+WITHOUT_C54 = "--without-c54"
 
 LANG = {"en": "en", "pt": "pt-BR"}
 
@@ -111,9 +139,16 @@ COPY = {"en": "Copy", "pt": "Copiar"}
 DOWNLOAD = {"en": "Download for Mac", "pt": "Baixar para Mac"}
 # What the player's button is called while the music plays and while it is paused (the app's own strings).
 PLAYER = {"en": ("Pause", "Play"), "pt": ("Pausar", "Tocar")}
-# How long the notch waits to close after the pointer leaves, in ms, as the app sets it.
-CLOSE_DELAY = round(1000 * float(re.search(r"defaultCloseDelay = ([\d.]+)",
-                                           (ROOT / "Sources/Beiral/Settings/Preferences.swift").read_text())[1]))
+
+
+def app_delay(name):
+    """A timing of the app, in ms."""
+    preferences = (ROOT / "Sources/Beiral/Settings/Preferences.swift").read_text()
+    return round(1000 * float(re.search(name + r" = ([\d.]+)", preferences)[1]))
+
+
+# How long the notch waits to open under the pointer and to close after it leaves.
+OPEN_DELAY, CLOSE_DELAY = app_delay("defaultOpenDelay"), app_delay("defaultCloseDelay")
 
 # What the page has to say in each language (criterion 51; first launch is criterion 31).
 CONTENT = {
@@ -291,20 +326,106 @@ def check_player(page, lang):
     settle(page)
 
 
+def shelf_names(page):
+    """The names of every file in the Shelf, on screen or not, newest first."""
+    return page.locator("#shelf li").evaluate_all(
+        "items => items.map(item => item.textContent.replace(/\\s+/g, ' ').trim())")
+
+
+def delivers(page, act):
+    """One delivery leaves exactly one more file, first in the row, with the next free name of the demo file."""
+    before = shelf_names(page)
+    demo = page.locator("#demo-file:not(.ghost) [data-file-name]").text_content().strip()
+    stem, extension = demo.rsplit(".", 1)
+    name, number = demo, 1
+    while name in before:
+        number += 1
+        name = f"{stem} {number}.{extension}"
+    act()
+    settle(page)
+    assert shelf_names(page) == [name, *before], f"expected {name!r} and {before}, found {shelf_names(page)}"
+
+
 def drop_file(page, lang, activate):
     """From another area, "Drop a file" shows the Shelf and leaves one more file there."""
-    before = files_in_shelf(page)
     activate(tab(page, lang, 2))
     settle(page)
     assert shown_area(page) == AREAS[lang][2]
-    activate(page.get_by_role("button", name=DROP[lang], exact=True))
-    settle(page)
-    assert files_in_shelf(page) == before + 1, (before, files_in_shelf(page))
+    delivers(page, lambda: activate(page.get_by_role("button", name=DROP[lang], exact=True)))
     assert shown_area(page) == AREAS[lang][1] and state(page) == "open"
 
 
 def files_in_shelf(page):
     return page.locator("#shelf li").count()
+
+
+def open_delay(site):
+    """Under the pointer the closed notch opens after the app's delay, not before and not later."""
+    with site.page(clock=True) as page:
+        settle(page)
+        close_notch(page)
+        page.clock.pause_at(datetime.now() + timedelta(seconds=1))
+        page.mouse.move(*center(page.locator("#notch")))
+        if OPEN_DELAY > 30:
+            page.clock.run_for(OPEN_DELAY - 30)
+            assert state(page) == "closed", f"opened before {OPEN_DELAY - 30} ms"
+        page.clock.run_for(60 if OPEN_DELAY > 30 else OPEN_DELAY + 30)
+        assert state(page) == "open", f"still closed after {OPEN_DELAY + 30} ms"
+
+
+def keyboard_takes_over(site):
+    """Once the keyboard acts, the close that the pointer had scheduled is off, and the focus stays where it is."""
+    focused = """() => { const e = document.activeElement;
+        return [e.tagName, e.id, e.className, e.value || ""].join(" "); }"""
+
+    def on_home(page):
+        tab(page, "en", 0).click()
+
+    # What has the focus before the pointer leaves, what the keyboard then does, and where the focus has to be.
+    cases = {
+        "arrow between tabs": (on_home, lambda page: page.keyboard.press("ArrowRight"),
+                               lambda page: tab(page, "en", 1)),
+        "Tab into the notch": (lambda page: page.get_by_role("button", name="PT", exact=True).focus(),
+                               lambda page: page.keyboard.press("Tab"),
+                               lambda page: page.locator('#notch [role="tab"][aria-selected="true"]')),
+        "Space on a button": (lambda page: (on_home(page), page.locator("#panel-home button.play").click()),
+                              lambda page: page.keyboard.press("Space"),
+                              lambda page: page.locator("#panel-home button.play")),
+        "Enter on a button": (lambda page: page.locator("#tab-widgets").click()
+                              or page.locator("#panel-widgets").get_by_role("button", name="Timers").click(),
+                              lambda page: page.keyboard.press("Enter"),
+                              lambda page: page.locator("#panel-widgets").get_by_role("button", name="Timers")),
+        "arrow that scrolls the Shelf": (lambda page: page.locator("#shelf").click(),
+                                         lambda page: page.keyboard.press("ArrowRight"),
+                                         lambda page: page.locator("#shelf")),
+        "a button activated without a key": (
+            on_home, lambda page: page.locator("#panel-home button.play").evaluate("button => button.click()"), None),
+    }
+    for name, (prepare, act, target) in cases.items():
+        with site.page(clock=True) as page:
+            settle(page)
+            page.clock.pause_at(datetime.now() + timedelta(seconds=1))
+            page.mouse.move(*center(page.locator("#notch")), steps=4)
+            prepare(page)
+            page.mouse.move(*center(page.locator("#notch")), steps=2)
+            page.mouse.move(8, 880)
+            page.clock.run_for(CLOSE_DELAY // 2)
+            act(page)
+            where = page.evaluate(focused)
+            page.clock.run_for(CLOSE_DELAY * 5)
+            assert state(page) == "open", f"{name}: the notch closed under the keyboard"
+            page.mouse.move(12, 868)  # the pointer stirring elsewhere does not take the notch back
+            page.clock.run_for(CLOSE_DELAY * 5)
+            assert state(page) == "open", f"{name}: the pointer elsewhere closed the notch under the keyboard"
+            assert page.evaluate(focused) == where, f"{name}: the focus moved from {where} to {page.evaluate(focused)}"
+            if target:
+                assert target(page).evaluate("e => e === document.activeElement"), f"{name}: focus is on {where}"
+
+            # The pointer still closes it once it comes back and leaves again.
+            page.mouse.move(*center(page.locator("#notch")), steps=4)
+            page.mouse.move(8, 880)
+            page.clock.run_for(CLOSE_DELAY + 30)
+            assert state(page) == "closed", f"{name}: the pointer no longer closes the notch"
 
 
 def close_delay(site):
@@ -339,14 +460,51 @@ def drag_edges(site):
         ghosts = page.locator(".ghost")
         first, second = (1, (x - 20, y)), (2, (x + 20, y))
         count = files_in_shelf(page)
+
+        def two_fingers():
+            send("touchStart", first)
+            send("touchStart", first, second)
+            assert ghosts.count() == 1, f"{ghosts.count()} copies with two fingers"
+            send("touchMove", (1, notch), (2, (x + 20, y + 60)))
+            send("touchEnd")
+
+        delivers(page, two_fingers)
+        assert ghosts.count() == 0, "a copy was left on the page"
+        count += 1
+
+        # The second finger neither moves the copy nor ends the drag: the drag is the first finger's.
+        page.evaluate("""() => { window.lifted = [];
+            document.addEventListener("pointerup", event => window.lifted.push(event.isPrimary), true); }""")
+        demo.scroll_into_view_if_needed()
         send("touchStart", first)
         send("touchStart", first, second)
-        assert ghosts.count() == 1, f"{ghosts.count()} copies with two fingers"
-        send("touchMove", (1, notch), (2, (x + 20, y + 60)))
+        start = ghosts.bounding_box()
+        send("touchMove", first, (2, notch))
+        assert ghosts.bounding_box() == start, "the second finger moved the copy"
+        send("touchEnd", (2, notch))
+        settle(page)
+        assert page.evaluate("window.lifted") == [False], "the proof did not lift the second finger alone"
+        assert ghosts.count() == 1, "the second finger ended the drag"
+        assert files_in_shelf(page) == count, files(page)
+
+        def finish():
+            send("touchMove", (1, notch))
+            send("touchEnd")
+
+        delivers(page, finish)
+        assert ghosts.count() == 0
+        count += 1
+
+        # Nor can it deliver: it lifts over the notch while the first is still away from it.
+        close_notch(page)
+        demo.scroll_into_view_if_needed()
+        send("touchStart", first)
+        send("touchStart", first, second)
+        send("touchMove", first, (2, notch))
+        send("touchEnd", (2, notch))
         send("touchEnd")
         settle(page)
-        assert ghosts.count() == 0, "a copy was left on the page"
-        assert files_in_shelf(page) == count + 1, files(page)
+        assert ghosts.count() == 0 and files_in_shelf(page) == count, files(page)
 
         send("touchStart", first)
         send("touchMove", (1, notch))
@@ -354,7 +512,7 @@ def drag_edges(site):
         send("touchCancel")
         settle(page)
         assert ghosts.count() == 0, "a cancelled pointer left its copy"
-        assert files_in_shelf(page) == count + 1, files(page)
+        assert files_in_shelf(page) == count, files(page)
 
     with site.page() as page:
         settle(page)
@@ -400,29 +558,29 @@ def pointer(site):
             settle(page)
             close_notch(page)
             demo = page.locator("#demo-file")
-            name = " ".join(demo.locator("[data-file-name]").inner_text().split())
-            assert name and not any(name in entry for entry in files(page))
-            page.mouse.move(*center(demo))
-            page.mouse.down()
-            page.mouse.move(*center(page.locator("#notch")), steps=12)
-            expect_state(page, "open")
-            settle(page)
-            page.mouse.move(*center(page.locator("#notch")), steps=4)
-            page.mouse.up()
-            settle(page)
+
+            def drag():
+                page.mouse.move(*center(demo))
+                page.mouse.down()
+                page.mouse.move(*center(page.locator("#notch")), steps=12)
+                expect_state(page, "open")
+                settle(page)
+                page.mouse.move(*center(page.locator("#notch")), steps=4)
+                page.mouse.up()
+
+            delivers(page, drag)
             assert shown_area(page) == AREAS[lang][1]
-            assert sum(name in entry for entry in files(page)) == 1, files(page)
 
             # Dropping it away from the notch keeps nothing.
             page.reload()
             settle(page)
-            count = len(files(page))
+            before = shelf_names(page)
             page.mouse.move(*center(page.locator("#demo-file")))
             page.mouse.down()
             page.mouse.move(20, 880, steps=8)
             page.mouse.up()
             settle(page)
-            assert len(files(page)) == count
+            assert shelf_names(page) == before
 
 
 def touch(site):
@@ -440,7 +598,6 @@ def touch(site):
 
         with site.page(lang, width=390, height=844, has_touch=True, is_mobile=True) as page:
             settle(page)
-            count = len(files(page))
             demo = page.locator("#demo-file")
             demo.scroll_into_view_if_needed()
             start, end = center(demo), center(page.locator("#notch"))
@@ -450,14 +607,16 @@ def touch(site):
                 points = [] if x is None else [{"x": x, "y": y}]
                 cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
 
-            send("touchStart", *start)
-            for step in range(1, 13):
-                send("touchMove", start[0] + (end[0] - start[0]) * step / 12,
-                     start[1] + (end[1] - start[1]) * step / 12)
-                page.wait_for_timeout(16)
-            send("touchEnd")
-            settle(page)
-            assert len(files(page)) == count + 1, files(page)
+            def drag():
+                send("touchStart", *start)
+                for step in range(1, 13):
+                    send("touchMove", start[0] + (end[0] - start[0]) * step / 12,
+                         start[1] + (end[1] - start[1]) * step / 12)
+                    page.wait_for_timeout(16)
+                send("touchEnd")
+
+            delivers(page, drag)
+            assert shown_area(page) == AREAS[lang][1]
 
 
 def keyboard(site):
@@ -506,13 +665,15 @@ def keyboard(site):
             check_widgets(page, lang, press)
             page.locator('#notch [role="tab"][aria-selected="true"]').focus()
 
-            before = len(files(page)) if shown_area(page) == names[1] else None
+            # From another area and then from the Shelf itself, where the next name has a number.
             button = page.get_by_role("button", name=DROP[lang], exact=True)
-            tab_to(page, button)
-            page.keyboard.press("Enter")
-            settle(page)
-            assert shown_area(page) == names[1]
-            assert len(files(page)) >= 1 and (before is None or len(files(page)) == before + 1)
+            for index in (3, 1):
+                tab(page, lang, index).focus()
+                page.keyboard.press("Enter")
+                settle(page)
+                tab_to(page, button)
+                delivers(page, lambda: page.keyboard.press("Enter"))
+                assert shown_area(page) == names[1]
 
             page.keyboard.press("Escape")
             expect_state(page, "closed")
@@ -545,7 +706,9 @@ def visitor_files(site):
 
 def check_interaction(site):
     pointer(site)
+    open_delay(site)
     close_delay(site)
+    keyboard_takes_over(site)
     drag_edges(site)
     touch(site)
     keyboard(site)
@@ -651,18 +814,26 @@ def check_table(page, lang):
         assert row[columns["internet"]].startswith(none) == silent, (row[0], row[columns["internet"]])
 
 
-# Every block of text a visitor reads outside the demonstration's own buttons, in the order of the page.
+# Every block of text a visitor reads outside the demonstration's own controls, in the order of the page. `stray` is
+# any text of the page, header and footer included, that is in none of those blocks.
 BLOCKS = """() => {
     const clean = text => text.replace(/\\s+/g, " ").trim();
     const nodes = [...document.querySelectorAll(
-        "h1, header p, main :is(h2, h3, p, li, dt, dd, th, td), main .command > *, footer p")];
+        "h1, header p, header a, main :is(h2, h3, p, li, dt, dd, th, td), main .command > *, footer p:not(.links), footer a")];
     const nested = nodes.filter(node => nodes.some(other => other !== node && other.contains(node)));
-    const squeeze = text => text.replace(/\\s+/g, "");
-    const main = document.querySelector("main");
+    const demo = "script, style, noscript, svg, #notch, #demo-file, #drop-button, .language";
+    const stray = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (clean(node.textContent) && !node.parentElement.closest(demo) && !nodes.some(block => block.contains(node)))
+            stray.push(clean(node.textContent));
+    }
     return {
         blocks: [document.title, document.querySelector('meta[name="description"]').content,
                  ...nodes.map(node => clean(node.textContent))],
-        stray: squeeze(main.textContent) !== squeeze(nodes.filter(n => main.contains(n)).map(n => n.textContent).join("")),
+        stray,
+        language: [...document.querySelectorAll(".language")].map(group => group.textContent.replace(/\\s+/g, "")),
         nested: nested.map(node => clean(node.textContent))
     };
 }"""
@@ -693,7 +864,8 @@ def check_claims(page, lang):
     claims = json.loads((ROOT / "Tests" / "site-claims.json").read_text())
     found = page.evaluate(BLOCKS)
     assert not found["nested"], found["nested"]
-    assert not found["stray"], f"{lang}: text in <main> outside the blocks that are reviewed"
+    assert not found["stray"], f"{lang}: text outside the blocks that are reviewed: {found['stray'][:3]}"
+    assert found["language"] == ["EN/PT"], f"the language switch holds more than the two codes: {found['language']}"
     wanted = [claim[lang] for claim in claims]
     new = [text for text in found["blocks"] if text not in wanted]
     gone = [text for text in wanted if text not in found["blocks"]]
@@ -872,6 +1044,52 @@ VISIBLE = """() => {
 }"""
 
 
+# The lines of text a visitor is meant to read without JavaScript, each with where it should be painted.
+LINES = """() => [...document.querySelectorAll("h1, header p, header a, main :is(h2, h3, p, li, dt, dd, th, td), "
+        + "main .command > *, footer p, footer a")]
+    .filter(node => !node.closest(".js-only, #stage") && !node.parentElement.closest(".js-only"))
+    .flatMap(node => {
+        const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        const found = [];
+        while (walker.nextNode()) {
+            const text = walker.currentNode;
+            if (!text.textContent.trim() || text.parentElement.closest(".js-only")) continue;
+            const range = document.createRange();
+            range.selectNodeContents(text);
+            found.push(...[...range.getClientRects()].filter(box => box.width > 8)
+                .map(box => [text.textContent.trim().slice(0, 50), box.x + scrollX, box.y + scrollY, box.width,
+                             box.height]));
+        }
+        // A table header that a narrow window drops on purpose has no lines at all.
+        return found;
+    })"""
+
+
+def unseen(page):
+    """Lines of text that leave no ink on the screen: transparent, off the page, cut off or covered."""
+    lines = page.evaluate(LINES)
+    assert len(lines) > 100, len(lines)
+
+    def shot():
+        return np.asarray(Image.open(BytesIO(page.screenshot(full_page=True))).convert("RGB"), dtype=np.int16)
+
+    painted = shot()
+    # Not add_style_tag: it waits for a load event that never comes with JavaScript off.
+    page.evaluate("""css => { const style = document.createElement("style"); style.textContent = css;
+        document.head.append(style); }""", UNPAINTED)
+    bare = shot()
+    assert painted.shape == bare.shape
+    bad = []
+    for text, x, y, width, height in lines:
+        area = (slice(max(int(y), 0), max(int(y + height) + 1, 0)), slice(max(int(x), 0), max(int(x + width) + 1, 0)))
+        ink = np.abs(painted[area] - bare[area]).max(axis=2) if painted[area].size else np.zeros(1)
+        # The whole line has to be there, not only its first words.
+        columns = np.nonzero((ink > 24).any(axis=0))[0] if ink.ndim == 2 else []
+        if x < -0.5 or len(columns) == 0 or columns[-1] - columns[0] < width * 0.6:
+            bad.append(text)
+    return bad
+
+
 def no_script_shows_everything(site):
     for width in (375, 1440):
         with site.page("en", width=width) as page:
@@ -879,6 +1097,8 @@ def no_script_shows_everything(site):
             expected = page.evaluate(VISIBLE)
         with site.page("en", width=width, java_script_enabled=False) as page:
             found = page.evaluate(VISIBLE)
+            faint = unseen(page)
+        assert not faint, (width, "without JavaScript, not on the screen", faint[:5])
         missing = [text for text in expected["shown"] if text not in found["shown"]]
         assert found["shown"] == expected["shown"], (width, "without JavaScript, missing", missing[:5])
         # A wide window shows the table's header too: nothing at all may be hidden.
@@ -931,7 +1151,17 @@ def use_everything(page, lang):
         page.get_by_role("button", name=code, exact=True).click()
 
 
+def no_address_outside_in_styles():
+    """A style rule asks for its address only when it applies (:hover, a media query), so the sources are read."""
+    outside = re.compile(r"""(?:url\(|image-set\(|@import)\s*(?:url\(\s*)?["']?\s*(?:[a-z]+:)?//""", re.I)
+    for path in sorted((ROOT / "site").rglob("*")):
+        if path.suffix in (".css", ".html", ".svg", ".js"):
+            found = outside.search(path.read_text())
+            assert not found, f"{path.name} points outside the site: {path.read_text()[found.start():][:80]!r}"
+
+
 def no_requests_outside(site):
+    no_address_outside_in_styles()
     for lang in LANG:
         with site.page(lang, clock=True) as page:
             settle(page)
@@ -978,6 +1208,46 @@ OVERFLOW = """() => {
     }
     return bad;
 }"""
+
+
+# Which of the Shelf's names take more than one line, or are wider than their column.
+WRAPPED = """() => [...document.querySelectorAll("#shelf li span")].filter(name => {
+    const range = document.createRange();
+    range.selectNodeContents(name);
+    return new Set([...range.getClientRects()].map(box => Math.round(box.top))).size > 1;
+}).map(name => name.textContent)"""
+
+
+def names_stay_on_one_line(site):
+    """While the notch grows, no file name breaks; at rest each one also fits its column."""
+    for lang in LANG:
+        for width in WIDTHS:
+            with site.page(lang, width=width, height=800) as page:
+                settle(page)
+                for _ in range(4):
+                    page.get_by_role("button", name=DROP[lang], exact=True).click()
+                    settle(page)
+                close_notch(page)
+                broken = page.evaluate("""async wrapped => {
+                    const read = new Function("return (" + wrapped + ")()");
+                    const found = new Set();
+                    document.querySelector("[data-opens-notch]").click();
+                    const end = performance.now() + 700;
+                    await new Promise(done => {
+                        const frame = () => {
+                            read().forEach(name => found.add(name));
+                            performance.now() < end ? requestAnimationFrame(frame) : done();
+                        };
+                        requestAnimationFrame(frame);
+                    });
+                    return [...found];
+                }""", WRAPPED)
+                assert not broken, (lang, width, "names break while the notch opens", broken)
+                settle(page)
+                wide = page.locator("#shelf li span").evaluate_all(
+                    "names => names.filter(n => n.getBoundingClientRect().width > n.parentElement.clientWidth + 0.5)"
+                    ".map(n => n.textContent)")
+                assert not page.evaluate(WRAPPED) and not wide, (lang, width, "at rest", page.evaluate(WRAPPED), wide)
 
 
 def no_overflow(site):
@@ -1096,23 +1366,90 @@ def accessible(site):
                     assert not faint, (lang, width, label, faint[:8])
 
 
+PINNED = {"playwright": "1.59.0", "PyYAML": "6.0.3", "pillow": "12.2.0", "numpy": "2.4.4", "axe-core": "4.14.1"}
+SITE_PATHS = ["site/**", "Tests/site-tests.py", "Tests/site-claims.json", "README.md", "README.pt-BR.md",
+              ".github/workflows/pages.yml"]
+
+
 def pages_workflow():
     workflow = yaml.load((ROOT / ".github" / "workflows" / "pages.yml").read_text(), Loader=yaml.BaseLoader)
     # An allow list: anything else in the workflow fails until it is reviewed and added here.
-    assert set(workflow) == {"name", "on", "permissions", "concurrency", "jobs"}, sorted(workflow)
-    assert workflow["on"] == {"push": {"branches": ["main"], "paths": ["site/**", ".github/workflows/pages.yml"]},
+    assert set(workflow) == {"name", "on", "permissions", "jobs"}, sorted(workflow)
+    assert workflow["on"] == {"pull_request": {"branches": ["main"], "paths": SITE_PATHS},
+                              "push": {"branches": ["main"], "paths": SITE_PATHS},
                               "workflow_dispatch": ""}, workflow["on"]
-    assert workflow["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
-    assert list(workflow["jobs"]) == ["deploy"]
-    job = workflow["jobs"]["deploy"]
-    assert set(job) == {"if", "runs-on", "timeout-minutes", "environment", "steps"}, sorted(job)
-    assert job["if"] == "github.ref == 'refs/heads/main'"
-    assert job["runs-on"] == "ubuntu-latest"
-    assert job["environment"] == {"name": "github-pages", "url": "${{ steps.pages.outputs.page_url }}"}
-    steps = [{key: value for key, value in step.items() if key != "name"} for step in job["steps"]]
-    assert steps == [{"uses": "actions/checkout@v4"},
-                     {"uses": "actions/upload-pages-artifact@v3", "with": {"path": "site"}},
-                     {"id": "pages", "uses": "actions/deploy-pages@v4"}], steps
+    assert workflow["permissions"] == {"contents": "read"}, "Pages permissions belong to the deploy job only"
+    assert list(workflow["jobs"]) == ["proofs", "gate", "deploy"], list(workflow["jobs"])
+
+    def without_names(job):
+        job = {key: value for key, value in job.items() if key != "name"}
+        job["steps"] = [{key: value for key, value in step.items() if key != "name"} for step in job["steps"]]
+        for step in job["steps"]:
+            if "run" in step:
+                step["run"] = step["run"].strip()
+        return job
+
+    proofs, gate, deploy = (without_names(workflow["jobs"][name]) for name in ("proofs", "gate", "deploy"))
+    install = "\n".join([
+        "pip install " + " ".join(f"{name}=={PINNED[name]}" for name in ("playwright", "PyYAML", "pillow", "numpy")),
+        "python -m playwright install --with-deps chromium",
+        f"npm install --prefix ~/.cache/beiral-site-tests axe-core@\"{PINNED['axe-core']}\"",
+    ])
+    assert proofs == {"runs-on": "ubuntu-24.04", "timeout-minutes": "30", "steps": [
+        {"uses": "actions/checkout@v4"},
+        {"uses": "actions/setup-python@v5", "with": {"python-version": "3.13"}},
+        {"run": install},
+        {"run": f"python Tests/site-tests.py {WITHOUT_C54}"}]}, proofs
+
+    script = gate["steps"][0]["run"]
+    assert gate == {"needs": "proofs", "runs-on": "ubuntu-latest", "timeout-minutes": "5",
+                    "outputs": {"publish": "${{ steps.check.outputs.publish }}"},
+                    "steps": [{"id": "check", "env": {"GH_TOKEN": "${{ github.token }}",
+                                                      "PRIVATE": "${{ github.event.repository.private }}"},
+                               "run": script}]}, gate
+    publication_gate(script)
+
+    assert deploy == {
+        "needs": ["proofs", "gate"],
+        "if": "github.ref == 'refs/heads/main' && needs.gate.outputs.publish == 'true'",
+        "runs-on": "ubuntu-latest", "timeout-minutes": "10",
+        "permissions": {"contents": "read", "pages": "write", "id-token": "write"},
+        "concurrency": {"group": "pages", "cancel-in-progress": "false"},
+        "environment": {"name": "github-pages", "url": "${{ steps.pages.outputs.page_url }}"},
+        "steps": [{"uses": "actions/checkout@v4"},
+                  {"uses": "actions/upload-pages-artifact@v3", "with": {"path": "site"}},
+                  {"id": "pages", "uses": "actions/deploy-pages@v4"}]}, deploy
+
+
+def publication_gate(script):
+    """Run the gate's own script, with a `gh` that answers what the case says, as the runner would (bash -e)."""
+    main_ref = "refs/heads/main"
+    # ref, private, published releases (None: gh fails), what has to be decided, a word of the reason
+    cases = [(main_ref, "false", "1", "true", ""), (main_ref, "true", "1", "false", "not public"),
+             (main_ref, "", "1", "false", "not public"), (main_ref, "false", "0", "false", "no published release"),
+             ("refs/pull/7/merge", "false", "1", "false", "only main"), (main_ref, "false", None, None, "")]
+    for ref, private, releases, publish, reason in cases:
+        with TemporaryDirectory() as folder:
+            gh = Path(folder) / "gh"
+            gh.write_text("#!/bin/sh\n"
+                          'case "$*" in *repos/owner/beiral/releases*draft*prerelease*) ;; *) exit 9 ;; esac\n'
+                          + ("exit 1\n" if releases is None else f"echo {releases}\n"))
+            gh.chmod(0o755)
+            output, summary = Path(folder) / "output", Path(folder) / "summary"
+            result = subprocess.run(
+                ["bash", "-e", "-c", script], capture_output=True, text=True,
+                env={"PATH": f"{folder}:/usr/bin:/bin", "GITHUB_REF": ref, "PRIVATE": private,
+                     "GITHUB_REPOSITORY": "owner/beiral", "GITHUB_OUTPUT": str(output),
+                     "GITHUB_STEP_SUMMARY": str(summary)})
+            case = (ref, private, releases)
+            if publish is None:
+                assert result.returncode != 0, (case, "a failed lookup must fail the job, not pass as published")
+                assert not output.exists() or "publish=true" not in output.read_text(), case
+                continue
+            assert result.returncode == 0, (case, result.stderr)
+            assert output.read_text().split() == [f"publish={publish}"], (case, output.read_text())
+            told = summary.read_text() if summary.exists() else ""
+            assert reason in told and reason in result.stdout, (case, "skipped without a clear reason", told)
 
 
 def check_robustness(site):
@@ -1120,6 +1457,7 @@ def check_robustness(site):
     no_script_shows_everything(site)
     no_requests_outside(site)
     no_overflow(site)
+    names_stay_on_one_line(site)
     accessible(site)
     pages_workflow()
 
@@ -1229,18 +1567,53 @@ def onset(frames):
     return next(i for i, count in enumerate(changed) if count > 0.02 * max(changed)) - 1
 
 
-def aligned(folder, sources):
-    """Copies of two sets of frames that both start four frames before the movement and have the same length."""
-    starts = {name: onset(load_frames(source)) for name, source in sources.items()}
-    lead = min(4, *starts.values())
-    files = {name: sorted(source.glob("*.png"))[starts[name] - lead:] for name, source in sources.items()}
-    size = min(len(found) for found in files.values())
-    for name, found in files.items():
+def aligned(folder, sets, starts):
+    """Two sets of frames cut to start the same few frames before their own start, and to the same length.
+
+    Returns the folders written and the number of the frame that is the start in both."""
+    lead = max(0, min(4, *starts.values()))
+    cut = {name: frames[max(starts[name], 0) - lead:] for name, frames in sets.items()}
+    size = min(len(frames) for frames in cut.values())
+    for name, frames in cut.items():
         shutil.rmtree(folder / name, ignore_errors=True)
         (folder / name).mkdir(parents=True)
-        for number, path in enumerate(found[:size], 1):
-            shutil.copy(path, folder / name / f"{number:04d}.png")
-    return folder / "ref", folder / "clone"
+        for number, frame in enumerate(frames[:size], 1):
+            Image.fromarray(np.round(frame).astype(np.uint8)).save(folder / name / f"{number:04d}.png")
+    return folder / "ref", folder / "clone", lead
+
+
+def delivery(frames):
+    """A drop, reduced to what arrives: the area's highlight and a dragged picture are not part of the arrival.
+
+    The arrival is when the count beside Shelf takes its new value, in the menu row, where neither of them goes. The
+    frames before it are the first one; from it on, only what differs between the first and the last picture moves,
+    with the light that the highlight adds behind it taken off. Returns (frames, arrival, highlighted before it,
+    still highlighted at the end)."""
+    first, last = frames[0], frames[-1]
+    changed = np.abs(last - first).max(axis=2) > 64
+    count = changed[:40]
+    assert count.sum() >= 8, "drop: the count beside Shelf does not change, so the arrival cannot be told"
+    there = [(np.abs(frame[:40] - last[:40]).max(axis=2)[count] < 48).mean() > 0.5 for frame in frames]
+    arrival = next(i for i in range(len(frames)) if all(there[i:]))
+    assert arrival > 0, "drop: these frames start after the item has arrived"
+    left, _, right, bottom = notch_box(first)
+    still = np.zeros_like(changed)
+    still[40:bottom, left:right] = True
+    still &= ~changed
+    # Most of what does not change is the area itself, but not all of it: the upper quartile of the change in light is the
+    # area's, as long as it is over a quarter of those pixels, and nothing when the area is not lit.
+    lift = [np.percentile((frame - first)[still], 75, axis=0) for frame in frames]
+    resting = np.median(first[still], axis=0)
+
+    def unlit(frame, light):
+        # The highlight is behind the files: it comes off the background, fading out as a pixel gets closer to a file's.
+        above = np.clip((frame - resting - light).max(axis=2, keepdims=True) / 96, 0, 1)
+        return np.clip(frame - light * (1 - above), 0, 255)
+
+    only = [first if i < arrival else np.where(changed[..., None], unlit(frame, lift[i]), first)
+            for i, frame in enumerate(frames)]
+    lit = [float(value.mean()) >= 8 for value in lift]
+    return only, arrival, any(lit[:arrival]), lit[-1]
 
 
 def mean_time(curve, start):
@@ -1248,12 +1621,17 @@ def mean_time(curve, start):
     return float(sum(1 - min(max(value, 0), 1) for value in curve[start:]))
 
 
-def easing_shape(curve):
-    """The curve from its start to 98%, on 21 points of its own duration, so that only its shape is left."""
+def rise(curve):
+    """The curve from where it leaves zero, and how many frames it then takes to reach 98%."""
     half = int(crossing(curve, 0.5))
     start = max((i for i, value in enumerate(curve[:half + 1]) if value <= 0.02), default=0)
     part = curve[start:]
-    end = crossing(part, 0.98)
+    return part, crossing(part, 0.98)
+
+
+def easing_shape(curve):
+    """The curve from its start to 98%, on 21 points of its own duration, so that only its shape is left."""
+    part, end = rise(curve)
     return np.interp(np.linspace(0, end, 21), np.arange(len(part)), part)
 
 
@@ -1271,7 +1649,7 @@ def projection(frames, rows):
 
 
 def read_movement(name, frames):
-    """({stage: curve from 0 to 1}, direction, the stage whose easing is compared)."""
+    """({stage: curve from 0 to 1}, direction)."""
     if name == "open":
         boxes = [notch_box(frame) for frame in frames]
         first, last = boxes[0], boxes[-1]
@@ -1288,7 +1666,7 @@ def read_movement(name, frames):
         stages = {"shape": [((box[3] - box[1]) - (first[3] - first[1])) / grown for box in boxes],
                   "content": [brightness(frame, box) / full for frame, box in zip(frames, boxes)]}
         direction = {edge: sign(last[i] - first[i], 8) for i, edge in enumerate(("left", "top", "right", "bottom"))}
-        return stages, direction, "shape"
+        return stages, direction
     stages = {"header": projection(frames, slice(0, 40)), "body": projection(frames, slice(40, 240))}
     # Pixels that are neither as at the start nor as at the end: where they are, over time, says which way it goes.
     centres = []
@@ -1298,22 +1676,43 @@ def read_movement(name, frames):
             centres.append(float(np.nonzero(moving)[1].mean()) / 640)
     half = len(centres) // 2
     trend = float(np.mean(centres[half:]) - np.mean(centres[:half])) if half else 0.0
-    return stages, {"across": sign(trend, 0.03)}, "body"
+    return stages, {"across": sign(trend, 0.03)}
 
 
-def compare_stages(name, reference, clone, fps):
-    """What is different between the two movements, as sentences; nothing when they agree."""
-    (stages, direction, main), (other, other_direction, _) = read_movement(name, reference), read_movement(name, clone)
+def fade_in(frames):
+    """How opaque the open content is: its light inside the shape against the last picture's over the same pixels, so
+    that how bright each part of the layout is, and how fast the shape uncovers it, do not bend the curve."""
+    def light(frame, box):
+        part = frame[34:max(box[3] - 6, 34), box[0] + 12:max(box[2] - 12, 0)]
+        return float(np.clip(part.mean(axis=2) - 14, 0, None).sum())
+
+    curve = []
+    for frame in frames:
+        box = notch_box(frame)
+        whole = light(frames[-1], box)
+        # Opacity cannot pass 1: what is left above it comes from the content growing into place.
+        curve.append(min(light(frame, box) / whole, 1.0) if whole > 2000 else 0.0)
+    return curve
+
+
+def compare_stages(name, reference, clone, fps, start):
+    """What is different between the two movements, both starting at frame `start`, as sentences."""
+    (stages, direction), (other, other_direction) = read_movement(name, reference), read_movement(name, clone)
     wrong = [f"direction of {key}: {other_direction[key]} instead of {value}"
              for key, value in direction.items() if value and other_direction[key] != value]
 
-    def moments(curves, frames):
-        start = onset(frames)
+    def moments(curves):
         return {stage: mean_time(curve, start) * 1000 / fps for stage, curve in curves.items()}
 
-    wanted, found = moments(stages, reference), moments(other, clone)
+    wanted, found = moments(stages), moments(other)
     wrong += [f"{stage} happens at {found[stage]:.0f} ms instead of {wanted[stage]:.0f} ms"
               for stage in wanted if abs(found[stage] - wanted[stage]) > 80]
+    if name == "drop":
+        # When the item has settled, 98% of the way, measured on its own change and not on how much of the frame it
+        # takes: the arrival is the start of both, so this is its end and its duration too.
+        ends = [(crossing(curve[start:], 0.98)) * 1000 / fps for curve in (stages["body"], other["body"])]
+        if abs(ends[1] - ends[0]) > 80:
+            wrong.append(f"the item settles {ends[1]:.0f} ms after it arrives instead of {ends[0]:.0f} ms")
     names = list(wanted)
     for i, first in enumerate(names):
         for second in names[i + 1:]:
@@ -1322,12 +1721,20 @@ def compare_stages(name, reference, clone, fps):
                 wrong.append(f"order: {first} and {second} swap")
             elif abs(lag - lag_found) > 35:
                 wrong.append(f"{second} follows {first} by {lag_found:.0f} ms instead of {lag:.0f} ms")
-    curve, curve_found = stages[main], other[main]
-    if (max(curve) > 1.012) != (max(curve_found) > 1.012):
-        wrong.append(f"easing of the {main}: it goes past the end in one of the two only")
-    distance = float(np.abs(easing_shape(curve) - easing_shape(curve_found)).max())
-    if distance > 0.15:
-        wrong.append(f"easing of the {main}: another kind of curve (they differ by {distance:.0%} of the way)")
+    # The content of the open notch is timed by its light, and its easing read from its opacity alone.
+    shapes, found_shapes = dict(stages), dict(other)
+    if name == "open":
+        shapes["content"], found_shapes["content"] = fade_in(reference), fade_in(clone)
+    for stage, curve in shapes.items():
+        # A stage that jumps in the recording, like a number that changes, has no curve to compare.
+        if rise(curve)[1] <= 3:
+            continue
+        curve_found = found_shapes[stage]
+        if (max(curve) > 1.012) != (max(curve_found) > 1.012):
+            wrong.append(f"easing of the {stage}: it goes past the end in one of the two only")
+        distance = float(np.abs(easing_shape(curve) - easing_shape(curve_found)).max())
+        if distance > 0.15:
+            wrong.append(f"easing of the {stage}: another kind of curve (they differ by {distance:.0%} of the way)")
     return wrong
 
 
@@ -1344,7 +1751,8 @@ def check_motion(site):
     for name, (prepare, trigger, target) in CAPTURES.items():
         folder = REFERENCE / name
         reference, about = recorded_reference(name, bun)
-        duration = round(len(list(reference.glob("*.png"))) / about["fps"] * 1000)
+        # A second more than the recording: the page may wait before its movement longer than the app did.
+        duration = round(len(list(reference.glob("*.png"))) / about["fps"] * 1000) + 1000
         bun_script(bun, "capture.ts", "--url", site.url + "?lang=en", "--out", str(folder / "clone"), "--selector",
                    "#stage", "--trigger", trigger, "--target", target, "--pre-js", prepare, "--duration",
                    str(duration), "--fps", str(about["fps"]), "--clock", "virtual")
@@ -1360,14 +1768,32 @@ def check_motion(site):
             f"{name}: {twins} of {len(recorded)} reference frames are the page's own: the page cannot be its reference"
 
         # Both start at their own movement: what compare.ts would otherwise measure is the codec's noise before it.
-        ref, clone = aligned(folder / "aligned", {"ref": reference, "clone": folder / "clone-video"})
+        sets = {"ref": recorded, "clone": load_frames(folder / "clone-video")}
+        if name == "drop":
+            # How long the pointer hovers, or the page waits, before letting go is nobody's timing to match: compare
+            # from the arrival, and the highlight apart, for being there and for being gone.
+            delivered = {side: delivery(frames) for side, frames in sets.items()}
+            (_, _, lit, stays), (_, _, lit_found, stays_found) = delivered["ref"], delivered["clone"]
+            if lit and not lit_found:
+                problems.append(f"{name}: the area is not highlighted before the item arrives, as in the recording")
+            if stays != stays_found:
+                problems.append(f"{name}: the highlight is {'kept' if stays_found else 'gone'} at the end")
+            sets = {side: found[0] for side, found in delivered.items()}
+            starts = {side: found[1] - 1 for side, found in delivered.items()}
+        else:
+            starts = {side: onset(frames) for side, frames in sets.items()}
+        ref, clone, lead = aligned(folder / "aligned", sets, starts)
         bun_script(bun, "compare.ts", "--ref", str(ref), "--clone", str(clone), "--out", str(folder / "compare"),
                    "--fps", str(about["fps"]), "--offset", "0", "--motion-threshold", "0.08")
         report = json.loads((folder / "compare" / "report.json").read_text())
-        if not report["pass"]["timing"]:
-            problems.append(f"{name}: timing {report['motion']['timingError']}")
+        timing = report["motion"]["timingError"]
+        # compare.ts ends a movement when under 0.2% of the frame changes from one picture to the next. In a drop only a
+        # few items move, so that instant depends on how large and light they are drawn: it keeps the start, and
+        # compare_stages takes the end from the item's own curve.
+        if (abs(timing["startS"]) > 0.08) if name == "drop" else not report["pass"]["timing"]:
+            problems.append(f"{name}: timing {timing}")
         problems += [f"{name}: {sentence}"
-                     for sentence in compare_stages(name, load_frames(ref), load_frames(clone), about["fps"])]
+                     for sentence in compare_stages(name, load_frames(ref), load_frames(clone), about["fps"], lead)]
     assert not problems, f"{problems} (see {REFERENCE})"
 
 
@@ -1386,7 +1812,10 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def main():
+def main(arguments):
+    if [argument for argument in arguments if argument != WITHOUT_C54]:
+        print(f"usage: site-tests.py [{WITHOUT_C54}]", file=sys.stderr)
+        return 2
     failed = 0
     with TemporaryDirectory() as folder, sync_playwright() as playwright:
         # Served under /beiral/, as on GitHub Pages, so only relative paths work.
@@ -1398,6 +1827,10 @@ def main():
             site = Site(browser, f"http://127.0.0.1:{server.server_port}/beiral/")
             try:
                 for name, proof in PROOFS:
+                    if proof is check_motion and WITHOUT_C54 in arguments:
+                        print(f"not verified - {name}\n  C54 was NOT checked ({WITHOUT_C54}): the recording of the real "
+                              "app is not versioned", flush=True)
+                        continue
                     try:
                         proof(site)
                         print(f"ok - {name}", flush=True)
@@ -1414,4 +1847,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

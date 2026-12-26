@@ -65,7 +65,8 @@ Na primeira abertura, um tour apresenta os recursos principais e deixa desligar 
 - Download de vídeo a partir de um link copiado, pelo `yt-dlp` que você tiver instalado.
 - Ações para o app Atalhos, extensão Compartilhar, itens no menu Serviços e, se você ligar, links `beiral://`.
 
-As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes.
+As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes. O Início
+está sempre lá, e Widgets aparece enquanto um widget ligado não está no Início nem tem área própria.
 
 ![A Bandeja com alguns arquivos](docs/images/pt/shelf.png)
 
@@ -78,8 +79,10 @@ As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes dela
 ## Permissões, dados e rede
 
 "Vem ligado" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é
-solicitada quando você usa o recurso que precisa dela. "API privada do macOS" é uma interface que a Apple não documenta
-e que uma atualização do macOS pode mudar ou remover.
+solicitada quando você usa o recurso que precisa dela, com uma exceção em Música: se o Spotify ou o Apple Music está
+aberto e o sistema ainda não informou nenhuma faixa, ou não responde, o Beiral lê o app direto e o macOS pode pedir
+Automação por conta própria. "API privada do macOS" é uma interface que a Apple não documenta e que uma atualização do
+macOS pode mudar ou remover.
 
 | Recurso | Permissão pedida | O que lê ou grava | Para onde usa a internet | API privada do macOS | Vem ligado |
 |---|---|---|---|---|---|

@@ -24,6 +24,14 @@
   }
  },
  {
+  "en": "Beiral",
+  "pt": "Beiral"
+ },
+ {
+  "en": "GitHub",
+  "pt": "GitHub"
+ },
+ {
   "en": "Drop files here",
   "pt": "Solte arquivos aqui"
  },
@@ -58,6 +66,10 @@
     "O Beiral é um app de código aberto para Mac que transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets."
    ]
   }
+ },
+ {
+  "en": "Download for Mac",
+  "pt": "Baixar para Mac"
  },
  {
   "en": "Install",
@@ -156,14 +168,14 @@
   }
  },
  {
-  "en": "Each permission is requested only when you use the feature that needs it.",
-  "pt": "Cada permissão só é solicitada quando você usa o recurso que precisa dela.",
+  "en": "Each permission is requested only when you use the feature that needs it, with one exception in Music: if Spotify or Apple Music is open and the system has not reported a track yet, or does not answer, Beiral reads that app directly and macOS may ask for Automation on its own.",
+  "pt": "Cada permissão só é solicitada quando você usa o recurso que precisa dela, com uma exceção em Música: se o Spotify ou o Apple Music está aberto e o sistema ainda não informou nenhuma faixa, ou não responde, o Beiral lê o app direto e o macOS pode pedir Automação por conta própria.",
   "readme": {
    "en": [
-    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
+    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it, with one exception in Music: if Spotify or Apple Music is open and the system has not reported a track yet, or does not answer, Beiral reads that app directly and macOS may ask for Automation on its own. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
    ],
    "pt": [
-    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
+    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela, com uma exceção em Música: se o Spotify ou o Apple Music está aberto e o sistema ainda não informou nenhuma faixa, ou não responde, o Beiral lê o app direto e o macOS pode pedir Automação por conta própria. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
    ]
   }
  },
@@ -380,14 +392,14 @@
   }
  },
  {
-  "en": "Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings.",
-  "pt": "As áreas do menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes.",
+  "en": "Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings. Home is always there, and Widgets appears while a widget you have on is neither in Home nor in an area of its own.",
+  "pt": "As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes. O Início está sempre lá, e Widgets aparece enquanto um widget ligado não está no Início nem tem área própria.",
   "readme": {
    "en": [
-    "Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings."
+    "Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings. Home is always there, and Widgets appears while a widget you have on is neither in Home nor in an area of its own."
    ],
    "pt": [
-    "As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes."
+    "As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes. O Início está sempre lá, e Widgets aparece enquanto um widget ligado não está no Início nem tem área própria."
    ]
   }
  },
@@ -401,11 +413,11 @@
   "readme": {
    "en": [
     "Beiral collects no usage data, has no account and has no server of its own. The app uses the internet only for the items in the table above. What your shortcuts, scripts and Terminal sessions do is up to you.",
-    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
+    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it, with one exception in Music: if Spotify or Apple Music is open and the system has not reported a track yet, or does not answer, Beiral reads that app directly and macOS may ask for Automation on its own. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
    ],
    "pt": [
     "O Beiral não coleta dados de uso, não tem conta nem servidor próprio. O app usa a internet só para os itens da tabela acima. O que os seus atalhos, scripts e sessões do Terminal fazem é com você.",
-    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
+    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela, com uma exceção em Música: se o Spotify ou o Apple Music está aberto e o sistema ainda não informou nenhuma faixa, ou não responde, o Beiral lê o app direto e o macOS pode pedir Automação por conta própria. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
    ]
   }
  },
@@ -414,10 +426,10 @@
   "pt": "API privada do macOS é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover.",
   "readme": {
    "en": [
-    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
+    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it, with one exception in Music: if Spotify or Apple Music is open and the system has not reported a track yet, or does not answer, Beiral reads that app directly and macOS may ask for Automation on its own. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
    ],
    "pt": [
-    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
+    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela, com uma exceção em Música: se o Spotify ou o Apple Music está aberto e o sistema ainda não informou nenhuma faixa, ou não responde, o Beiral lê o app direto e o macOS pode pedir Automação por conta própria. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
    ]
   }
  },
@@ -1054,8 +1066,8 @@
   }
  },
  {
-  "en": "Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes",
-  "pt": "Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas",
+  "en": "Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes. The recording studio, on from the factory, also notes the instant of each keystroke (not which key) if Input Monitoring or Accessibility is already granted",
+  "pt": "Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas. O estúdio de gravação, ligado de fábrica, também anota o instante de cada tecla (não qual foi) se o Monitoramento de Entrada ou a Acessibilidade já estiver liberado",
   "readme": {
    "en": [
     "| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas`, and those older than 3 days are deleted when the app opens or at a later capture. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring or Accessibility is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |"
@@ -1692,7 +1704,15 @@
   "pt": "Beiral"
  },
  {
-  "en": "GitHub MIT License",
-  "pt": "GitHub Licença MIT"
+  "en": "Download for Mac",
+  "pt": "Baixar para Mac"
+ },
+ {
+  "en": "GitHub",
+  "pt": "GitHub"
+ },
+ {
+  "en": "MIT License",
+  "pt": "Licença MIT"
  }
 ]
