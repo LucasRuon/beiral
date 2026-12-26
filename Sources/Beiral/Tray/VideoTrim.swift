@@ -1,0 +1,174 @@
+import AppKit
+
+/// O trecho escolhido no editor de corte, em segundos.
+struct TrimRange: Equatable {
+    /// Menor trecho que se salva.
+    static let minimum: Double = 1
+
+    private(set) var start: Double
+    private(set) var end: Double
+    let duration: Double
+
+    init(duration: Double) {
+        self.duration = max(duration, 0)
+        start = 0
+        end = self.duration
+    }
+
+    var length: Double { end - start }
+    var isWhole: Bool { start < 0.05 && duration - end < 0.05 }
+    // A folga cobre a conta em ponto flutuante: (0,4 + 1) - 0,4 não chega a 1.
+    var isValid: Bool { length >= min(Self.minimum, duration) - 0.001 && length > 0 }
+
+    mutating func setStart(_ t: Double) { start = min(max(t, 0), max(end - Self.minimum, 0)) }
+    mutating func setEnd(_ t: Double) { end = max(min(t, duration), min(start + Self.minimum, duration)) }
+
+    /// "1:02,5" (ou "1:01:02,5").
+    static func label(_ t: Double) -> String {
+        let tenths = Int((max(t, 0) * 10).rounded())
+        let s = tenths / 10, h = s / 3600, m = s / 60 % 60
+        let tail = String(format: "%02d,%d", s % 60, tenths % 10)
+        return h > 0 ? "\(h):\(String(format: "%02d", m)):\(tail)" : "\(m):\(tail)"
+    }
+}
+
+/// Corta com o `ffmpeg` já instalado. O arquivo original nunca é alterado: o trecho vira um arquivo novo ao lado.
+enum VideoTrimmer {
+    enum Failure: LocalizedError {
+        case noFFmpeg, failed
+        var errorDescription: String? {
+            switch self {
+            case .noFFmpeg: "Instale o ffmpeg para cortar (brew install ffmpeg)."
+            case .failed: "O ffmpeg não conseguiu salvar o corte."
+            }
+        }
+    }
+
+    static var ffmpeg: URL? { Tools.find("ffmpeg") }
+
+    /// Cada corte é gravado numa pasta temporária própria aqui; só o arquivo pronto vai para o lado do original.
+    nonisolated static let workRoot = FileManager.default.temporaryDirectory.appendingPathComponent("Beiral-corte", isDirectory: true)
+
+    /// Recodifica (o corte sai no quadro escolhido, não no quadro-chave anterior) com o codificador do Mac.
+    nonisolated static func arguments(source: URL, output: URL, start: Double, length: Double, videoBitrate: Int) -> [String] {
+        func seconds(_ t: Double) -> String { String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), t) }
+        return ["-nostdin", "-v", "error", "-ss", seconds(start), "-i", source.path, "-t", seconds(length),
+                "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "h264_videotoolbox", "-b:v", String(videoBitrate),
+                "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-y", output.path]
+    }
+
+    /// Um pouco acima da taxa do original, para não perder qualidade visível na recodificação.
+    nonisolated static func videoBitrate(bytes: Int64, duration: Double) -> Int {
+        guard bytes > 0, duration > 0 else { return 8_000_000 }
+        let total = Double(bytes) * 8 / duration
+        return Int(min(max(total * 1.2, 1_000_000), 40_000_000))
+    }
+
+    nonisolated static func name(for source: URL) -> String {
+        "\(source.deletingPathExtension().lastPathComponent) (corte).mp4"
+    }
+
+    /// Salva o trecho ao lado do original (ou em Downloads, se a pasta dele não aceitar arquivos).
+    static func export(_ source: URL, range: TrimRange, tool: URL? = ffmpeg,
+                       started: (@Sendable (Process) -> Void)? = nil) async throws -> URL {
+        guard let tool else { throw Failure.noFFmpeg }
+        let fm = FileManager.default
+        let work = workRoot.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: work) }
+        let output = work.appendingPathComponent("corte.mp4")
+        let bytes = Int64((try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        let bitrate = videoBitrate(bytes: bytes, duration: range.duration)
+        do {
+            try await Tools.run(tool, arguments(source: source, output: output, start: range.start, length: range.length,
+                                                videoBitrate: bitrate), failure: "corte", started: started)
+        } catch { throw Failure.failed }
+        try Task.checkCancellation()
+        var folder = source.deletingLastPathComponent()
+        if !fm.isWritableFile(atPath: folder.path) { folder = VideoFolder.downloads }
+        guard let saved = TrayStore.place(name(for: source), in: folder, { TrayStore.copy(output, to: $0) }) else { throw Failure.failed }
+        return saved
+    }
+}
+
+/// O corte em andamento, um de cada vez. Vive fora da janela: fechá-la não perde o resultado nem o erro,
+/// e dá para cancelar.
+@MainActor
+final class VideoExporter: ObservableObject {
+    static let shared = VideoExporter()
+
+    struct Request: Equatable { var source: URL; var range: TrimRange }
+    enum State: Equatable {
+        case idle
+        case running(Request)
+        case done(Request, URL)
+        case failed(Request, String)
+    }
+
+    @Published private(set) var state = State.idle
+    private var task: Task<Void, Never>?
+    private var process: Process?
+    /// Identifica o corte atual: o fim de um cancelado não pode mexer no seguinte.
+    private var runID = 0
+    private let history: VideoHistory
+    private let pasteboard: NSPasteboard
+
+    init(history: VideoHistory? = nil, pasteboard: NSPasteboard = .general) {
+        self.history = history ?? .shared
+        self.pasteboard = pasteboard
+    }
+
+    var isRunning: Bool { if case .running = state { true } else { false } }
+
+    /// Encerrar o app no meio do corte encerra o ffmpeg e apaga o parcial.
+    func start() {
+        VideoDownloader.removeStalePartials(in: VideoTrimmer.workRoot)
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isRunning else { return }
+                if let p = self.process, p.isRunning { kill(p.processIdentifier, SIGKILL) }
+                try? FileManager.default.removeItem(at: VideoTrimmer.workRoot)
+            }
+        }
+    }
+
+    /// `false` se já há um corte rodando.
+    @discardableResult
+    func export(_ source: URL, range: TrimRange, copy: Bool) -> Bool {
+        guard !isRunning else { return false }
+        let request = Request(source: source, range: range)
+        state = .running(request)
+        runID += 1
+        let run = runID
+        // Se você copiar outra coisa enquanto o corte é salvo, ele não passa por cima.
+        let changes = pasteboard.changeCount
+        task = Task {
+            do {
+                let file = try await VideoTrimmer.export(source, range: range) { process in
+                    DispatchQueue.main.async { MainActor.assumeIsolated {
+                        if self.runID == run { self.process = process } else { process.terminate() }
+                    } }
+                }
+                guard runID == run else { return }
+                let original = history.records.first { $0.path == source.path }
+                history.add(VideoRecord(file: file, title: original.map { "\($0.title) (corte)" }, site: original?.site))
+                if copy, pasteboard.changeCount == changes { VideoClipboard.copy(file, to: pasteboard) }
+                state = .done(request, file)
+            } catch {
+                guard runID == run else { return }
+                state = .failed(request, error.localizedDescription)
+            }
+            process = nil
+        }
+        return true
+    }
+
+    func cancel() {
+        guard isRunning else { return }
+        runID += 1
+        task?.cancel()
+        if let process, process.isRunning { process.terminate() }
+        process = nil
+        state = .idle
+    }
+}

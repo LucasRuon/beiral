@@ -1,0 +1,136 @@
+{
+  "hooks": {
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 2 Interrupt",
+            "timeout": 3,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 Notification",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 590 PermissionRequest",
+            "timeout": 600,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 PostToolUse",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 PreToolUse",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 SessionEnd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 SessionStart",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 320 Stop",
+            "timeout": 330,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 SubagentStart",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 SubagentStop",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "TaskCreated": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 TaskCreated",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" claude 3 UserPromptSubmit",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

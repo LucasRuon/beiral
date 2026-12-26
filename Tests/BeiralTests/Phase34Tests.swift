@@ -1,0 +1,124 @@
+import Carbon.HIToolbox
+import Foundation
+import Testing
+@testable import Beiral
+
+@Suite struct Phase34Tests {
+    private func defaults(_ dir: TempDir) throws -> (UserDefaults, String) {
+        let name = dir.path("prefs")
+        return (try #require(UserDefaults(suiteName: name)), name)
+    }
+
+    @Test func quemJaUsavaNaoVeNadaMudar() throws {
+        let dir = TempDir()
+        let (d, _) = try defaults(dir)
+        d.set(false, forKey: Pref.hideInFullscreen)
+        Preferences.migrateAppearance(d, existing: true)
+        #expect(d.string(forKey: Pref.menuStyle) == MenuStyle.notch.rawValue)
+        #expect(d.string(forKey: Pref.emptyNotch) == EmptyNotch.full.rawValue)
+        #expect(d.string(forKey: Pref.fullscreenMode) == FullscreenMode.all.rawValue)
+        #expect(d.object(forKey: Pref.roundButtons) as? Bool == false)
+    }
+
+    @Test func quemChegaRecebeOsPadroesDoOriginal() throws {
+        let dir = TempDir()
+        let (d, _) = try defaults(dir)
+        Preferences.migrateAppearance(d, existing: false)
+        #expect(d.object(forKey: Pref.menuStyle) == nil)
+        // Uma segunda abertura, já com dados, não muda a escolha.
+        Preferences.migrateAppearance(d, existing: true)
+        #expect(d.object(forKey: Pref.menuStyle) == nil)
+        #expect(Preferences.factory[Pref.menuStyle] as? String == MenuStyle.compact.rawValue)
+        #expect(Preferences.factory[Pref.fullscreenMode] as? String == FullscreenMode.notch.rawValue)
+        #expect(Preferences.factory[Tunable.handleWidth.key] as? Double == 184)
+        #expect(Preferences.factory[Tunable.handleHeight.key] as? Double == 8)
+        #expect(Preferences.factory[Tunable.contentMargin.key] as? Double == 12)
+    }
+
+    @Test func telaCheiaEscondeConformeOModo() {
+        #expect(!FullscreenMode.all.hides(screenHasNotch: false))
+        #expect(!FullscreenMode.notch.hides(screenHasNotch: true))
+        #expect(FullscreenMode.notch.hides(screenHasNotch: false))
+        #expect(FullscreenMode.never.hides(screenHasNotch: true))
+    }
+
+    @Test func valorForaDaFaixaEPuxadoParaDentro() throws {
+        let dir = TempDir()
+        let (d, _) = try defaults(dir)
+        #expect(Tunable.openHeight.value(d) == 232)
+        d.set(9000.0, forKey: Tunable.openHeight.key)
+        #expect(Tunable.openHeight.value(d) == 340)
+        d.set(-9000.0, forKey: Tunable.openHeight.key)
+        #expect(Tunable.openHeight.value(d) == 220)
+        #expect(NotchGeometry.corrected(CGSize(width: 200, height: 38), width: -10, height: 4) == CGSize(width: 190, height: 42))
+    }
+
+    @Test @MainActor func larguraMinimaDoNotchAberto() {
+        #expect(NookLayout.notchWidth(for: [], limit: 1400, minimum: 900) == 900)
+        #expect(NookLayout.notchWidth(for: [], limit: 800, minimum: 900) == 800)
+        #expect(NookLayout.notchWidth(for: [], limit: 1400, minimum: 100) == NookLayout.minNotchWidth)
+    }
+
+    @Test func vidroNuncaFicaSemFundo() {
+        #expect(NotchGlass.tint(level: 0) == 1)
+        #expect(abs(NotchGlass.tint(level: 0.65) - 0.35) < 0.0001)
+        #expect(NotchGlass.tint(level: 1) == 0.08)
+    }
+
+    @Test func gravadorRecusaOQueEDoSistemaOuDeOutraAcao() {
+        let others = ShortcutAction.allCases.reduce(into: [ShortcutAction: KeyShortcut]()) { $0[$1] = $1.standard }
+        let system: Set<KeyShortcut> = [KeyShortcut(code: kVK_Space, modifiers: cmdKey | optionKey)]
+        func problem(_ code: Int, _ mods: Int, _ action: ShortcutAction = .nook) -> KeyShortcut.Problem? {
+            KeyShortcut(code: code, modifiers: mods).problem(for: action, others: others, system: system)
+        }
+        #expect(problem(kVK_ANSI_K, 0) == .needsModifier)
+        #expect(problem(kVK_ANSI_K, optionKey | shiftKey) == .needsModifier)
+        #expect(problem(kVK_ANSI_C, cmdKey) == .apps)
+        #expect(problem(kVK_ANSI_Q, controlKey | cmdKey) == .system)
+        #expect(problem(kVK_Space, cmdKey | optionKey) == .system)
+        #expect(problem(kVK_ANSI_2, controlKey | cmdKey) == .taken(.tray))
+        #expect(problem(kVK_ANSI_1, controlKey | cmdKey) == nil)      // o próprio
+        #expect(problem(kVK_ANSI_K, controlKey | optionKey) == nil)
+        #expect(problem(kVK_F6, 0) == nil)
+    }
+
+    @Test func atalhoGravadoVoltaESemAtalhoContinuaSem() throws {
+        let dir = TempDir()
+        let (d, _) = try defaults(dir)
+        #expect(ShortcutAction.pocket.current(d) == ShortcutAction.pocket.standard)
+        let keys = KeyShortcut(code: kVK_ANSI_P, modifiers: controlKey | shiftKey)
+        d.set(keys.stored, forKey: ShortcutAction.pocket.prefKey)
+        #expect(ShortcutAction.pocket.current(d) == keys)
+        d.set("", forKey: ShortcutAction.pocket.prefKey)
+        #expect(ShortcutAction.pocket.current(d) == nil)
+        #expect(ShortcutAction.all(d)[.pocket] == nil)
+        #expect(KeyShortcut(code: kVK_Space, modifiers: controlKey | optionKey | shiftKey | cmdKey).label == "⌃⌥⇧⌘Espaço")
+    }
+
+    @Test func buscaSemAcentoEPorPalavras() {
+        #expect(SettingsIndex.search("").count == SettingsPage.allCases.count)
+        #expect(SettingsIndex.search("nivel VIDRO").map(\.page) == [.appearance])
+        #expect(SettingsIndex.search("area de transferencia").contains { $0.page == .shortcuts })
+        #expect(SettingsIndex.search("alça").map(\.page) == [.displays])
+        #expect(SettingsIndex.search("xyzzy").isEmpty)
+    }
+
+    @Test func redefinirPreservaDadosEPrivacidade() throws {
+        let dir = TempDir()
+        let (d, name) = try defaults(dir)
+        d.set("glass", forKey: Pref.style)
+        d.set(300.0, forKey: Tunable.openHeight.key)
+        d.set(["pulse"], forKey: Pref.nookItems)
+        d.set(true, forKey: Pref.clipboardPersist)
+        d.set(0, forKey: Pref.clipboardLimit)
+        d.set(false, forKey: Pref.messages)
+        d.set(true, forKey: Pref.migratedAppearance)
+        d.set(false, forKey: Pref.agentApprovals)
+        d.set(false, forKey: Pref.trayVideoDownload)
+        d.set("roteiro", forKey: "prompterScript")
+        Preferences.resetAll(d)
+        let left = Set((d.persistentDomain(forName: name) ?? [:]).keys)
+        #expect(left == [Pref.clipboardPersist, Pref.clipboardLimit, Pref.messages, Pref.migratedAppearance, "prompterScript",
+                         Pref.agentApprovals, Pref.trayVideoDownload])
+    }
+}

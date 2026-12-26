@@ -1,0 +1,103 @@
+{
+  "hooks": {
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 Notification",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 PostToolUse",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 PreToolUse",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 SessionEnd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 SessionStart",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 320 Stop",
+            "timeout": 330,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "StopCancelled": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 StopCancelled",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 StopFailure",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" grok 3 UserPromptSubmit",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

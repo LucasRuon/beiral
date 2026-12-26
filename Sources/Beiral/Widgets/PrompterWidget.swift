@@ -1,0 +1,661 @@
+import AppKit
+import AVFoundation
+import Speech
+import SwiftUI
+
+/// Estado do teleprompter: o roteiro, a palavra atual e os modos de avanço (velocidade fixa ou voz).
+@MainActor
+final class PrompterService: ObservableObject {
+    static let shared = PrompterService()
+
+    enum Mode: String, CaseIterable { case speed = "Velocidade", voice = "Voz" }
+    enum VoiceState: Equatable { case off, starting, listening, denied(String) }
+
+    /// `script` é o texto do roteiro carregado: fica gravado para uma versão anterior do app continuar abrindo o arquivo.
+    struct Saved: Codable {
+        var script: String; var wpm: Double; var fontSize: Double; var windowFontSize: Double?; var mirrored: Bool?
+        var scripts: [PrompterScript]?; var selected: UUID?
+    }
+
+    @Published private(set) var library: PrompterLibrary {
+        didSet {
+            // Quem está no editor continua nele; um roteiro em branco leva a ele.
+            if library.selected != oldValue.selected { pause(); position = 0; if library.text.isEmpty { isEditing = true } }
+            if library.text != oldValue.text { reload() }
+            save()
+        }
+    }
+    /// O texto do roteiro carregado.
+    var script: String {
+        get { library.text }
+        set { library.text = newValue }
+    }
+    /// Contagem antes de rolar (3, 2, 1); `nil` fora dela.
+    @Published private(set) var countdown: Int?
+    /// As últimas palavras reconhecidas, para mostrar se você pedir.
+    @Published private(set) var heard: [String] = []
+    @Published var wpm: Double { didSet { save() } }
+    @Published var fontSize: Double { didSet { save() } }
+    @Published var mode: Mode = .speed
+    /// Letra da janela flutuante, separada da do notch (ela é maior e fica mais longe dos olhos).
+    @Published var windowFontSize: Double { didSet { save() } }
+    /// Texto invertido na horizontal, para ler no vidro de um teleprompter.
+    @Published var mirrored: Bool { didSet { save() } }
+    @Published var windowOpen = false
+    @Published private(set) var words: [Word]
+    /// O roteiro em trechos curtos: só o trecho atual é redesenhado a cada palavra, e a rolagem segue por trecho.
+    @Published private(set) var blocks: [Block]
+    @Published private(set) var position = 0
+    @Published private(set) var isRunning = false
+    @Published private(set) var voiceState: VoiceState = .off
+    @Published var isEditing = true
+
+    struct Word: Identifiable { let id: Int; let text: String; let key: String; let paragraph: Int }
+    struct Block: Identifiable, Equatable {
+        let id: Int
+        let texts: [String]
+        /// Índice da primeira palavra no roteiro.
+        let start: Int
+        let startsParagraph: Bool
+        var end: Int { start + texts.count }
+    }
+
+    private var timer: Timer?
+    private var engine: AVAudioEngine?
+    private var recognizer: SFSpeechRecognizer?
+    private var request: SFSpeechAudioBufferRecognitionRequest?
+    private var task: SFSpeechRecognitionTask?
+    private var wantsVoice = false
+    private var lastTranscriptCount = 0
+    /// Identifica a sessão de reconhecimento atual: callbacks de sessões antigas são ignorados.
+    private var voiceSession = 0
+    private var voiceFailures = 0
+    private var configObserver: NSObjectProtocol?
+    private var lastHeard = Date()
+    /// Sem nenhuma palavra por esse tempo, o modo Voz pausa e solta o microfone.
+    nonisolated static let silenceLimit: TimeInterval = 180
+
+    private init() {
+        let saved: Saved? = JSONStore.load("prompter")
+        library = PrompterLibrary(scripts: saved?.scripts, selected: saved?.selected, legacy: saved?.script ?? "")
+        wpm = saved?.wpm ?? 140
+        fontSize = saved?.fontSize ?? 22
+        windowFontSize = saved?.windowFontSize ?? 40
+        mirrored = saved?.mirrored ?? false
+        words = []
+        blocks = []
+        reload()
+        // Mac bloqueado ou tela apagada: ninguém está lendo, o microfone não fica aberto.
+        for (center, name) in [(DistributedNotificationCenter.default() as NotificationCenter, Notification.Name("com.apple.screenIsLocked")),
+                               (NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidSleepNotification)] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if let self, self.isRunning, self.mode == .voice { self.pause() } }
+            }
+        }
+    }
+
+    private func reload() {
+        words = Self.tokenize(library.text)
+        blocks = Self.blocks(words)
+        position = min(position, words.count)
+    }
+
+    // MARK: roteiros
+
+    func selectScript(_ id: UUID) { library.select(id) }
+    @discardableResult
+    func newScript() -> UUID { library.add() }
+    func updateScript(_ id: UUID, name: String? = nil, text: String? = nil) { library.update(id, name: name, text: text) }
+    func deleteScript(_ id: UUID) { library.delete(id) }
+    func moveScripts(from: IndexSet, to: Int) { library.move(from: from, to: to) }
+
+    private func save() {
+        DelayedSaver.shared.schedule("prompter") {
+            JSONStore.save(Saved(script: self.script, wpm: self.wpm, fontSize: self.fontSize,
+                                 windowFontSize: self.windowFontSize, mirrored: self.mirrored,
+                                 scripts: self.library.scripts, selected: self.library.selected), as: "prompter")
+        }
+    }
+
+    /// Chave de comparação: minúsculas, sem acentos nem pontuação.
+    nonisolated static func normalize(_ s: String) -> String {
+        s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    nonisolated static func tokenize(_ s: String) -> [Word] {
+        var out: [Word] = []
+        var paragraph = 0
+        for (i, line) in s.components(separatedBy: "\n").enumerated() {
+            if i > 0, line.trimmingCharacters(in: .whitespaces).isEmpty { paragraph += 1; continue }
+            for w in line.split(whereSeparator: { $0 == " " || $0 == "\t" }) {
+                out.append(Word(id: out.count, text: String(w), key: normalize(String(w)), paragraph: paragraph))
+            }
+        }
+        return out
+    }
+
+    /// Quebra nos parágrafos e, nos longos, no fim da frase depois de 25 palavras (ou em 60, se a frase não acabar).
+    nonisolated static func blocks(_ words: [Word], soft: Int = 25, hard: Int = 60) -> [Block] {
+        var out: [Block] = []
+        var texts: [String] = []
+        var start = 0, newParagraph = true
+        func flush(next: Int, paragraphEnds: Bool) {
+            if !texts.isEmpty { out.append(Block(id: out.count, texts: texts, start: start, startsParagraph: newParagraph)) }
+            texts = []; start = next; newParagraph = paragraphEnds
+        }
+        for (i, w) in words.enumerated() {
+            if i > 0, words[i - 1].paragraph != w.paragraph { flush(next: i, paragraphEnds: true) }
+            texts.append(w.text)
+            let sentenceEnds = w.text.last.map { ".!?…".contains($0) } ?? false
+            if texts.count >= hard || (texts.count >= soft && sentenceEnds) { flush(next: i + 1, paragraphEnds: false) }
+        }
+        flush(next: words.count, paragraphEnds: true)
+        return out
+    }
+
+    /// Trecho que contém a palavra `position` (o último, no fim do roteiro).
+    nonisolated static func blockIndex(_ blocks: [Block], at position: Int) -> Int {
+        var lo = 0, hi = blocks.count
+        while lo < hi { let mid = (lo + hi) / 2; if blocks[mid].end <= position { lo = mid + 1 } else { hi = mid } }
+        return max(0, min(lo, blocks.count - 1))
+    }
+
+    var progress: Double { words.isEmpty ? 0 : Double(position) / Double(words.count) }
+    var finished: Bool { !words.isEmpty && position >= words.count }
+
+    // MARK: controle
+
+    func play() {
+        guard !words.isEmpty else { return }
+        if isRunning && mode == .voice && wantsVoice { return }   // já está ouvindo
+        if finished { position = 0 }
+        isEditing = false
+        isRunning = true
+        if mode == .voice { startVoice() }
+        else if UserDefaults.standard.bool(forKey: Pref.prompterCountdown) { startCountdown() }
+        else { startTimer() }
+    }
+
+    private func startCountdown() {
+        countdown = 3
+        timer?.invalidate()
+        let t = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let left = self.countdown else { return }
+                if left > 1 { self.countdown = left - 1 }
+                else { self.countdown = nil; self.startTimer() }
+            }
+        }
+        timer = t
+    }
+
+    func pause() {
+        isRunning = false
+        timer?.invalidate(); timer = nil
+        countdown = nil
+        stopVoice()
+    }
+
+    func toggle() { isRunning ? pause() : play() }
+    func restart() { pause(); position = 0 }
+    func jump(by n: Int) { position = max(0, min(words.count, position + n)) }
+    func jump(to i: Int) { position = max(0, min(words.count, i)) }
+
+    func setMode(_ m: Mode) {
+        let was = isRunning
+        pause()
+        if case .denied = voiceState { voiceState = .off }
+        mode = m
+        if was { play() }
+    }
+
+    func perform(_ key: PrompterKey, inWindow: Bool) {
+        switch key {
+        case .toggle: toggle()
+        case .restart: restart()
+        case .slower: wpm = max(wpm - 10, 60)
+        case .faster: wpm = min(wpm + 10, 300)
+        case .up: jump(by: -10)
+        case .down: jump(by: 10)
+        case .size(let level):
+            if inWindow { windowFontSize = Self.windowSizes[level - 1] } else { fontSize = Self.notchSizes[level - 1] }
+        }
+    }
+    nonisolated static let notchSizes: [Double] = [18, 22, 30]
+    nonisolated static let windowSizes: [Double] = [30, 40, 56]
+
+    private func startTimer() {
+        timer?.invalidate()
+        let t = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
+        }
+        t.tolerance = 0.01
+        timer = t
+        accumulator = 0
+    }
+    private var accumulator = 0.0
+    private func tick() {
+        accumulator += 0.05 * wpm / 60
+        while accumulator >= 1 { accumulator -= 1; position += 1 }
+        if position >= words.count { position = words.count; pause() }
+    }
+
+    // MARK: voz
+
+    private func startVoice() {
+        voiceFailures = 0
+        wantsVoice = true
+        voiceState = .starting
+        watchSilence()
+        SFSpeechRecognizer.requestAuthorization { status in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard status == .authorized else {
+                        self.voiceState = .denied("Sem permissão de Reconhecimento de Fala. Libere o Beiral em Ajustes do Sistema > Privacidade e Segurança.")
+                        self.isRunning = false; return
+                    }
+                    self.requestMic()
+                }
+            }
+        }
+    }
+
+    nonisolated static func silenceExpired(last: Date, now: Date) -> Bool { now.timeIntervalSince(last) >= silenceLimit }
+
+    /// Silêncio não conta como falha do reconhecedor: sem isto o microfone seria reaberto para sempre.
+    private func watchSilence() {
+        lastHeard = Date()
+        timer?.invalidate()
+        let t = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if let self, !self.isRunning || Self.silenceExpired(last: self.lastHeard, now: Date()) { self.pause() }
+            }
+        }
+        t.tolerance = 5
+        timer = t
+    }
+
+    private func requestMic() {
+        func go(_ ok: Bool) {
+            guard wantsVoice else { return }
+            if ok { beginRecognition() } else {
+                voiceState = .denied("Sem permissão do microfone. Libere o Beiral em Ajustes do Sistema > Privacidade e Segurança > Microfone.")
+                isRunning = false
+            }
+        }
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: go(true)
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .audio) { ok in
+                DispatchQueue.main.async { MainActor.assumeIsolated { go(ok) } }
+            }
+        default: go(false)
+        }
+    }
+
+    private func beginRecognition() {
+        guard wantsVoice else { return }
+        let language = UserDefaults.standard.string(forKey: Pref.prompterLanguage) ?? "pt-BR"
+        if recognizer?.locale.identifier(.bcp47) != language { recognizer = SFSpeechRecognizer(locale: Locale(identifier: language)) }
+        let name = PrompterLanguages.name(language)
+        guard let rec = recognizer, rec.isAvailable else {
+            voiceState = .denied("O reconhecimento de fala em \(name) não está disponível agora.")
+            isRunning = false; return
+        }
+        // Privacidade: o áudio só é reconhecido no próprio Mac. Sem modelo local, não usa os servidores da Apple.
+        guard rec.supportsOnDeviceRecognition else {
+            voiceState = .denied("O reconhecimento de fala em \(name) no aparelho não está disponível, e o Beiral não envia o seu áudio à Apple. Baixe o idioma do ditado em Ajustes do Sistema > Teclado > Ditado.")
+            isRunning = false; return
+        }
+        let eng = engine ?? AVAudioEngine()
+        engine = eng
+        let req = SFSpeechAudioBufferRecognitionRequest()
+        req.shouldReportPartialResults = true
+        req.requiresOnDeviceRecognition = true
+        request = req
+        voiceSession += 1
+        let session = voiceSession
+        if configObserver == nil {
+            // Trocar de fone/microfone muda o formato do engine: reabre o reconhecimento.
+            configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { if let self, self.wantsVoice { self.restartRecognition() } }
+            }
+        }
+        lastTranscriptCount = 0
+        let input = eng.inputNode
+        input.removeTap(onBus: 0)
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0 else {
+            voiceState = .denied("Nenhum microfone disponível.")
+            isRunning = false; return
+        }
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
+        eng.prepare()
+        do { try eng.start() } catch {
+            voiceState = .denied("Não foi possível abrir o microfone.")
+            isRunning = false; return
+        }
+        voiceState = .listening
+        task = rec.recognitionTask(with: req) { [weak self] result, error in
+            let text = result?.bestTranscription.formattedString
+            // "Sem fala detectada" (1110) e cancelamento (216) são normais, não contam como falha.
+            let code = (error as NSError?)?.code
+            let hadError = error != nil
+            let failed = hadError && code != 1110 && code != 216
+            let done = (result?.isFinal ?? false) || hadError
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self, self.wantsVoice, self.voiceSession == session else { return }
+                    if let text, !text.isEmpty { self.voiceFailures = 0; self.consume(transcript: text) }
+                    if done {
+                        if failed && (text ?? "").isEmpty { self.voiceFailures += 1 }
+                        self.restartRecognition()
+                    }
+                }
+            }
+        }
+    }
+
+    /// O reconhecedor tem limite de ~1 min por pedido: abre outro sem soltar o microfone.
+    private func restartRecognition() {
+        voiceSession += 1                 // o callback da tarefa cancelada agora é ignorado (não conta como falha)
+        task?.cancel(); task = nil
+        request?.endAudio(); request = nil
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        guard wantsVoice else { return }
+        // Erros seguidos sem nenhuma fala: espera crescente e desiste (nada de abrir e fechar o microfone sem parar).
+        if voiceFailures >= 4 {
+            voiceState = .denied("O reconhecimento de fala parou de responder. Tente de novo em instantes.")
+            wantsVoice = false; isRunning = false; return
+        }
+        let delay = 0.2 * pow(2.0, Double(voiceFailures))
+        let session = voiceSession
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated {
+            if self.wantsVoice, self.voiceSession == session { self.beginRecognition() }
+        } }
+    }
+
+    private func stopVoice() {
+        wantsVoice = false
+        voiceSession += 1
+        task?.cancel(); task = nil
+        request?.endAudio(); request = nil
+        engine?.inputNode.removeTap(onBus: 0)
+        engine?.stop()
+        if case .denied = voiceState {} else { voiceState = .off }
+        heard = []
+    }
+
+    private func consume(transcript: String) {
+        if UserDefaults.standard.bool(forKey: Pref.prompterShowWords) {
+            heard = transcript.split(separator: " ").suffix(8).map(String.init)
+        }
+        let spoken = transcript.split(separator: " ").map { Self.normalize(String($0)) }.filter { !$0.isEmpty }
+        guard spoken.count > lastTranscriptCount else { return }
+        let fresh = spoken[lastTranscriptCount...]
+        lastTranscriptCount = spoken.count
+        lastHeard = Date()
+        position = Self.advance(from: position, hearing: fresh, in: words)
+        if position >= words.count { pause() }
+    }
+
+    /// Acha, até 8 palavras à frente, cada palavra nova dita e avança até a última casada.
+    nonisolated static func advance(from position: Int, hearing spoken: ArraySlice<String>, in words: [Word]) -> Int {
+        var p = position
+        for w in spoken {
+            let end = min(words.count, p + 8)
+            guard p < end else { break }
+            if let hit = (p..<end).first(where: { words[$0].key == w || (w.count > 3 && words[$0].key.hasPrefix(w)) }) { p = hit + 1 }
+        }
+        return p
+    }
+}
+
+/// Teleprompter: edita o roteiro e o lê em voz alta com avanço por velocidade ou pela sua voz.
+struct PrompterWidget: View {
+    @ObservedObject private var p = PrompterService.shared
+
+    var body: some View {
+        Group {
+            if p.isEditing { editor } else { PrompterReader(inWindow: false) }
+        }
+        // Com a janela flutuante aberta, fechar o notch não para a leitura.
+        .onDisappear { if p.isRunning && !p.windowOpen { p.pause() } }
+    }
+
+    private var editor: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Menu {
+                    Picker("Roteiro", selection: Binding(get: { p.library.selected }, set: { p.selectScript($0) })) {
+                        ForEach(p.library.scripts) { Text($0.title).tag($0.id) }
+                    }
+                    .pickerStyle(.inline)
+                    Divider()
+                    Button("Novo roteiro") { p.newScript() }
+                } label: {
+                    Label(p.library.current.title, systemImage: "doc.text").lineLimit(1)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                Spacer(minLength: 0)
+                Button { AppWindowController.showScripts() } label: {
+                    Label("Roteiros…", systemImage: "macwindow").font(.system(size: 11))
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.white.opacity(0.12), in: Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .help("Escrever e organizar os roteiros numa janela")
+            }
+            .font(.system(size: 11, weight: .medium))
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $p.script)
+                    .font(.system(size: 12))
+                    .scrollContentBackground(.hidden)
+                    .padding(4)
+                if p.script.isEmpty {
+                    Text("Cole ou escreva o roteiro aqui. Linhas em branco separam parágrafos.")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 9).padding(.vertical, 12).allowsHitTesting(false)
+                }
+            }
+            .widgetCard(padding: 4)
+            HStack(spacing: 10) {
+                Text("\(p.words.count) palavras · ~\(Self.minutes(p.words.count, p.wpm)) min")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                Spacer()
+                Button { p.play() } label: {
+                    Label("Ler", systemImage: "play.fill").font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(p.words.isEmpty ? Color.white.opacity(0.1) : Color.accentColor, in: Capsule())
+                        .contentShape(Capsule())   // a cápsula inteira clica, não só o desenho do texto
+                }
+                    .buttonStyle(.plain)
+                    .disabled(p.words.isEmpty)
+            }
+        }
+    }
+
+    private static func minutes(_ n: Int, _ wpm: Double) -> String {
+        String(format: "%.1f", Double(n) / max(wpm, 1)).replacingOccurrences(of: ".", with: ",")
+    }
+
+}
+
+/// A leitura: o texto que rola e os controles. A mesma no notch e na janela flutuante.
+struct PrompterReader: View {
+    let inWindow: Bool
+    @ObservedObject private var p = PrompterService.shared
+
+    private var fontSize: Double { inWindow ? p.windowFontSize : p.fontSize }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ScrollViewReader { proxy in
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(p.blocks) { b in
+                            BlockText(block: b, read: min(max(p.position - b.start, 0), b.texts.count),
+                                      isCurrent: b.id == currentBlock, fontSize: fontSize)
+                                .equatable()
+                                .id(b.id)
+                        }
+                    }
+                    .padding(.vertical, inWindow ? 120 : 40)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, inWindow ? 24 : 10)
+                }
+                .onChange(of: currentBlock) { _, v in
+                    withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(v, anchor: .center) }
+                }
+                .onChange(of: fontSize) { _, _ in proxy.scrollTo(currentBlock, anchor: .center) }
+                .onAppear { proxy.scrollTo(currentBlock, anchor: .center) }
+            }
+            .scaleEffect(x: p.mirrored ? -1 : 1, y: 1)   // só o texto: os controles continuam legíveis
+            .widgetCard(padding: 0)
+            .overlay {
+                if let n = p.countdown {
+                    Text("\(n)")
+                        .font(.system(size: inWindow ? 90 : 44, weight: .bold, design: .rounded))
+                        .padding(.horizontal, inWindow ? 40 : 20)
+                        .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 16))
+                        .allowsHitTesting(false)
+                }
+            }
+            .overlay(alignment: .bottomLeading) {
+                if p.mode == .voice && !p.heard.isEmpty {
+                    Text(p.heard.joined(separator: " "))
+                        .font(.system(size: 10)).lineLimit(1).truncationMode(.head)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(.black.opacity(0.7), in: Capsule())
+                        .padding(5)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 4) {
+                    cornerButton("arrow.left.and.right.righttriangle.left.righttriangle.right", "Espelhar o texto", on: p.mirrored) { p.mirrored.toggle() }
+                    if !inWindow {
+                        cornerButton("macwindow.on.rectangle", "Ler numa janela flutuante", on: p.windowOpen) { PrompterWindowController.shared.toggle() }
+                    }
+                }
+                .padding(5)
+            }
+            .overlay(alignment: .topLeading) {
+                if p.mode == .voice, case .denied(let msg) = p.voiceState {
+                    Text(msg).font(.system(size: 10)).padding(6)
+                        .background(.red.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
+                        .padding(6).frame(maxWidth: 260)
+                }
+            }
+            controls
+        }
+    }
+
+    private var currentBlock: Int { PrompterService.blockIndex(p.blocks, at: p.position) }
+
+    private var controls: some View {
+        HStack(spacing: 6) {
+            if !inWindow { roundButton("pencil", "Editar roteiro") { p.pause(); p.isEditing = true } }
+            roundButton("backward.end.fill", "Voltar ao início") { p.restart() }
+            roundButton("gobackward.10", "Voltar 10 palavras") { p.jump(by: -10) }
+            Button { p.toggle() } label: {
+                Image(systemName: p.isRunning ? "pause.fill" : "play.fill")
+                    .font(.system(size: 12, weight: .bold))
+                    .frame(width: 30, height: 24)
+                    .background(Color.accentColor, in: Capsule())
+            }.buttonStyle(.plain)
+            roundButton("goforward.10", "Avançar 10 palavras") { p.jump(by: 10) }
+
+            HStack(spacing: 0) {
+                ForEach(PrompterService.Mode.allCases, id: \.self) { m in
+                    Button { p.setMode(m) } label: {
+                        Text(m.rawValue).font(.system(size: 10, weight: .medium))
+                            .padding(.horizontal, 8).frame(height: 22)
+                            .background(p.mode == m ? Color.accentColor : .clear, in: Capsule())
+                            .contentShape(Capsule())
+                    }.buttonStyle(.plain)
+                }
+            }
+            .background(.white.opacity(0.1), in: Capsule())
+
+            if p.mode == .speed {
+                Slider(value: $p.wpm, in: 60...300, step: 5).controlSize(.mini).frame(width: inWindow ? 110 : 70)
+                Text("\(Int(p.wpm)) ppm").font(.system(size: 10).monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+            } else {
+                Image(systemName: p.voiceState == .listening ? "mic.fill" : "mic.slash")
+                    .font(.system(size: 11))
+                    .foregroundStyle(p.voiceState == .listening ? .green : .secondary)
+                Text(voiceLabel).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "textformat.size").font(.system(size: 10)).foregroundStyle(.secondary)
+            if inWindow {
+                Slider(value: $p.windowFontSize, in: 18...96, step: 2).controlSize(.mini).frame(width: 90)
+            } else {
+                Slider(value: $p.fontSize, in: 14...40, step: 1).controlSize(.mini).frame(width: 50)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(height: 26)
+    }
+
+    private var voiceLabel: String {
+        switch p.voiceState {
+        case .off: "Toque em ▶ e fale"
+        case .starting: "Iniciando…"
+        case .listening: "Ouvindo"
+        case .denied: "Sem acesso"
+        }
+    }
+
+    private func roundButton(_ symbol: String, _ help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 11))
+                .frame(width: 24, height: 24)
+                .background(.white.opacity(0.12), in: Circle())
+        }
+        .buttonStyle(.plain).help(help)
+    }
+
+    private func cornerButton(_ symbol: String, _ help: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 24, height: 20)
+                .background(on ? Color.accentColor : .black.opacity(0.6), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).help(help)
+    }
+}
+
+/// Um trecho do roteiro: lido (apagado), palavra atual (amarela) e o que falta. Por ser `Equatable`, os trechos em que
+/// nada mudou não são refeitos quando a leitura anda.
+private struct BlockText: View, Equatable {
+    let block: PrompterService.Block
+    /// Quantas palavras do trecho já foram lidas.
+    let read: Int
+    let isCurrent: Bool
+    let fontSize: Double
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: fontSize, weight: .semibold))
+            .lineSpacing(fontSize * 0.2)
+            .padding(.top, block.id == 0 ? 0 : fontSize * (block.startsParagraph ? 0.7 : 0.2))
+    }
+
+    private var text: AttributedString {
+        func run(_ words: ArraySlice<String>, _ color: Color) -> AttributedString {
+            var s = AttributedString(words.isEmpty ? "" : words.joined(separator: " ") + " ")
+            s.foregroundColor = color
+            return s
+        }
+        let t = block.texts
+        let current = isCurrent && read < t.count ? 1 : 0
+        return run(t[..<read], .white.opacity(0.3)) + run(t[read..<(read + current)], .yellow) + run(t[(read + current)...], .white)
+    }
+}

@@ -1,0 +1,351 @@
+import AppKit
+import ImageIO
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// A janela de edição de uma captura ou de um projeto. Portado do Printou.
+@MainActor
+final class EditorWindowController: NSWindowController, NSWindowDelegate {
+    private static var open: [EditorWindowController] = []
+
+    let doc: EditorDocument
+    let item: CaptureItem
+    private let canvas: CanvasView
+    /// Preenchido quando se edita um projeto: "Salvar" regrava o projeto.
+    private(set) var projectURL: URL?
+
+    static var openCount: Int { open.count }
+    static var hasUnsavedChanges: Bool {
+        open.contains { $0.canvas.commitText(); return $0.doc.isDirty }
+    }
+
+    static func open(_ item: CaptureItem) {
+        let path = item.fileURL.standardizedFileURL
+        if let existing = open.first(where: { $0.projectURL == nil && $0.item.fileURL.standardizedFileURL == path }) {
+            return existing.present()
+        }
+        show(EditorWindowController(doc: EditorDocument(image: item.image, pixelScale: item.scale), item: item, projectURL: nil))
+    }
+
+    static func openProject(_ url: URL) {
+        let path = url.standardizedFileURL
+        if let existing = open.first(where: { $0.projectURL?.standardizedFileURL == path }) { return existing.present() }
+        do {
+            let doc = try EditorProject.read(from: url).makeDocument()
+            let item = CaptureItem(image: doc.base, fileURL: url, scale: doc.pixelScale, isSaved: true, isExternal: true)
+            show(EditorWindowController(doc: doc, item: item, projectURL: url))
+        } catch {
+            CaptureNotice.error("Não consegui abrir o projeto: \(error.localizedDescription)")
+        }
+    }
+
+    private static func show(_ controller: EditorWindowController) {
+        open.append(controller)
+        controller.present()
+    }
+
+    private func present() {
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private init(doc: EditorDocument, item: CaptureItem, projectURL: URL?) {
+        self.doc = doc
+        self.item = item
+        self.projectURL = projectURL
+        canvas = CanvasView(doc: doc)
+
+        let visible = (NSScreen.underMouse() ?? NSScreen.screens[0]).visibleFrame
+        let points = CGSize(width: CGFloat(doc.base.width) / doc.pixelScale, height: CGFloat(doc.base.height) / doc.pixelScale)
+        let size = CGSize(width: min(max(points.width, 1020), visible.width * 0.92),
+                          height: min(max(points.height + 108, 520), visible.height * 0.92))
+        let window = EditorWindow(contentRect: CGRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2,
+                                                      width: size.width, height: size.height),
+                                  styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                                  backing: .buffered, defer: false)
+        window.title = item.fileURL.lastPathComponent
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.minSize = CGSize(width: 1020, height: 480)
+        window.backgroundColor = NSColor(calibratedWhite: 0.1, alpha: 1)
+        window.isReleasedWhenClosed = false
+        window.tabbingMode = .disallowed
+        super.init(window: window)
+        window.delegate = self
+        window.shortcut = { [weak self] key, shift in self?.handle(key, shift: shift) ?? false }
+
+        let actions = EditorActions(
+            copy: { [weak self] in self?.copyImage() },
+            save: { [weak self] in self?.saveDocument() },
+            saveAs: { [weak self] in self?.saveDocumentAs() },
+            done: { [weak self] in self?.done() },
+            exportFile: { [weak self] in self?.exportTempFile() },
+            fit: { [weak self] in self?.doc.zoom = nil; self?.canvas.resetPan() },
+            addFile: { [weak self] in self?.addImageFromFile() },
+            addCapture: { [weak self] in self?.addNewCapture() },
+            paste: { [weak self] in self?.canvas.paste(nil) }
+        )
+        let topBar = NSHostingView(rootView: EditorTopBar(doc: doc, actions: actions))
+        let bottomBar = NSHostingView(rootView: EditorBottomBar(doc: doc, actions: actions))
+        for bar in [topBar as NSView, bottomBar] { bar.translatesAutoresizingMaskIntoConstraints = false }
+        topBar.sizingOptions = [.intrinsicContentSize]
+        bottomBar.sizingOptions = [.intrinsicContentSize]
+        topBar.safeAreaRegions = [] // alinha com os botões da janela
+        bottomBar.safeAreaRegions = []
+        canvas.translatesAutoresizingMaskIntoConstraints = false
+        let container = NSView()
+        for v in [canvas, topBar, bottomBar] as [NSView] { container.addSubview(v) }
+        NSLayoutConstraint.activate([
+            canvas.topAnchor.constraint(equalTo: container.topAnchor),
+            canvas.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            canvas.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            canvas.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            topBar.topAnchor.constraint(equalTo: container.topAnchor, constant: 2),
+            topBar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 76),
+            topBar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -6),
+            bottomBar.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -2),
+            bottomBar.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 6),
+            bottomBar.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -6),
+        ])
+        window.contentView = container
+        canvas.onCopy = { [weak self] in self?.copyImage() }
+        window.makeFirstResponder(canvas)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    // MARK: Ações
+
+    private func handle(_ key: String, shift: Bool) -> Bool {
+        // Digitando um texto, ⌘Z, ⌘C e ⌘V são do campo de texto.
+        if window?.firstResponder === canvas {
+            switch (key, shift) {
+            case ("z", false): doc.undo(); return true
+            case ("z", true): doc.redo(); return true
+            case ("c", false): copyImage(); return true
+            case ("v", false): canvas.paste(nil); return true
+            default: break
+            }
+        }
+        switch (key, shift) {
+        case ("s", false): saveDocument()
+        case ("s", true): saveDocumentAs()
+        case ("i", false): addImageFromFile()
+        case ("i", true): addNewCapture()
+        case ("d", false): canvas.commitText(); doc.duplicateSelected()
+        case ("p", false): printImage()
+        case ("w", false): window?.performClose(nil)
+        case ("\r", false): done()
+        default: return false
+        }
+        return true
+    }
+
+    private func rendered() -> CGImage? {
+        canvas.commitText()
+        guard let image = doc.render() else {
+            CaptureNotice.error("Não consegui montar a imagem.")
+            return nil
+        }
+        return image
+    }
+
+    func copyImage() {
+        guard let image = rendered() else { return }
+        CaptureOutput.copy(image, scale: doc.pixelScale, fileURL: nil, to: ClipboardHistory.defaultPasteboard)
+        CaptureNotice.info("Copiada")
+    }
+
+    /// Grava o projeto, ou a imagem no destino de `EditorSave`. `false` quando não deu.
+    @discardableResult
+    func saveDocument() -> Bool {
+        canvas.commitText()
+        if let projectURL { return writeProject(to: projectURL) }
+        // Sem mudança numa imagem que já está em disco, não há o que regravar (nem recomprimir).
+        if !doc.isDirty, item.isSaved { return true }
+        guard let image = rendered() else { return false }
+        let preferred = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: Pref.captureFormat) ?? "") ?? .png
+        let target = EditorSave.destination(for: item.fileURL, isSaved: item.isSaved, isExternal: item.isExternal,
+                                            folder: CaptureFolders.save(), preferred: preferred)
+        return write(image, to: target.url, format: target.format)
+    }
+
+    private func write(_ image: CGImage, to url: URL, format: CaptureFormat) -> Bool {
+        do {
+            guard let data = CaptureOutput.encode(image, format: format, scale: doc.pixelScale) else { throw CaptureError.encodingFailed }
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            CaptureNotice.error("Não consegui salvar: \(error.localizedDescription)")
+            return false
+        }
+        let old = item.fileURL
+        // A temporária já foi para a pasta: não precisa mais dela.
+        if !item.isSaved, !item.isExternal, old != url {
+            try? FileManager.default.removeItem(at: old)
+            CaptureRecents.remove(old)
+        }
+        item.image = image
+        item.fileURL = url
+        item.isSaved = true
+        item.isExternal = false
+        projectURL = nil
+        CaptureRecents.add(url)
+        CaptureCoordinator.shared.recentsChanged()
+        doc.markSaved()
+        window?.title = url.lastPathComponent
+        CaptureNotice.info("Salva em \(url.deletingLastPathComponent().lastPathComponent)")
+        return true
+    }
+
+    private func writeProject(to url: URL) -> Bool {
+        do {
+            guard let project = EditorProject(doc: doc) else { throw CaptureError.encodingFailed }
+            try project.write(to: url)
+        } catch {
+            CaptureNotice.error("Não consegui salvar o projeto: \(error.localizedDescription)")
+            return false
+        }
+        projectURL = url
+        doc.markSaved()
+        window?.title = url.lastPathComponent
+        CaptureNotice.info("Projeto salvo: dá para editar depois")
+        return true
+    }
+
+    func saveDocumentAs() {
+        canvas.commitText()
+        guard let window, window.attachedSheet == nil else { return }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png, .jpeg, .heic, .beiralProject]
+        panel.allowsOtherFileTypes = false
+        panel.nameFieldStringValue = item.fileURL.deletingPathExtension().lastPathComponent
+        panel.directoryURL = CaptureFolders.save()
+        panel.message = "O formato de projeto mantém as anotações editáveis e guarda a imagem original inteira, "
+            + "inclusive o que foi cortado, borrado ou pixelado."
+        panel.showsContentTypes = true
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK, let url = panel.url, let self else { return }
+            if EditorProject.isProject(url) {
+                _ = self.writeProject(to: url)
+            } else if let image = self.rendered() {
+                _ = self.write(image, to: url, format: EditorSave.format(for: url) ?? .png)
+            }
+        }
+    }
+
+    /// Um arquivo temporário da imagem editada, para arrastar e compartilhar.
+    func exportTempFile() -> URL? {
+        guard let image = rendered() else { return nil }
+        do {
+            let name = item.fileURL.deletingPathExtension().lastPathComponent
+            return try CaptureOutput.write(image, scale: doc.pixelScale, format: .png, name: name, retinaSuffix: false,
+                                           in: CaptureFolders.temporary)
+        } catch {
+            CaptureNotice.error(error.localizedDescription)
+            return nil
+        }
+    }
+
+    private func printImage() {
+        guard let image = rendered(), let window else { return }
+        let size = CGSize(width: CGFloat(image.width) / doc.pixelScale, height: CGFloat(image.height) / doc.pixelScale)
+        let view = NSImageView(image: NSImage(cgImage: image, size: size))
+        view.frame = CGRect(origin: .zero, size: size)
+        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        info.horizontalPagination = .fit
+        info.verticalPagination = .fit
+        info.isHorizontallyCentered = true
+        info.isVerticallyCentered = true
+        NSPrintOperation(view: view, printInfo: info).runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+    }
+
+    /// ⌘I: imagens de arquivo ao lado da que está aqui.
+    private func addImageFromFile() {
+        guard let window, window.attachedSheet == nil else { return }
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        panel.beginSheetModal(for: window) { [weak self] response in
+            guard response == .OK else { return }
+            for url in panel.urls {
+                guard let (image, scale) = CaptureOutput.read(CGImageSourceCreateWithURL(url as CFURL, nil)) else {
+                    CaptureNotice.error("Não consegui abrir \(url.lastPathComponent).")
+                    continue
+                }
+                self?.insert(image, scale: scale)
+            }
+        }
+    }
+
+    /// ⇧⌘I: uma captura nova entra nesta mesma tela.
+    private func addNewCapture() {
+        canvas.commitText()
+        window?.orderOut(nil)
+        CaptureCoordinator.shared.captureForEditor { [weak self] shot in
+            guard let self else { return }
+            present()
+            if let (image, scale) = shot { insert(image, scale: scale) }
+        }
+    }
+
+    private func insert(_ image: CGImage, scale: CGFloat) {
+        if !doc.insertImage(image, scale: scale) { CaptureNotice.error("Imagem grande demais para juntar a esta.") }
+    }
+
+    /// Salva, copia e fecha.
+    func done() {
+        guard saveDocument(), let image = rendered() else { return }
+        CaptureOutput.copy(image, scale: doc.pixelScale, fileURL: nil, to: ClipboardHistory.defaultPasteboard)
+        CaptureNotice.info("Salva e copiada")
+        let showCard = projectURL == nil && UserDefaults.standard.bool(forKey: Pref.captureQuickAccess)
+        window?.close()
+        if showCard { QuickAccess.shared.show(item) }
+    }
+
+    // MARK: Janela
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        canvas.commitText()
+        guard doc.isDirty else { return true }
+        guard sender.attachedSheet == nil else { return false }
+        let alert = NSAlert()
+        alert.messageText = "Salvar as mudanças?"
+        alert.informativeText = "Sem salvar, as anotações se perdem."
+        alert.addButton(withTitle: "Salvar")
+        alert.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: "Descartar")
+        alert.window.preventsApplicationTerminationWhenModal = false
+        alert.beginSheetModal(for: sender) { [weak self] response in
+            switch response {
+            case .alertFirstButtonReturn: if self?.saveDocument() == true { sender.close() }
+            case .alertThirdButtonReturn: sender.close()
+            default: break
+            }
+        }
+        return false
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // Captura que só existe na pasta temporária: a miniatura volta, para não sumir sem aviso.
+        if projectURL == nil, !item.isSaved, !item.isExternal { QuickAccess.shared.show(item) }
+        // Solta a imagem e o desfazer junto com a janela.
+        window?.contentView = nil
+        Self.open.removeAll { $0 === self }
+    }
+}
+
+/// App de barra de menus não tem menu Arquivo: ⌘S, ⌘I e os outros são tratados na janela.
+private final class EditorWindow: NSWindow {
+    var shortcut: ((String, Bool) -> Bool)?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if flags == .command || flags == [.command, .shift], attachedSheet == nil,
+           let key = event.charactersIgnoringModifiers?.lowercased(), shortcut?(key, flags.contains(.shift)) == true {
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}

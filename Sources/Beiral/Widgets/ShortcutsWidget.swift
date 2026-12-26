@@ -1,0 +1,300 @@
+import AppKit
+import SwiftUI
+
+/// Um atalho do usuário: um atalho do app Atalhos, um script de shell, ou um app/link para abrir.
+struct QuickAction: Identifiable, Codable, Equatable {
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case shortcut, script, open
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .shortcut: "Atalho (app Atalhos)"
+            case .script: "Script de shell"
+            case .open: "Abrir app, arquivo ou link"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .shortcut: "square.stack.3d.up.fill"
+            case .script: "terminal.fill"
+            case .open: "arrow.up.forward.app.fill"
+            }
+        }
+        var placeholder: String {
+            switch self {
+            case .shortcut: "Nome do atalho"
+            case .script: "echo olá"
+            case .open: "https://… ou /Applications/Notas.app"
+            }
+        }
+    }
+    var id = UUID()
+    var name: String
+    var kind: Kind
+    var command: String
+}
+
+@MainActor
+final class QuickActionStore: ObservableObject {
+    static let shared = QuickActionStore()
+    @Published var actions: [QuickAction] { didSet { JSONStore.save(actions, as: "quick-actions") } }
+    /// Último resultado por ação (para mostrar ok/erro).
+    @Published var results: [UUID: Result] = [:]
+    enum Result: Equatable { case running, ok, failed(String) }
+
+    private init() { actions = JSONStore.load("quick-actions") ?? [] }
+
+    func add(_ a: QuickAction) { actions.append(a) }
+    func remove(_ a: QuickAction) { actions.removeAll { $0.id == a.id } }
+    func update(_ a: QuickAction) {
+        if let i = actions.firstIndex(where: { $0.id == a.id }), actions[i] != a { actions[i] = a }
+    }
+    func move(from: IndexSet, to: Int) { actions.move(fromOffsets: from, toOffset: to) }
+    /// Uma posição antes (-1) ou depois (+1).
+    func shift(_ a: QuickAction, by step: Int) { actions = Self.shifted(actions, a.id, by: step) }
+    nonisolated static func shifted(_ list: [QuickAction], _ id: UUID, by step: Int) -> [QuickAction] {
+        var out = list
+        guard let i = out.firstIndex(where: { $0.id == id }), out.indices.contains(i + step) else { return list }
+        out.swapAt(i, i + step)
+        return out
+    }
+
+    nonisolated static func isBlank(_ command: String) -> Bool { command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    func run(_ a: QuickAction) {
+        // Vazio, "abrir" abriria a pasta em que o app está (a raiz do disco).
+        guard !Self.isBlank(a.command) else { flash(a, .failed("Falta preencher")); return }
+        switch a.kind {
+        case .open:
+            let c = a.command.trimmingCharacters(in: .whitespaces)
+            let url = c.contains("://") ? URL(string: c) : URL(fileURLWithPath: (c as NSString).expandingTildeInPath)
+            if let url, NSWorkspace.shared.open(url) { flash(a, .ok) } else { flash(a, .failed("Não consegui abrir")) }
+        case .shortcut: exec("/usr/bin/shortcuts", ["run", a.command], for: a)
+        case .script: exec("/bin/zsh", ["-lc", a.command], for: a)
+        }
+    }
+
+    private func exec(_ path: String, _ args: [String], for a: QuickAction) {
+        // Clique repetido enquanto roda não empilha outra execução.
+        guard results[a.id] != .running else { return }
+        results[a.id] = .running
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let err = Pipe()
+        p.standardError = err
+        p.standardOutput = FileHandle.nullDevice
+        let box = StderrBox()
+        // Sem readDataToEndOfFile: um filho em segundo plano (`sleep 600 &`) herda o pipe e a leitura nunca voltaria.
+        err.fileHandleForReading.readabilityHandler = { h in
+            let data = h.availableData
+            // Vazio é fim de arquivo: sem soltar o handler, ele é chamado em laço enquanto o script não sai.
+            if data.isEmpty { h.readabilityHandler = nil } else { box.append(data) }
+        }
+        p.terminationHandler = { proc in
+            err.fileHandleForReading.readabilityHandler = nil
+            var result: Result = .ok
+            if box.timedOut { result = .failed("Demorou demais (60 s) e foi interrompido") }
+            else if proc.terminationStatus != 0 {
+                let msg = box.text
+                result = .failed(msg.isEmpty ? "Código \(proc.terminationStatus)" : String(msg.prefix(80)))
+            }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self.flash(a, result) } }
+        }
+        do { try p.run() } catch {
+            err.fileHandleForReading.readabilityHandler = nil
+            flash(a, .failed(error.localizedDescription)); return
+        }
+        // Limite de tempo: passou de 60 s, termina o processo.
+        DispatchQueue.global().asyncAfter(deadline: .now() + 60) { if p.isRunning { box.markTimedOut(); p.terminate() } }
+    }
+
+    private func flash(_ a: QuickAction, _ r: Result) {
+        results[a.id] = r
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            if self?.results[a.id] == r { self?.results[a.id] = nil }
+        }
+    }
+
+    /// Atalhos que existem no app Atalhos (para escolher ao criar).
+    nonisolated static func installedShortcuts() async -> [String] {
+        await withCheckedContinuation { cont in
+            DispatchQueue.global().async {
+                let p = Process()
+                p.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+                p.arguments = ["list"]
+                let out = Pipe()
+                p.standardOutput = out
+                p.standardError = FileHandle.nullDevice
+                guard (try? p.run()) != nil else { cont.resume(returning: []); return }
+                let data = out.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                let names = String(data: data, encoding: .utf8)?.split(separator: "\n").map(String.init) ?? []
+                cont.resume(returning: names)
+            }
+        }
+    }
+}
+
+private final class StderrBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+    private var _timedOut = false
+    func append(_ d: Data) { lock.withLock { if data.count < 4096 { data.append(d) } } }
+    func markTimedOut() { lock.withLock { _timedOut = true } }
+    var timedOut: Bool { lock.withLock { _timedOut } }
+    var text: String { lock.withLock { String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) } }
+}
+
+struct ShortcutsWidget: View {
+    var compact = false
+    @ObservedObject private var store = QuickActionStore.shared
+    @State private var adding = false
+    /// 0: quantas couberem.
+    @AppStorage(Pref.actionColumns) private var columns = 0
+
+    private var grid: [GridItem] {
+        // Na fileira do Nook não cabem mais de duas.
+        columns > 0 ? Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? min(columns, 2) : columns)
+            : [GridItem(.adaptive(minimum: compact ? 90 : 120), spacing: 8)]
+    }
+
+    var body: some View {
+        Group {
+            if adding {
+                AddActionForm(compact: compact, done: { adding = false })
+            } else if store.actions.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "bolt.fill").font(.system(size: 24))
+                    Text("Nenhum atalho ainda").font(.system(size: 13, weight: .semibold))
+                    Text("Dispare atalhos do app Atalhos, scripts de shell ou abra apps e links com um clique.")
+                        .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .padding(.horizontal, compact ? 4 : 40)
+                    Button("Adicionar") { adding = true }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView(showsIndicators: false) {
+                    LazyVGrid(columns: grid, spacing: 8) {
+                        ForEach(store.actions) { a in ActionTile(action: a) }
+                        Button { adding = true } label: {
+                            Label(compact ? "Novo" : "Adicionar", systemImage: "plus").font(.system(size: 12, weight: .medium))
+                                .frame(maxWidth: .infinity).frame(height: 44)
+                                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.white.opacity(0.18), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                        }
+                        .buttonStyle(.plain)
+                        Button { AppWindowController.showActions() } label: {
+                            Label(compact ? "Editar" : "Editar…", systemImage: "pencil").font(.system(size: 12, weight: .medium))
+                                .frame(maxWidth: .infinity).frame(height: 44)
+                                .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("Editar e reordenar numa janela")
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct ActionTile: View {
+    let action: QuickAction
+    @ObservedObject private var store = QuickActionStore.shared
+    @State private var hovering = false
+
+    var body: some View {
+        let result = store.results[action.id]
+        Button { store.run(action) } label: {
+            HStack(spacing: 8) {
+                Group {
+                    switch result {
+                    case .running: ProgressView().controlSize(.small)
+                    case .ok: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    case .failed: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    case nil: Image(systemName: action.kind.symbol).foregroundStyle(.white.opacity(0.85))
+                    }
+                }
+                .frame(width: 20)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(action.name).font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    if case .failed(let msg) = result {
+                        Text(msg).font(.system(size: 9)).foregroundStyle(.orange).lineLimit(1)
+                    } else {
+                        Text(action.kind.title).font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10).frame(height: 44)
+            .background(.white.opacity(hovering ? 0.16 : 0.09), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button("Editar…") { QuickActionSelection.shared.id = action.id; AppWindowController.showActions() }
+            Button("Mover para antes") { store.shift(action, by: -1) }.disabled(store.actions.first?.id == action.id)
+            Button("Mover para depois") { store.shift(action, by: 1) }.disabled(store.actions.last?.id == action.id)
+            Divider()
+            Button("Remover", role: .destructive) { store.remove(action) }
+        }
+    }
+}
+
+private struct AddActionForm: View {
+    var compact = false
+    let done: () -> Void
+    @State private var kind: QuickAction.Kind = .shortcut
+    @State private var name = ""
+    @State private var command = ""
+    @State private var installed: [String] = []
+
+    private var kindPicker: some View {
+        Picker("", selection: $kind) {
+            ForEach(QuickAction.Kind.allCases) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
+    }
+    private var nameField: some View { TextField("Nome", text: $name).textFieldStyle(.roundedBorder) }
+    private var commandField: some View { TextField(kind.placeholder, text: $command).textFieldStyle(.roundedBorder) }
+    private var shortcutMenu: some View {
+        Menu("Escolher") {
+            ForEach(installed, id: \.self) { s in Button(s) { command = s; if name.isEmpty { name = s } } }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 6 : 8) {
+            if compact {
+                kindPicker.pickerStyle(.menu)
+                nameField
+                commandField
+                if kind == .shortcut && !installed.isEmpty { shortcutMenu }
+            } else {
+                kindPicker.pickerStyle(.segmented)
+                HStack(spacing: 8) {
+                    nameField.frame(width: 150)
+                    commandField
+                    if kind == .shortcut && !installed.isEmpty { shortcutMenu.frame(width: 84) }
+                }
+            }
+            Spacer(minLength: 0)
+            HStack {
+                Button("Cancelar", action: done)
+                Spacer()
+                Button("Adicionar") {
+                    let c = command.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    QuickActionStore.shared.add(QuickAction(name: n.isEmpty ? c : n, kind: kind, command: c))
+                    done()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(command.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
+        .padding(4)
+        .task { installed = await QuickActionStore.installedShortcuts() }
+    }
+}

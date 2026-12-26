@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>pt-BR</string>
+	<key>CFBundleDisplayName</key><string>Beiral</string>
+	<key>CFBundleExecutable</key><string>Beiral</string>
+	<key>CFBundleIconFile</key><string>AppIcon</string>
+	<key>CFBundleIdentifier</key><string>com.lucasruon.Beiral</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>Beiral</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>1.0.0</string>
+	<key>CFBundleVersion</key><string>100</string>
+	<key>LSMinimumSystemVersion</key><string>26.0</string>
+	<key>LSUIElement</key><true/>
+	<key>NSAudioCaptureUsageDescription</key><string>O Beiral usa o áudio de um app para ajustar o volume só dele no widget Volume. Nada é gravado.</string>
+	<key>NSAppleEventsUsageDescription</key><string>O Beiral usa Apple Events para controlar o Apple Music e o Spotify (play/pause, aleatório, repetir, curtir, próximas faixas) enviar pelo app Mensagens o que você escrever ou gravar criar no app Notas a nota que você mandar e, nos agentes de IA, abrir a aba do Terminal, do iTerm ou do Ghostty da sessão e digitar o que você enviar.</string>
+	<key>NSCalendarsFullAccessUsageDescription</key><string>O Beiral mostra os eventos no widget Calendário e no notch, e cria e exclui os que você pedir.</string>
+	<key>NSCalendarsUsageDescription</key><string>O Beiral mostra os eventos no widget Calendário e no notch, e cria e exclui os que você pedir.</string>
+	<key>NSRemindersFullAccessUsageDescription</key><string>O Beiral mostra no widget Calendário os lembretes do dia, e cria e conclui os que você pedir.</string>
+	<key>NSRemindersUsageDescription</key><string>O Beiral mostra no widget Calendário os lembretes do dia, e cria e conclui os que você pedir.</string>
+	<key>NSContactsUsageDescription</key><string>O Beiral mostra o nome dos contatos nas suas conversas do app Mensagens, no lugar de números de telefone.</string>
+	<key>NSCameraUsageDescription</key><string>O Beiral usa a câmera no widget Mirror, que funciona como um espelho sem gravar nada, e, se você ligar, na bolha que entra na gravação de tela.</string>
+	<key>NSCameraUseContinuityCameraDeviceType</key><true/>
+	<key>NSMicrophoneUsageDescription</key><string>O Beiral usa o microfone no Prompter, para acompanhar sua leitura pela voz (sem gravar), nas Mensagens, para gravar as notas de voz que você decidir enviar, e na gravação de tela, se você ligar o microfone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key><string>O Beiral usa o reconhecimento de fala no Prompter para avançar o texto conforme você lê. O reconhecimento acontece no próprio Mac: o áudio não é enviado à Apple.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key><string>O Beiral mostra no notch quando AirPods, fones e outros acessórios Bluetooth conectam.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>O Beiral mostra no notch o andamento dos downloads lendo os arquivos temporários da pasta Downloads, e salva ali os vídeos que você pedir para baixar.</string>
+	<key>NSLocationUsageDescription</key><string>O Beiral usa a localização aproximada do Mac no widget Clima, para mostrar a previsão de onde você está. As coordenadas arredondadas vão ao Open-Meteo.</string>
+	<key>NSLocationWhenInUseUsageDescription</key><string>O Beiral usa a localização aproximada do Mac no widget Clima, para mostrar a previsão de onde você está. As coordenadas arredondadas vão ao Open-Meteo.</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<!-- Projeto editável do editor de imagem (mesmo formato do .printou, que também abre aqui). -->
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key><string>com.lucasruon.beiral.project</string>
+			<key>UTTypeDescription</key><string>Projeto de imagem do Beiral</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>beiral</string></array></dict>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<!-- Projetos salvos com o nome antigo do app. -->
+		<dict>
+			<key>UTTypeIdentifier</key><string>com.lucasruon.meunotch.project</string>
+			<key>UTTypeDescription</key><string>Projeto de imagem do Beiral</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>meunotch</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key><string>app.printou.project</string>
+			<key>UTTypeDescription</key><string>Projeto do Printou</string>
+			<key>UTTypeConformsTo</key><array><string>public.data</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>printou</string></array></dict>
+		</dict>
+	</array>
+	<!-- A API por URL (beiral://…), que só responde com a opção ligada nos Ajustes. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>com.lucasruon.Beiral</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array><string>beiral</string><string>meunotch</string></array>
+		</dict>
+	</array>
+	<!-- "Abrir com" nas imagens: viram uma miniatura de acesso rápido. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key><string>Projeto de imagem do Beiral</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array><string>com.lucasruon.beiral.project</string><string>com.lucasruon.meunotch.project</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>Projeto do Printou</string>
+			<key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>app.printou.project</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>Imagem</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>public.image</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key><string>Vídeo</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>public.mpeg-4</string><string>com.apple.quicktime-movie</string></array>
+		</dict>
+		<!-- "Abrir com > Beiral" e o menu PDF da impressão: vai para a Bandeja. -->
+		<dict>
+			<key>CFBundleTypeName</key><string>Arquivo ou pasta</string>
+			<key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>None</string>
+			<key>LSItemContentTypes</key>
+			<array><string>public.item</string></array>
+		</dict>
+	</array>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key><dict><key>default</key><string>Salvar no histórico do Beiral</string></dict>
+			<key>NSMessage</key><string>saveToHistory</string>
+			<key>NSPortName</key><string>Beiral</string>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.utf8-plain-text</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSMenuItem</key><dict><key>default</key><string>Adicionar à Bandeja do Beiral</string></dict>
+			<key>NSMessage</key><string>addToTray</string>
+			<key>NSPortName</key><string>Beiral</string>
+			<key>NSRequiredContext</key><dict/>
+			<key>NSSendTypes</key>
+			<array>
+				<string>public.file-url</string>
+				<string>public.url</string>
+				<string>public.utf8-plain-text</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

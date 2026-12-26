@@ -1,0 +1,240 @@
+import AppKit
+
+/// Os módulos que ligam e desligam em Ajustes > Módulos. Desligado, um módulo não deixa timer, monitor nem
+/// atalho vivo, e nada dele pede permissão.
+enum AppModule: String, CaseIterable, Identifiable {
+    case tray, clipboard, capture, messages, agents
+    var id: String { rawValue }
+
+    /// Mensagens, agentes e a área de transferência usam a chave que já tinham.
+    var prefKey: String {
+        switch self {
+        case .tray: Pref.trayModule
+        case .clipboard: Pref.clipboardHistory
+        case .capture: Pref.captureModule
+        case .messages: Pref.messages
+        case .agents: Pref.agents
+        }
+    }
+
+    func isOn(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: prefKey) as? Bool ?? true }
+
+    var title: String {
+        switch self {
+        case .tray: "Bandeja"
+        case .clipboard: "Área de transferência"
+        case .capture: "Captura e gravação"
+        case .messages: "Mensagens"
+        case .agents: "Agentes de IA"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .tray: "tray.fill"
+        case .clipboard: "doc.on.clipboard"
+        case .capture: "camera.viewfinder"
+        case .messages: "message.fill"
+        case .agents: "sparkles"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .tray: "Arquivos, textos e links guardados no notch, os Pockets e o download de vídeos."
+        case .clipboard: "Histórico do que você copia, prateleira, colar direto e Pilha."
+        case .capture: "Capturas, rolagem, editor de imagem e de vídeo, gravação de tela e imagens fixadas."
+        case .messages: "Conversas do app Mensagens e os avisos delas."
+        case .agents: "Claude Code, Codex e outros agentes no notch."
+        }
+    }
+
+    /// O que o macOS vai pedir, e quando. Ligar o módulo não pede nada.
+    var permissions: String {
+        switch self {
+        case .tray: "Não pede permissão."
+        case .clipboard: "Acessibilidade só para colar direto no app; sem ela, o item é apenas copiado."
+        case .capture: "Gravação de Tela na primeira captura; Microfone e Câmera só se você ligar na gravação."
+        case .messages: "Acesso total ao disco para ler as conversas; Automação na primeira resposta."
+        case .agents: "Nada até você instalar os hooks em Ajustes > Agentes."
+        }
+    }
+}
+
+/// Os apps que o Beiral substitui. Abertos, eles ficam com os atalhos deles; o Beiral nunca os encerra.
+enum Rival: String, CaseIterable, Identifiable {
+    case prancheta, printou, ledge, entalhe
+    var id: String { rawValue }
+
+    var bundleID: String {
+        switch self {
+        case .prancheta: "com.lucasruon.Prancheta"
+        case .printou: "app.printou.Printou"
+        case .ledge: "io.github.lucasruon.ledge"
+        case .entalhe: "io.github.lucasruon.entalhe.prototipo"
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .prancheta: "Prancheta"
+        case .printou: "Printou"
+        case .ledge: "Ledge"
+        case .entalhe: "Entalhe"
+        }
+    }
+
+    var module: AppModule {
+        switch self {
+        case .prancheta: .clipboard
+        case .printou: .capture
+        case .ledge, .entalhe: .tray
+        }
+    }
+
+    var warning: String {
+        switch self {
+        case .prancheta: "A Prancheta está aberta: os dois guardam o que você copia."
+        case .printou: "O Printou está aberto: os atalhos de captura ficam com ele."
+        case .ledge: "O Ledge está aberto: ao arrastar um arquivo, as duas bandejas aparecem."
+        case .entalhe: "O Entalhe está aberto: os dois ocupam o notch."
+        }
+    }
+
+    /// Os atalhos de fábrica de cada um (os que você trocou dentro deles o Beiral não lê).
+    var shortcuts: Set<KeyShortcut> {
+        switch self {
+        case .prancheta: [KeyShortcut(code: 9, modifiers: KeyShortcut.shiftCommand),     // ⇧⌘V
+                          KeyShortcut(code: 8, modifiers: KeyShortcut.shiftCommand)]     // ⇧⌘C
+        case .printou: Set(ShortcutAction.allCases.filter { $0.captureAction != nil }.map(\.standard))
+        case .ledge: [KeyShortcut(code: 49, modifiers: KeyShortcut.controlOption)]       // ⌃⌥Espaço
+        case .entalhe: []
+        }
+    }
+
+    /// Os abertos, a partir dos identificadores dos apps em execução.
+    static func running(in bundleIDs: Set<String>) -> [Rival] {
+        allCases.filter { bundleIDs.contains($0.bundleID) }
+    }
+
+    @MainActor static var running: [Rival] {
+        allCases.filter { !NSRunningApplication.runningApplications(withBundleIdentifier: $0.bundleID).isEmpty }
+    }
+
+    @MainActor var isRunning: Bool { !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty }
+
+    /// Se o Beiral deve deixar este atalho sem registrar: com o Printou, todos os de captura; com os outros,
+    /// a combinação que eles usam.
+    /// `adopted`: as combinações que eram do macOS e passaram para cá; soltá-las deixaria as teclas sem função.
+    static func claims(_ keys: KeyShortcut, action: ShortcutAction, running: [Rival], adopted: Set<KeyShortcut> = []) -> Bool {
+        running.contains { $0 == .printou && action.captureAction != nil && !adopted.contains(keys) || $0.shortcuts.contains(keys) }
+    }
+}
+
+/// Aplica o ligar e desligar dos módulos (o que não se resolve sozinho ao ler o ajuste) e avisa dos apps antigos.
+@MainActor
+final class ModuleService {
+    static let shared = ModuleService()
+
+    private var applied: [AppModule: Bool] = [:]
+    private var announced: Set<Rival> = []
+    private var defaultsObserver: NSObjectProtocol?
+    private var appWatcher: NSKeyValueObservation?
+
+    private static var current: [AppModule: Bool] {
+        Dictionary(uniqueKeysWithValues: AppModule.allCases.map { ($0, $0.isOn()) })
+    }
+
+    func start() {
+        guard defaultsObserver == nil else { return }
+        TrayDoubleCopy.shared.start()
+        applied = Self.current
+        defaultsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.sync() }
+        }
+        appWatcher = NSWorkspace.shared.observe(\.runningApplications) { [weak self] _, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.announceRivals() } }
+        }
+        // Depois de o notch estar na tela.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            MainActor.assumeIsolated {
+                self?.announceRivals()
+                self?.announceDuplicate()
+            }
+        }
+    }
+
+    private func sync() {
+        let now = Self.current
+        let changed = AppModule.allCases.filter { now[$0] != applied[$0] }
+        guard !changed.isEmpty else { return }
+        // Antes de aplicar: o que roda aqui pode gravar ajustes e voltar a este ponto.
+        applied = now
+        for module in changed { apply(module, on: now[module] == true) }
+        TrayDoubleCopy.shared.sync()
+        NookStore.shared.modulesChanged()
+        for c in NotchManager.current?.controllers ?? [] where !c.model.workspace.isAvailable
+            && c.model.workspace != .widgets && c.model.workspace != .terminal {
+            c.model.workspace = .nook
+        }
+        announceRivals()
+    }
+
+    private func apply(_ module: AppModule, on: Bool) {
+        switch module {
+        case .tray:
+            PocketController.shared.sync()
+            // Baixando, para: o único "Cancelar" mora na área que sai.
+            if !on {
+                if case .downloading = VideoDownloader.shared.job?.phase { VideoDownloader.shared.cancel() }
+                VideoDownloader.shared.dismiss()
+            }
+        case .capture:
+            // De volta, a gravação que ficou pela metade é oferecida.
+            if on { Task { await RecordingController.shared.offerRecovery() } }
+            else { Self.stopCapture() }
+        case .clipboard:
+            if !on { ClipShelfController.shared.hide() }
+        // Mensagens e agentes já seguem o próprio ajuste.
+        case .messages, .agents: break
+        }
+    }
+
+    /// Para o que estiver em andamento. Os editores abertos e as miniaturas ficam: têm coisas suas.
+    private static func stopCapture() {
+        _ = CaptureCountdown.cancel()
+        ScrollingCaptureSession.current?.cancel()
+        AllInOneBar.close()
+        SelectionSession.current?.finish(nil)
+        // Gravando, salva o que já foi gravado.
+        Task { await RecordingController.shared.finishBeforeQuit() }
+        PinWindow.closeAll()
+        if DesktopIcons.shared.isHidden { DesktopIcons.shared.toggle() }
+        AppWindowController.captureHistory.close()
+        // Sem o módulo, ⇧⌘3 a 5 ficariam sem dono.
+        if SystemShortcuts.isAdopted(), !SystemShortcuts.giveBack() { SystemShortcuts.failed() }
+    }
+
+    /// Um aviso no notch, uma vez por abertura, para cada app antigo aberto com o módulo dele ligado.
+    private func announceRivals() {
+        let running = Rival.running
+        announced.formIntersection(running)
+        let new = running.filter { $0.module.isOn() && !announced.contains($0) }
+        guard !new.isEmpty else { return }
+        announced.formUnion(new)
+        Self.notice(new.count == 1 ? new[0].warning
+                    : "\(new.map(\.name).formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))) abertos (Ajustes > Módulos)")
+    }
+
+    /// Duas cópias do Beiral dobram tudo (dois notches, dois históricos gravando).
+    private func announceDuplicate() {
+        guard let id = Bundle.main.bundleIdentifier,
+              NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 else { return }
+        Self.notice("Há outra cópia do Beiral aberta. Feche uma delas.")
+    }
+
+    private static func notice(_ text: String) {
+        LiveActivityService.shared.post(LiveActivity(id: "modules", kind: .capture, symbol: "square.stack.3d.up.badge.automatic",
+                                                     tint: .orange, title: "Beiral", detail: text, priority: 55), duration: 6)
+    }
+}

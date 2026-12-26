@@ -1,0 +1,606 @@
+import AppKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// Os textos do Pocket: o que há nele e quanto ocupa.
+enum PocketText {
+    /// "1 imagem", "3 arquivos"; misturado, "2 itens".
+    static func label(for paths: [String]) -> String {
+        let kinds = Set(paths.map { path -> String in
+            let url = URL(fileURLWithPath: path)
+            if url.pathExtension.lowercased() == "webloc" { return "link" }
+            switch FileConverter.kind(of: url) {
+            case .image: return "imagem"
+            case .video: return "vídeo"
+            case .pdf: return "PDF"
+            default: return "arquivo"
+            }
+        })
+        let one = paths.count == 1
+        guard kinds.count == 1, let kind = kinds.first else { return "\(paths.count) \(one ? "item" : "itens")" }
+        return "\(paths.count) \(one ? kind : (kind == "imagem" ? "imagens" : kind + "s"))"
+    }
+
+    static func items(_ count: Int) -> String { count == 1 ? "1 item" : "\(count) itens" }
+
+    static func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+
+    /// Soma dos arquivos, entrando nas pastas.
+    nonisolated static func bytes(of paths: [String]) -> Int64 {
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .isDirectoryKey]
+        func size(_ url: URL) -> Int64 {
+            guard let v = try? url.resourceValues(forKeys: keys) else { return 0 }
+            guard v.isDirectory == true else { return Int64(v.fileSize ?? 0) }
+            guard let inside = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys)) else { return 0 }
+            var sum: Int64 = 0
+            // Um a um: uma pasta enorme não vai inteira para a memória, e a conta para quando a view some.
+            while !Task.isCancelled, let u = inside.nextObject() as? URL {
+                let v = try? u.resourceValues(forKeys: keys)
+                if v?.isDirectory != true { sum += Int64(v?.fileSize ?? 0) }
+            }
+            return sum
+        }
+        return paths.reduce(0) { $0 + size(URL(fileURLWithPath: $1)) }
+    }
+}
+
+/// A janela de um Pocket: um quadrado (alvos, lugar de soltar ou miniatura), a grade ou lista expandida e o
+/// cartão de conversão.
+struct PocketView: View {
+    let id: UUID
+    @ObservedObject private var store = PocketStore.shared
+    @ObservedObject private var controller = PocketController.shared
+    @AppStorage(Pref.pocketList) private var list = false
+    @State private var hot: String?
+    @State private var targeted = false
+    @State private var selection: Set<String> = []
+
+    private var paths: [String] { store[id]?.paths ?? [] }
+    private var urls: [URL] { paths.map { URL(fileURLWithPath: $0) } }
+    private var chosen: [String] { paths.filter(selection.contains) }
+    /// Os selecionados ou, sem seleção, todos.
+    private var targets: [URL] { (chosen.isEmpty ? paths : chosen).map { URL(fileURLWithPath: $0) } }
+
+    var body: some View {
+        Group {
+            switch controller.mode(of: id) {
+            case .convert(let conversion): ConvertCard(id: id, conversion: conversion, stored: paths)
+            case .expanded where !paths.isEmpty: expanded
+            default:
+                if !paths.isEmpty { stack }
+                else if controller.offering.contains(id) { zones }
+                else { empty }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.black.opacity(0.9), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(targeted ? 0.6 : 0.1)))
+        .foregroundStyle(.white)
+        .onHover { PocketController.shared.hover(id, $0) }
+        // Solto fora dos três alvos (ou na grade), o arquivo entra no Pocket.
+        .onDrop(of: TrayDrop.shelfTypes, isTargeted: $targeted) { providers in
+            receive(providers)
+            return true
+        }
+    }
+
+    // MARK: Vazio
+
+    private var zones: some View {
+        VStack(spacing: 8) {
+            zone("tray", "Guardar", symbol: "tray.and.arrow.down") { receive($0) }
+            zone("airdrop", "AirDrop", symbol: "airplayaudio") { receive($0) { TrayStore.shared.airDrop($0) } }
+            zone("convert", "Converter", symbol: "arrow.triangle.2.circlepath") { receiveForConversion($0) }
+        }
+    }
+
+    private func zone(_ zone: String, _ title: String, symbol: String, drop: @escaping ([NSItemProvider]) -> Void) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 17)).frame(width: 24)
+            Text(title).font(.system(size: 13, weight: .semibold))
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.white.opacity(hot == zone ? 0.24 : 0.08), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .scaleEffect(hot == zone ? 1.03 : 1)
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: hot)
+        .onDrop(of: TrayDrop.shelfTypes, isTargeted: Binding(get: { hot == zone }, set: { hot = $0 ? zone : (hot == zone ? nil : hot) })) { providers in
+            drop(providers)
+            return true
+        }
+    }
+
+    private var empty: some View {
+        VStack(spacing: 8) {
+            compactHeader
+            VStack(spacing: 8) {
+                Image(systemName: "tray.and.arrow.down").font(.system(size: 26))
+                Text("Solte arquivos aqui").font(.system(size: 13, weight: .semibold))
+            }
+            .foregroundStyle(.white.opacity(0.55))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(.white.opacity(targeted ? 0.6 : 0.22), style: StrokeStyle(lineWidth: 1.5, dash: [5, 5])))
+            .padding(.horizontal, 12).padding(.bottom, 4)
+        }
+    }
+
+    // MARK: Quadrado
+
+    private var compactHeader: some View {
+        HStack(spacing: 0) {
+            circle("xmark", "Fechar o Pocket (os arquivos de fora continuam onde estão)") { store.close(id) }
+            ZStack {
+                WindowDragHandle()
+                Capsule().fill(Color(red: 0.65, green: 0.52, blue: 0.25)).frame(width: 36, height: 5).allowsHitTesting(false)
+            }
+            // Vazio, não há o que minimizar.
+            circle("chevron.down", "Minimizar") { store.setMinimized(true, id) }
+                .disabled(paths.isEmpty).opacity(paths.isEmpty ? 0.35 : 1)
+        }
+        .frame(height: 32)
+    }
+
+    private var stack: some View {
+        VStack(spacing: 6) {
+            compactHeader
+            ZStack {
+                ForEach(Array(paths.prefix(3).enumerated().reversed()), id: \.element) { i, path in
+                    PocketThumb(path: path, side: 82, bordered: true)
+                        .rotationEffect(.degrees(Double(i) * (i.isMultiple(of: 2) ? -7 : 7)))
+                }
+                DragAllHandle(urls: urls, click: { expand() }, menu: { menu() })
+                    .help("Arraste para levar todos; clique para ver")
+                    .accessibilityLabel(PocketText.label(for: paths))
+            }
+            .frame(maxHeight: .infinity)
+            Button(action: expand) {
+                HStack(spacing: 4) {
+                    Text(PocketText.label(for: paths))
+                    Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
+                }
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 14).frame(height: 28)
+                .background(Color(red: 0.65, green: 0.52, blue: 0.25).opacity(0.3), in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 2)
+        }
+    }
+
+    private func expand() { controller.setMode(.expanded, id) }
+
+    private func menu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(MenuAction("Ver os itens") { expand() })
+        menu.addItem(MenuAction("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting(urls) })
+        menu.addItem(.separator())
+        menu.addItem(MenuAction("Para o Tray") { keep(urls) })
+        menu.addItem(MenuAction("AirDrop") { TrayStore.shared.airDrop(urls) })
+        menu.addItem(MenuAction("Converter…") { controller.offerConversion(urls, in: id) })
+        menu.addItem(.separator())
+        menu.addItem(MenuAction("Minimizar") { store.setMinimized(true, id) })
+        return menu
+    }
+
+    // MARK: Expandido
+
+    private var expanded: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                circle("chevron.left", "Recolher") { controller.setMode(.compact, id) }
+                ZStack(alignment: .leading) {
+                    WindowDragHandle()
+                    PocketSummary(paths: paths, title: chosen.isEmpty ? PocketText.items(paths.count) : "\(chosen.count) de \(paths.count)")
+                        .allowsHitTesting(false)
+                }
+                circle("square.grid.2x2.fill", "Grade", on: !list) { list = false }
+                circle("list.bullet", "Lista", on: list) { list = true }
+                circle("chevron.down", "Minimizar") { store.setMinimized(true, id) }
+            }
+            .frame(height: 32)
+            ScrollView {
+                if list {
+                    LazyVStack(spacing: 2) { ForEach(paths, id: \.self) { tile($0) } }
+                } else {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 8) {
+                        ForEach(paths, id: \.self) { tile($0) }
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+            HStack {
+                HStack(spacing: 2) {
+                    tool(chosen.count == paths.count ? "checkmark.circle.fill" : "checkmark.circle",
+                         chosen.count == paths.count ? "Limpar a seleção" : "Selecionar tudo") {
+                        selection = chosen.count == paths.count ? [] : Set(paths)
+                    }
+                    tool("trash", "Tirar os selecionados do Pocket") { store.remove(chosen, from: id) }
+                        .disabled(chosen.isEmpty).opacity(chosen.isEmpty ? 0.35 : 1)
+                }
+                .padding(.horizontal, 4).background(.white.opacity(0.08), in: Capsule())
+                Spacer()
+                HStack(spacing: 2) {
+                    ZStack {
+                        Image(systemName: "square.stack.3d.up.fill").font(.system(size: 12))
+                        DragAllHandle(urls: targets)
+                    }
+                    .frame(width: 30, height: 28)
+                    .help("Arraste daqui para levar \(chosen.isEmpty ? "todos" : "os selecionados")")
+                    tool("tray.and.arrow.down", "Para o Tray") { keep(targets) }
+                    tool("airplayaudio", "AirDrop") { TrayStore.shared.airDrop(targets) }
+                    tool("arrow.triangle.2.circlepath", "Converter") { controller.offerConversion(targets, in: id) }
+                }
+                .padding(.horizontal, 4).background(.white.opacity(0.08), in: Capsule())
+            }
+        }
+        .onChange(of: paths) { selection.formIntersection($1) }
+    }
+
+    private func tile(_ path: String) -> some View {
+        PocketTile(path: path, row: list, selected: selection.contains(path),
+                   toggle: { if selection.remove(path) == nil { selection.insert(path) } },
+                   remove: { store.remove([path], from: id) })
+    }
+
+    private func tool(_ symbol: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 12)).frame(width: 30, height: 28).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).help(label).accessibilityLabel(label)
+    }
+
+    private func circle(_ symbol: String, _ label: String, on: Bool = false, action: @escaping () -> Void) -> some View {
+        PocketCircle(symbol: symbol, label: label, on: on, action: action)
+    }
+
+    // MARK: Soltar
+
+    /// Os itens de um mesmo arrasto chegam um a um: `then` roda uma vez, com todos.
+    private func receive(_ providers: [NSItemProvider], then: @escaping @MainActor ([URL]) -> Void = { _ in }) {
+        let batch = Batch()
+        PocketController.shared.expect(id)
+        TrayDrop.receive(providers, into: PocketStore.shared.folder(of: id)) { url, _ in
+            PocketController.shared.add([url], to: id)
+            PocketController.shared.received(id)
+            batch.add(url, then: then)
+        }
+    }
+
+    /// O que cai em "Converter" não entra no Pocket: vai para o cartão, e o Pocket fica com o resultado.
+    private func receiveForConversion(_ providers: [NSItemProvider]) {
+        let batch = Batch()
+        PocketController.shared.expect(id)
+        TrayDrop.receive(providers, into: PocketStore.shared.folder(of: id)) { url, _ in
+            guard let file = PocketStore.shared.keep(url, in: id) else { return }
+            batch.add(file) {
+                PocketController.shared.received(id)
+                PocketController.shared.offerConversion($0, in: id)
+            }
+        }
+    }
+
+    @MainActor private final class Batch {
+        private var urls: [URL] = []
+        private var work: DispatchWorkItem?
+        func add(_ url: URL, then: @escaping @MainActor ([URL]) -> Void) {
+            urls.append(url)
+            work?.cancel()
+            let w = DispatchWorkItem { MainActor.assumeIsolated { then(self.urls) } }
+            work = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
+        }
+    }
+
+    /// Copia para o Tray e só tira do Pocket o que foi copiado por inteiro.
+    private func keep(_ urls: [URL]) {
+        TrayStore.shared.add(urls) { n in
+            guard n == urls.count else { return }
+            PocketStore.shared.remove(urls.map(\.path), from: id)
+            NotificationCenter.default.post(name: .beiralShowTray, object: nil)
+        }
+    }
+}
+
+// MARK: - Cartão de conversão
+
+private struct ConvertCard: View {
+    let id: UUID
+    let conversion: PocketConversion
+    /// O que já está no Pocket, fora os arquivos à espera de formato.
+    let stored: [String]
+
+    private var urls: [URL] { conversion.paths.map { URL(fileURLWithPath: $0) } }
+    private var controller: PocketController { .shared }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                PocketCircle(symbol: "chevron.left", label: "Voltar e guardar no Pocket") { controller.leaveConversion(id, keep: true) }
+                    .disabled(conversion.working)
+                ZStack(alignment: .leading) {
+                    WindowDragHandle()
+                    PocketSummary(paths: stored, title: PocketText.items(stored.count)).allowsHitTesting(false)
+                }
+                // Um vídeo longo não precisa ficar na frente: o cartão volta quando terminar.
+                if conversion.working || !stored.isEmpty {
+                    PocketCircle(symbol: "chevron.down", label: "Ocultar") { PocketStore.shared.setMinimized(true, id) }
+                }
+            }
+            .frame(height: 32)
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    if let first = conversion.paths.first { PocketThumb(path: first, side: 44) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(urls.count == 1 ? urls[0].lastPathComponent : PocketText.label(for: conversion.paths))
+                            .font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.middle)
+                        if let error = conversion.error {
+                            Text(error).font(.system(size: 11)).foregroundStyle(.orange).lineLimit(2).help(error)
+                        } else {
+                            PocketSize(paths: conversion.paths)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    if !conversion.working {
+                        if FileConverter.canMerge(urls) {
+                            PocketCircle(symbol: "doc.on.doc", label: "Juntar em um PDF") {
+                                controller.convert(id) { ConversionCenter.shared.merge(urls, finished: $0) }
+                            }
+                        }
+                        PocketCircle(symbol: "doc.zipper", label: "Compactar em ZIP") {
+                            controller.convert(id) { ConversionCenter.shared.compress(urls, finished: $0) }
+                        }
+                        PocketCircle(symbol: "xmark", label: "Cancelar (os originais ficam onde estão)") {
+                            controller.leaveConversion(id, keep: false)
+                        }
+                    }
+                }
+                if conversion.working {
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text("Convertendo…").font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 60)
+                } else {
+                    let choices = FileConverter.choices(for: urls, quality: .saved)
+                    HStack(spacing: 8) {
+                        ForEach(choices) { FormatButton(id: id, urls: urls, choice: $0) }
+                        if choices.isEmpty {
+                            Text("Sem formato em comum. Dá para compactar em ZIP, no botão acima.")
+                                .font(.system(size: 12)).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .frame(height: 60)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+private struct FormatButton: View {
+    let id: UUID
+    let urls: [URL]
+    let choice: FileConverter.External
+    @State private var hovering = false
+
+    private var name: String { choice.target.rawValue.uppercased() }
+    private var symbol: String {
+        switch choice.target {
+        case .png, .jpeg, .heic, .tiff: "photo"
+        case .webp: "photo.on.rectangle"
+        case .gif: "photo.stack"
+        case .pdf: "doc.richtext"
+        case .mp4, .mov: "film"
+        case .m4a, .wav: "waveform"
+        case .docx, .rtf, .txt: "doc.text"
+        }
+    }
+
+    var body: some View {
+        Button {
+            PocketController.shared.convert(id) { ConversionCenter.shared.convert(urls, to: choice.target, finished: $0) }
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.system(size: 16))
+                Text(name).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.white.opacity(hovering ? 0.18 : 0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(choice.missing != nil)
+        .opacity(choice.missing == nil ? 1 : 0.35)
+        .onHover { hovering = $0 }
+        .help(choice.missing.map { "\(name): \($0)" } ?? "Converter para \(name)")
+        .accessibilityLabel("Converter para \(name)")
+    }
+}
+
+// MARK: - Peças
+
+/// Contagem e tamanho no alto do Pocket.
+private struct PocketSummary: View {
+    let paths: [String]
+    let title: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(.system(size: 13, weight: .bold))
+            PocketSize(paths: paths)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct PocketSize: View {
+    let paths: [String]
+    @State private var bytes: Int64?
+
+    var body: some View {
+        Text(bytes.map(PocketText.size) ?? " ")
+            .font(.system(size: 11)).foregroundStyle(.white.opacity(0.55))
+            .task(id: paths) {
+                let paths = paths
+                let sum = Task.detached { PocketText.bytes(of: paths) }
+                let total = await withTaskCancellationHandler { await sum.value } onCancel: { sum.cancel() }
+                if !Task.isCancelled { bytes = total }
+            }
+    }
+}
+
+private struct PocketCircle: View {
+    let symbol: String
+    let label: String
+    var on = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 11, weight: .bold))
+                .frame(width: 30, height: 30).background(.white.opacity(on ? 0.3 : 0.12), in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).help(label).accessibilityLabel(label)
+    }
+}
+
+private struct PocketThumb: View {
+    let path: String
+    let side: CGFloat
+    var bordered = false
+    @State private var icon: NSImage?
+
+    var body: some View {
+        Image(nsImage: icon ?? NSWorkspace.shared.icon(forFile: path))
+            .resizable().scaledToFit()
+            .clipShape(RoundedRectangle(cornerRadius: side / 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: side / 8, style: .continuous)
+                .strokeBorder(.white.opacity(bordered && icon != nil ? 0.9 : 0), lineWidth: 2))
+            .frame(width: side, height: side)
+            .task(id: path) {
+                if let img = await Thumbnail.load(at: URL(fileURLWithPath: path)) { icon = img }
+            }
+    }
+}
+
+/// Um item na grade ou na lista.
+private struct PocketTile: View {
+    let path: String
+    let row: Bool
+    let selected: Bool
+    let toggle: () -> Void
+    let remove: () -> Void
+    @State private var hovering = false
+    private var url: URL { URL(fileURLWithPath: path) }
+
+    var body: some View {
+        Group {
+            if row {
+                HStack(spacing: 8) {
+                    PocketThumb(path: path, side: 26)
+                    Text(url.lastPathComponent).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+                    Spacer(minLength: 4)
+                    PocketSize(paths: [path])
+                }
+                .padding(.horizontal, 8).frame(height: 34)
+            } else {
+                VStack(spacing: 4) {
+                    PocketThumb(path: path, side: 44)
+                    Text(url.lastPathComponent).font(.system(size: 11)).lineLimit(2).truncationMode(.middle)
+                        .multilineTextAlignment(.center).frame(height: 28, alignment: .top)
+                }
+                .padding(.vertical, 5).frame(maxWidth: .infinity)
+            }
+        }
+        .background(selected ? Color.accentColor.opacity(0.5) : .white.opacity(hovering ? 0.12 : 0),
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(Rectangle())
+        .onHover { hovering = $0 }
+        .onTapGesture(perform: toggle)
+        .onDrag {
+            PocketController.draggingFromPocket = true
+            return NSItemProvider(contentsOf: url) ?? NSItemProvider()
+        }
+        .help(url.lastPathComponent)
+        .contextMenu {
+            Button("Abrir") { NSWorkspace.shared.open(url) }
+            Button("Mostrar no Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Divider()
+            Button("Tirar do Pocket", action: remove)
+        }
+    }
+}
+
+/// Arrastar a janela pelo cabeçalho (o resto do Pocket arrasta arquivos).
+private struct WindowDragHandle: NSViewRepresentable {
+    final class Handle: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { window?.performDrag(with: event) }
+    }
+    func makeNSView(context: Context) -> Handle { Handle() }
+    func updateNSView(_ view: Handle, context: Context) {}
+}
+
+/// Arrasta vários arquivos de uma vez (o `onDrag` do SwiftUI leva um só); clique e botão direito opcionais.
+private struct DragAllHandle: NSViewRepresentable {
+    let urls: [URL]
+    var click: (@MainActor () -> Void)?
+    var menu: (@MainActor () -> NSMenu)?
+    final class Handle: NSView, NSDraggingSource {
+        var urls: [URL] = []
+        var click: (@MainActor () -> Void)?
+        var makeMenu: (@MainActor () -> NSMenu)?
+        private var dragged = false
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { dragged = false }
+        override func mouseUp(with event: NSEvent) { if !dragged { click?() } }
+        override func menu(for event: NSEvent) -> NSMenu? { makeMenu?() }
+        override func mouseDragged(with event: NSEvent) {
+            guard !urls.isEmpty, !dragged else { return }
+            dragged = true
+            let at = convert(event.locationInWindow, from: nil)
+            let items = urls.enumerated().map { i, url in
+                let item = NSDraggingItem(pasteboardWriter: DragFormat.saved.writer(for: .file(url)))
+                let offset = CGFloat(min(i, 4)) * 4
+                item.setDraggingFrame(NSRect(x: at.x - 16 + offset, y: at.y - 16 - offset, width: 32, height: 32),
+                                      contents: NSWorkspace.shared.icon(forFile: url.path))
+                return item
+            }
+            PocketController.draggingFromPocket = true
+            beginDraggingSession(with: items, event: event, source: self)
+        }
+        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+            [.copy, .move, .link, .generic]
+        }
+        func draggingSession(_ session: NSDraggingSession, endedAt point: NSPoint, operation: NSDragOperation) {
+            PocketController.dragEnded()
+            PocketController.shared.mouseReleased(afterDrag: true)
+        }
+    }
+    func makeNSView(context: Context) -> Handle { Handle() }
+    func updateNSView(_ view: Handle, context: Context) {
+        view.urls = urls
+        view.click = click
+        view.makeMenu = menu
+    }
+}
+
+/// Item de menu que roda um bloco.
+final class MenuAction: NSMenuItem {
+    private let run: @MainActor () -> Void
+    init(_ title: String, _ run: @escaping @MainActor () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(pick), keyEquivalent: "")
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError() }
+    @objc private func pick() { MainActor.assumeIsolated { run() } }
+}

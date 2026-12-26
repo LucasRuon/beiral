@@ -1,0 +1,112 @@
+{
+  "hooks": {
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 2 Interrupt",
+            "statusMessage": "Beiral",
+            "timeout": 3,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 590 PermissionRequest",
+            "statusMessage": "Beiral",
+            "timeout": 600,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 3 PostToolUse",
+            "statusMessage": "Beiral",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 3 PreToolUse",
+            "statusMessage": "Beiral",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 3 SessionStart",
+            "statusMessage": "Beiral",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 320 Stop",
+            "statusMessage": "Beiral",
+            "timeout": 330,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 3 SubagentStart",
+            "statusMessage": "Beiral",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 3 SubagentStop",
+            "statusMessage": "Beiral",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "command": "\"/tmp/Beiral/agent-hook.sh\" codex 3 UserPromptSubmit",
+            "statusMessage": "Beiral",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

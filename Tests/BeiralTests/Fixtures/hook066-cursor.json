@@ -1,0 +1,48 @@
+{
+  "hooks": {
+    "afterAgentResponse": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 3 afterAgentResponse; else echo '{}'; fi",
+        "timeout": 10
+      }
+    ],
+    "afterAgentThought": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 3 afterAgentThought; else echo '{}'; fi",
+        "timeout": 10
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 3 postToolUse; else echo '{}'; fi",
+        "timeout": 10
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 3 postToolUseFailure; else echo '{}'; fi",
+        "timeout": 10
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 3 sessionEnd; else echo '{}'; fi",
+        "timeout": 10
+      }
+    ],
+    "sessionStart": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 3 sessionStart; else echo '{}'; fi",
+        "timeout": 10
+      }
+    ],
+    "stop": [
+      {
+        "command": "if [ -x \"/tmp/Beiral/agent-hook.sh\" ]; then \"/tmp/Beiral/agent-hook.sh\" cursor 320 stop; else echo '{}'; fi",
+        "loop_limit": null,
+        "timeout": 330
+      }
+    ]
+  },
+  "version": 1
+}

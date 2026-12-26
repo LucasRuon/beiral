@@ -1,0 +1,61 @@
+{
+  "hooks": {
+    "Notification": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 3 Notification",
+        "timeoutSec": 10,
+        "type": "command"
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 590 PermissionRequest",
+        "timeoutSec": 600,
+        "type": "command"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 3 PostToolUse",
+        "timeoutSec": 10,
+        "type": "command"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 3 PreToolUse",
+        "timeoutSec": 10,
+        "type": "command"
+      }
+    ],
+    "SessionEnd": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 3 SessionEnd",
+        "timeoutSec": 10,
+        "type": "command"
+      }
+    ],
+    "SessionStart": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 3 SessionStart",
+        "timeoutSec": 10,
+        "type": "command"
+      }
+    ],
+    "Stop": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 320 Stop",
+        "timeoutSec": 330,
+        "type": "command"
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "bash": "[ ! -x \"/tmp/Beiral/agent-hook.sh\" ] || \"/tmp/Beiral/agent-hook.sh\" copilot 3 UserPromptSubmit",
+        "timeoutSec": 10,
+        "type": "command"
+      }
+    ]
+  },
+  "version": 1
+}

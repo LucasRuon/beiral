@@ -1,0 +1,99 @@
+import SwiftUI
+
+/// Conversões em andamento. O estado vive aqui, e não na view: fechar o notch não perde o resultado.
+@MainActor
+final class ConversionCenter: ObservableObject {
+    static let shared = ConversionCenter()
+
+    @Published private(set) var status: String?
+    private var running = 0
+    private var done = 0
+    private var failures: [String] = []
+    private var clearWork: Task<Void, Never>?
+
+    /// Quem pediu a conversão fora do Tray recebe os arquivos novos e o que deu errado.
+    typealias Finished = @MainActor ([URL], [String]) -> Void
+
+    /// Converte cada arquivo para `format`; os resultados vão para o Tray ou, com `finished`, para quem pediu.
+    func convert(_ urls: [URL], to format: FileConverter.Target, finished: Finished? = nil) {
+        let quality = FileConverter.Quality.saved
+        run(urls, "Convertendo", finished) { url, directory in
+            try await FileConverter.convert(url, to: format, quality: quality, into: directory)
+        }
+    }
+
+    /// Junta imagens e PDFs num PDF só.
+    func merge(_ urls: [URL], finished: Finished? = nil) {
+        let quality = FileConverter.Quality.saved
+        run([urls], "Juntando", finished) { all, directory in [try await FileConverter.merge(all, quality: quality, into: directory)] }
+    }
+
+    /// Um ZIP com tudo.
+    func compress(_ urls: [URL], finished: Finished? = nil) {
+        run([urls], "Compactando", finished) { all, directory in [try await Archive.zip(all, into: directory)] }
+    }
+
+    private var total = 0
+    /// Alguma conversão deste lote vai para o Tray: o aviso do fim leva até lá.
+    private var forTray = false
+
+    private func run<T: Sendable>(_ jobs: [T], _ verb: String, _ finished: Finished?,
+                                  _ job: @escaping @Sendable (T, URL) async throws -> [URL]) {
+        clearWork?.cancel()
+        if running == 0 { done = 0; failures = []; total = 0; forTray = false }
+        running += 1
+        total += jobs.count
+        if finished == nil { forTray = true }
+        // Fora do Tray, o resultado nasce numa pasta temporária e quem pediu o guarda.
+        let directory = finished == nil ? TrayStore.supportDirectory
+            : FileManager.default.temporaryDirectory.appendingPathComponent("Beiral-pocket/\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        status = "\(verb)…"
+        announce(verb)
+        Task {
+            var made: [URL] = []
+            var mine: [String] = []
+            for j in jobs {
+                do { made += try await job(j, directory); done += 1 }
+                catch { failures.append(error.localizedDescription); mine.append(error.localizedDescription) }
+                TrayStore.shared.reload()
+                announce(verb)
+            }
+            if let finished {
+                if made.isEmpty { try? FileManager.default.removeItem(at: directory) }
+                finished(made, mine)
+            }
+            running -= 1
+            guard running == 0 else { return }
+            status = Self.summary(done: done, failures: failures)
+            announceEnd()
+            clearWork = Task {
+                try? await Task.sleep(for: .seconds(failures.isEmpty ? 3 : 6))
+                if !Task.isCancelled { status = nil }
+            }
+        }
+    }
+
+    /// A conversão no notch fechado: fechar o notch não esconde o andamento.
+    private func announce(_ verb: String) {
+        let finished = done + failures.count
+        guard finished < total else { return }
+        LiveActivityService.shared.post(LiveActivity(
+            id: "conversion", kind: .conversion, symbol: "arrow.triangle.2.circlepath", tint: .cyan, title: verb,
+            detail: total > 1 ? "\(finished + 1) de \(total)" : "…",
+            progress: total > 1 ? Double(finished) / Double(total) : nil, priority: 55))
+    }
+
+    private func announceEnd() {
+        let ok = failures.isEmpty
+        LiveActivityService.shared.post(LiveActivity(
+            id: "conversion", kind: .conversion, symbol: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
+            tint: ok ? .green : .orange, title: ok ? (forTray ? "Pronto no Tray" : "Pronto no Pocket") : "Conversão com erro",
+            detail: Self.summary(done: done, failures: failures), priority: 55, card: forTray ? .converted : nil), duration: 6)
+    }
+
+    nonisolated static func summary(done: Int, failures: [String]) -> String {
+        guard let first = failures.first else { return done == 1 ? "1 convertido" : "\(done) convertidos" }
+        return done == 0 && failures.count == 1 ? first : "\(done) ok, \(failures.count) com erro: \(first)"
+    }
+}

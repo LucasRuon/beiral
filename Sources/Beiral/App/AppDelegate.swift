@@ -1,0 +1,343 @@
+import AppKit
+import Combine
+import SwiftUI
+import UniformTypeIdentifiers
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var notches: NotchManager!
+    private var statusItem: NSStatusItem?
+    private var badgeWatch: AnyCancellable?
+
+    private var termSource: DispatchSourceSignal?
+    private var updateWatch: AnyCancellable?
+    private var recordingWatch: AnyCancellable?
+    private var pinWatch: AnyCancellable?
+    private var moduleWatch: AnyCancellable?
+    private var pocketWatch: AnyCancellable?
+    /// Encerrado por sinal (o build.sh): sem perguntas.
+    private var terminatedBySignal = false
+    private(set) static var editsDiscarded = false
+    /// A saída não aconteceu: o "Sair sem salvar" não vale para a próxima.
+    static func keepEdits() { editsDiscarded = false }
+
+    /// `pkill` (usado pelo build.sh) encerra pelo caminho normal: grava o que falta e limpa os parciais de vídeo.
+    private func handleTermination() {
+        // Um tratador vazio, e não SIG_IGN: "ignorar" passaria para os processos filhos (yt-dlp, terminal).
+        signal(SIGTERM) { _ in }
+        let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        s.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                self?.terminatedBySignal = true
+                // Fora desta fila: chamado daqui, o encerramento adiado (gravação sendo salva) ficaria esperando
+                // tarefas que só rodariam quando este bloco terminasse.
+                // `.common` para sair também com um alerta na tela.
+                RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
+            }
+        }
+        s.resume()
+        termSource = s
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        handleTermination()
+        // Antes de qualquer gravação: é assim que se sabe que o app nunca rodou neste Mac.
+        let firstRun = Bundle.main.bundleIdentifier.map {
+            Preferences.isFirstRun(.standard, domain: $0, hasData: FileManager.default.fileExists(atPath: AgentPaths.support))
+        } ?? false
+        Preferences.registerDefaults()
+        NowPlayingService.shared.start()
+        AppVolumeService.shared.start()
+        ClosedMusicService.shared.start()
+        HUDService.shared.start()
+        HUDMirror.shared.start()
+        LiveActivityService.shared.start()
+        EventCountdownService.shared.start()
+        TimerService.shared.restoreRunning()
+        PomodoroService.shared.restoreRunning()
+        AgentStore.shared.start()
+        MessagesStore.shared.start()
+        VideoDownloader.shared.start()
+        VideoExporter.shared.start()
+        ClipboardHistory.shared.start()
+        WorkspaceHotKeys.shared.onClipboard = {
+            if UserDefaults.standard.bool(forKey: Pref.clipboardInNotch), NotchManager.current?.showClipboard() == true { return }
+            ClipShelfController.shared.toggle()
+        }
+        LockScreenService.shared.start()
+        PocketController.shared.start()
+        TrayShortcut.shared.start()
+        WorkspaceHotKeys.shared.onPocket = { PocketController.shared.toggle() }
+        WorkspaceHotKeys.shared.onStack = { ClipStackController.shared.toggle() }
+        WorkspaceHotKeys.shared.onCapture = { CaptureCoordinator.shared.perform($0) }
+        WorkspaceHotKeys.shared.onTrayDoubleTap = {
+            TrayIntake.add(from: ClipboardHistory.defaultPasteboard) {
+                if $0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) }
+            }
+        }
+        WorkspaceHotKeys.shared.onTrayLongPress = {
+            TrayStore.shared.restoreLastRemoved()
+            NotificationCenter.default.post(name: .beiralShowTray, object: nil)
+        }
+        CaptureFolders.cleanTemporary()
+        // Gravação que não terminou da última vez: oferece recuperar, depois de o app estar de pé.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            // Com o módulo desligado os trechos ficam onde estão e são oferecidos quando ele voltar.
+            if AppModule.capture.isOn() { Task { await RecordingController.shared.offerRecovery() } }
+        }
+        notches = NotchManager()
+        NotchManager.current = notches
+        notches.rebuild()
+        installStatusItem()
+        installEditMenu()
+        UpdateChecker.shared.start()
+        ModuleService.shared.start()
+        // Menu Serviços e app Atalhos: só depois de tudo ligado.
+        NSApp.servicesProvider = ServicesProvider.shared
+        NSUpdateDynamicServices()
+        IntentBridge.isReady = true
+        openLaunchScreen(firstRun: firstRun)
+    }
+
+    /// Tour na primeira abertura; Novidades uma vez depois de atualizar.
+    private func openLaunchScreen(firstRun: Bool) {
+        let d = UserDefaults.standard
+        let screen = LaunchScreen.pick(isFirstRun: firstRun, lastSeen: d.string(forKey: Pref.lastSeenVersion), current: AppVersion.current)
+        d.set(AppVersion.current, forKey: Pref.lastSeenVersion)
+        if d.bool(forKey: Rename.noticePending) {
+            d.set(false, forKey: Rename.noticePending)
+            return AppWindowController.showRenameNotice()
+        }
+        switch screen {
+        case .tour: AppWindowController.showTour()
+        case .news: AppWindowController.showNews()
+        case .nothing: break
+        }
+    }
+
+    /// O que o "Abrir com" leva para a captura: imagens, vídeos e projetos. O resto é da Bandeja.
+    nonisolated static func isForCapture(_ url: URL) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        let type = UTType(filenameExtension: ext)
+        return ["beiral", "meunotch", "printou"].contains(ext) || type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true
+    }
+
+    /// "Abrir com" no Finder e o menu PDF da impressão (imagem e vídeo viram miniatura de acesso rápido, o resto vai para a
+    /// Bandeja) e os links `beiral://`.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        // Ao abrir o app com um arquivo, isto chega antes de os ajustes de fábrica estarem registrados.
+        DispatchQueue.main.async {
+            for url in urls {
+                if !url.isFileURL { URLCommand.handle(url) }
+            }
+            let files = urls.filter(\.isFileURL)
+            let images = AppModule.capture.isOn() ? files.filter(Self.isForCapture) : []
+            images.forEach { CaptureCoordinator.shared.open($0) }
+            let rest = files.filter { !images.contains($0) }
+            guard !rest.isEmpty else { return }
+            guard AppModule.tray.isOn() else {
+                return CaptureNotice.info("A Bandeja está desligada (Ajustes > Módulos).")
+            }
+            TrayStore.shared.add(rest, stack: rest.count > 1) {
+                if $0 > 0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) }
+            }
+        }
+    }
+
+    /// Sair pelo menu com o editor aberto e mudanças por salvar pede confirmação.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if !terminatedBySignal, !Self.confirmDiscardingEdits() { return .terminateCancel }
+        // Gravando: salva antes de sair.
+        guard RecordingController.shared.phase != .idle else { return .terminateNow }
+        Task {
+            await RecordingController.shared.finishBeforeQuit()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
+    /// `true` quando não há mudança por salvar, ou quando se escolhe perdê-las.
+    static func confirmDiscardingEdits() -> Bool {
+        let images = EditorWindowController.hasUnsavedChanges, videos = VideoEditorWindowController.hasPendingWork
+        guard !editsDiscarded, images || videos else { return true }
+        let alert = NSAlert()
+        alert.messageText = images ? "Há imagens com mudanças não salvas" : "Há uma edição de vídeo não exportada"
+        alert.informativeText = images ? "Saindo agora, as anotações se perdem\(videos ? ", e a edição de vídeo também" : "")."
+            : "Saindo agora, os cortes e zooms se perdem. O vídeo original continua como está."
+        alert.addButton(withTitle: "Voltar ao editor")
+        alert.addButton(withTitle: "Sair sem salvar")
+        NSApp.activate(ignoringOtherApps: true)
+        editsDiscarded = alert.runModal() == .alertSecondButtonReturn
+        return editsDiscarded
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        ClipboardHistory.shared.quit()
+        AgentStore.shared.archiveAll()
+        DelayedSaver.shared.flush()
+    }
+
+    /// App de barra de menus não mostra menu próprio, mas sem este os atalhos ⌘C, ⌘V, ⌘X, ⌘A e ⌘Z não chegam
+    /// aos campos do notch, ao Terminal nem à janela do Prompter.
+    private func installEditMenu() {
+        let edit = NSMenu(title: "Editar")
+        edit.addItem(withTitle: "Desfazer", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Refazer", action: Selector(("redo:")), keyEquivalent: "Z")
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem()
+        item.submenu = edit
+        let main = NSMenu()
+        main.addItem(NSMenuItem())   // o primeiro item é o do app
+        main.addItem(item)
+        NSApp.mainMenu = main
+    }
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "Beiral")
+        let menu = NSMenu()
+        let updateItem = menu.addItem(withTitle: "", action: #selector(openAbout), keyEquivalent: "")
+        updateItem.target = self
+        updateItem.isHidden = true
+        updateWatch = UpdateChecker.shared.$state.sink { state in
+            if case .available(let version) = state {
+                updateItem.title = "Versão \(version) disponível…"
+                updateItem.isHidden = false
+            } else if state != .checking {
+                updateItem.isHidden = true
+            }
+        }
+        menu.addItem(withTitle: "Ajustes…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Permissões…", action: #selector(openPermissions), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Novidades…", action: #selector(openNews), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        let timerItem = NSMenuItem(title: "Timer", action: nil, keyEquivalent: "")
+        timerItem.submenu = TimerMenu.make(target: self)
+        menu.addItem(timerItem)
+        let captureItem = NSMenuItem(title: "Captura", action: nil, keyEquivalent: "")
+        let captureMenu = NSMenu()
+        // Só com uma gravação em andamento.
+        let pauseItem = captureMenu.addItem(withTitle: "Pausar gravação", action: #selector(pauseRecording), keyEquivalent: "")
+        let stopItem = captureMenu.addItem(withTitle: "Parar gravação", action: #selector(stopRecording), keyEquivalent: "")
+        for entry in [pauseItem, stopItem] { entry.target = self }
+        recordingWatch = RecordingController.shared.$phase.sink { phase in
+            let active = phase == .recording || phase == .paused
+            pauseItem.isHidden = !active
+            stopItem.isHidden = !active
+            pauseItem.title = phase == .paused ? "Retomar gravação" : "Pausar gravação"
+        }
+        for action in CaptureAction.allCases {
+            let entry = captureMenu.addItem(withTitle: action.title, action: #selector(capture(_:)), keyEquivalent: "")
+            entry.representedObject = action.rawValue
+            entry.target = self
+        }
+        // Só com imagens fixadas: é por aqui que uma travada volta a responder.
+        let unlockItem = ClosureMenuItem("Destravar imagens fixadas") { PinWindow.unlockAll() }
+        let closePinsItem = ClosureMenuItem("Fechar imagens fixadas") { PinWindow.closeAll() }
+        captureMenu.addItem(unlockItem)
+        captureMenu.addItem(closePinsItem)
+        pinWatch = PinWindow.board.$count.combineLatest(PinWindow.board.$locked).sink { count, locked in
+            closePinsItem.isHidden = count == 0
+            unlockItem.isHidden = !locked
+        }
+        captureItem.submenu = captureMenu
+        menu.addItem(captureItem)
+        // Cada módulo desligado some do menu.
+        let clipboardItem = NSMenuItem(title: "Área de transferência", action: nil, keyEquivalent: "")
+        clipboardItem.submenu = LazyMenu { ModuleMenus.clipboard($0) }
+        menu.addItem(clipboardItem)
+        let trayItem = NSMenuItem(title: "Bandeja", action: nil, keyEquivalent: "")
+        trayItem.submenu = LazyMenu { ModuleMenus.tray($0) }
+        menu.addItem(trayItem)
+        moduleWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in () }.prepend(())
+            .receive(on: DispatchQueue.main)
+            .sink { _ in MainActor.assumeIsolated {
+                captureItem.isHidden = !AppModule.capture.isOn()
+                clipboardItem.isHidden = !AppModule.clipboard.isOn()
+                trayItem.isHidden = !AppModule.tray.isOn()
+            } }
+        menu.addItem(withTitle: "Notas…", action: #selector(openNotes), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "To-dos…", action: #selector(openTodos), keyEquivalent: "").target = self
+        let pocketItem = menu.addItem(withTitle: "Pockets", action: nil, keyEquivalent: "")
+        pocketItem.isHidden = true
+        pocketWatch = PocketStore.shared.$pockets.sink { [weak self] pockets in
+            self?.fillPocketMenu(pocketItem, pockets: AppModule.tray.isOn() ? pockets.filter { !$0.paths.isEmpty } : [])
+        }
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Sair do Beiral", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.menu = menu
+        statusItem = item
+        item.isVisible = Preferences.showMenuBarIcon
+        let prefs = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in () }.prepend(())
+        badgeWatch = TrayStore.shared.$items.combineLatest(prefs)
+            .map { items, _ in AppModule.tray.isOn() && UserDefaults.standard.bool(forKey: Pref.trayMenuBadge) ? items.count : 0 }
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] count in MainActor.assumeIsolated { self?.showTrayCount(count) } }
+    }
+
+    /// Os Pockets abertos e minimizados, para trazer de volta.
+    private func fillPocketMenu(_ item: NSMenuItem, pockets: [PocketStore.Pocket]) {
+        item.isHidden = pockets.isEmpty
+        let sub = NSMenu()
+        for p in pockets {
+            let first = p.urls.first?.lastPathComponent ?? ""
+            let rest = p.paths.count > 1 ? " e mais \(p.paths.count - 1)" : ""
+            let entry = sub.addItem(withTitle: (first.count > 30 ? first.prefix(30) + "…" : first) + rest,
+                                    action: #selector(showPocket(_:)), keyEquivalent: "")
+            entry.representedObject = p.id
+            entry.state = p.minimized ? .off : .on
+            entry.target = self
+        }
+        sub.addItem(.separator())
+        sub.addItem(withTitle: "Mostrar todos", action: #selector(showAllPockets), keyEquivalent: "").target = self
+        sub.addItem(withTitle: "Fechar todos", action: #selector(closeAllPockets), keyEquivalent: "").target = self
+        item.submenu = sub
+    }
+
+    @objc func showPocket(_ sender: NSMenuItem) {
+        if let id = sender.representedObject as? UUID { PocketController.shared.show(id) }
+    }
+    @objc func showAllPockets() { PocketController.shared.showAll() }
+    @objc func closeAllPockets() { PocketStore.shared.closeAll() }
+
+    /// Selo azul ao lado do ícone com quantos arquivos estão no Tray.
+    private func showTrayCount(_ count: Int) {
+        guard let button = statusItem?.button else { return }
+        button.imagePosition = count > 0 ? .imageLeading : .imageOnly
+        button.attributedTitle = NSAttributedString(string: count > 0 ? "\(count)" : "", attributes: [
+            .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold),
+            .foregroundColor: NSColor.systemBlue,
+        ])
+        button.toolTip = count > 0 ? "Beiral: \(count) no Tray" : "Beiral"
+    }
+
+    @objc func capture(_ sender: NSMenuItem) {
+        if let action = (sender.representedObject as? String).flatMap(CaptureAction.init(rawValue:)) {
+            CaptureCoordinator.shared.perform(action)
+        }
+    }
+
+    @objc func pauseRecording() { RecordingController.shared.togglePause() }
+    @objc func stopRecording() { RecordingController.shared.stop() }
+
+    @objc func startTimer(_ sender: NSMenuItem) { TimerService.shared.start(minutes: Double(sender.tag)) }
+    @objc func startStopwatch() { TimerService.shared.startStopwatch() }
+    @objc func stopTimers() { TimerService.shared.cancelAll() }
+
+    /// Só para o teste com BEIRAL_DEBUG: abre o menu sem o mouse.
+    func openStatusMenu() { statusItem?.button?.performClick(nil) }
+
+    @objc func openSettings() { SettingsWindowController.shared.show() }
+    @objc func openAbout() { SettingsWindowController.shared.show(page: .about) }
+    @objc func openPermissions() { SettingsWindowController.shared.show(page: .permissions) }
+    @objc func openNotes() { AppWindowController.showNotes() }
+    @objc func openTodos() { AppWindowController.showTodos() }
+    @objc func openNews() { AppWindowController.showNews() }
+
+    func setMenuBarIconVisible(_ visible: Bool) { statusItem?.isVisible = visible }
+}
