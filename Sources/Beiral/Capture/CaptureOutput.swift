@@ -92,7 +92,9 @@ enum CaptureOutput {
     }
 
     /// Replaces {date}/{data}, {time}/{hora} and {app}; what a file name cannot hold is removed.
-    static func baseName(pattern: String, date: Date = Date(), app: String, language: AppLanguage = .current) -> String {
+    /// `fallback` (the capture pattern by default) names the file when nothing is left.
+    static func baseName(pattern: String, date: Date = Date(), app: String, language: AppLanguage = .current,
+                         fallback: String? = nil) -> String {
         let day = DateFormatter(), time = DateFormatter()
         day.locale = Locale(identifier: "en_US_POSIX")
         time.locale = day.locale
@@ -108,7 +110,7 @@ enum CaptureOutput {
             return sanitized(text)
         }
         let name = expand(pattern)
-        return name.isEmpty ? expand(defaultPattern(language)) : name
+        return name.isEmpty ? expand(fallback ?? defaultPattern(language)) : name
     }
 
     /// No slashes, colons, or leading dot (which would hide the file in Finder).

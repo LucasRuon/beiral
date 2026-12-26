@@ -1,5 +1,5 @@
 // Generate Resources/AppIcon.icns: tiled eaves above the night, with the notch hanging below.
-//   swift scripts/icone.swift
+//   swift scripts/make-icon.swift
 import AppKit
 
 func draw(_ size: CGFloat) -> Data {

@@ -319,8 +319,9 @@ final class RecordingController: ObservableObject {
     nonisolated static func baseName(pattern: String?, date: Date, app: String,
                                      language: AppLanguage = .current) -> String {
         let factory = [CaptureOutput.defaultPattern(.english), CaptureOutput.defaultPattern(.portuguese)]
-        let chosen = pattern.flatMap { factory.contains($0) ? nil : $0 } ?? CaptureOutput.recordingPattern(language)
-        return CaptureOutput.baseName(pattern: chosen, date: date, app: app, language: language)
+        let recording = CaptureOutput.recordingPattern(language)
+        let chosen = pattern.flatMap { factory.contains($0) ? nil : $0 } ?? recording
+        return CaptureOutput.baseName(pattern: chosen, date: date, app: app, language: language, fallback: recording)
     }
 
     // MARK: Recovery

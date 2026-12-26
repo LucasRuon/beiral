@@ -18,6 +18,9 @@ def changed(reason, texts):
 
 # Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
 CHANGED = {
+    **changed("0.66 left the link previews out of what uses the internet", {
+        'Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics and the previews of the links you copy (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.':
+            'O Beiral não coleta dados de uso e não tem servidor próprio. Ele só usa a internet para buscar a capa da música quando o player entrega apenas o endereço, baixar o vídeo que você pedir (yt-dlp), buscar a previsão do widget Clima no Open-Meteo (se você o ligar), a letra da música e a prévia dos links que você copia (se ligar) e conferir a versão nova no GitHub. O que os seus atalhos, scripts e o Terminal fizerem é por sua conta.'}),
     **changed("the language setting did not exist in 0.66", {
         "Relaunch Beiral to use the new language.": "Reabra o Beiral para usar o novo idioma.",
         "Relaunch Now": "Reabrir agora"}),

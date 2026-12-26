@@ -144,6 +144,10 @@ struct WeatherSnapshot: Codable, Equatable {
 
     /// "3 PM" in English, "15h" in Portuguese.
     func hourLabel(_ date: Date, language: AppLanguage = .current) -> String {
+        Self.hourLabel(date, timeZone: timeZone, language: language)
+    }
+
+    static func hourLabel(_ date: Date, timeZone: TimeZone, language: AppLanguage = .current) -> String {
         guard language == .portuguese else {
             var style = Date.FormatStyle(timeZone: timeZone)
             style.locale = language.locale
@@ -189,8 +193,9 @@ enum OpenMeteo {
         url("https://air-quality-api.open-meteo.com/v1/air-quality", coordinates(place) + [("current", "us_aqi,pm2_5,pm10")])
     }
 
-    static func searchURL(_ name: String) -> URL {
-        url("https://geocoding-api.open-meteo.com/v1/search", [("name", name), ("count", "8"), ("language", "pt"), ("format", "json")])
+    /// City, state and country names come back in the interface language.
+    static func searchURL(_ name: String, language: AppLanguage = .current) -> URL {
+        url("https://geocoding-api.open-meteo.com/v1/search", [("name", name), ("count", "8"), ("language", language == .portuguese ? "pt" : "en"), ("format", "json")])
     }
 
     private struct Forecast: Decodable {

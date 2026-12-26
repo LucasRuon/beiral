@@ -399,7 +399,7 @@ final class VideoDownloader: ObservableObject {
 
     private func finish(ok: Bool, file: URL?, title: String?, error: String) {
         process = nil
-        guard let job else { return }   // cancelado
+        guard let job else { return }   // canceled
         let service = LiveActivityService.shared
         // Without the file, there is nothing to show, copy, or trim.
         if ok, let file {

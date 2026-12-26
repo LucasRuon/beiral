@@ -215,7 +215,10 @@ private struct GeneralSettings: View {
         WeatherService.shared.use(.none)
         Preferences.resetAll()
         // Services read settings at launch: relaunching applies everything at once.
-        Relaunch.reopenAfterExit()
+        do { try Relaunch.reopenAfterExit() } catch {
+            NSAlert(error: error).runModal()
+            return
+        }
         NSApp.terminate(nil)
     }
 }
@@ -677,7 +680,7 @@ private struct AboutSettings: View {
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Privacy") {
-            Text("Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.")
+            Text("Beiral collects no usage data and has no server of its own. It only uses the internet to fetch the music artwork when the player gives just the address, to download the video you ask for (yt-dlp), to fetch the Weather widget forecast from Open-Meteo (if you turn it on), the song lyrics and the previews of the links you copy (if you turn them on) and to check for a new version on GitHub. What your shortcuts, scripts and Terminal do is up to you.")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }

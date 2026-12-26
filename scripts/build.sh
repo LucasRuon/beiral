@@ -21,6 +21,8 @@ cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 # Translations: macOS picks en.lproj or pt.lproj from AppleLanguages or the system list.
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
+# The licenses ask for their notices in every copy.
+cp LICENSE THIRD-PARTY-LICENSES.md "$APP/Contents/Resources/"
 
 # MediaRemote bridge: dylib + perl script (Apple's perl is what loads the dylib).
 BRIDGE="$APP/Contents/Resources/mediabridge"

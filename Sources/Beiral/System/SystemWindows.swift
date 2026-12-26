@@ -115,7 +115,7 @@ struct NewsView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .firstTextBaseline) {
                             Text("Version \(note.version)").font(.title2.weight(.semibold))
-                            Text(note.date).font(.callout).foregroundStyle(.secondary)
+                            Text(note.dateText()).font(.callout).foregroundStyle(.secondary)
                         }
                         ForEach(note.items) { item in
                             HStack(alignment: .top, spacing: 12) {

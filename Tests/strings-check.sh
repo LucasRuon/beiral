@@ -152,6 +152,10 @@ CONTEXTS = [re.compile(pattern + r"$") for pattern in (
 SYMBOL = re.compile(r"\b(?:systemImage|systemName|image):[^,()\n]*$")
 
 
+# Every literal of a list of resources is a key, wherever it sits in the list (the search of the Settings).
+RESOURCES = re.compile(r"->\s*\[LocalizedStringResource\]\s*\{.*?\n    \}", re.S)
+
+
 def has_words(segments):
     return any(c.isalpha() for c in "".join(segments))
 
@@ -185,6 +189,7 @@ def check_target(sources, resources, extra=()):
         src = path.read_text()
         if "import AppIntents" in src:
             src = placeholders(src)
+        lists = [match.span() for match in RESOURCES.finditer(src)]
         for start, raw in every_literal(src):
             segments = parts(raw)
             line = src.count("\n", 0, start) + 1
@@ -202,7 +207,9 @@ def check_target(sources, resources, extra=()):
             if found and not matches and raw not in EXCEPTIONS.get(str(path), ()):
                 errors.append(f"{path}:{line}: Portuguese outside the translations ({', '.join(found)}): {raw}")
             symbol = SYMBOL.search(prefix)
-            if has_words(segments) and not matches and not symbol and any(c.search(prefix) for c in CONTEXTS):
+            if has_words(segments) and not matches and not symbol and (
+                    any(c.search(prefix) for c in CONTEXTS)
+                    or (any(a <= start < b for a, b in lists) and not re.search(r"defaultValue:\s*$", prefix))):
                 errors.append(f"{path}:{line}: text without translation: {raw}")
 
     for name in extra:

@@ -10,12 +10,20 @@ struct ReleaseNote: Identifiable, Equatable {
         var id: String { title }
     }
     let version: String
-    let date: String
+    /// Year, month and day of the release.
+    let date: DateComponents
     let items: [Item]
     var id: String { version }
 
+    /// The date as the interface language writes it.
+    func dateText(_ language: AppLanguage = .current) -> String {
+        let calendar = Calendar(identifier: .gregorian)
+        guard let day = calendar.date(from: date) else { return "" }
+        return day.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: language.locale, calendar: calendar))
+    }
+
     static let all: [ReleaseNote] = [
-        ReleaseNote(version: "1.0.0", date: "25/12/2026", items: [
+        ReleaseNote(version: "1.0.0", date: DateComponents(year: 2026, month: 12, day: 26), items: [
             Item(symbol: "sparkles", title: String(localized: "Welcome to Beiral"),
                  text: String(localized: "Files, notes, history and the day’s activities in a handy area in the notch.")),
             Item(symbol: "play.circle", title: String(localized: "Music in the notch"),
