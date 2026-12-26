@@ -8,13 +8,14 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 fail() { echo "not ok - $*" >&2; exit 1; }
 
-# C17: the check passes on the delivered tree and rejects each of the four defects with file and line.
+# C17: the check passes on the delivered tree and rejects each of the four defects with file and line, including
+# Portuguese without accents wherever a literal may hide and Portuguese in an English table.
 bash Tests/strings-check.sh >"$work/clean.log" 2>&1 || { cat "$work/clean.log" >&2; fail "the delivered tree has translation defects"; }
 tree() {
   rm -rf "$work/tree"
   mkdir -p "$work/tree/Tests"
   cp -R Sources Resources scripts Package.swift "$work/tree/"
-  cp Tests/strings-check.sh Tests/swift_literals.py "$work/tree/Tests/"
+  cp Tests/strings-check.sh Tests/swift_literals.py Tests/portuguese-words.txt "$work/tree/Tests/"
 }
 rejected() { # expected "path:line: message" pattern
   local status=0
@@ -47,6 +48,24 @@ rejected '^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ'
 tree
 printf 'let defect = "Configura\xc3\xa7\xc3\xa3o"\n' >"$work/tree/$probe"
 rejected "^$probe:1: Portuguese outside the translations"
+# 4, without accents: a menu item, a branch of a ternary and the argument of a helper function.
+for defect in 'let defect = NSMenuItem(title: "Abrir pasta", action: nil, keyEquivalent: "")' \
+              'let defect = Text(cond ? String("x") : "Abrir pasta")' \
+              'let defect = pill("Abrir pasta", .red)'; do
+  tree
+  printf '%s\n' "$defect" >"$work/tree/$probe"
+  rejected "^$probe:1: Portuguese outside the translations \(abrir, pasta\)"
+done
+# 4, in the English table.
+tree
+python3 - "$work/tree/Resources/en.lproj/Localizable.strings" <<'PY'
+import pathlib, sys
+path = pathlib.Path(sys.argv[1])
+text = path.read_text()
+assert text.count('"Deny" = "Deny";') == 1
+path.write_text(text.replace('"Deny" = "Deny";', '"Deny" = "Não permitir";'))
+PY
+rejected '^Resources/en\.lproj/Localizable\.strings:[0-9]+: Portuguese in the English table'
 echo "ok - each translation defect is rejected"
 
 # C23: the old area names are gone from both languages, and the three areas have their names.
