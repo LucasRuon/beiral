@@ -13,7 +13,7 @@ struct EditorActions {
     let paste: () -> Void
 }
 
-/// Barra de vidro alinhada com os botões da janela. Portada do Printou.
+/// A glass toolbar aligned with the window buttons.
 struct EditorTopBar: View {
     @ObservedObject var doc: EditorDocument
     let actions: EditorActions
@@ -159,7 +159,7 @@ private struct BackgroundPopover: View {
     }
 }
 
-/// Tamanho do arquivo em pixels ou em porcentagem.
+/// File dimensions in pixels or as a percentage.
 private struct ResizePopover: View {
     @ObservedObject var doc: EditorDocument
     @State private var percent = false
@@ -222,7 +222,7 @@ private struct ResizePopover: View {
     }
 }
 
-/// Zoom, imagens, alça de arrasto e ações.
+/// Zoom, images, drag handle, and actions.
 struct EditorBottomBar: View {
     @ObservedObject var doc: EditorDocument
     let actions: EditorActions
@@ -297,7 +297,7 @@ struct EditorBottomBar: View {
     }
 }
 
-/// Arrastar a imagem editada como arquivo.
+/// Drag the edited image as a file.
 private struct FileDragHandle: NSViewRepresentable {
     let provider: () -> URL?
 
@@ -326,7 +326,7 @@ private struct FileDragHandle: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) { pressed = event.locationInWindow }
 
         override func mouseDragged(with event: NSEvent) {
-            // Um arrasto por clique: cada chamada de `provider` monta e grava um PNG.
+            // One drag per click: each `provider` call renders and writes a PNG.
             guard let start = pressed, start.distance(to: event.locationInWindow) > 3 else { return }
             pressed = nil
             guard let url = provider() else { return }

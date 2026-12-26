@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-/// Para que a seleção serve.
+/// What the selection is for.
 enum SelectionPurpose: Equatable {
     case screenshot, allInOne, scrolling, text, record
 
@@ -20,29 +20,29 @@ enum SelectionPurpose: Equatable {
 }
 
 enum SelectionResult {
-    /// Retângulo em pontos, a partir do alto da tela.
+    /// Rectangle in points from the top of the screen.
     case area(ScreenSnapshot, CGRect)
     case window(WindowInfo, ScreenSnapshot, transparent: Bool)
     case fullscreen(ScreenSnapshot)
 }
 
-/// Congela as telas enquanto se escolhe uma área ou janela. Portado do Printou.
+/// Freezes screens while selecting an area or window.
 @MainActor
 final class SelectionSession {
-    /// O seletor na tela (desligar o módulo de captura o fecha).
+    /// The onscreen selector (closed when the capture module is disabled).
     private(set) static weak var current: SelectionSession?
 
     let snapshots: [ScreenSnapshot]
     let windows: [WindowInfo]
     let purpose: SelectionPurpose
     let freeze: Bool
-    /// Área lembrada, em pontos a partir do alto da tela.
+    /// Remembered area, in points from the top of the screen.
     let initialSelection: (displayID: CGDirectDisplayID, rect: CGRect)?
-    /// No modo de tela inteira, realça a tela sob o ponteiro.
+    /// In full-screen mode, highlights the screen under the pointer.
     let pickScreen: Bool
     var windowMode: Bool { didSet { redraw() } }
     private(set) var hoveredWindow: WindowInfo?
-    /// A tela realçada no modo de tela inteira.
+    /// The highlighted screen in full-screen mode.
     private(set) var pickedDisplayID: CGDirectDisplayID?
 
     private var overlayWindows: [NSWindow] = []
@@ -80,7 +80,7 @@ final class SelectionSession {
     }
 
     private func present() {
-        NSCursor.crosshair.set() // antes do primeiro quadro, mesmo com outro app na frente
+        NSCursor.crosshair.set() // before the first frame, even with another app in front
         for snap in snapshots {
             let window = OverlayWindow(contentRect: snap.screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                                        backing: .buffered, defer: false)
@@ -118,10 +118,10 @@ final class SelectionSession {
 
             overlayWindows.append(window)
             views.append(view)
-            window.display() // desenha já, para um clique adiantado não atravessar
+            window.display() // draw immediately so an early click cannot pass through
             window.orderFrontRegardless()
         }
-        // Ativado sem clique, o AppKit repõe o cursor pelos retângulos do seletor.
+        // When activated without a click, AppKit resets the cursor using the selector's cursor rectangles.
         activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -129,8 +129,7 @@ final class SelectionSession {
                 if !(NSApp.keyWindow is OverlayWindow) { self?.takeFocus() }
             }
         }
-        // Um clique adiantado pode ativar o app de baixo:
-        // retoma o teclado enquanto o seletor cobre a tela.
+        // An early click may activate the underlying app: reclaims keyboard focus while the selector covers the screen.
         resignObserver = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.takeFocus() }
@@ -140,7 +139,7 @@ final class SelectionSession {
         updateHover(globalCG: globalMouseCG())
         updateScreenHover()
         applyCrosshair()
-        CATransaction.flush() // mostra já, sem esperar o fim do ciclo
+        CATransaction.flush() // show immediately, without waiting for the cycle to end
     }
 
     private func takeFocus() {
@@ -153,8 +152,7 @@ final class SelectionSession {
         }
     }
 
-    /// Sem ativação o seletor não recebe teclado e o Esc não fecha:
-    /// tenta mais cinco vezes.
+    /// Without activation, the selector receives no keyboard input and Esc cannot close it: retries five more times.
     private func retryFocus(attempt: Int = 1) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             MainActor.assumeIsolated {
@@ -172,7 +170,7 @@ final class SelectionSession {
         NSCursor.crosshair.set()
     }
 
-    /// Realça a tela sob o ponteiro no modo de tela inteira.
+    /// Highlights the screen under the pointer in full-screen mode.
     func updateScreenHover() {
         guard pickScreen else { return }
         let id = NSScreen.underMouse()?.displayID
@@ -190,7 +188,7 @@ final class SelectionSession {
         resignObserver = nil
         for w in overlayWindows {
             w.orderOut(nil)
-            // Um diálogo modal pode manter a janela viva, recebendo o mouse.
+            // A modal dialog may keep the window alive and receiving mouse events.
             w.contentView = nil
         }
         overlayWindows.removeAll()
@@ -222,7 +220,7 @@ final class OverlayWindow: CaptureChromePanel {
 
 final class SelectionView: NSView {
     private let snap: ScreenSnapshot
-    private let session: SelectionSession // `finish` desfaz o ciclo com a sessão
+    private let session: SelectionSession // `finish` breaks the cycle with the session
     private var dragStart: CGPoint?
     private var selection: CGRect?
     private var spaceHeld = false
@@ -251,7 +249,7 @@ final class SelectionView: NSView {
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
 
-    /// Sem nada realçado, só uma cor na camada: nada de bitmap do tamanho da tela no primeiro quadro.
+    /// Without a highlight, only a layer color: no screen-sized bitmap in the first frame.
     override var wantsUpdateLayer: Bool {
         !session.pickScreen && !session.windowMode && !(selection.map { $0.width > 0 && $0.height > 0 } ?? false)
     }
@@ -263,7 +261,7 @@ final class SelectionView: NSView {
 
     override func viewWillDraw() {
         super.viewWillDraw()
-        if !wantsUpdateLayer { layer?.backgroundColor = .clear } // quem escurece é o draw
+        if !wantsUpdateLayer { layer?.backgroundColor = .clear } // `draw` handles dimming
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -322,14 +320,14 @@ final class SelectionView: NSView {
         selection = CGRect(origin: p, size: .zero)
     }
 
-    /// Saída pelo mouse, caso o teclado não chegue ao seletor.
+    /// Mouse exit option in case keyboard input never reaches the selector.
     override func rightMouseDown(with event: NSEvent) { session.finish(nil) }
 
     override func mouseDragged(with event: NSEvent) {
         guard var start = dragStart else { return }
         var p = point(event)
         defer { lastDrag = p }
-        // Espaço segurado move a seleção inteira.
+        // Holding Space moves the entire selection.
         if spaceHeld, let sel = selection {
             var d = CGPoint(x: p.x - lastDrag.x, y: p.y - lastDrag.y)
             d.x = min(max(d.x, -sel.minX), bounds.maxX - sel.maxX)
@@ -347,7 +345,7 @@ final class SelectionView: NSView {
         }
         mouse = p
         if event.modifierFlags.contains(.option) {
-            // ⌥ fixa o centro no ponto inicial.
+            // ⌥ fixes the center at the starting point.
             let dx = abs(p.x - start.x), dy = abs(p.y - start.y)
             selection = CGRect(x: start.x - dx, y: start.y - dy, width: 2 * dx, height: 2 * dy).intersection(bounds)
         } else {
@@ -367,7 +365,7 @@ final class SelectionView: NSView {
         if sel.width < 4 || sel.height < 4 {
             selection = nil
             needsDisplay = true
-            // Na gravação, um clique escolhe a tela toda.
+            // When recording, a click selects the entire screen.
             if session.purpose == .record { session.finish(.fullscreen(snap)) }
             return
         }
@@ -379,7 +377,7 @@ final class SelectionView: NSView {
         case kVK_Escape:
             session.finish(nil)
         case kVK_Space:
-            if dragStart != nil { spaceHeld = true; return } // durante o arrasto, Espaço move a seleção
+            if dragStart != nil { spaceHeld = true; return } // while dragging, Space moves the selection
             guard !event.isARepeat, session.purpose.allowsWindowMode, !session.pickScreen else { return }
             selection = nil
             dragStart = nil
@@ -471,7 +469,7 @@ final class SelectionView: NSView {
         }
     }
 
-    /// Tamanho da seleção em pixels.
+    /// Selection size in pixels.
     var sizeLabel: String? {
         guard let sel = selection, sel.width > 0, sel.height > 0 else { return nil }
         return "\(Int((sel.width * snap.scale).rounded())) × \(Int((sel.height * snap.scale).rounded()))"
@@ -493,7 +491,7 @@ final class SelectionView: NSView {
     }
 }
 
-/// Dica de vidro no rodapé da tela congelada.
+/// Glass hint at the bottom of the frozen screen.
 private struct SelectionHint: View {
     let text: String
     var body: some View {

@@ -11,7 +11,7 @@ private func permission(_ tool: String, _ input: String, agent: String = "claude
 private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d.lines.filter { $0.kind == kind }.map(\.text) }
 
 @Suite struct ApprovalDetailTests {
-    @Test func comandoInteiroESemSandbox() {
+    @Test func commandIsCompleteAndUnsandboxed() {
         let long = String(repeating: "x", count: 2000) + "; rm -rf y"
         let d = ApprovalDetail.make(tool: "Bash", input: ["command": long, "dangerouslyDisableSandbox": true])
         #expect(d.complete && d.command == long && !d.fitsSummary)
@@ -20,13 +20,13 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(ApprovalDetail.make(tool: "Bash", input: ["command": "ls", "description": "lista", "timeout": 5]).fitsSummary)
     }
 
-    @Test func editMostraODiffComContexto() {
+    @Test func editShowsTheDiffWithContext() {
         let d = ApprovalDetail.make(tool: "Edit", input: ["file_path": "/p/a.swift", "old_string": "a\nb\nc", "new_string": "a\nB\nc"])
         #expect(d.lines.map(\.copied) == ["/p/a.swift", "  a", "- b", "+ B", "  c"])
         #expect(!d.fitsSummary)
     }
 
-    @Test func writeEMultiEditMostramTudo() {
+    @Test func writeAndMultiEditShowEverything() {
         let w = ApprovalDetail.make(tool: "Write", input: ["file_path": "/p/b", "content": "um\ndois", "outro": "x"])
         #expect(texts(w, .add) == ["um", "dois"])
         #expect(texts(w, .plain) == ["outro=x"])
@@ -35,7 +35,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(texts(m, .header).last?.hasSuffix("(all occurrences)") == true)
     }
 
-    @Test func patchSubagenteEFerramentaDesconhecida() {
+    @Test func patchSubagentAndUnknownToolAreHandled() {
         let p = ApprovalDetail.make(tool: "apply_patch", input: ["command": "*** Begin Patch\n*** Update File: a\n@@\n-x\n+y\n z"])
         #expect(texts(p, .add) == ["y"] && texts(p, .remove) == ["x"] && texts(p, .context) == ["z"])
         let t = ApprovalDetail.make(tool: "Task", input: ["description": "d", "prompt": "apague tudo"])
@@ -44,7 +44,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(m.text.contains("n=1") && m.text.contains("DROP\nTABLE"))
     }
 
-    @Test func controlesNaoEscondemTextoEOLimiteBloqueia() {
+    @Test func controlsKeepTextVisibleAndTheLimitBlocksInput() {
         let d = ApprovalDetail.make(tool: "Bash", input: ["command": "ls \u{202E}mr\u{1B}[2K"])
         #expect(!d.lines[0].text.unicodeScalars.contains { $0.value == 0x202E || $0.value == 0x1B })
         let big = ApprovalDetail.make(tool: "Write", input: ["file_path": "/x", "content": String(repeating: "a\n", count: 5000)])
@@ -52,7 +52,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(!ApprovalDetail.make(tool: "Bash", input: ["command": String(repeating: "z", count: ApprovalDetail.maxCharacters + 1)]).complete)
     }
 
-    @Test func copilotComOsNomesDele() throws {
+    @Test func copilotUsesItsOwnNames() throws {
         let e = try #require(permission("edit", #"{"path":"/p/a","old_str":"q","new_str":"r"}"#, agent: "copilot"))
         #expect(e.detail?.lines.map(\.copied) == ["/p/a", "- q", "+ r"])
     }
@@ -61,7 +61,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
 @Suite struct QuestionTests {
     private let input = #"{"questions":[{"question":"Cor?","header":"Cor","options":[{"label":"Azul","description":"a"},{"label":"Verde","description":"v"}],"multiSelect":false}]}"#
 
-    @Test func soNoClaudeESoNoFormatoDocumentado() throws {
+    @Test func onlyClaudeAndTheDocumentedFormatAreSupported() throws {
         let e = try #require(permission("AskUserQuestion", input))
         #expect(e.questions?.first?.options.map(\.label) == ["Azul", "Verde"] && e.input != nil)
         #expect(permission("AskUserQuestion", input, agent: "codex")?.questions == nil)
@@ -69,7 +69,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(permission("Bash", #"{"command":"ls"}"#)?.input == nil)
     }
 
-    @Test func respostaVoltaComOsArgumentos() throws {
+    @Test func responseReturnsWithArguments() throws {
         let e = try #require(permission("AskUserQuestion", input))
         let data = HookReply.decision(.claude, allow: true, input: e.input, answers: ["Cor?": "Verde"])
         let out = try #require((try JSONSerialization.jsonObject(with: data)) as? [String: Any])
@@ -77,11 +77,11 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         let updated = try #require(decision["updatedInput"] as? [String: Any])
         #expect(updated["answers"] as? [String: String] == ["Cor?": "Verde"])
         #expect((updated["questions"] as? [Any])?.count == 1)
-        // Negar nunca leva argumentos.
+        // Denial never includes arguments.
         #expect(!String(decoding: HookReply.decision(.claude, allow: false, input: e.input), as: UTF8.self).contains("updatedInput"))
     }
 
-    @Test func escolhaETextoLivre() {
+    @Test func choicesAndFreeTextAreSupported() {
         let one = AgentQuestion(question: "q", header: "", options: [.init(label: "A", detail: ""), .init(label: "B", detail: "")], multiSelect: false)
         #expect(one.answer(chosen: [], other: "  ") == nil)
         #expect(one.answer(chosen: ["B"], other: "") == "B")
@@ -92,7 +92,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
 }
 
 @Suite struct ProgressTests {
-    @Test func passosDeCadaFonte() throws {
+    @Test func eachSourceProvidesItsSteps() throws {
         let todo = try #require(event("claude", #"{"hook_event_name":"PreToolUse","tool_name":"TodoWrite","tool_input":{"todos":[{"content":"um","status":"completed"},{"content":"dois","status":"in_progress"}]}}"#)?.steps)
         #expect(todo.apply(to: []).map(\.status) == [.done, .inProgress])
         let plan = try #require(event("codex", #"{"hook_event_name":"PreToolUse","tool_name":"update_plan","tool_input":{"plan":[{"step":"a","status":"pending"}]}}"#)?.steps)
@@ -108,7 +108,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(event("claude", #"{"hook_event_name":"PostToolUse","tool_name":"TodoWrite","tool_input":{"todos":[]}}"#)?.steps == nil)
     }
 
-    @Test func interrupcaoESubagentes() throws {
+    @Test func interruptionAndSubagentsAreHandled() throws {
         #expect(event("claude", #"{"hook_event_name":"Interrupt","session_id":"s","source":"user"}"#)?.name == "Cancelled")
         #expect(event("codex", #"{"hook_event_name":"Interrupt","session_id":"s"}"#)?.name == "Cancelled")
         let sub = try #require(event("claude", #"{"hook_event_name":"SubagentStart","agent_id":"a1","agent_type":"Explore"}"#))
@@ -118,7 +118,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(event("codex", #"{"hook_event_name":"Stop"}"#)?.backgroundSubagents == nil)
     }
 
-    @Test func respostaInteiraEBlocosDeCodigo() throws {
+    @Test func fullResponseIncludesCodeBlocks() throws {
         let long = String(repeating: "y", count: 3000)
         #expect(event("claude", #"{"hook_event_name":"Stop","last_assistant_message":"\#(long)"}"#)?.reply == long)
         #expect(CodeBlocks.extract("a\n```swift\nlet x = 1\n```\nb\n```\ny\n") == "let x = 1\n\ny\n")
@@ -129,7 +129,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
 @Suite struct TerminalTests {
     private let headers = ["x-meunotch-tty": "ttys013", "x-meunotch-pid": "4242", "x-meunotch-term": "Apple_Terminal"]
 
-    @Test func soAceitaOFormatoEsperado() throws {
+    @Test func onlyExpectedFormatIsAccepted() throws {
         #expect(try #require(TerminalRef(headers: headers)).host == .terminal)
         #expect(TerminalRef(headers: ["x-meunotch-tty": "ttys013\" & (do shell script", "x-meunotch-pid": "4242"]) == nil)
         #expect(TerminalRef(headers: ["x-meunotch-tty": "ttys013", "x-meunotch-pid": "1"]) == nil)
@@ -141,14 +141,14 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(TerminalRef(headers: h)?.host == .terminal)
     }
 
-    @Test func pedidoHTTPTrazOTerminal() throws {
+    @Test func httpRequestIncludesTheTerminal() throws {
         let body = "{}"
         let raw = "POST /hook/claude HTTP/1.1\r\nContent-Length: 2\r\nX-Meunotch-Tty: ttys001\r\nX-Meunotch-Pid: 99\r\nX-Meunotch-Tmux: \r\n\r\n\(body)"
         let req = try #require(HookServer.parse(Data(raw.utf8)))
         #expect(req.terminal?.tty == "ttys001" && req.terminal?.pid == 99 && req.body.count == 2)
     }
 
-    @Test func soDigitaSeOAgenteEstiverNaFrente() throws {
+    @Test func typingRequiresTheAgentInTheForeground() throws {
         let ref = try #require(TerminalRef(headers: headers))
         #expect(TerminalSender.isForeground(ref, psOutput: "S+   ttys013  claude\n"))
         #expect(!TerminalSender.isForeground(ref, psOutput: "S    ttys013  claude\n"))
@@ -157,7 +157,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(!TerminalSender.isForeground(ref, psOutput: ""))
     }
 
-    @Test func textoNumaLinhaEEscapado() throws {
+    @Test func singleLineTextIsEscaped() throws {
         #expect(TerminalSender.clean(" a\nb\u{1B}[A\r\n") == "a b [A")
         let ref = try #require(TerminalRef(headers: headers))
         let s = TerminalSender.script(ref, typing: #"diga "oi" \ fim"#)
@@ -170,7 +170,7 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
 }
 
 @Suite struct HookUpgradeTests {
-    @Test func instalacaoAntigaContinuaValendoEPedeAtualizacao() throws {
+    @Test func legacyInstallationStillWorksAndRequestsAnUpdate() throws {
         let dir = TempDir()
         for kind in [AgentKind.claude, .codex] {
             let config = dir.path("\(kind.rawValue).json"), script = dir.path("Beiral/agent-hook.sh")
@@ -189,8 +189,8 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
 }
 
 @Suite struct ReviewTests {
-    /// Uma resposta maior que o buffer do socket (plano aprovado) chega inteira.
-    @Test func respostaGrandeChegaInteira() throws {
+    /// A response larger than the socket buffer (approved plan) arrives in full.
+    @Test func largeResponseArrivesIntact() throws {
         let path = "/tmp/mn-\(UUID().uuidString.prefix(8)).sock"
         let big = Data(String(repeating: "x", count: 100_000).utf8)
         let server = HookServer(path: path) { _, responder in responder.send(big) }
@@ -206,12 +206,12 @@ private func texts(_ d: ApprovalDetail, _ kind: DetailLine.Kind) -> [String] { d
         #expect(data.count == big.count)
     }
 
-    @Test func pontoEVirgulaNoFimSobreviveAoTmux() {
+    @Test func trailingSemicolonSurvivesTmux() {
         #expect(TerminalSender.tmuxLiteral("return x;") == #"return x\;"#)
         #expect(TerminalSender.tmuxLiteral("a; b") == "a; b")
     }
 
-    @Test func compactacaoEstaNoMeioDoTurno() {
+    @Test func compactionOccursMidTurn() {
         #expect(event("claude", #"{"hook_event_name":"SessionStart","source":"compact"}"#)?.midTurn == true)
         #expect(event("claude", #"{"hook_event_name":"SessionStart","source":"resume"}"#)?.midTurn == false)
     }

@@ -1,18 +1,18 @@
 import Foundation
 import IOKit.ps
 
-/// Bateria dos fones, do mesmo lugar que o `pmset -g accps`. Não há API pública para acessórios: a função
-/// do IOKit é procurada em tempo de execução e, se faltar, o aviso de conexão sai sem a bateria.
+/// Headphone battery data from the same source as `pmset -g accps`. There is no public accessory API: the
+/// IOKit function is resolved at runtime; if unavailable, the connection notice omits the battery level.
 enum AccessoryBattery {
     struct Headset: Equatable {
         var name: String
-        /// Lado esquerdo e direito (AirPods) ou o conjunto (fones comuns).
+        /// Left and right sides (AirPods), or the pair (standard headphones).
         var left: Int?
         var right: Int?
         var single: Int?
         var caseLevel: Int?
 
-        /// O lado que acaba primeiro.
+        /// The side that runs out first.
         var level: Int? { [left, right].compactMap { $0 }.min() ?? single }
 
         var summary: String {
@@ -52,7 +52,7 @@ enum AccessoryBattery {
             return min(Int((Double(now) / Double(max) * 100).rounded()), 100)
         }
         func category(_ d: [String: Any]) -> String { d["Accessory Category"] as? String ?? "" }
-        // O estojo é outra fonte, ligada aos fones pelo grupo.
+        // The case is a separate source, linked to the headphones by group.
         var cases: [String: Int] = [:]
         for d in sources where category(d) == "Audio Battery Case" {
             if let g = d["Group Identifier"] as? String { cases[g] = percent(d) }
@@ -67,7 +67,7 @@ enum AccessoryBattery {
                 default: break
                 }
             }
-            // Só um lado fora do estojo: o sistema manda a fonte dele sozinha, com o lado no próprio item.
+            // Only one earbud outside the case: the system sends its source alone, with the side on the item itself.
             switch d["Part Identifier"] as? String {
             case "Left" where h.left == nil && h.right == nil: h.left = h.single
             case "Right" where h.left == nil && h.right == nil: h.right = h.single

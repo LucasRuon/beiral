@@ -3,10 +3,9 @@ import AVFoundation
 import CoreGraphics
 import ScreenCaptureKit
 
-/// Espectro do áudio que o Mac está tocando: captura o áudio do sistema com o ScreenCaptureKit
-/// (exige a permissão "Gravação de Tela e Áudio do Sistema"), faz uma FFT e entrega bandas
-/// de frequência já suavizadas. Fica desligado até o usuário ativar nos Ajustes e só captura
-/// enquanto há música tocando.
+/// Spectrum of audio playing on the Mac: captures system audio with ScreenCaptureKit (requires "Screen & System
+/// Audio Recording" permission), runs an FFT, and returns smoothed frequency bands. Disabled until enabled in
+/// Settings; captures only while music is playing.
 final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     static let shared = SpectrumAnalyzer()
 
@@ -21,7 +20,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     private var stream: SCStream?
     private var wanted = false
     private var starting = false
-    private var stoppedByUser = false   // parada pelo indicador do macOS: só volta na próxima música
+    private var stoppedByUser = false   // stopped using the macOS indicator: resumes only on the next song
     private let audioQueue = DispatchQueue(label: "Beiral.spectrum", qos: .userInteractive)
 
     // FFT
@@ -34,7 +33,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     override init() {
         super.init()
         vDSP_hann_window(&window, vDSP_Length(Self.fftSize), Int32(vDSP_HANN_NORM))
-        // Bandas espaçadas em escala logarítmica, de 60 Hz a 12 kHz.
+        // Logarithmically spaced bands, from 60 Hz to 12 kHz.
         let binHz = Self.sampleRate / Double(Self.fftSize)
         let lo = 60.0, hi = 12_000.0
         bandEdges = (0...Self.bandCount).map { i in
@@ -44,22 +43,22 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         for i in 1..<bandEdges.count where bandEdges[i] <= bandEdges[i - 1] { bandEdges[i] = bandEdges[i - 1] + 1 }
     }
 
-    // MARK: Permissão
+    // MARK: Permission
 
     static var hasPermission: Bool { CGPreflightScreenCaptureAccess() }
 
     @discardableResult
     static func requestPermission() -> Bool { CGRequestScreenCaptureAccess() }
 
-    // MARK: Estado público
+    // MARK: Public state
 
-    /// Há dados recentes (a captura está viva e chegando áudio).
+    /// Recent data is available (capture is active and audio is arriving).
     var isLive: Bool {
         lock.lock(); defer { lock.unlock() }
         return Date().timeIntervalSince(_lastFrame) < 1.5
     }
 
-    /// Todas as barras de uma vez, com uma só tomada do lock por quadro.
+    /// All bars at once, acquiring the lock only once per frame.
     func levels(count: Int) -> [Double] {
         lock.lock(); defer { lock.unlock() }
         let n = _bands.count
@@ -72,7 +71,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         }
     }
 
-    /// Nível (0...1) da barra `index` de `count`, reamostrando as bandas.
+    /// Level (0...1) of bar `index` out of `count`, resampling the bands.
     func level(_ index: Int, of count: Int) -> Double {
         lock.lock(); defer { lock.unlock() }
         let n = _bands.count
@@ -92,7 +91,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         }
     }
 
-    /// Começou outra música: vale tentar de novo mesmo que o usuário tenha parado a captura.
+    /// Another song started: retry even if the user stopped capture.
     func resume() {
         audioQueue.async { [self] in
             guard stoppedByUser else { return }
@@ -106,7 +105,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         return e.domain == SCStreamErrorDomain && e.code == SCStreamError.Code.userStopped.rawValue
     }
 
-    private var retryAfter = Date.distantPast   // espera após uma falha: sem tentativa (e sem log) a cada evento
+    private var retryAfter = Date.distantPast   // backoff after a failure: avoids retrying (and logging) on every event
 
     private func startIfNeeded() {
         guard stream == nil, !starting, !stoppedByUser, Self.hasPermission, Date() >= retryAfter else { return }
@@ -122,7 +121,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
                 cfg.excludesCurrentProcessAudio = true
                 cfg.sampleRate = Int(Self.sampleRate)
                 cfg.channelCount = 2
-                // Só o áudio interessa: vídeo mínimo e raro, para custar quase nada.
+                // Only audio matters: minimal, infrequent video keeps the cost negligible.
                 cfg.width = 2; cfg.height = 2
                 cfg.minimumFrameInterval = CMTime(value: 1, timescale: 1)
                 cfg.showsCursor = false
@@ -153,7 +152,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
             if self.stream === stream { self.stream = nil }
             if Self.isUserStop(error) { self.stoppedByUser = true; return }
             if self.wanted {
-                // Tenta de novo (ex.: a tela mudou).
+                // Retry (e.g. the display changed).
                 self.audioQueue.asyncAfter(deadline: .now() + 2) { self.startIfNeeded() }
             }
         }
@@ -164,7 +163,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
     func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
         guard type == .audio, sb.isValid, wanted else { return }
         try? sb.withAudioBufferList { list, _ in
-            // Mistura para mono (aceita buffers separados por canal ou intercalados).
+            // Mix down to mono (accepts separate per-channel or interleaved buffers).
             let buffers = list.compactMap { b -> (samples: UnsafeBufferPointer<Float>, channels: Int)? in
                 guard let d = b.mData?.assumingMemoryBound(to: Float.self) else { return nil }
                 return (UnsafeBufferPointer(start: d, count: Int(b.mDataByteSize) / MemoryLayout<Float>.size), Int(b.mNumberChannels))
@@ -173,7 +172,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
         }
     }
 
-    /// Média de todos os canais, venham eles em buffers separados ou intercalados no mesmo buffer.
+    /// Average all channels, whether in separate buffers or interleaved in one buffer.
     static func mixdown(_ buffers: [(samples: UnsafeBufferPointer<Float>, channels: Int)]) -> [Float] {
         let parts = buffers.map { (samples: $0.samples, channels: max($0.channels, 1)) }
         let total = parts.reduce(0) { $0 + $1.channels }
@@ -215,7 +214,7 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
                 vDSP_zvabs(&split, 1, &mags, 1, vDSP_Length(n / 2))
             }
         }
-        // Normaliza a magnitude (a FFT real escala por 2 e por n).
+        // Normalize magnitude (the real FFT scales by 2 and by n).
         var norm = 2 / Float(n)
         vDSP_vsmul(mags, 1, &norm, &mags, 1, vDSP_Length(n / 2))
 
@@ -226,15 +225,15 @@ final class SpectrumAnalyzer: NSObject, SCStreamOutput, SCStreamDelegate, @unche
             var peak: Float = 0
             vDSP_maxv(Array(mags[lo..<hi]), 1, &peak, vDSP_Length(hi - lo))
             let db = 20 * log10(max(peak, 1e-7))
-            // -66 dB (quase silêncio) → 0; -12 dB → 1. Graves tocam mais forte, então o
-            // agudo ganha um pouco de ganho para as barras não ficarem só à esquerda.
+            // -66 dB (near silence) → 0; -12 dB → 1. Bass is louder, so boost treble slightly to keep bars from clustering on
+            // the left.
             let tilt = Float(b) * 1.6
             fresh[b] = min(max((db + 66 + tilt) / 54, 0), 1)
         }
 
         lock.lock()
         for b in 0..<Self.bandCount {
-            // Ataque rápido, queda suave.
+            // Fast attack, smooth decay.
             _bands[b] = fresh[b] > _bands[b] ? _bands[b] + (fresh[b] - _bands[b]) * 0.7
                                               : _bands[b] + (fresh[b] - _bands[b]) * 0.18
         }

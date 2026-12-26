@@ -5,7 +5,7 @@ import Testing
 @Suite struct NookLayoutTests {
     @Test func parseUsesDefaultsOnlyWhenNothingWasSaved() {
         #expect(NookLayout.parse(nil) == NookLayout.defaults)
-        #expect(NookLayout.parse([]) == [])   // esvaziada de propósito
+        #expect(NookLayout.parse([]) == [])   // intentionally emptied
         #expect(NookLayout.parse(["pulse", "sumiu", "media", "pulse"]) == [.pulse, .media])
     }
 
@@ -62,7 +62,7 @@ import Testing
         let again = NookStore(defaults: d)
         #expect(again.visible == [.pulse, .media, .todos, .pomodoro])
         #expect(!again.dividers)
-        // Com a área Calendário ligada (fase 42) ele se alcança por ela, não por Widgets.
+        // When the Calendar area is enabled, it is accessible there rather than in Widgets.
         #expect(!again.outside.contains(.calendar))
         d.set(false, forKey: Pref.calendarArea)
         #expect(again.outside.contains(.calendar))

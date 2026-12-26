@@ -1,12 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Conversões entre as coordenadas do Cocoa (origem embaixo), do Quartz (origem no alto da tela principal) e
-/// os pixels da captura. Portado do Printou.
+/// Conversions between Cocoa coordinates (origin at the bottom), Quartz coordinates (origin at the top of the main
+/// screen), and capture pixels.
 extension NSScreen {
     static var primaryHeight: CGFloat { screens.first?.frame.height ?? 0 }
 
-    /// Retângulo da tela nas coordenadas globais do Quartz.
+    /// The screen rectangle in global Quartz coordinates.
     var cgFrame: CGRect {
         CGRect(x: frame.minX, y: NSScreen.primaryHeight - frame.maxY, width: frame.width, height: frame.height)
     }
@@ -20,7 +20,7 @@ extension NSScreen {
         screens.first { $0.displayID == displayID }
     }
 
-    /// Pontos a partir do alto da tela → coordenadas globais do Cocoa.
+    /// Points from the top of the screen → global Cocoa coordinates.
     func cocoaRect(fromTopLeft r: CGRect) -> CGRect {
         CGRect(x: frame.minX + r.minX, y: frame.maxY - r.maxY, width: r.width, height: r.height)
     }
@@ -40,7 +40,7 @@ extension CGImage {
     var pixelSize: CGSize { CGSize(width: width, height: height) }
 }
 
-/// Contexto RGBA com a origem no alto, como as coordenadas da captura.
+/// An RGBA context with a top origin, matching capture coordinates.
 func makeTopLeftContext(width: Int, height: Int) -> CGContext? {
     guard width > 0, height > 0, let ctx = CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -60,7 +60,7 @@ func drawImageTopLeft(_ image: CGImage, in rect: CGRect, ctx: CGContext) {
     ctx.restoreGState()
 }
 
-/// Janela própria que fica de fora das capturas (seletor, contagem, miniaturas).
+/// A custom window excluded from captures (selector, countdown, thumbnails).
 class CaptureChromePanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var worksWhenModal: Bool {
@@ -69,13 +69,13 @@ class CaptureChromePanel: NSPanel {
     }
 }
 
-/// Botões respondem ao primeiro clique, sem ativar a janela antes.
+/// Buttons respond to the first click without activating the window first.
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 }
 
-/// Enfeite por cima do seletor: não intercepta o mouse.
+/// Decoration over the selector: does not intercept mouse events.
 final class PassthroughHostingView<Content: View>: NSHostingView<Content> {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

@@ -5,7 +5,7 @@ struct ParticleCurve: Equatable {
     var tint: Color
 }
 
-/// Um enxame de pontos que sai espalhado e assenta nas curvas do gráfico.
+/// A swarm of dots that starts scattered and settles on the chart curves.
 struct ParticleSwarm: View {
     let curves: [ParticleCurve]
     let size: CGSize
@@ -34,7 +34,7 @@ struct ParticleSwarm: View {
         }
     }
 
-    /// `count` pontos espalhados por igual ao longo da curva.
+    /// `count` dots spaced evenly along the curve.
     static func sample(_ points: [CGPoint], count: Int) -> [CGPoint] {
         guard count > 1, points.count > 1 else { return points }
         var lengths: [CGFloat] = [0]
@@ -51,7 +51,7 @@ struct ParticleSwarm: View {
         }
     }
 
-    /// Começo espalhado (sempre o mesmo para o mesmo índice) e chegada suave; cada ponto sai num instante.
+    /// Scattered start (deterministic for each index) and smooth arrival; each dot starts at a different time.
     static func position(_ index: Int, target: CGPoint, progress: Double, in size: CGSize) -> CGPoint {
         func noise(_ seed: Double) -> Double {
             let v = sin(Double(index) * seed) * 43758.5453

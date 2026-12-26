@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 @MainActor @Suite struct PocketShapeTests {
     let dir = TempDir()
 
-    @Test func oTextoDizOQueHaNoPocket() {
+    @Test func textDescribesBasketContents() {
         #expect(PocketText.label(for: ["/a/x.png"]) == "1 image")
         #expect(PocketText.label(for: ["/a/x.png", "/a/y.jpg"]) == "2 images")
         #expect(PocketText.label(for: ["/a/x.webloc"]) == "1 link")
@@ -17,13 +17,13 @@ import UniformTypeIdentifiers
         #expect(PocketText.label(for: ["/a/x.png", "/a/y.zip"]) == "2 items")
     }
 
-    @Test func oTamanhoEntraNasPastas() {
+    @Test func folderSizeIsIncluded() {
         let a = dir.write("a.txt", "12345")
         dir.write("pasta/b.txt", "123")
         #expect(PocketText.bytes(of: [a.path, dir.path("pasta"), dir.path("sumiu")]) == 8)
     }
 
-    @Test func osOutrosTamanhosAbremCentradosNoQuadrado() {
+    @Test func otherSizesOpenCenteredInTheSquare() {
         let anchor = CGPoint(x: 400, y: 600)
         let square = PocketController.frame(anchor: anchor, size: PocketMode.compact.size)
         #expect(square == CGRect(x: 400, y: 380, width: 196, height: 220))
@@ -33,7 +33,7 @@ import UniformTypeIdentifiers
         }
     }
 
-    @Test func botoesDeImagemNaOrdemDoCartao() {
+    @Test func imageButtonsFollowCardOrder() {
         let png = [URL(fileURLWithPath: "/a/x.png")]
         let found = FileConverter.choices(for: png, find: { URL(fileURLWithPath: "/bin/\($0)") })
         #expect(found.map(\.target) == [.jpeg, .heic, .webp, .tiff, .pdf])
@@ -43,18 +43,18 @@ import UniformTypeIdentifiers
         #expect(FileConverter.choices(for: [URL(fileURLWithPath: "/a/x.zip")]).isEmpty)
     }
 
-    @Test func guardarCopiaOTemporarioEDeixaOResto() throws {
+    @Test func savingCopiesTemporaryFilesAndLeavesTheRest() throws {
         let store = PocketStore(directory: dir.url.appendingPathComponent("Pockets"))
         let id = store.create(at: .zero)
         let a = dir.write("a.png", "x").standardizedFileURL
         #expect(store.keep(a, in: id, isTemporary: { _ in false }) == a)
         let copy = try #require(store.keep(a, in: id, isTemporary: { _ in true }))
         #expect(copy.deletingLastPathComponent().path == store.folder(of: id).standardizedFileURL.path)
-        // Guardar para converter não põe o arquivo no Pocket.
+        // Staging for conversion does not put the file in the Basket.
         #expect(store[id]?.paths.isEmpty == true)
     }
 
-    @Test func copiaSoParaConverterSaiEOQueEstaNaListaFica() throws {
+    @Test func conversionOnlyCopyIsRemovedAndListedItemsRemain() throws {
         let store = PocketStore(directory: dir.url.appendingPathComponent("Pockets"))
         let id = store.create(at: .zero)
         let outside = dir.write("fora.txt", "x").standardizedFileURL
@@ -67,12 +67,12 @@ import UniformTypeIdentifiers
         #expect(!FileManager.default.fileExists(atPath: hidden.path))
     }
 
-    @Test func pastaQueNaoFoiSalvaSaiAoAbrir() throws {
+    @Test func unsavedFolderIsRemovedOnOpen() throws {
         let pockets = dir.url.appendingPathComponent("Pockets")
         let store = PocketStore(directory: pockets)
         let kept = store.create(at: .zero)
         store.add([dir.write("a.txt", "x")], to: kept, isTemporary: { _ in true })
-        // Vazia como a de um cartão de conversão abandonado.
+        // Empty, like the folder of an abandoned conversion card.
         let orphan = pockets.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: orphan, withIntermediateDirectories: true)
         let other = pockets.appendingPathComponent("nao-e-pocket")
@@ -83,7 +83,7 @@ import UniformTypeIdentifiers
         #expect(FileManager.default.fileExists(atPath: store.folder(of: kept).path))
     }
 
-    @Test func conversaoDoPocketEntregaNumaPastaTemporaria() async throws {
+    @Test func basketConversionOutputsToATemporaryFolder() async throws {
         let png = dir.url.appendingPathComponent("foto.png")
         let ctx = try #require(CGContext(data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 0,
                                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
@@ -95,7 +95,7 @@ import UniformTypeIdentifiers
         }
         let out = try #require(made.first)
         #expect(out.lastPathComponent == "foto.jpg")
-        // No Pocket ela ganha cópia própria, porque está em pasta temporária.
+        // In the Basket it gets its own copy because it is in a temporary folder.
         #expect(PocketStore.isTemporary(out))
         try? FileManager.default.removeItem(at: out.deletingLastPathComponent())
     }

@@ -5,7 +5,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WebKit
 
-/// Título e imagem de uma página (o mesmo recurso da prévia de links do app Mensagens). Portado da Prancheta.
+/// Page title and image, using the same feature as link previews in Messages.
 enum LinkMetadata {
     struct Result: Sendable {
         var title: String?
@@ -31,7 +31,7 @@ enum LinkMetadata {
         }
     }
 
-    /// O endereço que pode ser visitado sozinho, sem os parâmetros de rastreio. `nil` = fica sem prévia.
+    /// Address safe to visit automatically, without tracking parameters. `nil` = no preview.
     static func url(for item: ClipItem) -> URL? {
         guard item.kind == .link, item.sensitive == nil else { return nil }
         let text = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -41,8 +41,7 @@ enum LinkMetadata {
     }
 }
 
-/// A página dentro da prévia grande: sessão sem cookies, só pelo `PreviewNetwork` e só depois de você aceitar.
-/// Portado da Prancheta.
+/// Page in the large preview: a cookie-free session, only through `PreviewNetwork` and only after consent.
 @MainActor
 final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     static let timeout: Duration = .seconds(10)
@@ -61,13 +60,13 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
 
     init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    /// `nil` = ainda não escolheu. Sem a prévia de links ligada, é não.
+    /// `nil` = no choice yet. Disabled link previews mean no consent.
     private var choice: Bool? {
         defaults.bool(forKey: Pref.clipboardLinkPreviews)
             ? defaults.object(forKey: Pref.clipboardLinkInteractive) as? Bool : false
     }
 
-    /// O endereço que a prévia interativa abriria: só HTTPS.
+    /// Address the interactive preview would open: HTTPS only.
     func eligible(_ item: ClipItem) -> URL? {
         guard defaults.bool(forKey: Pref.clipboardLinkPreviews), let url = LinkMetadata.url(for: item),
               var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
@@ -85,7 +84,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
         select(item)
     }
 
-    /// Meio segundo parado no link antes de visitar: passar pelas setas não abre nada.
+    /// Waits half a second on a link before visiting: moving through items with arrows opens nothing.
     func select(_ item: ClipItem) {
         guard selected != item.id else { return }
         stop()
@@ -160,7 +159,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
         return config
     }
 
-    /// WebRTC e WebTransport falam UDP, por fora do filtro (que é TCP): saem de todos os quadros da página.
+    /// WebRTC and WebTransport use UDP, bypassing the TCP filter: remove them from every page frame.
     static var noRealtime: WKUserScript {
         let source = ["RTCPeerConnection", "webkitRTCPeerConnection", "RTCDataChannel", "WebTransport"]
             .map { "try { Object.defineProperty(window, '\($0)', { value: undefined, configurable: false }) } catch (e) {}" }
@@ -168,7 +167,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
         return WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false)
     }
 
-    // Lista fixa: nenhum nome de site do histórico fica gravado nas regras.
+    // Fixed list: no site names from history are stored in the rules.
     private static var compiled: WKContentRuleList?
     static func rules() async throws -> WKContentRuleList {
         if let compiled { return compiled }
@@ -195,7 +194,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard page === webView, let frame = action.targetFrame else { return .cancel }
-        // Depois de carregada, a página não vai a outro lugar.
+        // Once loaded, the page cannot navigate elsewhere.
         if frame.isMainFrame, phase != .loading { return .cancel }
         guard let url = action.request.url, action.navigationType == .other, action.request.httpMethod == "GET",
               !action.shouldPerformDownload, Self.allows(url) else {
@@ -250,7 +249,7 @@ final class InteractiveLinkPreview: NSObject, ObservableObject, WKNavigationDele
                  initiatedByFrame frame: WKFrameInfo) async -> [URL]? { nil }
 }
 
-/// A parte de um link na prévia grande.
+/// The link portion of the large preview.
 struct LinkPreviewBody: View {
     let item: ClipItem
     @ObservedObject var links: InteractiveLinkPreview
@@ -284,7 +283,7 @@ struct LinkPreviewBody: View {
         }
         .padding(12)
         .onAppear { links.select(item) }
-        // A seta para outro tipo de item tira esta view: a visita pendente e a página param junto.
+        // Arrowing to another item type removes this view, canceling the pending visit and stopping the page.
         .onDisappear { links.stop() }
         .onChange(of: item.id) { _, _ in links.select(item) }
         .onChange(of: enabled) { _, _ in links.stop(); links.select(item) }

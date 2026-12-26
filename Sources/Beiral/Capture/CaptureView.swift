@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A área Captura do notch: as ações e as últimas capturas.
+/// The notch's Capture area: actions and recent captures.
 struct CaptureView: View {
     @ObservedObject private var capture = CaptureCoordinator.shared
     @ObservedObject private var recording = RecordingController.shared
@@ -76,7 +76,7 @@ struct CaptureView: View {
         .accessibilityLabel(action.title)
     }
 
-    /// Sem imagem fixada, fixa uma área; com elas, um menu.
+    /// With no pinned images, pins an area; otherwise, shows a menu.
     private var pinsChip: some View {
         Menu {
             Button("Pin Area…") { capture.perform(.pinArea) }

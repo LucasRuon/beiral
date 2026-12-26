@@ -1,4 +1,4 @@
-# Uso: perl mediabridge.pl <dylib> <stream|command>
+# Usage: perl mediabridge.pl <dylib> <stream|command>
 use strict; use warnings; use DynaLoader;
 my ($lib, $mode) = @ARGV;
 my $h = DynaLoader::dl_load_file($lib, 0) or die "falha ao carregar $lib\n";

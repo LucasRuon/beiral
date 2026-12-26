@@ -66,12 +66,12 @@ struct ClipboardSettings: View {
             if enabled, shortcut, WorkspaceHotKeys.shared.failed.contains(.clipboard) {
                 Text("Another app already uses \(ShortcutAction.clipboard.label): the shortcut wasn’t registered.").font(.callout).foregroundStyle(.orange)
             }
-            // Só uma área é o ponto de partida: desmarcar volta ao Nook.
+            // Only one area is the starting point: deselecting returns to Home.
             Toggle("Open the notch on the clipboard", isOn: Binding(
                 get: { openWorkspace == Pref.openClipboard },
                 set: { on in
                     openWorkspace = on ? Pref.openClipboard : Workspace.nook.rawValue
-                    // Fora da fileira do Nook, é o widget da área Widgets que mostra o histórico.
+                    // Outside the Home row, the widget in the Widgets area shows history.
                     if on { UserDefaults.standard.set(true, forKey: WidgetKind.clipboard.prefKey) }
                 }))
                 .disabled(!enabled)
@@ -251,7 +251,7 @@ struct ClipboardSettings: View {
     }
 }
 
-/// Exportar e importar o histórico num .zip.
+/// Export and import history as a .zip.
 private struct ClipBackupSettings: View {
     @ObservedObject private var history = ClipboardHistory.shared
     @AppStorage(Pref.clipboardHistory) private var enabled = true

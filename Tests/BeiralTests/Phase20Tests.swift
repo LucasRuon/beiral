@@ -11,7 +11,7 @@ import Testing
         return (bars, window)
     }
 
-    @Test func tocandoAnimaSemTimerESemEspectro() {
+    @Test func playbackAnimatesWithoutTimerOrSpectrum() {
         let (bars, window) = barsInWindow()
         bars.update(isPlaying: true, followsSpectrum: false)
         #expect(bars.isSimulating)
@@ -22,7 +22,7 @@ import Testing
         window.close()
     }
 
-    @Test func foraDaJanelaNaoHaTimer() {
+    @Test func noTimerRunsOutsideTheWindow() {
         let (bars, window) = barsInWindow()
         bars.update(isPlaying: true, followsSpectrum: true)
         #expect(bars.hasTimer)
@@ -34,18 +34,18 @@ import Testing
 }
 
 @Suite struct ClosingPhaseTests {
-    @Test @MainActor func atalhosSeguemAOrdemDoMenu() {
+    @Test @MainActor func shortcutsFollowMenuOrder() {
         #expect(Set(ShortcutAction.allCases.compactMap(\.workspace)) == Set(Workspace.allCases))
     }
 
-    @Test func videoPedidoApareceSemDownloadsLigado() {
+    @Test func requestedVideoAppearsWithDownloadsDisabled() {
         let d = UserDefaults(suiteName: testSuiteName())!
         #expect(LiveActivity.Kind.videoDownload.isAllowed(master: false, d))
         #expect(!LiveActivity.Kind.download.isAllowed(master: true, d))
         #expect(LiveActivity.Kind.videoDownload.fullscreenItem == .downloads)
     }
 
-    @Test func parcialParadoContinuaSendoVigiado() throws {
+    @Test func stalledPartialRemainsWatched() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }

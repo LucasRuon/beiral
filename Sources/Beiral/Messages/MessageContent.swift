@@ -1,7 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 
-/// Arquivo que veio junto de uma mensagem.
+/// A file attached to a message.
 struct MessageAttachment: Identifiable, Equatable {
     enum Kind: Equatable {
         case image, video, audio, pdf, file
@@ -26,7 +26,7 @@ struct MessageAttachment: Identifiable, Equatable {
     }
 
     let id: Int64
-    /// `nil` quando o caminho gravado no banco está vazio ou aponta para fora da pasta do Mensagens.
+    /// `nil` when the database path is empty or points outside the Messages folder.
     let url: URL?
     let name: String
     let kind: Kind
@@ -34,7 +34,7 @@ struct MessageAttachment: Identifiable, Equatable {
     static func kind(mime: String, uti: String, name: String) -> Kind {
         let type = UTType(uti).flatMap { $0.isDeclared ? $0 : nil }
             ?? UTType(mimeType: mime) ?? UTType(filenameExtension: (name as NSString).pathExtension)
-        // Nota de voz em AMR: nem todo sistema declara o tipo como áudio.
+        // AMR voice note: not every system declares its type as audio.
         if mime.hasPrefix("audio/") || uti == "org.3gpp.adaptive-multi-rate-audio" { return .audio }
         guard let type else { return .file }
         if type.conforms(to: .image) { return .image }
@@ -44,8 +44,8 @@ struct MessageAttachment: Identifiable, Equatable {
         return .file
     }
 
-    /// Caminho no disco, só dentro da pasta do banco: o que vem de `attachment.filename` começa em
-    /// "~/Library/Messages/" (ou é absoluto). `base` é a pasta do `chat.db`, que nos testes é outra.
+    /// Disk path restricted to the database folder: `attachment.filename` starts with "~/Library/Messages/" (or is
+    /// absolute). `base` is the `chat.db` folder, which differs in tests.
     static func resolve(_ filename: String, base: URL) -> URL? {
         guard !filename.isEmpty else { return nil }
         let prefix = "~/Library/Messages/"
@@ -56,7 +56,7 @@ struct MessageAttachment: Identifiable, Equatable {
     }
 }
 
-/// Reações (tapbacks) juntas por emoji.
+/// Reactions (tapbacks) grouped by emoji.
 struct Reaction: Equatable, Identifiable {
     let emoji: String
     var count: Int
@@ -64,12 +64,12 @@ struct Reaction: Equatable, Identifiable {
     var id: String { emoji }
 }
 
-/// Uma linha de reação do banco: quem, em qual mensagem, pondo (2000…) ou tirando (3000…).
+/// A database reaction row: who, which message, adding (2000…) or removing (3000…).
 struct ReactionEvent {
     let target: String
     let type: Int
     let emoji: String?
-    /// Vazio = eu.
+    /// Empty = me.
     let sender: String
 
     static func symbol(type: Int, emoji: String?) -> String? {
@@ -81,19 +81,19 @@ struct ReactionEvent {
         case 4: "‼️"
         case 5: "❓"
         case 6: emoji?.isEmpty == false ? emoji : nil
-        default: nil          // figurinha colada como reação: não há o que desenhar
+        default: nil          // sticker applied as a reaction: nothing to draw
         }
     }
 
-    /// `associated_message_guid` vem como "p:0/GUID" (parte 0 da mensagem) ou "bp:GUID".
+    /// `associated_message_guid` is "p:0/GUID" (part 0 of the message) or "bp:GUID".
     static func target(from raw: String) -> String {
         if let slash = raw.lastIndex(of: "/") { return String(raw[raw.index(after: slash)...]) }
         if let colon = raw.lastIndex(of: ":") { return String(raw[raw.index(after: colon)...]) }
         return raw
     }
 
-    /// Estado final por mensagem: cada pessoa tem uma reação, a mais recente; tirar só vale para a que está posta.
-    /// `events` em ordem cronológica.
+    /// Final state per message: each person has one reaction, the latest; removal applies only to the current reaction.
+    /// `events` is in chronological order.
     static func summarize(_ events: [ReactionEvent]) -> [String: [Reaction]] {
         var current: [String: [(sender: String, type: Int, emoji: String)]] = [:]
         for e in events {
@@ -121,7 +121,7 @@ struct ReactionEvent {
     }
 }
 
-/// Trecho da mensagem que foi respondida em linha.
+/// Excerpt of the message replied to inline.
 struct ReplyQuote: Equatable {
     let text: String
     let fromMe: Bool

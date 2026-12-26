@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Os arquivos guardados no Tray. Cada arquivo é copiado para a pasta de apoio do app,
-/// então o original nunca é movido nem apagado.
+/// Files stored in the Shelf. Each file is copied to the app's support folder, so the original is never moved or
+/// deleted.
 @MainActor
 final class TrayStore: ObservableObject {
     static let shared = TrayStore()
@@ -15,7 +15,7 @@ final class TrayStore: ObservableObject {
         var type: UTType? { UTType(filenameExtension: url.pathExtension) }
     }
 
-    /// Um quadro do Tray: um arquivo ou uma pilha deles.
+    /// A Shelf tile: a file or a stack of files.
     struct Entry: Identifiable, Equatable {
         let items: [Item]
         let pinned: Bool
@@ -23,7 +23,7 @@ final class TrayStore: ObservableObject {
         var isStack: Bool { items.count > 1 }
     }
 
-    /// O que saiu por último, para "Restaurar": onde está na Lixeira e o que era no índice.
+    /// The last removed items, for "Restore": their Trash locations and former index entries.
     private struct Removed {
         let batch: [(name: String, trashed: URL)]
         let index: TrayIndex
@@ -34,15 +34,16 @@ final class TrayStore: ObservableObject {
     @Published private(set) var canRestore = false
     private var index = TrayIndex()
     private var lastRemoved: Removed? { didSet { canRestore = lastRemoved != nil } }
-    /// Um arrasto que saiu daqui: soltá-lo de volta não pode criar cópias.
+    /// A drag that started here must not create copies when dropped back.
     static var isDraggingOut = false
-    /// Seleção para as ações em lote (AirDrop, Converter). Vazia = todos.
+    /// Selection for batch actions (AirDrop, Convert). Empty = all.
     @Published var selection: Set<String> = []
 
     nonisolated static let supportDirectory: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         var dir = base.appendingPathComponent("Beiral/Tray", isDirectory: true)
-        // Como nos widgets: com BEIRAL_DEBUG=1, `BEIRAL_DATA_DIR` troca a pasta para testar sem tocar na real.
+        // As in widgets: with BEIRAL_DEBUG=1, `BEIRAL_DATA_DIR` overrides the folder for testing without touching real
+        // data.
         let env = ProcessInfo.processInfo.environment
         if env["BEIRAL_DEBUG"] != nil, let p = env["BEIRAL_DATA_DIR"] { dir = URL(fileURLWithPath: p, isDirectory: true).appendingPathComponent("Tray", isDirectory: true) }
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -56,11 +57,11 @@ final class TrayStore: ObservableObject {
         self.directory = directory
         self.trash = trash
         index = (try? JSONDecoder().decode(TrayIndex.self, from: Data(contentsOf: indexFile))) ?? TrayIndex()
-        // Promessas que não terminaram (o app fechou no meio) vão para a Lixeira, não somem.
+        // Unfinished file promises (the app quit midway) go to the Trash rather than disappearing.
         let staging = directory.appendingPathComponent(FilePromises.staging, isDirectory: true)
         if FileManager.default.fileExists(atPath: staging.path) { _ = trash(staging) }
-        // Cópia interrompida (saída no meio): o original continua onde está. Apagada, e não na Lixeira, onde
-        // ficaria escondida ocupando espaço.
+        // Interrupted copy (quit midway): the original stays in place. Delete the copy rather than trashing it, where it
+        // would sit hidden and take up space.
         try? FileManager.default.removeItem(at: directory.appendingPathComponent(Self.copying, isDirectory: true))
         reload()
     }
@@ -80,7 +81,7 @@ final class TrayStore: ObservableObject {
         let listing = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys,
                                                                     options: [.skipsHiddenFiles])
         items = Self.newestFirst(listing ?? []).map(Item.init)
-        // Sem a listagem não dá para saber o que sumiu: o índice fica como está.
+        // Without a directory listing, missing files cannot be identified: leave the index unchanged.
         if listing != nil {
             var pruned = index
             pruned.prune(keeping: Set(items.map(\.name)))
@@ -103,7 +104,7 @@ final class TrayStore: ObservableObject {
         catch { NSLog("Beiral Shelf: couldn’t write the index: \(error.localizedDescription)") }
     }
 
-    /// Muda fixados ou pilhas e grava.
+    /// Update pinned items or stacks and save.
     private func edit(_ change: (inout TrayIndex) -> Void) {
         change(&index)
         save()
@@ -119,7 +120,7 @@ final class TrayStore: ObservableObject {
         edit { $0.unstack(Set(entry.items.map(\.name))) }
     }
 
-    /// Empilha os selecionados, na ordem em que aparecem.
+    /// Stack selected items in display order.
     func stackSelection() {
         let names = items.filter { selection.contains($0.id) }.map(\.name)
         edit { $0.stack(names) }
@@ -131,7 +132,8 @@ final class TrayStore: ObservableObject {
         reload()
     }
 
-    /// Do último guardado para o primeiro. A data de criação vem do original (a cópia a preserva): só serve de reserva.
+    /// Most recently saved first. The creation date comes from the original (preserved by copying): use it only as a
+    /// fallback.
     nonisolated static func newestFirst(_ urls: [URL]) -> [URL] {
         func added(_ u: URL) -> Date {
             let v = try? u.resourceValues(forKeys: [.addedToDirectoryDateKey, .creationDateKey])
@@ -140,13 +142,13 @@ final class TrayStore: ObservableObject {
         return urls.map { ($0, added($0)) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 
-    /// Copia sem deixar arquivo pela metade no Tray. Só chamar dentro de `copyQueue`.
+    /// Copy without leaving partial files on the Shelf. Call only within `copyQueue`.
     @discardableResult
     nonisolated static func copy(_ src: URL, to dst: URL) -> Bool {
         do { try FileManager.default.copyItem(at: src, to: dst); return true }
         catch {
-            // Disco cheio no meio da cópia: apaga o resto. Se o erro é o nome já ocupado (uma conversão gravou
-            // ali agora), o arquivo não é desta cópia e fica.
+            // Disk full during a copy: remove the partial file. If the name is already taken (a conversion just wrote there),
+            // the file belongs to something else and stays.
             if (error as? CocoaError)?.code != .fileWriteFileExists { try? FileManager.default.removeItem(at: dst) }
             NSLog("Beiral Shelf: couldn’t copy \(src.path): \(error.localizedDescription)")
             return false
@@ -155,8 +157,8 @@ final class TrayStore: ObservableObject {
 
     nonisolated static let copying = ".copying"
 
-    /// Copia numa pasta escondida e só no fim põe na Bandeja: sair no meio não deixa um arquivo cortado com cara
-    /// de inteiro. Só chamar dentro de `copyQueue`.
+    /// Copy into a hidden folder, then move to the Shelf only when complete: quitting midway cannot leave a partial
+    /// file that looks complete. Call only within `copyQueue`.
     nonisolated static func copyWhole(_ src: URL, into directory: URL) -> URL? {
         let fm = FileManager.default
         let staging = directory.appendingPathComponent(copying, isDirectory: true)
@@ -176,10 +178,10 @@ final class TrayStore: ObservableObject {
         return dst
     }
 
-    /// Cópias numa fila serial de fundo: copiar um vídeo de vários GB não pode congelar o app nem o notch.
+    /// Copy on a serial background queue: copying a multi-GB video must not freeze the app or the notch.
     nonisolated static let copyQueue = DispatchQueue(label: "beiral.tray.copy", qos: .userInitiated)
 
-    /// Grava um arquivo novo com um nome livre em `directory`; `nil` se não deu.
+    /// Write a new file with an available name in `directory`; return `nil` on failure.
     nonisolated static func place(_ name: String, in directory: URL, _ write: (URL) -> Bool) -> URL? {
         copyQueue.sync {
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -188,7 +190,8 @@ final class TrayStore: ObservableObject {
         }
     }
 
-    /// Nome livre na pasta ("foto.png" → "foto 2.png"). Só chamar dentro de `copyQueue` ou numa pasta só sua.
+    /// Available name in the folder ("foto.png" → "foto 2.png"). Call only within `copyQueue` or in an exclusive
+    /// folder.
     nonisolated static func freeURL(for name: String, in directory: URL) -> URL {
         var url = directory.appendingPathComponent(name)
         let base = url.deletingPathExtension().lastPathComponent
@@ -201,17 +204,17 @@ final class TrayStore: ObservableObject {
         return url
     }
 
-    /// Copia arquivos (ou pastas) para o Tray em segundo plano e recarrega a lista no fim. Com `stack`, os
-    /// que entraram agora formam uma pilha.
+    /// Copy files (or folders) to the Shelf in the background and reload the list when done. With `stack`, newly added
+    /// items form a stack.
     func add(_ urls: [URL], stack: Bool = false, completion: ((Int) -> Void)? = nil) {
         let directory = self.directory
         Self.copyQueue.async {
             var copied = 0
             var new: [URL] = []
             for original in urls {
-                // Um atalho do Finder guarda o original, não o atalho.
+                // For a Finder alias, save the original rather than the alias.
                 let src = Self.resolvingAlias(original)
-                // Já está no Tray: conta como guardado.
+                // Already on the Shelf: count it as saved.
                 if src.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL { copied += 1; continue }
                 let access = src.startAccessingSecurityScopedResource()
                 defer { if access { src.stopAccessingSecurityScopedResource() } }
@@ -234,11 +237,11 @@ final class TrayStore: ObservableObject {
         return target
     }
 
-    /// Recebe o que foi solto: arquivos, arquivos prometidos (miniatura de captura de tela), links e textos.
+    /// Accept dropped files, promised files (screenshot thumbnails), links, and text.
     func add(providers: [NSItemProvider]) {
         guard !Self.isDraggingOut else { return }
         if Preferences.hapticOnOpen { NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now) }
-        // Vários arquivos soltos juntos viram uma pilha.
+        // Multiple files dropped together form a stack.
         let files = TrayDrop.files(on: NSPasteboard(name: .drag))
         if files.count > 1 { return add(files, stack: true) }
         TrayDrop.receive(providers, into: directory, promised: { [weak self] in self?.stack($0) }) { [weak self] url, made in
@@ -250,8 +253,8 @@ final class TrayStore: ObservableObject {
         }
     }
 
-    /// Uma foto ou digitalização do iPhone ou iPad.
-    /// Devolve logo `true` quando há o que guardar; a gravação segue fora da thread principal.
+    /// A photo or scan from an iPhone or iPad. Return `true` immediately when there is something to save; writing
+    /// continues off the main thread.
     func importCaptured(from pasteboard: NSPasteboard) -> Bool {
         guard let captured = TrayDrop.captured(on: pasteboard) else { return false }
         let directory = self.directory
@@ -265,7 +268,7 @@ final class TrayStore: ObservableObject {
         return true
     }
 
-    /// Item sendo renomeado na prateleira e o aviso quando o nome não serve.
+    /// Item being renamed in the Clipboard panel and the warning for an invalid name.
     @Published var renaming: String?
     @Published private(set) var renameError: String?
 
@@ -296,32 +299,32 @@ final class TrayStore: ObservableObject {
 
     func remove(_ item: Item) { remove([item]) }
 
-    /// Tira tudo o que não está fixado.
+    /// Remove everything that is not pinned.
     func clear() { remove(entries.filter { !$0.pinned }.flatMap(\.items)) }
 
-    /// Manda para a Lixeira e guarda o caminho de volta.
+    /// Move to the Trash and keep the path for restoring it.
     func remove(_ gone: [Item]) {
         let before = index
         let batch = gone.compactMap { item in trash(item.url).map { (name: item.name, trashed: $0) } }
-        // Recarrega mesmo sem nada removido: o arquivo pode já ter sumido por fora.
+        // Reload even if nothing was removed: the file may already have been removed externally.
         if !batch.isEmpty { lastRemoved = Removed(batch: batch, index: before) }
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { reload() }
     }
 
-    /// Traz de volta o que saiu por último, com fixados e pilhas. O que já saiu da Lixeira fica para trás.
+    /// Restore the last removed batch, including pins and stacks. Skip anything no longer in the Trash.
     func restoreLastRemoved() {
         guard let removed = lastRemoved else { return }
         lastRemoved = nil
         var renamed: [String: String] = [:]
-        // Do mais velho para o mais novo: quem volta por último aparece primeiro, como antes.
+        // Oldest to newest: the last item restored appears first, as before.
         for (name, trashed) in removed.batch.reversed() {
-            // Sem a fila de cópias: esperar um vídeo grande dela travaria o app. `moveItem` não sobrescreve.
+            // Bypass the copy queue: waiting for a large video would freeze the app. `moveItem` does not overwrite.
             let dst = Self.freeURL(for: name, in: directory)
             if (try? FileManager.default.moveItem(at: trashed, to: dst)) != nil { renamed[name] = dst.lastPathComponent }
         }
         for name in renamed.keys where removed.index.pinned.contains(name) { index.pinned.insert(renamed[name]!) }
         for stack in removed.index.stacks where stack.contains(where: { renamed[$0] != nil }) {
-            // Quem continuou no Tray volta a se juntar com quem voltou.
+            // Items that stayed on the Shelf rejoin the restored items.
             let present = Set(items.map(\.name))
             index.stack(stack.compactMap { renamed[$0] ?? (present.contains($0) ? $0 : nil) })
         }
@@ -330,12 +333,12 @@ final class TrayStore: ObservableObject {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { reload() }
     }
 
-    /// O que um arrasto leva: o quadro puxado ou, se ele está selecionado, tudo o que está selecionado.
+    /// Drag contents: the dragged tile, or all selected items if the tile is selected.
     func dragItems(for entry: Entry) -> [Item] {
         entry.items.allSatisfy { selection.contains($0.id) } ? items.filter { selection.contains($0.id) } : entry.items
     }
 
-    /// Alvo das ações em lote: os selecionados ou, sem seleção, todos.
+    /// Batch action targets: selected items, or all items when nothing is selected.
     var targets: [Item] {
         selection.isEmpty ? items : items.filter { selection.contains($0.id) }
     }

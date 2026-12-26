@@ -3,24 +3,24 @@ import Testing
 @testable import Beiral
 
 @Suite struct NotchTests {
-    @Test func aberturaAutomaticaDevolveAArea() {
+    @Test func automaticOpeningRestoresTheArea() {
         var h = WorkspaceHome()
         #expect(h.leave(.nook, to: .tray) == .tray)
         #expect(h.back(from: .tray) == .nook)
-        #expect(h.back(from: .tray) == .tray)          // só uma vez
+        #expect(h.back(from: .tray) == .tray)          // only once
         _ = h.leave(.nook, to: .tray)
-        #expect(h.back(from: .widgets) == .widgets)    // o usuário escolheu outra
+        #expect(h.back(from: .widgets) == .widgets)    // the user chose another one
         _ = h.leave(.nook, to: .tray)
-        _ = h.leave(.tray, to: .tray)                  // segundo arquivo solto
+        _ = h.leave(.tray, to: .tray)                  // second dropped file
         #expect(h.back(from: .tray) == .nook)
         _ = h.leave(.tray, to: .tray)
         #expect(h.back(from: .tray) == .tray)
     }
 
-    @Test @MainActor func trayAbertoPeloAppVoltaAoNook() throws {
+    @Test @MainActor func appOpenedShelfReturnsToHome() throws {
         let m = NotchModel(geometry: NotchGeometry(screen: try #require(NSScreen.screens.first)))
         m.open()
-        m.open(showing: .tray)      // arquivo solto com o notch já aberto
+        m.open(showing: .tray)      // file dropped with the notch already open
         #expect(m.workspace == .tray)
         m.close(); m.open()
         #expect(m.workspace == .nook)
@@ -29,7 +29,7 @@ import Testing
         #expect(m.workspace == .widgets)
     }
 
-    @Test func atividadesPorPrioridadeEChegada() {
+    @Test func activitiesFollowPriorityAndArrivalOrder() {
         func a(_ id: String, _ p: Int, _ k: LiveActivity.Kind = .battery) -> LiveActivity {
             LiveActivity(id: id, kind: k, symbol: "", title: "", detail: "", priority: p)
         }
@@ -38,8 +38,8 @@ import Testing
         #expect(r.map(\.id) == ["y", "z", "x"])
     }
 
-    @Test func fimDoTimerApareceComTudoDesligado() throws {
-        let dir = TempDir()   // preferências num arquivo temporário, não em ~/Library/Preferences
+    @Test func timerCompletionAppearsWithEverythingDisabled() throws {
+        let dir = TempDir()   // preferences in a temporary file, not in ~/Library/Preferences
         let d = try #require(UserDefaults(suiteName: dir.path("prefs")))
         #expect(LiveActivity.Kind.timerDone.isAllowed(master: false, d))
         #expect(!LiveActivity.Kind.timer.isAllowed(master: true, d))
@@ -49,7 +49,7 @@ import Testing
         #expect(LiveActivity.Kind.agentApproval.isAllowed(master: false, d))
     }
 
-    @Test func migracaoDasPermissoes() throws {
+    @Test func permissionsAreMigrated() throws {
         func run(hasData: Bool = false, _ setup: (UserDefaults) -> Void) throws -> (Bool, Bool) {
             let dir = TempDir()
             let name = dir.path("prefs")
@@ -65,14 +65,14 @@ import Testing
         #expect(try run { $0.set(false, forKey: Pref.laDownloads) } == (false, true))
     }
 
-    @Test @MainActor func relogioDoTimer() {
+    @Test @MainActor func timerClockIsDisplayed() {
         #expect(TimerService.clock(59.2) == "1:00")
         #expect(TimerService.clock(3661) == "1:01:01")
         #expect(TimerService.clock(-1) == "0:00")
     }
 
-    /// Bordas e níveis copiados da lista de janelas real (macOS 27, MacBook com notch + monitor externo).
-    @Test func telaCheia() {
+    /// Bounds and levels copied from the real window list (macOS 27, MacBook with notch + external monitor).
+    @Test func fullscreenIsHandled() {
         typealias W = FullscreenMonitor.Window
         let a = FullscreenMonitor.Display(id: 1, bounds: CGRect(x: 0, y: 0, width: 1800, height: 1169), notch: 38)
         let b = FullscreenMonitor.Display(id: 2, bounds: CGRect(x: 1800, y: -271, width: 3440, height: 1440), notch: 0)
@@ -83,13 +83,13 @@ import Testing
         let app = W(rect: CGRect(x: 0, y: 39, width: 1800, height: 1130), layer: 0)
         let base = [barA, barB] + desktop(b)
 
-        #expect(f(base + [app]) == [1])                                    // a barra de menus segue listada na tela com notch
-        #expect(f(base + desktop(a) + [app]) == [])                        // só maximizada
+        #expect(f(base + [app]) == [1])                                    // the menu bar is still listed on the notched display
+        #expect(f(base + desktop(a) + [app]) == [])                        // only maximized
         #expect(f(base + desktop(a)) == [])
         #expect(f(base + [W(rect: CGRect(x: 0, y: 39, width: 899, height: 1130), layer: 0),
                           W(rect: CGRect(x: 901, y: 39, width: 899, height: 1130), layer: 0)]) == [1])   // Split View
         #expect(f(base + [W(rect: CGRect(x: 0, y: 39, width: 900, height: 1130), layer: 0)]) == [])
-        // App que cobre a tela sem criar um Space: some a barra, fica a mesa.
+        // App covering the screen without creating a Space: the menu bar disappears, the desktop remains.
         let full = W(rect: b.bounds, layer: 0)
         #expect(f([barA] + desktop(a) + desktop(b) + [full]) == [2])
         #expect(f([barA] + desktop(a) + desktop(b) + [full], autoHide: true) == [])
@@ -103,25 +103,25 @@ import Testing
         return nil
     }
 
-    @Test func linhaDaPonte() throws {
+    @Test func bridgeLineIsParsed() throws {
         let st = try #require(parse(#"{"bundle":"com.x","playing":true,"title":"T","artist":"A","album":null,"duration":200.5,"elapsed":3,"rate":1,"timestamp":null,"artwork":"QUJD"}"#))
         #expect(st.bundleID == "com.x" && st.playing && st.title == "T" && st.album == "" && st.duration == 200.5 && st.timestamp == nil)
         #expect(st.artwork == .base64("QUJD"))
         #expect(parse(#"{"title":"T"}"#)?.artwork == .unchanged)
         #expect(parse(#"{"title":"T","artwork":null}"#)?.artwork == MediaRemoteBridge.Artwork.none)
-        // "Nada tocando" é um evento de verdade, não a ausência de um.
+        // "Nothing playing" is an actual event, not the absence of one.
         for l in ["{}", #"{"none":true}"#] {
             if case .nothing? = MediaRemoteBridge.parse(Data(l.utf8)) {} else { Issue.record("\(l) não virou .nothing") }
         }
         #expect(MediaRemoteBridge.parse(Data("lixo".utf8)) == nil)
     }
 
-    @Test func esperaDaPonteCresceEPara() {
+    @Test func bridgeWaitIncreasesAndStops() {
         #expect((0...6).map(NowPlayingService.bridgeRetryDelay) == [60, 120, 240, 480, 960, 1800, 1800])
         #expect(NowPlayingService.bridgeRetryDelay(5000) == 1800)
     }
 
-    @Test func misturaTodosOsCanais() {
+    @Test func allChannelsAreMixed() {
         func mix(_ b: [(data: [Float], channels: Int)]) -> [Float] {
             let ptrs = b.map { x -> (samples: UnsafeBufferPointer<Float>, channels: Int) in
                 let m = UnsafeMutableBufferPointer<Float>.allocate(capacity: x.data.count)
@@ -131,8 +131,8 @@ import Testing
             defer { ptrs.forEach { $0.samples.deallocate() } }
             return SpectrumAnalyzer.mixdown(ptrs)
         }
-        #expect(mix([([0, 1, 0, 0.5], 2)]) == [0.5, 0.25])            // intercalado, som só à direita
-        #expect(mix([([1, 1], 1), ([0, 0.5], 1)]) == [0.5, 0.75])     // canais separados
+        #expect(mix([([0, 1, 0, 0.5], 2)]) == [0.5, 0.25])            // interleaved, audio on the right only
+        #expect(mix([([1, 1], 1), ([0, 0.5], 1)]) == [0.5, 0.75])     // separate channels
         #expect(mix([([1, 2, 3], 1), ([1, 2], 1)]) == [1, 2])
         #expect(mix([]) == [])
     }

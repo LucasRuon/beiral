@@ -1,17 +1,17 @@
 import Foundation
 
-/// A seleção múltipla da prateleira, na ordem em que os itens vão ser colados (portada da Prancheta).
-/// Vazia quer dizer "só o cartão marcado": um item sozinho não é seleção múltipla.
+/// Clipboard panel multiple selection, in paste order. Empty means "only the highlighted card": a single item is
+/// not a multiple selection.
 struct ClipSelection: Equatable {
     private(set) var ids: [UUID] = []
     private var anchor: UUID?
 
     var isActive: Bool { !ids.isEmpty }
-    /// Posição na ordem de colar (1, 2, 3…).
+    /// Position in paste order (1, 2, 3…).
     func number(of id: UUID) -> Int? { ids.firstIndex(of: id).map { $0 + 1 } }
 
-    /// ⌘ clique: põe ou tira. `current` é o cartão marcado, que começa a seleção.
-    /// Devolve o item que sobrou quando a seleção se desfaz, para ele ficar marcado.
+    /// ⌘ click: add or remove. `current` is the highlighted card that starts the selection. Returns the remaining item
+    /// when the selection collapses, so it stays highlighted.
     @discardableResult
     mutating func toggle(_ id: UUID, current: UUID?) -> UUID? {
         var list = ids
@@ -22,7 +22,7 @@ struct ClipSelection: Equatable {
         return list.count == 1 ? list[0] : nil
     }
 
-    /// ⇧ clique e ⇧ setas: do ponto de partida até `id`, na ordem em que o gesto andou.
+    /// ⇧ click and ⇧ arrows: from the anchor to `id`, in the gesture's traversal order.
     mutating func extend(to id: UUID, in visible: [UUID], current: UUID?) {
         guard let start = anchor.flatMap({ visible.contains($0) ? $0 : nil }) ?? current,
               let from = visible.firstIndex(of: start), let to = visible.firstIndex(of: id) else { return }
@@ -35,7 +35,7 @@ struct ClipSelection: Equatable {
         set(visible)
     }
 
-    /// Cartões que saíram da tela (busca, exclusão) saem da seleção.
+    /// Cards removed from view by search or deletion leave the selection.
     mutating func keep(_ visible: [UUID]) {
         let on = Set(visible)
         set(ids.filter(on.contains))

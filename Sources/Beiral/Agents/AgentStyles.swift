@@ -1,20 +1,20 @@
 import AppKit
 import SwiftUI
 
-/// Quanto o cartão de conclusão fica aberto.
+/// How long the completion card stays open.
 enum DoneCardTime: Int, CaseIterable, Identifiable {
     case short = 3, medium = 6, long = 10
     var id: Int { rawValue }
     var title: String { "\(rawValue) s" }
 
-    /// Esperando a sua resposta, o cartão leva a algum lugar: não some antes de 12 s.
+    /// While awaiting your reply, the card leads somewhere: keep it visible for at least 12 s.
     static func seconds(_ saved: Int, waitingReply: Bool) -> TimeInterval {
         let chosen = TimeInterval((DoneCardTime(rawValue: saved) ?? .short).rawValue)
         return waitingReply ? max(chosen, 12) : chosen
     }
 }
 
-/// O ícone animado enquanto um agente trabalha.
+/// The animated icon while an agent works.
 enum ThinkingIcon: String, CaseIterable, Identifiable {
     case orbits, globe, ring
     var id: String { rawValue }
@@ -27,7 +27,7 @@ enum ThinkingIcon: String, CaseIterable, Identifiable {
     }
 }
 
-/// A barra animada da sessão que está trabalhando.
+/// The animated bar for a working session.
 enum TaskEffect: String, CaseIterable, Identifiable {
     case dots, wave, trails
     var id: String { rawValue }
@@ -40,12 +40,12 @@ enum TaskEffect: String, CaseIterable, Identifiable {
     }
 }
 
-/// Ícone de "pensando" no estilo escolhido.
+/// The "thinking" icon in the chosen style.
 struct ThinkingIndicator: View {
     var color: Color = .white
     var size: CGFloat = 14
     var lineWidth: CGFloat = 1.8
-    /// `nil` segue os Ajustes; a prévia passa o estilo dela.
+    /// `nil` follows Settings; the preview supplies its own style.
     var style: ThinkingIcon?
     @AppStorage(Pref.agentThinkingIcon) private var saved = ThinkingIcon.orbits.rawValue
 
@@ -72,9 +72,9 @@ struct TaskEffectBar: View {
     }
 }
 
-/// Animações em Core Animation: rodam fora do app, sem gastar CPU com o notch fechado à vista.
+/// Core Animation animations run outside the app, avoiding CPU usage while the collapsed notch is visible.
 struct LayerAnimation: NSViewRepresentable {
-    /// Desenha as camadas em `root`; `moving` é falso com "Reduzir movimento".
+    /// Draw layers in `root`; `moving` is false with "Reduce Motion" enabled.
     typealias Build = (_ root: CALayer, _ color: CGColor, _ moving: Bool) -> Void
     var color: NSColor
     var build: Build
@@ -95,12 +95,12 @@ struct LayerAnimation: NSViewRepresentable {
         override init(frame: NSRect) {
             super.init(frame: frame)
             wantsLayer = true
-            // O traço do arco passa um pouco da caixa; a barra recorta o que corre para fora.
+            // The arc stroke extends slightly beyond the box; the bar clips overflow.
             layer?.masksToBounds = false
         }
         required init?(coder: NSCoder) { fatalError() }
 
-        /// Só enfeite: o clique é de quem está embaixo.
+        /// Decorative only: clicks go to the view underneath.
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
         func configure(color: NSColor, moving: Bool, build: @escaping Build) {
@@ -115,7 +115,7 @@ struct LayerAnimation: NSViewRepresentable {
             redraw(force: false)
         }
 
-        /// Sair da janela remove as animações: ao voltar, monta de novo.
+        /// Leaving the window removes animations: rebuild them on return.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window != nil { redraw(force: true) }
@@ -134,7 +134,7 @@ struct LayerAnimation: NSViewRepresentable {
     }
 }
 
-/// Os desenhos, todos feitos aqui.
+/// The drawings, all created here.
 enum AgentLayers {
     private static func dot(_ diameter: CGFloat, _ color: CGColor, at point: CGPoint) -> CALayer {
         let d = CALayer()
@@ -171,12 +171,12 @@ enum AgentLayers {
             line.lineWidth = lineWidth
             line.lineCap = .round
             root.addSublayer(line)
-            // Camada do AppKit com y para cima: o giro horário é negativo.
+            // AppKit layer with y pointing up: clockwise rotation is negative.
             if moving { line.add(loop("transform.rotation.z", 0, -2 * .pi, 0.9), forKey: "spin") }
         }
     }
 
-    /// Três pontos, cada um na sua elipse inclinada.
+    /// Three dots, each on its own tilted ellipse.
     static func orbits(_ root: CALayer, _ color: CGColor, _ moving: Bool) {
         let side = min(root.bounds.width, root.bounds.height), r = side * 0.42
         let center = CGPoint(x: root.bounds.midX, y: root.bounds.midY)
@@ -205,7 +205,7 @@ enum AgentLayers {
         }
     }
 
-    /// Esfera de pontos com os meridianos acendendo em sequência.
+    /// A sphere of dots with meridians lighting up in sequence.
     static func globe(_ root: CALayer, _ color: CGColor, _ moving: Bool) {
         let side = min(root.bounds.width, root.bounds.height), r = side * 0.44
         let center = CGPoint(x: root.bounds.midX, y: root.bounds.midY)
@@ -218,7 +218,7 @@ enum AgentLayers {
         }
     }
 
-    /// Posições de -1 a 1; `depth` é 1 no meio e 0 na borda; `phase` cresce da esquerda para a direita.
+    /// Positions from -1 to 1; `depth` is 1 at the center and 0 at the edge; `phase` increases from left to right.
     static let globePoints: [(x: CGFloat, y: CGFloat, depth: CGFloat, phase: Double)] = {
         [(-0.8, 3), (-0.4, 5), (0.0, 5), (0.4, 5), (0.8, 3)].flatMap { y, count in
             let half = (1 - y * y).squareRoot()
@@ -241,10 +241,10 @@ enum AgentLayers {
         }
     }
 
-    /// Os três efeitos são a mesma matriz de pontos (três linhas); muda como ela acende.
+    /// All three effects use the same dot matrix (three rows); only the lighting pattern changes.
     static let matrixRows = 3
 
-    /// Uma coluna por vez, cada ponto com o seu brilho ao longo da volta.
+    /// One column at a time, each dot with its own brightness over the cycle.
     private static func matrix(_ root: CALayer, _ color: CGColor, _ moving: Bool, seconds: CFTimeInterval,
                                steps: Int, brightness: (_ column: Int, _ row: Int, _ moment: Double) -> Double) {
         let size = root.bounds.size, step: CGFloat = 5
@@ -266,20 +266,20 @@ enum AgentLayers {
         }
     }
 
-    /// Cintilação: cada ponto pisca no seu instante.
+    /// Twinkle: each dot blinks at its own moment.
     static func twinkle(column: Int, row: Int, moment: Double) -> Double {
         let v = sin(Double(column * 7 + row * 13 + 1) * 12.9898) * 43758.5453
         let distance = abs(moment - (v - v.rounded(.down)))
         return 0.15 + 0.85 * max(0, 1 - min(distance, 1 - distance) * 5)
     }
 
-    /// Onda: a altura acesa de cada coluna, de baixo para cima, corre para a direita.
+    /// Wave: each column's lit height, from bottom to top, moves to the right.
     static func swell(column: Int, row: Int, moment: Double) -> Double {
         let level = 1.5 + 1.5 * sin((Double(column) / 16 - moment) * 2 * .pi)
         return 0.15 + 0.85 * min(1, max(0, level - Double(row)))
     }
 
-    /// Trilha: um ponto forte em cada linha, com a cauda apagando, um terço de volta depois do de cima.
+    /// Trail: one bright dot per row with a fading tail, one third of a cycle behind the row above.
     static func comet(column: Int, row: Int, moment: Double) -> Double {
         let head = (moment + Double(row) / 3).truncatingRemainder(dividingBy: 1) * 24
         let behind = (head - Double(column % 24) + 24).truncatingRemainder(dividingBy: 24)

@@ -1,10 +1,10 @@
 import Foundation
 
-/// Tokens e custo por dia, acumulados das varreduras: é o que responde "no ano" depois que os registros somem.
+/// Daily tokens and cost accumulated from scans: answers "this year" after the logs are gone.
 struct UsageHistory: Codable, Equatable {
     static let name = "agentes-uso-diario"
     struct Total: Codable, Equatable { var tokens = 0; var cost = 0.0 }
-    /// "2026-12-23" → agente → total.
+    /// "2026-12-23" → agent → total.
     var days: [String: [String: Total]] = [:]
 
     static func key(_ day: Date, calendar: Calendar = .current) -> String {
@@ -12,7 +12,7 @@ struct UsageHistory: Codable, Equatable {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    /// Fica o maior: um registro apagado faz a varredura encolher, e o que já foi visto continua valendo.
+    /// Keep the larger value: deleting a log shrinks the scan, but previously observed usage still counts.
     mutating func merge(_ scan: [DailyUsage], calendar: Calendar = .current, now: Date = Date()) {
         for d in scan {
             let key = Self.key(d.day, calendar: calendar)
@@ -24,7 +24,7 @@ struct UsageHistory: Codable, Equatable {
         days = days.filter { $0.key >= oldest }
     }
 
-    /// A soma dos últimos `n` dias, contando hoje.
+    /// The sum of the last `n` days, including today.
     func total(_ kind: AgentKind, lastDays n: Int, calendar: Calendar = .current, now: Date = Date()) -> Total {
         let from = Self.key(calendar.date(byAdding: .day, value: -(n - 1), to: now)!, calendar: calendar)
         return days.reduce(into: Total()) { sum, day in
@@ -34,10 +34,10 @@ struct UsageHistory: Codable, Equatable {
     }
 }
 
-/// Uma sessão que acabou e fica em "Concluídas" até você arquivar. Só números e o nome da pasta: nada do que
-/// foi pedido ou respondido vai para o disco.
+/// A finished session stays in "Completed" until archived. Only numbers and the folder name go to disk; no prompts
+/// or replies.
 struct FinishedSession: Codable, Identifiable, Equatable {
-    /// O mesmo da sessão viva ("claude:<id>"): voltando, ela sai daqui.
+    /// Same ID as the live session ("claude:<id>"): if it resumes, it leaves this list.
     let id: String
     let kind: String
     let project: String
@@ -70,7 +70,7 @@ final class SessionArchive: ObservableObject {
         save()
     }
 
-    /// A leitura do registro pode terminar depois de a sessão acabar.
+    /// Reading the log may finish after the session ends.
     func update(_ id: String, stats: SessionStats) {
         guard let i = items.firstIndex(where: { $0.id == id }), items[i].stats != stats else { return }
         items[i].stats = stats

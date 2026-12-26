@@ -1,10 +1,10 @@
 import AppKit
 
-/// O que entra na Bandeja por fora do arrasto: menu Serviços e app Atalhos. Portado do Ledge.
+/// Items added to the Shelf without dragging: the Services menu and Shortcuts app.
 @MainActor
 enum TrayIntake {
-    /// Arquivos, um link ou um texto de uma área de transferência. `false` quando não há o que guardar (o que é
-    /// marcado como oculto, como senhas, fica de fora).
+    /// Files, a link, or text from a pasteboard. `false` when there is nothing to save
+    /// (items marked as concealed, such as passwords, are excluded).
     @discardableResult
     static func add(from pasteboard: NSPasteboard, to store: TrayStore? = nil,
                     completion: ((Bool) -> Void)? = nil) -> Bool {
@@ -15,7 +15,7 @@ enum TrayIntake {
             tray.add(files, stack: files.count > 1) { completion?($0 > 0) }
             return true
         }
-        // Um link sozinho vem como endereço; texto com um endereço no meio continua sendo texto.
+        // A standalone link arrives as a URL; text containing a URL remains text.
         let string = pasteboard.string(forType: .string) ?? (NSURL(from: pasteboard) as URL?)?.absoluteString
         guard let string, accepts(string) else { return false }
         Task { @MainActor in
@@ -29,8 +29,8 @@ enum TrayIntake {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text.utf8.count <= ClipPasteboard.maxTextBytes
     }
 
-    /// Texto que é só um endereço da web vira link. A gravação espera a fila de cópias da Bandeja (um vídeo
-    /// grande pode estar nela), por isso fora da thread principal.
+    /// Text consisting solely of a web address becomes a link. Saving waits for the Shelf's copy queue
+    /// (which may contain a large video), so it runs off the main thread.
     @discardableResult
     static func add(text: String, to store: TrayStore? = nil) async -> Bool {
         let tray = store ?? .shared
@@ -42,11 +42,11 @@ enum TrayIntake {
     }
 }
 
-/// Menu Serviços do macOS (app → Serviços). Os nomes e as mensagens estão em `NSServices` no Info.plist.
+/// macOS Services menu (app → Services). Names and messages are in `NSServices` in Info.plist.
 final class ServicesProvider: NSObject {
     static let shared = ServicesProvider()
 
-    /// Guarda o texto selecionado no histórico sem passar pela área de transferência.
+    /// Save selected text to history without going through the clipboard.
     @objc func saveToHistory(_ pasteboard: NSPasteboard, userData: String?,
                              error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         MainActor.assumeIsolated {

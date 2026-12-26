@@ -1,7 +1,8 @@
 import Foundation
 import IOKit.pwr_mgt
 
-/// Impede a tela de apagar por inatividade enquanto for pedido. Fechar a tampa continua pondo o Mac para dormir.
+/// Prevent the display from sleeping due to inactivity while requested. Closing the lid still puts the Mac to
+/// sleep.
 @MainActor
 final class LockAwake {
     private var assertion = IOPMAssertionID(0)

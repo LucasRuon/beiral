@@ -3,7 +3,7 @@ import CoreImage.CIFilterBuiltins
 import Testing
 @testable import Beiral
 
-/// Uma página de mentira: blocos cinza que não se repetem (sorteio com semente fixa).
+/// A mock page: nonrepeating gray blocks generated with a fixed random seed.
 private func page(_ width: Int, _ height: Int) -> CGImage {
     let ctx = makeTopLeftContext(width: width, height: height)!
     var seed: UInt64 = 58
@@ -31,20 +31,20 @@ private func bytes(_ image: CGImage) -> [UInt8] {
     return out
 }
 
-/// Diferença média por canal; 255 quando o tamanho não bate.
+/// Mean difference per channel; 255 if the sizes do not match.
 private func difference(_ a: CGImage, _ b: CGImage) -> Double {
     guard a.width == b.width, a.height == b.height else { return 255 }
     let x = bytes(a), y = bytes(b)
     return Double(zip(x, y).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(x.count)
 }
 
-/// O quadro que a tela mostraria depois de rolar `y` pixels.
+/// The frame the screen would show after scrolling `y` pixels.
 private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, height: Int = 240) -> CGImage {
     page.cropping(to: CGRect(x: x, y: y, width: width, height: height))!
 }
 
 @Suite struct ScrollStitcherTests {
-    @Test func costuraRolagemVertical() throws {
+    @Test func verticalScrollingIsStitched() throws {
         let page = page(320, 900)
         var stitcher = DirectionalStitcher()
         #expect(stitcher.add(frame(page)) == .first)
@@ -57,7 +57,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(difference(result, frame(page, height: 670)) < 1)
     }
 
-    @Test func costuraRolagemHorizontal() throws {
+    @Test func horizontalScrollingIsStitched() throws {
         let page = page(900, 240)
         var stitcher = DirectionalStitcher()
         _ = stitcher.add(frame(page, width: 300))
@@ -71,7 +71,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(preview.width == 200 && preview.height == 80)
     }
 
-    @Test func cabecalhoFixoEntraUmaVezSo() throws {
+    @Test func fixedHeaderIsIncludedOnlyOnce() throws {
         let page = page(320, 900), header = self.header()
         func shot(_ y: Int) -> CGImage {
             let ctx = makeTopLeftContext(width: 320, height: 240)!
@@ -95,26 +95,26 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         return ctx.makeImage()!
     }
 
-    @Test func paradaPerdidaETamanhoMaximo() {
+    @Test func missingStopAndMaximumSizeAreHandled() {
         let page = page(320, 1200)
         var stitcher = ScrollStitcher()
         stitcher.maxHeight = 300
         _ = stitcher.add(frame(page))
         #expect(stitcher.add(frame(page)) == .unchanged)
-        // Pulou uma tela inteira: não há o que casar.
+        // Skipped an entire screen: nothing to match.
         #expect(stitcher.add(frame(page, y: 700)) == .lost)
         #expect(stitcher.add(frame(page, width: 300)) == .lost)
         #expect(stitcher.add(frame(page, y: 50)) == .appended(50))
         #expect(stitcher.add(frame(page, y: 120)) == .full)
         #expect(stitcher.totalHeight == 290)
-        // O teto em pixels também vale para áreas largas.
+        // The pixel limit also applies to wide areas.
         var wide = ScrollStitcher()
         wide.maxPixels = 320 * 250
         _ = wide.add(frame(page))
         #expect(wide.add(frame(page, y: 40)) == .full)
     }
 
-    @Test func guardaSoAsFaixasNovas() {
+    @Test func onlyNewTracksAreSaved() {
         let page = page(320, 900)
         var stitcher = ScrollStitcher()
         for y in [0, 30, 60] { _ = stitcher.add(frame(page, y: y)) }
@@ -122,7 +122,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(stitcher.slices.map { $0.bytesPerRow * $0.height }.last! < 320 * 40 * 4)
     }
 
-    @Test func areaLisaNaoInventaRolagem() {
+    @Test func flatAreaDoesNotCreateScrolling() {
         let ctx = makeTopLeftContext(width: 320, height: 240)!
         ctx.setFillColor(CGColor(gray: 0.5, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
@@ -131,21 +131,21 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(stitcher.add(ctx.makeImage()!) == .blank)
     }
 
-    @MainActor @Test func aRolagemAutomaticaSabeQuandoParar() {
+    @MainActor @Test func automaticScrollingKnowsWhenToStop() {
         typealias Gate = ScrollingCaptureSession.AutoScrollGate
         var end = Gate()
         #expect([.unchanged, .unchanged, .unchanged].map { end.next($0, undecided: false) } == [.go, .go, .finish])
         var lost = Gate()
         #expect([.lost, .lost, .appended(1), .lost, .lost, .lost].map { lost.next($0, undecided: false) }
                 == [.go, .go, .go, .go, .go, .stopLost])
-        // Nada andou para baixo desde o começo: tenta de lado antes de concluir.
+        // Nothing has moved downward since the start: try sideways before finishing.
         var sideways = Gate()
         #expect((0..<6).map { _ in sideways.next(.unchanged, undecided: true) } == [.go, .go, .sideways, .go, .go, .finish])
         var blank = Gate()
         #expect((0..<10).map { _ in blank.next(.blank, undecided: false) }.firstIndex(of: .finish) == 9)
     }
 
-    @MainActor @Test func paginaDeMentiraCostura() {
+    @MainActor @Test func testPageIsStitched() {
         let size = CGSize(width: 300, height: 240)
         var stitcher = DirectionalStitcher()
         _ = stitcher.add(CaptureSource.page(size, offset: 0))
@@ -154,7 +154,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
 }
 
 @Suite struct CaptureTextTests {
-    @Test func linhasNaOrdemDeLeitura() {
+    @Test func linesFollowReadingOrder() {
         let items: [(CGRect, String)] = [
             (CGRect(x: 0.5, y: 0.81, width: 0.2, height: 0.05), "mundo"),
             (CGRect(x: 0.1, y: 0.5, width: 0.2, height: 0.05), "segunda"),
@@ -163,12 +163,12 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(TextRecognizer.joinLines(items) == "Olá mundo\nsegunda")
     }
 
-    @Test func saidaLinkEAviso() {
+    @Test func outputIncludesLinkAndNotice() {
         let result = TextRecognizer.Result(text: "linha um\nlinha dois", codes: ["https://exemplo.com/a"])
         #expect(TextRecognizer.output(result, keepLineBreaks: true) == "https://exemplo.com/a\n\nlinha um\nlinha dois")
         #expect(TextRecognizer.output(result, keepLineBreaks: false) == "https://exemplo.com/a linha um linha dois")
         #expect(TextRecognizer.link(in: "veja https://exemplo.com/a agora")?.host() == "exemplo.com")
-        // Um código QR não abre outro esquema.
+        // A QR code does not open other URL schemes.
         #expect(TextRecognizer.link(in: "file:///etc/hosts e mailto:a\u{40}b.com") == nil)
         #expect(TextRecognizer.notice(for: "https://exemplo.com/a", isCode: true, sensitive: false) == "QR code copied · link: exemplo.com")
         #expect(TextRecognizer.notice(for: "a\nb", isCode: false, sensitive: false) == "Text copied: a b")
@@ -177,7 +177,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(!notice.contains("abc") && notice == "Text copied (15 characters)")
     }
 
-    @Test func segredoNaoApareceNemVaiParaOHistorico() {
+    @Test func secretIsHiddenAndExcludedFromHistory() {
         #expect(TextRecognizer.isSecretCode("otpauth://totp/x?secret=ABC"))
         #expect(TextRecognizer.isSecretCode("WIFI:T:WPA;S:casa;P:minhasenha;;"))
         #expect(!TextRecognizer.isSecretCode("WIFI:T:nopass;S:aberta;P:;;"))
@@ -193,7 +193,7 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(!ClipPasteboard.isHidden(board))
     }
 
-    @Test func leTextoECodigoQRDeUmaImagemDeMentira() async throws {
+    @Test func textAndQRCodeAreReadFromATestImage() async throws {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data("https://exemplo.com/fase58".utf8)
         let code = try #require(filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)))
@@ -217,16 +217,16 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
 }
 
 @Suite struct CaptureExtrasTests {
-    @Test func atalhosNovosSaoOsDoPrintou() throws {
+    @Test func newShortcutsMatchPrintou() throws {
         #expect(ShortcutAction.shotText.standard.code == 0x1A && ShortcutAction.shotScroll.standard.code == 0x1C) // ⌃⇧7 e ⌃⇧8
         #expect(ShortcutAction.capture(.text) == .shotText && ShortcutAction.capture(.scroll) == .shotScroll)
         #expect(ShortcutAction.capture(.desktopIcons) == .shotDesktopIcons)
-        // Entram no fim: a posição é o identificador do atalho no sistema.
+        // Append at the end: the position is the shortcut identifier in the system.
         #expect(Array(ShortcutAction.allCases.suffix(5)) == [.shotScroll, .shotText, .shotDesktopIcons, .shotHistory, .shotPin])
         #expect(!CaptureAction.desktopIcons.needsPermission && CaptureAction.text.needsPermission)
     }
 
-    @MainActor @Test func iconesSoSaemQuandoOAjustePede() async throws {
+    @MainActor @Test func iconsAppearOnlyWhenConfigured() async throws {
         let d = try #require(UserDefaults(suiteName: testSuiteName()))
         #expect(await DesktopIcons.shared.hideForCapture(d) == false)
         #expect(DesktopIcons.shared.windows.isEmpty && !DesktopIcons.shared.isHidden)

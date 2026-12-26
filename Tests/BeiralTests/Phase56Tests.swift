@@ -13,7 +13,7 @@ private func rules(limit: Int = 100, maxBytes: Int = 0, maxAge: TimeInterval? = 
     ClipImportRules(limit: limit, maxImages: 1000, maxAge: maxAge, imageMaxAge: nil, maxBytes: maxBytes)
 }
 
-/// PNG pequeno de uma cor, de mentira.
+/// Small fake solid-color PNG.
 private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
                                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -22,9 +22,9 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
 }
 
 @Suite struct PinboardTests {
-    @Test func categoriaAntigaViraPinboardSemPerda() throws {
+    @Test func legacyCategoryBecomesAPinboardWithoutLoss() throws {
         let board = UUID(), item = UUID()
-        // O índice como a 0.55 gravava.
+        // The index as saved by 0.55.
         let old = """
         {"categories":[{"id":"\(board.uuidString)","name":"Trabalho"}],
          "items":[{"id":"\(item.uuidString)","kind":"text","text":"oi","paths":[],"width":0,"height":0,"digest":"d",
@@ -34,16 +34,16 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(library.pinboards.map(\.name) == ["Trabalho"])
         #expect(library.items[0].pinboards == [board])
         #expect(library.items[0].category == nil && library.items[0].pinned && library.items[0].copies == 2)
-        // E volta a gravar no nome de antes, sem o campo antigo.
+        // Writes back under the previous name, without the old field.
         let again = try JSONEncoder().encode(library)
         let json = String(decoding: again, as: UTF8.self)
         #expect(json.contains("\"categories\"") && !json.contains("\"category\""))
         #expect(try JSONDecoder().decode(ClipLibrary.self, from: again) == library)
-        // Sem cor escolhida, sempre a mesma.
+        // Without a chosen color, always uses the same one.
         #expect(ClipPinboard.palette.map(\.hex).contains(library.pinboards[0].hex))
     }
 
-    @Test func umItemEmVariosPinboards() {
+    @Test func itemCanBelongToMultiplePinboards() {
         var library = ClipLibrary()
         let a = library.addPinboard("A")!, b = library.addPinboard("B")!
         #expect(a.color != b.color)
@@ -64,7 +64,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(!library.items[0].pinned && library.items[0].boards == nil)
     }
 
-    @Test func nomeEntraNaBuscaESobreviveACopiaRepetida() {
+    @Test func nameIsSearchableAndSurvivesRepeatedCopies() {
         var library = ClipLibrary()
         library.insert(textItem("abc123"))
         let id = library.items[0].id
@@ -78,7 +78,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(library.items[0].title == nil)
     }
 
-    @Test func editarTrocaOTextoEOQueDependiaDele() {
+    @Test func editingReplacesTextAndDependentData() {
         var library = ClipLibrary()
         library.insert(textItem("um texto") { $0.richFile = "a.formato"; $0.bytes = 10 })
         let id = library.items[0].id
@@ -110,7 +110,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         return (history, board)
     }
 
-    @Test func criarEEditarNaoMexemNaAreaDeTransferencia() {
+    @Test func creatingAndEditingLeaveTheClipboardUntouched() {
         let (history, board) = history()
         let before = board.changeCount
         let made = history.addText("lista de compras")!
@@ -125,17 +125,17 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(board.changeCount == before)
     }
 
-    @Test func textoSensivelCriadoFicaEscondidoSemPrazo() {
+    @Test func createdSensitiveTextRemainsHiddenIndefinitely() {
         let (history, _) = history()
         let made = history.addText("4111 1111 1111 1111")!
         #expect(made.sensitiveKind == .card && made.expiresAt == nil)
-        // Escrever um dado sensível por cima de um texto comum também o esconde.
+        // Overwriting ordinary text with sensitive data also hides it.
         let plain = history.addText("nada demais")!
         #expect(history.edit(plain.id, text: "5555 5555 5555 4444"))
         #expect(history.entries.first { $0.id == plain.id }?.sensitiveKind == .card)
     }
 
-    @Test func atalhosNaoEntregamSensiveis() {
+    @Test func shortcutsDoNotExposeSensitiveItems() {
         let (history, _) = history()
         history.addText("4111 1111 1111 1111")
         history.addText("receita de bolo")
@@ -152,7 +152,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
 
     // MARK: - Backup
 
-    @Test func exportarEImportarMantemTudo() async throws {
+    @Test func exportAndImportPreserveEverything() async throws {
         let (source, sourceBoard) = history()
         let board = source.addPinboard("Receitas")!
         let text = source.addText("bolo de fubá")!
@@ -179,30 +179,30 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         let summary = try await target.importBackup(zip)
         #expect(summary.added == 3 && summary.failed == 0 && summary.outsideLimits == 0)
         #expect(target.library.pinboards.map(\.name) == ["Receitas"])
-        let bolo = target.entries.first { $0.text == "bolo de fubá" }!
-        #expect(bolo.title == "Bolo" && bolo.pinboards == [target.library.pinboards[0].id] && bolo.id == text.id)
+        let bundle = target.entries.first { $0.text == "bolo de fubá" }!
+        #expect(bundle.title == "Bolo" && bundle.pinboards == [target.library.pinboards[0].id] && bundle.id == text.id)
         let rich = target.entries.first { $0.text == "negrito" }!
         #expect(target.rich(rich)?.rtf == Data("{\\rtf1 negrito}".utf8))
         let image = target.entries.first { $0.kind == .image }!
         #expect(image.width == 8 && target.pngData(image) != nil)
-        // De novo: nada duplica.
+        // Again: no duplicates.
         let again = try await target.importBackup(zip)
         #expect(again.added == 0 && again.alreadyPresent == 3 && target.entries.count == 3)
     }
 
-    @Test func trocaOArquivoQueJaExiste() throws {
+    @Test func existingFileIsReplaced() throws {
         let new = dir.write("novo.zip", "novo"), old = dir.write("destino.zip", "velho")
         try ClipBackup.move(new, to: old)
         #expect(try String(contentsOf: old, encoding: .utf8) == "novo")
         #expect(!FileManager.default.fileExists(atPath: new.path))
     }
 
-    @Test func semSalvarEmDiscoNaoImporta() async {
+    @Test func importRequiresDiskSaving() async {
         let (target, _) = history()
         await #expect(throws: ClipBackupError.needsDisk) { try await target.importBackup(dir.url.appendingPathComponent("x.zip")) }
     }
 
-    /// Um .zip no formato da Prancheta, montado à mão.
+    /// A manually assembled .zip in the import format.
     private func pranchetaZip(items: String, attachments: [String: Data] = [:], setUp: (URL) throws -> Void = { _ in }) throws -> URL {
         let root = dir.url.appendingPathComponent("\(UUID().uuidString)/Prancheta Backup", isDirectory: true)
         try FileManager.default.createDirectory(at: root.appendingPathComponent("anexos"), withIntermediateDirectories: true)
@@ -226,7 +226,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         """
     }
 
-    @Test func importaODaPrancheta() async throws {
+    @Test func pranchetaDataIsImported() async throws {
         let link = entry("link", "https://exemplo.com/a", ",\"linkTitle\":\"Exemplo\"").replacingOccurrences(of: "\"pinboardIDs\":[]", with: "\"pinboardIDs\":[\"p0\"]")
         let zip = try pranchetaZip(items: [link, entry("file", "/tmp/a.txt\\n/tmp/b.txt"), entry("image", "", ",\"imageFile\":\"anexos/i\",\"ocrText\":\"nota\"")].joined(separator: ","),
                                    attachments: ["i": png()])
@@ -239,7 +239,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(target.entries.first { $0.kind == .image }?.ocr == "nota")
     }
 
-    @Test func manifestAdulteradoNaoLeArquivoDeFora() async throws {
+    @Test func tamperedManifestCannotReadOutsideFiles() async throws {
         let secret = dir.write("segredo", "conteúdo de fora")
         let zip = try pranchetaZip(items: [entry("image", "", ",\"imageFile\":\"anexos/../../segredo\""),
                                            entry("text", "ok", ",\"rtfFile\":\"anexos/link\"")].joined(separator: ",")) { root in
@@ -251,7 +251,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(target.entries[0].text == "ok" && target.entries[0].richFile == nil)
     }
 
-    @Test func arquivoQueNaoEBackupERecusado() async throws {
+    @Test func nonBackupFileIsRejected() async throws {
         let (target, _) = history(persist: true)
         let junk = dir.write("x.zip", "não é zip")
         await #expect(throws: (any Error).self) { try await target.importBackup(junk) }
@@ -260,10 +260,10 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
 }
 
 @Suite struct ClipImportPlanTests {
-    @Test func importadoNuncaTiraOQueJaExiste() {
+    @Test func importedDataNeverRemovesExistingItems() {
         var library = ClipLibrary()
         for i in 0..<3 { library.insert(textItem("meu \(i)", date: Date().addingTimeInterval(Double(i - 100)))) }
-        // Mais novos que os meus: sem o cuidado, empurrariam os meus para fora.
+        // Newer than my items: without the safeguard, they would push mine out.
         let incoming = (0..<5).map { textItem("deles \($0)", date: Date().addingTimeInterval(Double($0))) }
         let result = library.merge(incoming, pinboards: [], rules: rules(limit: 4))
         #expect(result.added.count == 1 && result.outside.count == 4)
@@ -271,7 +271,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(library.items[0].text == "deles 4")
     }
 
-    @Test func favoritosEDePinboardEntramAcimaDoTeto() {
+    @Test func favoritesAndPinboardItemsExceedTheLimit() {
         var library = ClipLibrary()
         library.insert(textItem("meu"))
         let board = ClipPinboard(name: "P")
@@ -280,20 +280,20 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(result.added.count == 2 && result.outside.isEmpty)
     }
 
-    @Test func prazoEEspacoDeixamDeFora() {
+    @Test func ageAndSpaceLimitsExcludeItems() {
         var library = ClipLibrary()
         library.insert(textItem("meu") { $0.bytes = 900 })
         let old = textItem("velho", date: Date().addingTimeInterval(-1000))
         let big = textItem("grande") { $0.bytes = 200 }
         let result = library.merge([old, big], pinboards: [], rules: rules(maxBytes: 1000, maxAge: 100))
         #expect(result.added.isEmpty && result.outside.count == 2 && !result.unlimitSpace)
-        // Fixado que estoura o espaço entra, e o teto é desligado em vez de apagar o meu.
+        // A pinned item exceeding the space limit is imported; the cap is disabled instead of deleting mine.
         let pinned = textItem("fixado") { $0.bytes = 200; $0.favorite = true }
         let second = library.merge([pinned], pinboards: [], rules: rules(maxBytes: 1000))
         #expect(second.added.count == 1 && second.unlimitSpace)
     }
 
-    @Test func pinboardDeMesmoNomeEUmSo() {
+    @Test func sameNamePinboardsAreUnified() {
         var library = ClipLibrary()
         let mine = library.addPinboard("Trabalho")!
         library.insert(textItem("x"))
@@ -310,7 +310,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
 
     private func board() -> NSPasteboard { NSPasteboard(name: .init("beiral-teste-\(UUID().uuidString)")) }
 
-    @Test func textoELinkViramItensDaBandeja() async {
+    @Test func textAndLinksBecomeShelfItems() async {
         let tray = TrayStore(directory: dir.url, trash: { _ in nil })
         let text = board()
         text.clearContents()
@@ -322,7 +322,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
         #expect(tray.items.map(\.name).sorted() == ["anotação solta.txt", "exemplo.com.webloc"])
     }
 
-    @Test func ocultoEVazioFicamDeFora() {
+    @Test func hiddenAndEmptyItemsAreExcluded() {
         let tray = TrayStore(directory: dir.url, trash: { _ in nil })
         let secret = board()
         secret.declareTypes([.string, .init("org.nspasteboard.ConcealedType")], owner: nil)
@@ -337,7 +337,7 @@ private func png(_ side: Int = 8, gray: CGFloat = 0.5) -> Data {
 
 @MainActor
 @Suite struct ClipShareTests {
-    @Test func textosVaoJuntosEArquivosUmAUm() {
+    @Test func textsAreGroupedAndFilesAreSentIndividually() {
         let dir = TempDir()
         let file = dir.write("a.txt", "x")
         let link = textItem("https://exemplo.com")

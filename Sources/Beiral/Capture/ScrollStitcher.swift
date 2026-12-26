@@ -1,11 +1,9 @@
 import CoreGraphics
 import Foundation
 
-/// Costura os quadros de uma rolagem numa imagem só. Portado do Printou.
-///
-/// Cada quadro vira uma assinatura: o brilho médio de cada linha em `bins` faixas. Para cada deslocamento possível,
-/// as linhas com mais detalhe do quadro novo são comparadas com as do anterior; as 30% piores saem da média, o que
-/// tolera um cabeçalho fixo.
+/// Stitches scrolling frames into one image. Each frame becomes a signature: the average brightness of each row
+/// across `bins` bands. For each possible offset, the most detailed rows of the new frame are compared with the
+/// previous frame; the worst 30% are excluded from the average, allowing for a fixed header.
 struct ScrollStitcher {
     static let bins = 64
 
@@ -13,21 +11,21 @@ struct ScrollStitcher {
         case first
         case appended(Int)
         case unchanged
-        /// Quadro liso (um trecho em branco): não dá para saber se a página andou.
+        /// Flat frame (a blank region): cannot tell whether the page moved.
         case blank
         case lost
-        /// Passou do tamanho máximo: o que já entrou fica.
+        /// Maximum size exceeded: keeps what has already been added.
         case full
     }
 
-    /// Só a faixa nova de cada quadro, copiada: guardar o quadro inteiro custaria dezenas de MB por passo.
+    /// Only the new strip of each frame, copied: keeping whole frames would cost tens of MB per step.
     private(set) var slices: [CGImage] = []
     private var lastSignature: [Float] = []
     private(set) var width = 0
     private(set) var height = 0
     private(set) var totalHeight = 0
     var maxHeight = 40_000
-    /// Teto do resultado em pixels (≈ 400 MB na memória).
+    /// Result size limit in pixels (≈ 400 MB in memory).
     var maxPixels = 100_000_000
 
     var frameCount: Int { slices.count }
@@ -57,7 +55,7 @@ struct ScrollStitcher {
 
     func render() -> CGImage? { draw(scale: 1) }
 
-    /// Uma cópia reduzida do que já foi costurado, para a prévia (escala entre 0 e 1).
+    /// A reduced copy of the stitched image for the preview (scale between 0 and 1).
     func preview(scale: CGFloat) -> CGImage? { draw(scale: scale) }
 
     private func draw(scale: CGFloat) -> CGImage? {
@@ -76,7 +74,7 @@ struct ScrollStitcher {
         return ctx.makeImage()
     }
 
-    /// Cópia própria das linhas a partir de `fromRow`: uma subimagem seguraria o quadro inteiro.
+    /// Independent copy of rows starting at `fromRow`: a subimage would retain the whole frame.
     private static func copy(_ image: CGImage, fromRow: Int) -> CGImage? {
         let rows = image.height - fromRow
         guard rows > 0, let part = image.cropping(to: CGRect(x: 0, y: fromRow, width: image.width, height: rows)),
@@ -112,7 +110,7 @@ struct ScrollStitcher {
         return signature
     }
 
-    /// Nenhuma linha com borda que dê para medir.
+    /// No row has a measurable edge.
     static func isFlat(_ signature: [Float]) -> Bool {
         let b = bins
         return stride(from: 0, to: signature.count - b, by: b).allSatisfy { p in
@@ -123,12 +121,12 @@ struct ScrollStitcher {
         }
     }
 
-    /// Quantas linhas o conteúdo subiu entre os dois quadros; `nil` quando não dá para casar.
+    /// How many rows the content moved up between frames; `nil` if no match is possible.
     static func findOffset(prev: [Float], next: [Float], rows h: Int) -> Int? {
         let b = bins
         guard h > 20, prev.count == b * h, next.count == b * h else { return nil }
 
-        // As linhas do quadro novo com mais bordas, na horizontal e na vertical.
+        // Rows in the new frame with the most horizontal and vertical edges.
         let lo = Int(Double(h) * 0.05), hi = Int(Double(h) * 0.95) - 1
         var energy: [(row: Int, e: Float)] = []
         energy.reserveCapacity(hi - lo)
@@ -142,7 +140,7 @@ struct ScrollStitcher {
             }
         }
         energy.sort { $0.e > $1.e }
-        guard let top = energy.first, top.e > Float(b) * 0.5 else { return 0 } // área lisa: nada para medir
+        guard let top = energy.first, top.e > Float(b) * 0.5 else { return 0 } // flat area: nothing to measure
         let candidates = energy.prefix(160).map(\.row)
 
         var best = (d: 0, score: Float.infinity, all: Float.infinity)
@@ -166,7 +164,7 @@ struct ScrollStitcher {
                     for i in 0..<keep { sum += diffs[i] }
                     let score = sum / Float(keep)
                     guard score <= best.score else { continue }
-                    // Empate (linhas vizinhas iguais): decide pela média sem descartar nada, senão erra por um pixel.
+                    // Tie (identical adjacent rows): uses the untrimmed average to avoid a one-pixel error.
                     let all = diffs.reduce(0, +) / Float(diffs.count)
                     if score < best.score || all < best.all { best = (d, score, all) }
                 }
@@ -176,7 +174,7 @@ struct ScrollStitcher {
     }
 }
 
-/// Descobre o eixo da rolagem no segundo quadro. Na horizontal, gira os quadros 90° e usa a mesma costura.
+/// Detects the scroll axis in the second frame. For horizontal scrolling, rotates frames 90° and reuses stitching.
 struct DirectionalStitcher {
     enum Direction { case undecided, vertical, horizontal }
 
@@ -211,7 +209,7 @@ struct DirectionalStitcher {
                 firstFrame = nil
                 return asVertical
             }
-            // Tenta de lado.
+            // Tries sideways.
             if let r0 = Self.rotate(first, clockwise: true), let r1 = Self.rotate(image, clockwise: true) {
                 var h = ScrollStitcher()
                 h.maxHeight = maxLength
@@ -232,7 +230,7 @@ struct DirectionalStitcher {
         direction == .horizontal ? horizontal.render().flatMap { Self.rotate($0, clockwise: false) } : vertical.render()
     }
 
-    /// A prévia cabendo em `box` (pixels), sem ampliar.
+    /// Preview fitted into `box` (pixels), without upscaling.
     func preview(fitting box: CGSize) -> CGImage? {
         let turned = direction == .horizontal
         let stitcher = turned ? horizontal : vertical
@@ -243,13 +241,13 @@ struct DirectionalStitcher {
         return turned ? image.flatMap { Self.rotate($0, clockwise: false) } : image
     }
 
-    /// Gira 90°. No sentido horário, a borda direita vai para baixo.
+    /// Rotates 90°. Clockwise moves the right edge to the bottom.
     static func rotate(_ image: CGImage, clockwise: Bool) -> CGImage? {
         let w = image.width, h = image.height
         guard let ctx = CGContext(data: nil, width: h, height: w, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        // Contexto com a origem embaixo.
+        // Context with its origin at the bottom.
         if clockwise {
             ctx.translateBy(x: 0, y: CGFloat(w))
             ctx.rotate(by: -.pi / 2)

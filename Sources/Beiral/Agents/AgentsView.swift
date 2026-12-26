@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Área Agentes do notch aberto: sessões (com aprovações), uso, limites e visão geral.
+/// Agents area in the expanded notch: sessions (with approvals), usage, limits, and overview.
 struct AgentsView: View {
     @ObservedObject private var store = AgentStore.shared
     @State private var tab: Tab = .sessions
     @AppStorage(Pref.agentPrivacy) private var privacy = false
-    /// Pedido em foco e a escolha de olhar as sessões com um pedido esperando.
+    /// The focused request and the choice to view sessions while a request is pending.
     @State private var index = 0
     @State private var listing = false
 
@@ -66,7 +66,7 @@ struct AgentsView: View {
             case .overview: OverviewView()
             }
         }
-        // Sem pedidos, o próximo volta a ocupar a área.
+        // With no requests left, the next one fills the area again.
         .onChange(of: store.approvals.isEmpty) { _, empty in if empty { listing = false; index = 0 } }
     }
 }
@@ -77,9 +77,9 @@ private struct SessionsList: View {
     @AppStorage(Pref.agents) private var enabled = true
     @ObservedObject private var archive = SessionArchive.shared
     @State private var showFinished = false
-    /// Lido do disco uma vez ao aparecer, não a cada redesenho.
+    /// Read from disk once on appearance, rather than on every redraw.
     @State private var hooksInstalled = true
-    /// Sessões abertas ou fechadas por você; as outras seguem o padrão (só a primeira aberta).
+    /// Sessions you expanded or collapsed; the others use the default (only the first expanded).
     @State private var expanded: [String: Bool] = [:]
 
     var body: some View {
@@ -111,7 +111,7 @@ private struct SessionsList: View {
         }
     }
 
-    /// O que acabou fica aqui até você arquivar.
+    /// Finished sessions stay here until archived.
     @ViewBuilder private var finished: some View {
         if !archive.items.isEmpty {
             HStack(spacing: 6) {
@@ -253,7 +253,7 @@ private struct SessionRow: View {
     }
 }
 
-/// Escreve na aba do terminal da própria sessão, com o agente parado.
+/// Write to the session's own terminal tab while the agent is idle.
 private struct TerminalField: View {
     let session: AgentSession
     @ObservedObject private var store = AgentStore.shared
@@ -285,7 +285,7 @@ private struct TerminalField: View {
         }
         .onAppear { text = store.terminalDrafts[session.id] ?? "" }
         .onChange(of: text) { _, new in store.terminalDrafts[session.id] = new }
-        // Saiu da fila de rascunhos (enviado ou copiado): o campo esvazia.
+        // Removed from the draft queue (sent or copied): clear the field.
         .onChange(of: state) { _, new in if new == .sent || new == .typed { text = "" } }
     }
 
@@ -314,7 +314,7 @@ private struct StatePill: View {
     }
 }
 
-/// Sessão concluída esperando: escreva e o agente continua; "Encerrar" solta o hook na hora.
+/// Completed session waiting: type to resume the agent; "End" releases the hook immediately.
 private struct ReplyField: View {
     let window: AgentReplyWindow
     private var text: Binding<String> {
@@ -347,7 +347,7 @@ private struct ReplyField: View {
     }
 }
 
-/// Arco girando em Core Animation: com `repeatForever` do SwiftUI o app gastava cerca de 6% de CPU.
+/// Rotating arc in Core Animation: SwiftUI's `repeatForever` used about 6% CPU.
 struct Spinner: View {
     var color: Color = .white
     var size: CGFloat = 14

@@ -87,7 +87,7 @@ struct TodoCheck: View {
     }
 }
 
-/// Começa um timer de foco com o nome da tarefa (aparece no notch); com um em andamento, o botão o cancela.
+/// Starts a focus timer named after the task (shown in the notch); cancels the timer if one is running.
 struct FocusTimerButton: View {
     let item: TodoItem
     @ObservedObject private var timers = TimerService.shared

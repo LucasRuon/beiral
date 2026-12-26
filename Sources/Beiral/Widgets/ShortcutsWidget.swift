@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Um atalho do usuário: um atalho do app Atalhos, um script de shell, ou um app/link para abrir.
+/// A user shortcut: a Shortcuts app shortcut, a shell script, or an app/link to open.
 struct QuickAction: Identifiable, Codable, Equatable {
     enum Kind: String, Codable, CaseIterable, Identifiable {
         case shortcut, script, open
@@ -38,7 +38,7 @@ struct QuickAction: Identifiable, Codable, Equatable {
 final class QuickActionStore: ObservableObject {
     static let shared = QuickActionStore()
     @Published var actions: [QuickAction] { didSet { JSONStore.save(actions, as: "quick-actions") } }
-    /// Último resultado por ação (para mostrar ok/erro).
+    /// Latest result per action (to show success/error).
     @Published var results: [UUID: Result] = [:]
     enum Result: Equatable { case running, ok, failed(String) }
 
@@ -50,7 +50,7 @@ final class QuickActionStore: ObservableObject {
         if let i = actions.firstIndex(where: { $0.id == a.id }), actions[i] != a { actions[i] = a }
     }
     func move(from: IndexSet, to: Int) { actions.move(fromOffsets: from, toOffset: to) }
-    /// Uma posição antes (-1) ou depois (+1).
+    /// One position earlier (-1) or later (+1).
     func shift(_ a: QuickAction, by step: Int) { actions = Self.shifted(actions, a.id, by: step) }
     nonisolated static func shifted(_ list: [QuickAction], _ id: UUID, by step: Int) -> [QuickAction] {
         var out = list
@@ -62,7 +62,7 @@ final class QuickActionStore: ObservableObject {
     nonisolated static func isBlank(_ command: String) -> Bool { command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     func run(_ a: QuickAction) {
-        // Vazio, "abrir" abriria a pasta em que o app está (a raiz do disco).
+        // If empty, "open" would open the app's working directory (the disk root).
         guard !Self.isBlank(a.command) else { flash(a, .failed(String(localized: "Fill in the field"))); return }
         switch a.kind {
         case .open:
@@ -75,7 +75,7 @@ final class QuickActionStore: ObservableObject {
     }
 
     private func exec(_ path: String, _ args: [String], for a: QuickAction) {
-        // Clique repetido enquanto roda não empilha outra execução.
+        // Repeated clicks while running do not queue another execution.
         guard results[a.id] != .running else { return }
         results[a.id] = .running
         let p = Process()
@@ -85,10 +85,10 @@ final class QuickActionStore: ObservableObject {
         p.standardError = err
         p.standardOutput = FileHandle.nullDevice
         let box = StderrBox()
-        // Sem readDataToEndOfFile: um filho em segundo plano (`sleep 600 &`) herda o pipe e a leitura nunca voltaria.
+        // Avoid readDataToEndOfFile: a background child (`sleep 600 &`) inherits the pipe, so the read would never return.
         err.fileHandleForReading.readabilityHandler = { h in
             let data = h.availableData
-            // Vazio é fim de arquivo: sem soltar o handler, ele é chamado em laço enquanto o script não sai.
+            // Empty means end of file: without releasing the handler, it is called repeatedly until the script exits.
             if data.isEmpty { h.readabilityHandler = nil } else { box.append(data) }
         }
         p.terminationHandler = { proc in
@@ -105,7 +105,7 @@ final class QuickActionStore: ObservableObject {
             err.fileHandleForReading.readabilityHandler = nil
             flash(a, .failed(error.localizedDescription)); return
         }
-        // Limite de tempo: passou de 60 s, termina o processo.
+        // Time limit: terminate the process after 60 s.
         DispatchQueue.global().asyncAfter(deadline: .now() + 60) { if p.isRunning { box.markTimedOut(); p.terminate() } }
     }
 
@@ -116,7 +116,7 @@ final class QuickActionStore: ObservableObject {
         }
     }
 
-    /// Atalhos que existem no app Atalhos (para escolher ao criar).
+    /// Shortcuts available in the Shortcuts app (to choose when creating an action).
     nonisolated static func installedShortcuts() async -> [String] {
         await withCheckedContinuation { cont in
             DispatchQueue.global().async {
@@ -154,7 +154,7 @@ struct ShortcutsWidget: View {
     @AppStorage(Pref.actionColumns) private var columns = 0
 
     private var grid: [GridItem] {
-        // Na fileira do Nook não cabem mais de duas.
+        // The Home row fits no more than two columns.
         columns > 0 ? Array(repeating: GridItem(.flexible(), spacing: 8), count: compact ? min(columns, 2) : columns)
             : [GridItem(.adaptive(minimum: compact ? 90 : 120), spacing: 8)]
     }

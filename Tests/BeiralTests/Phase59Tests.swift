@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import Beiral
 
-/// Imagem lisa, ou com listras verticais pretas e brancas (um "segredo" fácil de medir).
+/// A solid image, or black and white vertical stripes (an easy-to-measure "secret").
 private func image(_ width: Int, _ height: Int, gray: CGFloat = 1, stripes: Bool = false) -> CGImage {
     let ctx = makeTopLeftContext(width: width, height: height)!
     ctx.setFillColor(CGColor(gray: gray, alpha: 1))
@@ -14,7 +14,7 @@ private func image(_ width: Int, _ height: Int, gray: CGFloat = 1, stripes: Bool
     return ctx.makeImage()!
 }
 
-/// Cor do pixel (x, y), a partir do alto à esquerda.
+/// Pixel color at (x, y), measured from the top left.
 private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> [Int] {
     var out = [UInt8](repeating: 0, count: 4)
     out.withUnsafeMutableBytes { raw in
@@ -33,7 +33,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
 }
 
 @Suite @MainActor struct EditorDocumentTests {
-    @Test func desfazerERefazer() {
+    @Test func undoAndRedoWork() {
         let doc = EditorDocument(image: image(100, 80), pixelScale: 1)
         #expect(!doc.isDirty && !doc.canUndo)
         doc.add(box(.rectangle, 10, 10, 30, 20))
@@ -44,7 +44,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(doc.annotations.count == 1)
     }
 
-    @Test func mudarEstiloDepoisDeDesfazerCriaPassoNovo() {
+    @Test func changingStyleAfterUndoCreatesANewStep() {
         let doc = EditorDocument(image: image(100, 80), pixelScale: 1)
         let shape = box(.rectangle, 10, 10, 30, 20)
         doc.add(shape)
@@ -57,7 +57,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(doc.annotations.count == 1 && doc.annotations[0].color == red)
     }
 
-    @Test func espessuraNaoTrocaACor() {
+    @Test func thicknessDoesNotChangeColor() {
         let doc = EditorDocument(image: image(100, 80), pixelScale: 1)
         let shape = box(.rectangle, 10, 10, 30, 20)
         doc.add(shape)
@@ -67,7 +67,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(doc.annotations[0].color == red && doc.annotations[0].width == 9)
     }
 
-    @Test func redimensionamentoAcompanhaAImagemAcrescentada() throws {
+    @Test func resizingTracksTheAddedImage() throws {
         let doc = EditorDocument(image: image(100, 80), pixelScale: 1)
         #expect(doc.resizeOutput(to: CGSize(width: 50, height: 40)))
         #expect(doc.insertImage(image(100, 80), scale: 1))
@@ -76,7 +76,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(out.pixelSize == CGSize(width: (natural.width / 2).rounded(), height: (natural.height / 2).rounded()))
     }
 
-    @Test func telaCresceDentroDaAcao() {
+    @Test func canvasGrowsWithinTheAction() {
         let doc = EditorDocument(image: image(100, 80), pixelScale: 1)
         doc.add(box(.rectangle, 80, 10, 40, 20))
         doc.expandIfNeeded(enabled: true)
@@ -85,7 +85,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(doc.fullRect.width == 100 && doc.annotations.isEmpty)
     }
 
-    @Test func contadorSegueDoMaiorNumero() {
+    @Test func counterContinuesFromTheHighestNumber() {
         let doc = EditorDocument(image: image(100, 80), pixelScale: 1)
         doc.counterStart = 5
         #expect(doc.nextCounter == 5)
@@ -98,7 +98,7 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(doc.annotations.last?.number == 10)
     }
 
-    @Test func corteFundoETamanhoDeSaida() throws {
+    @Test func croppingBackgroundAndOutputSizeAreApplied() throws {
         let doc = EditorDocument(image: image(200, 100), pixelScale: 2)
         doc.cropRect = CGRect(x: 10, y: 10, width: 100, height: 50)
         #expect(try #require(doc.render()).pixelSize == CGSize(width: 100, height: 50))
@@ -110,41 +110,41 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(!doc.resizeOutput(to: CGSize(width: 90_000, height: 10)))
         #expect(doc.resizeOutput(to: doc.naturalSize))
         #expect(doc.outputSize == nil)
-        // O corte não perde a imagem.
+        // Cropping preserves the image.
         doc.resetCrop()
         #expect(doc.cropRect == doc.fullRect)
     }
 
-    @Test func juntarImagensAumentaATela() throws {
+    @Test func joiningImagesEnlargesTheCanvas() throws {
         let doc = EditorDocument(image: image(100, 50, gray: 0), pixelScale: 2)
-        #expect(doc.insertImage(image(40, 60), scale: 1)) // 1x numa tela 2x: dobra
+        #expect(doc.insertImage(image(40, 60), scale: 1)) // 1x on a 2x screen: doubles
         #expect(doc.fullRect.size == CGSize(width: 100 + 48 + 80 + 48, height: 120))
         #expect(doc.annotations.last?.rect == CGRect(x: 148, y: 0, width: 80, height: 120))
         let out = try #require(doc.render())
         #expect(pixel(out, 10, 10) == [0, 0, 0, 255])
         #expect(pixel(out, 180, 60) == [255, 255, 255, 255])
-        #expect(pixel(out, 120, 10)[3] == 0) // o vão é transparente
+        #expect(pixel(out, 120, 10)[3] == 0) // the gap is transparent
         doc.undo()
         #expect(doc.fullRect.size == CGSize(width: 100, height: 50) && doc.annotations.isEmpty)
     }
 
-    @Test func comFundoOVaoEntreAsImagensMostraOFundo() throws {
+    @Test func gapsBetweenImagesShowTheBackground() throws {
         let doc = EditorDocument(image: image(100, 100, gray: 1), pixelScale: 1)
         #expect(doc.insertImage(image(100, 100, gray: 1), scale: 1))
         doc.background = EditorBackground(style: .ocean, padding: 40)
         let out = try #require(doc.render())
         let gap = pixel(out, 40 + 112, 40 + 50)
-        #expect(gap[2] > 120 && gap[3] == 255) // azul do degradê, não a sombra preta
+        #expect(gap[2] > 120 && gap[3] == 255) // blue from the gradient, not the black shadow
         #expect(pixel(out, 40 + 50, 40 + 50) == [255, 255, 255, 255])
     }
 
-    @Test func imagemEnormeNaoEntra() {
+    @Test func oversizedImageIsRejected() {
         let doc = EditorDocument(image: image(100, 50), pixelScale: 1)
         #expect(!doc.insertImage(image(40_000, 1), scale: 1))
         #expect(doc.annotations.isEmpty && !doc.canUndo)
     }
 
-    @Test(arguments: [AnnotationTool.pixelate, .blur]) func esconderValeSobreAImagemAcrescentada(kind: AnnotationTool) throws {
+    @Test(arguments: [AnnotationTool.pixelate, .blur]) func hidingAppliesToTheAddedImage(kind: AnnotationTool) throws {
         let doc = EditorDocument(image: image(100, 100), pixelScale: 1)
         #expect(doc.insertImage(image(96, 96, stripes: true), scale: 1))
         let rect = try #require(doc.annotations.last?.rect)
@@ -153,25 +153,25 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(abs(pixel(before, Int(rect.minX), y)[0] - pixel(before, Int(rect.minX) + 2, y)[0]) == 255)
         doc.add(box(kind, rect.minX, rect.minY, rect.width, rect.height))
         let after = try #require(doc.render())
-        // Listras vizinhas viram praticamente a mesma cor, inclusive na borda da imagem.
+        // Adjacent stripes become nearly the same color, including at the image edge.
         for x in [Int(rect.minX), Int(rect.midX)] {
             #expect(abs(pixel(after, x, y)[0] - pixel(after, x + 2, y)[0]) < 40)
         }
     }
 
-    @Test func holofoteEscureceSoOQueFicaDeFora() throws {
+    @Test func spotlightDimsOnlyTheOutside() throws {
         let doc = EditorDocument(image: image(100, 100), pixelScale: 1)
         doc.add(box(.spotlight, 20, 20, 30, 30))
         doc.add(box(.spotlight, 30, 30, 30, 30))
         let out = try #require(doc.render())
         #expect(pixel(out, 5, 5)[0] < 130)
         #expect(pixel(out, 25, 25)[0] == 255)
-        #expect(pixel(out, 40, 40)[0] == 255) // onde os dois se cruzam continua claro
+        #expect(pixel(out, 40, 40)[0] == 255) // the intersection of the two stays light
     }
 }
 
 @Suite @MainActor struct EditorProjectTests {
-    @Test func projetoSalvoEReabertoContinuaEditavel() throws {
+    @Test func reopenedSavedProjectRemainsEditable() throws {
         let dir = TempDir()
         let doc = EditorDocument(image: image(200, 100), pixelScale: 2)
         doc.add(box(.arrow, 10, 10, 80, 40))
@@ -201,14 +201,14 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(back.annotations.last?.image?.pixelSize == CGSize(width: 30, height: 30))
         #expect(back.cropRect == doc.cropRect && back.background == doc.background)
         #expect(back.outputSize == doc.outputSize && back.counterStart == 3 && back.pixelScale == 2)
-        // Continua editável: o objeto se move e se apaga.
+        // Still editable: the object can be moved and deleted.
         back.selectedID = back.annotations[1].id
         back.annotations[1].offset(by: CGPoint(x: 5, y: 5))
         back.deleteSelected()
         #expect(back.annotations.count == 3 && back.isDirty)
     }
 
-    @Test func projetoDoPrintouAbreEVoltaNoMesmoFormato() throws {
+    @Test func printouProjectOpensAndSavesInTheSameFormat() throws {
         let dir = TempDir()
         let png = try #require(CaptureOutput.encode(image(40, 30), format: .png, scale: 1)).base64EncodedString()
         let url = dir.write("velho.printou", """
@@ -223,10 +223,10 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
         #expect(EditorProject(doc: doc)?.background?.style == "desktop")
     }
 
-    @Test func projetoDanificadoOuDesconhecidoERecusado() throws {
+    @Test func damagedOrUnknownProjectIsRejected() throws {
         let dir = TempDir()
-        let lixo = dir.write("x.meunotch", "isto não é um projeto")
-        #expect(throws: ProjectError.self) { try EditorProject.read(from: lixo) }
+        let garbage = dir.write("x.meunotch", "isto não é um projeto")
+        #expect(throws: ProjectError.self) { try EditorProject.read(from: garbage) }
         let doc = EditorDocument(image: image(10, 10), pixelScale: 1)
         doc.add(box(.rectangle, 1, 1, 5, 5))
         var project = try #require(EditorProject(doc: doc))
@@ -241,30 +241,30 @@ private func box(_ kind: AnnotationTool, _ x: CGFloat, _ y: CGFloat, _ w: CGFloa
 @Suite struct EditorSaveTests {
     private let folder = URL(fileURLWithPath: "/nao-existe/Capturas")
 
-    @Test func capturaSalvaERegravadaNoLugar() {
+    @Test func savedCaptureIsReplacedInPlace() {
         let url = URL(fileURLWithPath: "/nao-existe/Capturas/a.jpg")
         let target = EditorSave.destination(for: url, isSaved: true, isExternal: false, folder: folder, preferred: .png)
         #expect(target.url == url && target.format == .jpeg && target.replaces)
     }
 
-    @Test func arquivoSeuNuncaEhSobrescrito() {
+    @Test func userFileIsNeverOverwritten() {
         let url = URL(fileURLWithPath: "/nao-existe/Fotos/ferias.jpg")
         let target = EditorSave.destination(for: url, isSaved: true, isExternal: true, folder: folder, preferred: .png)
         #expect(target.url == folder.appendingPathComponent("ferias (edited).png") && !target.replaces)
     }
 
-    @Test func temporariaVaiParaAPastaComONomeDela() {
+    @Test func temporaryFileMovesToTheFolderWithItsName() {
         let url = URL(fileURLWithPath: "/nao-existe/tmp/Captura.png")
         let target = EditorSave.destination(for: url, isSaved: false, isExternal: false, folder: folder, preferred: .heic)
         #expect(target.url == folder.appendingPathComponent("Captura.png") && !target.replaces)
     }
 
-    @Test func abrirNoEditorDepoisDeCapturarPedeArquivo() {
+    @Test func openingInTheEditorAfterCaptureRequiresAFile() {
         #expect(AfterCapture(copy: true, annotate: true).needsFile)
         #expect(!AfterCapture(copy: true).needsFile)
     }
 
-    @Test @MainActor func imagensDaAreaDeTransferencia() throws {
+    @Test @MainActor func clipboardImagesAreRead() throws {
         let board = NSPasteboard(name: NSPasteboard.Name("beiral-teste-\(UUID().uuidString)"))
         defer { board.releaseGlobally() }
         #expect(!EditorImages.hasImage(board) && EditorImages.read(board).isEmpty)

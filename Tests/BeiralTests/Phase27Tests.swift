@@ -9,32 +9,32 @@ import Testing
         #"{"requestId":"r\#(id)","isSidechain":\#(side),"message":{"model":"\#(model)","id":"msg_\#(id)","usage":{"input_tokens":\#(input),"cache_creation_input_tokens":0,"cache_read_input_tokens":\#(read),"output_tokens":10}}}"#
     }
 
-    @Test func somaTokensEContextoDaUltimaChamada() {
+    @Test func tokensAreSummedAndContextUsesTheLastCall() {
         let f = dir.write("a.jsonl", [claude("1", input: 100), claude("1", input: 100), claude("2", input: 50, read: 1000),
                                       claude("3", input: 7, side: true, model: "claude-haiku-4-5"), "lixo", ""].joined(separator: "\n"))
         var r = TranscriptReader(kind: .claude, path: f.path)
         let s = r.read()
         #expect(s.tokens == 110 + 1060 + 17)
-        // O subagente entra na soma, mas não no modelo nem no contexto.
+        // The subagent contributes to the total, but not to the model or context.
         #expect(s.model == "claude-opus-5-6")
         #expect(s.context == 1060)
         #expect(s.window == 1_000_000)
         #expect(s.cost > 0)
     }
 
-    @Test func leSoOQueChegouEDeixaALinhaPelaMetade() throws {
+    @Test func onlyNewContentIsReadAndPartialLineIsKept() throws {
         let f = dir.write("a.jsonl", claude("1", input: 100) + "\n" + claude("2", input: 5).prefix(30))
         var r = TranscriptReader(kind: .claude, path: f.path)
         #expect(r.read().tokens == 110)
         dir.write("a.jsonl", claude("1", input: 100) + "\n" + claude("2", input: 5) + "\n")
         #expect(r.read().tokens == 125)
         #expect(r.read().tokens == 125)
-        // Arquivo que encolheu recomeça do zero.
+        // A file that shrank is read again from the beginning.
         dir.write("a.jsonl", claude("9", input: 1) + "\n")
         #expect(r.read().tokens == 11)
     }
 
-    @Test func codexUsaOsTotaisEAJanelaDoRegistro() {
+    @Test func codexUsesRecordedTotalsAndWindow() {
         let f = dir.write("c.jsonl", [
             #"{"type":"turn_context","payload":{"model":"gpt-6.3-astra"}}"#,
             #"{"type":"event_msg","payload":{"type":"token_count","info":null}}"#,
@@ -49,7 +49,7 @@ import Testing
         #expect(s.window == 258_400)
     }
 
-    @Test func janelaENomeDoModelo() {
+    @Test func windowAndModelNameAreParsed() {
         #expect(SessionStats.claudeWindow("claude-opus-5-6", context: 0) == 1_000_000)
         #expect(SessionStats.claudeWindow("claude-opus-4-8", context: 0) == 1_000_000)
         #expect(SessionStats.claudeWindow("claude-sonnet-4-6", context: 10) == 200_000)
@@ -68,18 +68,18 @@ import Testing
         UsageLimit(usedPercent: used, windowMinutes: minutes, resetsAt: now.addingTimeInterval(left))
     }
 
-    @Test func ritmo() {
-        // Metade da janela de 5 h: 40% vira 80% no fim.
+    @Test func rateIsCalculated() {
+        // Halfway through the 5 h window: 40% becomes 80% by the end.
         #expect(limit(40, left: 9000).pace(now: now) == .lasts(atReset: 80))
-        // 80% na metade: os 20% que faltam acabam em 2250 s.
+        // 80% halfway through: the remaining 20% runs out in 2250 s.
         #expect(limit(80, left: 9000).pace(now: now) == .runsOut(seconds: 2250))
         #expect(limit(100, left: 9000).pace(now: now) == .exhausted)
-        // Cedo demais na janela.
+        // Too early in the window.
         #expect(limit(3, left: 17_900).pace(now: now) == nil)
         #expect(limit(40, left: -1).pace(now: now) == nil)
     }
 
-    @Test func textos() {
+    @Test func hookTextsAreGenerated() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         // 1_800_000_000 = 15/01/2027 08:00 UTC.
@@ -97,10 +97,10 @@ import Testing
         #expect(limit(1, left: 1, minutes: 10080).name == "Week")
     }
 
-    @Test func limitesDoClaude() {
+    @Test func claudeLimitsAreParsed() {
         let json = #"{"session_id":"x","rate_limits":{"five_hour":{"used_percentage":41.5,"resets_at":1800003600},"seven_day":{"used_percentage":9,"resets_at":1799999000}}}"#
         let l = ClaudeLimits.parse(Data(json.utf8), now: now)
-        // A janela que já renovou some.
+        // A window that has already reset disappears.
         #expect(l.map(\.usedPercent) == [41.5])
         #expect(l.first?.windowMinutes == 300)
         #expect(ClaudeLimits.parse(Data("{}".utf8), now: now).isEmpty)
@@ -108,12 +108,12 @@ import Testing
 }
 
 @Suite struct UsageHistoryTests {
-    @Test func guardaOMaiorESomaOPeriodo() {
+    @Test func highestValueIsKeptAndPeriodIsSummed() {
         let cal = Calendar.current, now = Date(), today = cal.startOfDay(for: now)
         let old = cal.date(byAdding: .day, value: -40, to: today)!
         var h = UsageHistory()
         h.merge([DailyUsage(kind: .claude, day: today, tokens: 100, cost: 1), DailyUsage(kind: .claude, day: old, tokens: 50, cost: 0.5)], now: now)
-        // Registro apagado: a varredura encolhe, o histórico não.
+        // Log deleted: the scan shrinks, history does not.
         h.merge([DailyUsage(kind: .claude, day: today, tokens: 80, cost: 0.8)], now: now)
         #expect(h.total(.claude, lastDays: 1, now: now).tokens == 100)
         #expect(h.total(.claude, lastDays: 30, now: now).tokens == 100)
@@ -129,7 +129,7 @@ import Testing
         FinishedSession(id: id, kind: "claude", project: "app", stats: nil, started: Date(), ended: Date())
     }
 
-    @Test func guardaArquivaELimita() {
+    @Test func storageArchivesAndLimitsItems() {
         let a = SessionArchive(directory: dir.url)
         for i in 0..<(SessionArchive.limit + 3) { a.add(finished("claude:\(i)")) }
         a.add(finished("claude:5"))
@@ -145,13 +145,13 @@ import Testing
         #expect(SessionArchive(directory: dir.url).items.isEmpty)
     }
 
-    @Test func sessaoSemNadaNaoVaiParaConcluidas() {
+    @Test func emptySessionDoesNotEnterCompletedSessions() {
         var s = AgentSession(kind: .claude, sessionId: "1", cwd: "/tmp/app")
         #expect(s.finished == nil)
         s.prompt = "segredo"
         let f = s.finished
         #expect(f?.project == "app")
-        // O que foi pedido não vai para o disco.
+        // The request is not written to disk.
         #expect(!String(decoding: (try? JSONEncoder().encode(f)) ?? Data(), as: UTF8.self).contains("segredo"))
     }
 }
@@ -179,18 +179,18 @@ import Testing
         return String(decoding: data, as: UTF8.self)
     }
 
-    @Test func encadeiaABarraQueJaExistiaEADevolve() throws {
+    @Test func existingStatuslineIsChainedAndRestored() throws {
         dir.write("settings.json", #"{"model":"x","statusLine":{"type":"command","command":"printf 'minha:'; cat | wc -c | tr -d ' '","padding":2}}"#)
         try HookInstaller.installStatusline(config: config, script: script)
         #expect(HookInstaller.statuslineInstalled(config: config, script: script))
-        // Instalar de novo não encadeia em si mesma.
+        // Reinstalling does not chain the command to itself.
         try HookInstaller.installStatusline(config: config, script: script)
         #expect(line()?["padding"] as? Int == 2)
         let input = #"{"rate_limits":{"five_hour":{"used_percentage":12,"resets_at":4000000000}}}"#
         #expect(try run(input) == "minha:\(input.utf8.count)\n")
         let saved = ClaudeLimits.read(path: dir.path("App Support/claude-limits.json"))
         #expect(saved.limits.map(\.usedPercent) == [12])
-        // Sem limites, o que já estava guardado fica.
+        // Without limits, previously stored data remains.
         _ = try run(#"{"model":{}}"#)
         #expect(ClaudeLimits.read(path: dir.path("App Support/claude-limits.json")).limits.count == 1)
         try HookInstaller.uninstallStatusline(config: config, script: script)
@@ -198,7 +198,7 @@ import Testing
         #expect(line()?["padding"] as? Int == 2)
     }
 
-    @Test func semBarraAnteriorRemoverTiraTudo() throws {
+    @Test func removalWithoutAPreviousStatuslineRemovesEverything() throws {
         try HookInstaller.installStatusline(config: config, script: script)
         #expect(try run("{}") == "")
         _ = try run(#"{"rate_limits":{}}"#)
@@ -208,7 +208,7 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: dir.path("App Support/claude-limits.json")))
     }
 
-    @Test func barraTrocadaDepoisNaoEMexida() throws {
+    @Test func subsequentlyReplacedStatuslineIsUntouched() throws {
         try HookInstaller.installStatusline(config: config, script: script)
         dir.write("settings.json", #"{"statusLine":{"type":"command","command":"outra"}}"#)
         try HookInstaller.uninstallStatusline(config: config, script: script)
@@ -217,7 +217,7 @@ import Testing
 }
 
 @Suite struct TranscriptEventTests {
-    @Test func oEventoTrazOCaminhoDoRegistro() {
+    @Test func eventIncludesTheLogPath() {
         let e = HookEvent(HookRequest(agent: "claude", body: Data(#"{"hook_event_name":"Stop","session_id":"1","transcript_path":"/x/a.jsonl"}"#.utf8)))
         #expect(e?.transcript == "/x/a.jsonl")
         #expect(TranscriptReader.supports(.claude, path: "/x/a.jsonl"))

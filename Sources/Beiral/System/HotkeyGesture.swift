@@ -1,6 +1,6 @@
 import Foundation
 
-/// Toque, toque duplo e toque longo de um atalho global. Portado do Ledge.
+/// Tap, double-tap, and long press for a global shortcut.
 @MainActor
 final class HotkeyGesture {
     var onTap: (() -> Void)?
@@ -15,7 +15,7 @@ final class HotkeyGesture {
     private var timer: Timer?
 
     func press(at time: TimeInterval) {
-        guard downAt == nil else { return }   // repetição da tecla
+        guard downAt == nil else { return }   // key repeat
         downAt = time
         consumed = false
         timer?.invalidate()
@@ -43,7 +43,7 @@ final class HotkeyGesture {
         }
     }
 
-    /// O atalho foi solto do sistema (mudou ou desligou): nada fica pendente.
+    /// The shortcut was unregistered from the system (changed or disabled): leave nothing pending.
     func cancel() {
         timer?.invalidate()
         timer = nil

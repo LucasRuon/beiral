@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ajustes > Calendário: a contagem no notch e o que o widget mostra.
+/// Settings > Calendar: the notch countdown and widget content.
 struct CalendarSettings: View {
     @AppStorage(Pref.calendarCountdown) private var countdown = false
     @AppStorage(Pref.calendarLead) private var lead = 15

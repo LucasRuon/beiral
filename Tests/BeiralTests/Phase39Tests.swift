@@ -3,7 +3,7 @@ import Testing
 @testable import Beiral
 
 @Suite struct Phase39Tests {
-    @Test func linkDeVideoSoltoNaBandejaEReconhecido() throws {
+    @Test func videoLinkDroppedOnTheShelfIsRecognized() throws {
         let dir = TempDir()
         let video = try #require(TrayDrop.writeLink(URL(string: "https://youtu.be/abc123")!, title: nil, into: dir.url))
         #expect(VideoDownloader.videoLink(inWebloc: video)?.absoluteString == "https://youtu.be/abc123")
@@ -12,7 +12,7 @@ import Testing
         #expect(VideoDownloader.videoLink(inWebloc: dir.write("nota.txt", "https://youtu.be/abc123")) == nil)
     }
 
-    @Test func acimaDe1080pConverteEExigeFFmpeg() {
+    @Test func resolutionsAbove1080pRequireConversionAndFFmpeg() {
         let u = URL(string: "https://youtu.be/abc123")!, out = URL(fileURLWithPath: "/tmp")
         let high = VideoDownloader.arguments(url: u, output: out, partials: out, quality: .p2160)
         #expect(high.contains("res:2160") && high.contains("bv*+ba/b"))
@@ -26,7 +26,7 @@ import Testing
         #expect(VideoQuality.available(ffmpeg: true) == VideoQuality.allCases)
     }
 
-    @Test func pacoteDoSafariEscritoHaPoucoMantemAVigia() throws {
+    @Test func recentlyWrittenSafariPackageKeepsTheWatcher() throws {
         let dir = TempDir()
         let plist = dir.write("filme.download/Info.plist", "x")
         let package = plist.deletingLastPathComponent()
@@ -34,7 +34,7 @@ import Testing
         #expect(DownloadsMonitor.hasPartials(dir.url))
     }
 
-    @Test func soOQueOMacNaoTocaEConvertido() {
+    @Test func onlyFormatsUnsupportedByTheMacAreConverted() {
         #expect(VideoDownloader.playsNatively(0x61766331))   // avc1
         #expect(VideoDownloader.playsNatively(0x68766331))   // hvc1
         #expect(!VideoDownloader.playsNatively(0x61763031))  // av01
@@ -42,19 +42,19 @@ import Testing
         #expect(!VideoDownloader.playsNatively(nil))
     }
 
-    @Test func convertidoTomaOLugarDoBaixado() throws {
+    @Test func convertedFileReplacesTheDownload() throws {
         let dir = TempDir()
         let original = dir.write("filme 2160p.webm", "velho"), converted = dir.write("tmp/convertido.mp4", "novo")
         let done = try #require(VideoDownloader.replace(original, with: converted))
         #expect(done.lastPathComponent == "filme 2160p.mp4")
         #expect(!FileManager.default.fileExists(atPath: original.path))
         #expect(try String(contentsOf: done, encoding: .utf8) == "novo")
-        // Sem o convertido nada é apagado.
+        // Without the converted file, nothing is deleted.
         #expect(VideoDownloader.replace(done, with: converted) == nil)
         #expect(FileManager.default.fileExists(atPath: done.path))
     }
 
-    @Test func parcialParadoHaHorasMantemTimerLento() throws {
+    @Test func partialStalledForHoursKeepsASlowTimer() throws {
         let dir = TempDir()
         #expect(DownloadsMonitor.idleInterval(dir.url) == nil)
         _ = dir.write("video.mp4.crdownload", "x")

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Fundo colorido tirado da capa. Fica transparente no topo (relógio) e no pé (senha) e não recebe cliques.
+/// Colored backdrop derived from the artwork. Transparent at the top (clock) and bottom (password); ignores clicks.
 struct LockBackdrop: View {
     @EnvironmentObject private var media: NowPlayingService
     @AppStorage(Pref.lockBackground) private var animated = true
@@ -29,7 +29,7 @@ struct LockBackdrop: View {
         .onChange(of: media.artwork) { _, a in tiny = a.flatMap(Self.shrink) }
     }
 
-    /// Opacidade de cima para baixo: nada onde o macOS escreve a hora e onde fica a senha.
+    /// Top-to-bottom opacity: transparent where macOS displays the time and password field.
     static let mask: [Gradient.Stop] = [
         .init(color: .clear, location: 0), .init(color: .clear, location: 0.2), .init(color: .black, location: 0.42),
         .init(color: .black, location: 0.68), .init(color: .clear, location: 0.86), .init(color: .clear, location: 1),
@@ -42,7 +42,7 @@ struct LockBackdrop: View {
             .rotationEffect(.degrees(angle))
     }
 
-    /// Reduzida a poucos pontos, a capa ampliada já vira manchas de cor, sem um desfoque caro.
+    /// Reduced to a few points, enlarged artwork becomes patches of color without an expensive blur.
     static func shrink(_ image: NSImage) -> NSImage? {
         let side = 12
         guard let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
@@ -54,13 +54,13 @@ struct LockBackdrop: View {
     }
 }
 
-/// A letra em tela grande: a linha cantada no meio, uma antes e duas depois.
+/// Lyrics on the big screen: the current line in the middle, one before and two after.
 struct LockLyrics: View {
     let lines: [LyricLine]
     @EnvironmentObject private var media: NowPlayingService
     @AppStorage(Pref.lockLyricsSize) private var sizeRaw = LockLyricsSize.medium.rawValue
 
-    /// As linhas à vista; `nil` mantém o lugar antes da primeira e depois da última.
+    /// Visible lines; `nil` preserves space before the first and after the last.
     static func window(_ lines: [LyricLine], current: Int?) -> [(index: Int, text: String?)] {
         let c = current ?? -1
         return (c - 1...c + 2).map { i in (i, lines.indices.contains(i) ? (lines[i].text.isEmpty ? "♪" : lines[i].text) : nil) }
@@ -85,7 +85,7 @@ struct LockLyrics: View {
     }
 }
 
-/// Volume e brilho enquanto os controles estão na tela. Lê 5 vezes por segundo, só durante o bloqueio.
+/// Volume and brightness while controls are visible. Read 5 times per second, only while locked.
 @MainActor
 final class LockLevels: ObservableObject {
     enum Kind { case volume, brightness }
@@ -93,7 +93,7 @@ final class LockLevels: ObservableObject {
     let volumeControl, volumeIndicator, brightnessControl, brightnessIndicator: Bool
     @Published private(set) var volume: Double = 0
     @Published private(set) var brightness: Double = 0
-    /// Até quando o indicador fica à vista depois de uma mudança.
+    /// How long the indicator stays visible after a change.
     @Published private(set) var flashing: Set<Kind> = []
     private var until: [Kind: Date] = [:]
     private var timer: Timer?
@@ -143,7 +143,7 @@ final class LockLevels: ObservableObject {
         SystemAudio.isMuted() == true ? 0 : SystemAudio.volume().map(Double.init)
     }
 
-    /// Mudança que vale um indicador (o brilho automático anda em passos menores que isto).
+    /// A change large enough to show an indicator (automatic brightness uses smaller steps).
     static func changed(_ old: Double, _ new: Double) -> Bool { abs(new - old) > 0.02 }
 
     private func poll(now: Date) {
@@ -160,7 +160,7 @@ final class LockLevels: ObservableObject {
     }
 }
 
-/// Barra vertical na borda: arrastar muda o valor quando o controle está ligado.
+/// Vertical edge bar: dragging changes the value when the control is enabled.
 struct LockEdgeSlider: View {
     @ObservedObject var levels: LockLevels
     let kind: LockLevels.Kind
@@ -202,7 +202,7 @@ struct LockEdgeSlider: View {
     }
 }
 
-/// O cadeado na altura do notch, ao lado do recorte: aparece aberto e se fecha.
+/// The padlock at notch height, beside the cutout: appears open, then closes.
 struct LockNotch: View {
     static let wing: CGFloat = 38
     @State private var closed = false

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Um trecho da linha do tempo. Os tempos são sempre os do vídeo original.
+/// A timeline segment. Times always refer to the original video.
 struct TimelinePiece: Identifiable, Equatable {
     var id = UUID()
     var start: Double
@@ -10,9 +10,9 @@ struct TimelinePiece: Identifiable, Equatable {
     var duration: Double { end - start }
 }
 
-/// Aparar, dividir, remover e devolver trechos. Nada aqui mexe no arquivo. Portado do Printou.
+/// Trim, split, remove, and restore segments. Nothing here modifies the file.
 struct EditTimeline: Equatable {
-    /// O menor pedaço que uma divisão ou o aparo deixam.
+    /// The smallest piece a split or trim can leave.
     static let minimumPiece = 0.15
 
     private(set) var pieces: [TimelinePiece]
@@ -35,7 +35,7 @@ struct EditTimeline: Equatable {
 
     func piece(id: UUID?) -> TimelinePiece? { pieces.first { $0.id == id } }
 
-    /// Divide em `t`; devolve o pedaço da direita, ou `nil` perto demais de uma ponta.
+    /// Splits at `t`; returns the right piece, or `nil` if too close to an edge.
     @discardableResult
     mutating func split(at t: Double) -> UUID? {
         guard let i = pieces.firstIndex(where: { t > $0.start + Self.minimumPiece && t < $0.end - Self.minimumPiece }) else { return nil }
@@ -54,9 +54,9 @@ struct EditTimeline: Equatable {
     mutating func trim(start: Double) { trimStart = min(max(0, start), trimEnd - Self.minimumPiece) }
     mutating func trim(end: Double) { trimEnd = max(min(duration, end), trimStart + Self.minimumPiece) }
 
-    /// Volta ao vídeo inteiro.
+    /// Restores the entire video.
     mutating func reset() {
-        // O primeiro trecho mantém a identidade: desfazer tudo volta a ser igual ao que se abriu.
+        // The first segment retains its identity: undoing everything matches the initially opened state.
         var first = pieces[0]
         first.end = duration
         first.removed = false
@@ -65,7 +65,7 @@ struct EditTimeline: Equatable {
         trimEnd = first.end
     }
 
-    /// O que fica no vídeo final, com os vizinhos juntos.
+    /// What remains in the final video, with adjacent ranges merged.
     var keptRanges: [ClosedRange<Double>] {
         var result: [ClosedRange<Double>] = []
         for p in pieces where !p.removed {
@@ -82,11 +82,11 @@ struct EditTimeline: Equatable {
 
     var finalDuration: Double { keptRanges.reduce(0) { $0 + $1.upperBound - $1.lowerBound } }
 
-    /// Para a prévia: se `t` está fora do que fica, para onde pular; `nil` se `t` fica.
-    /// Depois do último trecho, devolve a duração inteira.
+    /// For the preview: where to jump if `t` is outside the kept ranges; `nil` if `t` is kept. After the last segment,
+    /// returns the full duration.
     func skipTarget(from t: Double) -> Double? {
         let kept = keptRanges
-        // O tocador devolve tempos arredondados ao quadro: um fio antes da borda já é o trecho.
+        // The player returns frame-rounded times: a fraction before the boundary already counts as the segment.
         if kept.contains(where: { t >= $0.lowerBound - 0.02 && t < $0.upperBound }) { return nil }
         return kept.first { $0.lowerBound > t }?.lowerBound ?? duration
     }

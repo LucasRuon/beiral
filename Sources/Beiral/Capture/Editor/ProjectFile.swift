@@ -12,10 +12,10 @@ enum ProjectError: LocalizedError {
     var errorDescription: String? { String(localized: "The project is damaged or isn’t an editing project.") }
 }
 
-/// Projeto editável: a imagem original e os objetos. É o mesmo formato do `.printou`, então os projetos do
-/// Printou abrem aqui e, salvos de volta, continuam abrindo lá.
+/// Editable project: the original image and objects. Uses the `.printou` format; files remain compatible after
+/// saving.
 struct EditorProject: Codable {
-    /// `.beiral` é o nosso (`.beiral`, o nome antigo, também abre); `.printou` é lido e regravado.
+    /// `.beiral` is the native format (`.beiral`, the old name, also opens); `.printou` is read and rewritten.
     static let extensions = ["beiral", "meunotch", "printou"]
 
     static func isProject(_ url: URL) -> Bool { extensions.contains(url.pathExtension.lowercased()) }
@@ -41,7 +41,7 @@ struct EditorProject: Codable {
         var cornerRadius: CGFloat
         var shadow: Bool
 
-        /// O Printou chama o papel de parede de `desktop`.
+        /// The wallpaper is stored as `desktop` in the compatible format.
         init(_ b: EditorBackground) {
             style = b.style == .wallpaper ? "desktop" : b.style.rawValue
             padding = b.padding
@@ -50,7 +50,7 @@ struct EditorProject: Codable {
         }
 
         var editor: EditorBackground {
-            // `custom` (imagem própria do Printou) não veio: vira o papel de parede.
+            // `custom` (a custom image from the compatible format) is not supported: use the wallpaper instead.
             let value: WindowBackground = style == "desktop" || style == "custom" ? .wallpaper : WindowBackground(rawValue: style) ?? .ocean
             return EditorBackground(style: value, padding: padding, cornerRadius: cornerRadius, shadow: shadow)
         }
@@ -97,7 +97,7 @@ struct EditorProject: Codable {
         catch is DecodingError { throw ProjectError.unreadable }
     }
 
-    /// Remonta o documento. Um projeto com objeto que não conhecemos é recusado: salvar por cima o perderia.
+    /// Rebuilds the document. Projects with unknown objects are rejected: saving over them would lose those objects.
     @MainActor
     func makeDocument() throws -> EditorDocument {
         guard version == 1, let base = Self.decode(image), EditorDocument.fits(base.pixelSize) else { throw ProjectError.unreadable }

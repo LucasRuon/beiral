@@ -19,11 +19,11 @@ enum ClipCardSize: String, CaseIterable, Identifiable {
         case .large: CGSize(width: 224, height: 246)
         }
     }
-    /// Cabeçalho, cartões e margens.
+    /// Header, cards, and margins.
     var shelfHeight: CGFloat { card.height + 78 }
 }
 
-/// O nome que está sendo escrito no alto da prateleira.
+/// Name being typed at the top of the Clipboard panel.
 struct ClipNaming: Equatable {
     enum Target: Equatable {
         case newPinboard
@@ -39,29 +39,29 @@ struct ClipNaming: Equatable {
     }
 }
 
-/// O texto que está sendo escrito: um item (`id`) ou um novo.
+/// Text being edited: an existing item (`id`) or a new one.
 struct ClipDraft: Equatable {
     var id: UUID?
     var text = ""
 }
 
-/// Estado da prateleira aberta: o filtro e o cartão marcado pelo teclado.
+/// Open Clipboard panel state: filter and keyboard-highlighted card.
 @MainActor
 final class ClipShelfState: ObservableObject {
     @Published var filter = ClipFilter() { didSet { if filter != oldValue { select(0); selection.clear() } } }
-    /// Vários cartões marcados (⌘ e ⇧ clique, ⇧ setas, ⌘A).
+    /// Multiple selected cards (⌘ and ⇧ click, ⇧ arrows, ⌘A).
     @Published var selection = ClipSelection()
-    /// Faltou a Acessibilidade para colar: a prateleira explica e oferece conceder.
+    /// Accessibility permission is missing for pasting: the Clipboard panel explains and offers to grant it.
     @Published var needsPermission = false
-    /// O cartão marcado é guardado pela identidade: uma cópia que chega não troca o que o Return vai copiar.
+    /// Tracks the highlighted card by identity: newly copied content cannot change what Return will copy.
     @Published var selectedID: UUID?
     private var lastIndex = 0
-    /// Pede o foco na busca; muda de número a cada pedido.
+    /// Requests search focus; the number changes with each request.
     @Published var searchRequest = 0
     @Published var naming: ClipNaming?
-    /// Editor de texto aberto. Fica se a prateleira fechar no meio: nada do que foi escrito se perde.
+    /// Open text editor. Retained if the Clipboard panel closes midway, so no typed text is lost.
     @Published var draft: ClipDraft?
-    /// Itens que entram no pinboard que está sendo criado.
+    /// Items to add to the pinboard being created.
     var pendingPin: [ClipItem] = []
     @Published var shown = false
     @Published var notice: String? { didSet { isCopiedNotice = false } }
@@ -77,12 +77,12 @@ final class ClipShelfState: ObservableObject {
         filter.apply(ClipboardHistory.shared.entries, pinboards: ClipboardHistory.shared.library.pinboards)
     }
 
-    /// Valores de `app:`, `tipo:` e `data:` enquanto se digita.
+    /// Values for `app:`, `tipo:`, and `data:` while typing.
     var suggestions: ClipSearch.Suggestions? {
         ClipSearch.suggestions(for: filter.query, apps: Array(Set(ClipboardHistory.shared.entries.compactMap(\.sourceName))).sorted())
     }
 
-    /// Posição do marcado; se ele saiu da lista, o vizinho que ficou no lugar.
+    /// Highlighted item's position; if it left the list, the neighbor now occupying its place.
     func selection(in items: [ClipItem]) -> Int {
         items.firstIndex { $0.id == selectedID } ?? min(lastIndex, max(items.count - 1, 0))
     }
@@ -93,7 +93,7 @@ final class ClipShelfState: ObservableObject {
         selectedID = list.indices.contains(lastIndex) ? list[lastIndex].id : nil
     }
 
-    /// Setas; com ⇧, estendem a seleção.
+    /// Arrow keys; ⇧ extends the selection.
     func move(_ step: Int, extending: Bool = false) {
         let list = items
         let from = selection(in: list)
@@ -103,7 +103,7 @@ final class ClipShelfState: ObservableObject {
         else { selection.clear() }
     }
 
-    /// Em que itens as ações valem: a seleção, na ordem dela, ou só o marcado.
+    /// Items actions apply to: the selection in its own order, or just the highlighted item.
     func targets(in list: [ClipItem]) -> [ClipItem] {
         if selection.isActive { return selection.ids.compactMap { id in list.first { $0.id == id } } }
         let i = selection(in: list)
@@ -129,7 +129,7 @@ final class ClipShelfState: ObservableObject {
         pendingPin = []
     }
 
-    /// Grava o rascunho: item novo (que vira o marcado) ou o texto trocado.
+    /// Saves the draft: a new item (which becomes highlighted) or replacement text.
     func commitDraft() {
         guard let draft, !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let history = ClipboardHistory.shared
@@ -143,7 +143,7 @@ final class ClipShelfState: ObservableObject {
         self.draft = nil
     }
 
-    /// Clique num cartão. `true` quando foi só seleção (⌘ ou ⇧).
+    /// Card click. `true` for selection only (⌘ or ⇧).
     func click(_ item: ClipItem, command: Bool, shift: Bool) -> Bool {
         let list = items
         let marked = selection(in: list)
@@ -161,7 +161,7 @@ final class ClipShelfState: ObservableObject {
     }
 }
 
-/// Recebe o teclado sem ativar o Beiral: o app em que você está continua na frente para colar.
+/// Takes keyboard input without activating Beiral: the current app stays in front for pasting.
 private final class ShelfPanel: NSPanel {
     var onKey: ((NSEvent) -> Bool)?
     override var canBecomeKey: Bool { true }
@@ -171,7 +171,7 @@ private final class ShelfPanel: NSPanel {
         super.sendEvent(event)
     }
 
-    /// A roda do mouse rola os cartões sem precisar de ⇧ (portado da Prancheta).
+    /// Mouse wheel scrolls cards without requiring ⇧.
     private func scrollSideways(_ event: NSEvent) -> Bool {
         guard abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX), let root = contentView else { return false }
         func find(_ view: NSView) -> NSScrollView? {
@@ -182,7 +182,7 @@ private final class ShelfPanel: NSPanel {
             return scroll
         }
         guard let scroll = find(root) else { return false }
-        // A roda comum manda "linhas"; o trackpad já manda pontos.
+        // A regular wheel sends "lines"; a trackpad sends points.
         let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY : event.scrollingDeltaY * 14
         let clip = scroll.contentView
         let maxX = max((scroll.documentView?.frame.width ?? 0) - clip.bounds.width, 0)
@@ -192,7 +192,7 @@ private final class ShelfPanel: NSPanel {
     }
 }
 
-/// A prateleira na base da tela (⌃⌘6).
+/// Clipboard panel at the bottom of the screen (⌃⌘6).
 @MainActor
 final class ClipShelfController {
     static let shared = ClipShelfController()
@@ -205,7 +205,7 @@ final class ClipShelfController {
     private var clickMonitor: Any?
     private var ownClickMonitor: Any?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
-    /// O app que estava na frente quando a prateleira abriu: só nele se cola.
+    /// App that was in front when the Clipboard panel opened: paste only into it.
     private var target: pid_t?
 
     var isVisible: Bool { panel != nil }
@@ -245,7 +245,7 @@ final class ClipShelfController {
         panel.contentView = host
         self.panel = panel
         panel.makeKeyAndOrderFront(nil)
-        // Sem campo com o foco, as setas e o Return são da prateleira.
+        // With no field focused, arrow keys and Return belong to the Clipboard panel.
         DispatchQueue.main.async { [self] in
             panel.makeFirstResponder(nil)
             withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { state.shown = true }
@@ -268,12 +268,12 @@ final class ClipShelfController {
         panel.contentView = nil
     }
 
-    /// Some com clique fora, troca de app ou de Space e antes de a tela bloquear.
+    /// Hides on outside clicks, app or Space changes, and before the screen locks.
     private func watch() {
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { if self?.sharing.isShowing != true { self?.hide() } }
         }
-        // O monitor global não vê os cliques nas janelas do próprio Beiral (Ajustes, notch).
+        // The global monitor misses clicks in Beiral's own windows (Settings, notch).
         ownClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             MainActor.assumeIsolated {
                 if let window = event.window, window !== self?.panel, window !== self?.preview.window,
@@ -295,9 +295,9 @@ final class ClipShelfController {
         }
     }
 
-    // MARK: - Editar e compartilhar
+    // MARK: - Edit and share
 
-    /// Sem item, um novo.
+    /// Without an item, create a new one.
     func edit(_ item: ClipItem? = nil) {
         preview.hide()
         state.naming = nil
@@ -316,7 +316,7 @@ final class ClipShelfController {
         else { sharing.show(objects, in: view) }
     }
 
-    // MARK: - Prévia grande
+    // MARK: - Large preview
 
     func togglePreview(_ item: ClipItem? = nil) {
         if preview.isShown { return preview.hide() }
@@ -328,7 +328,7 @@ final class ClipShelfController {
         preview.show(item, above: panel.frame, on: screen, shared: UserDefaults.standard.bool(forKey: Pref.clipboardShowInSharing))
     }
 
-    /// O marcado mudou (setas, busca, exclusão): a prévia acompanha.
+    /// The selection changed (arrow keys, search, deletion): the preview follows.
     func previewFollows() {
         guard preview.isShown, let panel, let screen else { return }
         let list = state.items
@@ -337,13 +337,13 @@ final class ClipShelfController {
         preview.show(list[i], above: panel.frame, on: screen, shared: false)
     }
 
-    /// O texto lido de uma imagem.
+    /// Text read from an image.
     func copyText(_ text: String) {
         ClipboardHistory.shared.copyText(text)
         flash(String(localized: "Text copied"))
     }
 
-    /// O diálogo ativa o app, o que fecharia a prateleira: ela sai antes.
+    /// The dialog activates the app, which would close the Clipboard panel: dismiss it first.
     func confirmClearAll() {
         hide()
         NSApp.activate(ignoringOtherApps: true)
@@ -356,7 +356,7 @@ final class ClipShelfController {
         if alert.runModal() == .alertFirstButtonReturn { ClipboardHistory.shared.clearAll() }
     }
 
-    /// Clique e Return: colar no app (de fábrica) ou só copiar, conforme os Ajustes.
+    /// Click and Return: paste into the app (default) or just copy, as set in Settings.
     func choose(_ items: [ClipItem], plain: Bool = false) {
         if UserDefaults.standard.bool(forKey: Pref.clipboardPasteDirect) { paste(items, plain: plain) }
         else { copy(items, plain: plain) }
@@ -369,7 +369,7 @@ final class ClipShelfController {
         flashCopied()
     }
 
-    /// Copia e envia ⌘V ao app em que você estava. Sem saber qual é, ou sem Acessibilidade, só copia e explica.
+    /// Copy and send ⌘V to the previous app. If it is unknown or Accessibility is unavailable, just copy and explain.
     func paste(_ items: [ClipItem], plain: Bool = false) {
         guard put(items, plain: plain) else { return }
         pasteCopied()
@@ -390,7 +390,7 @@ final class ClipShelfController {
         return done
     }
 
-    /// O que já está na área de transferência vai para o app de destino.
+    /// Send the current clipboard contents to the target app.
     private func pasteCopied() {
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         switch PastePlan.make(trusted: HUDService.hasAccessibility, target: target, frontmost: front,
@@ -398,7 +398,7 @@ final class ClipShelfController {
         case .paste(let pid):
             hide()
             ClipPaster.send(to: pid, interrupted: { [weak self] in self?.isVisible == true }) {
-                // Com a Pilha ligada, o primeiro dela volta depois de o app ler o que foi colado.
+                // With Stack enabled, restore its first item after the app reads the pasted contents.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { ClipStackController.shared.reload() }
             }
         case .needsPermission:
@@ -425,7 +425,7 @@ final class ClipShelfController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [state] in if state.notice == text { state.notice = nil } }
     }
 
-    /// Um só sai mesmo fixado, como sempre; em lote, favoritos e itens com categoria ficam.
+    /// A single item is removed even if pinned, as before; batch deletion keeps favorites and categorized items.
     func delete(_ items: [ClipItem]) {
         if let only = items.first, items.count == 1 { ClipboardHistory.shared.remove(only) }
         else if ClipboardHistory.shared.removeLoose(items) > 0 { flash(String(localized: "Favorites and categorized items were kept")) }
@@ -437,15 +437,15 @@ final class ClipShelfController {
         ClipStackController.shared.add(items)
     }
 
-    /// Cartões que as teclas 1–9 alcançam, pelo código da tecla (com ⇧ o caractere vira "!", "@"…).
+    /// Cards reached by keys 1–9, using key codes (⇧ changes the character to "!", "@"…).
     private static let digitKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
 
     private func key(_ event: NSEvent) -> Bool {
         let editor = panel?.firstResponder as? NSTextView
-        // Acento em composição: Esc e setas são do campo.
+        // While composing an accent, Esc and arrow keys belong to the field.
         if editor?.hasMarkedText() == true { return false }
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        // No editor, as teclas são do texto: só ⌘↩ salva e Esc desiste.
+        // In the editor, keys edit text: only ⌘↩ saves and Esc cancels.
         if state.draft != nil {
             if event.keyCode == 53 { state.draft = nil; return true }
             if flags == .command, event.keyCode == 36 || event.keyCode == 76 { state.commitDraft(); return true }
@@ -462,29 +462,29 @@ final class ClipShelfController {
         let items = state.items
         state.selection.keep(items.map(\.id))
         let targets = state.targets(in: items)
-        /// Dentro da busca com texto, as teclas de edição são do campo.
+        /// When the search field contains text, editing keys belong to it.
         let typing = editor != nil && !state.filter.query.isEmpty
         switch event.keyCode {
-        // Espaço abre a prévia grande; na busca com texto é só um espaço.
+        // Space opens the large preview; in a search field containing text, it just inserts a space.
         case 49 where flags.isEmpty && !typing:
             togglePreview()
             return true
-        case 48 where flags.isEmpty:   // Tab aceita a primeira sugestão da busca
+        case 48 where flags.isEmpty:   // Tab accepts the first search suggestion
             guard let suggestions = state.suggestions, let first = suggestions.options.first else { return false }
             state.filter.query = suggestions.apply(first, to: state.filter.query)
             state.searchRequest += 1
             return true
-        case 36, 76:   // Return; com ⇧, sem formatação
+        case 36, 76:   // Return; with ⇧, plain text
             choose(targets, plain: flags.contains(.shift))
             return true
-        case 123, 124:   // ← →: na busca com texto, andam no texto até o fim dele
+        case 123, 124:   // ← →: in a search field containing text, move through the text to its end
             if typing, let editor {
                 let caret = editor.selectedRange()
                 if event.keyCode == 123 || caret.length > 0 || caret.location < (editor.string as NSString).length { return false }
             }
             state.move(event.keyCode == 123 ? -1 : 1, extending: flags.contains(.shift))
             return true
-        case 126, 125:   // ↑ ↓ andam nos cartões sempre
+        case 126, 125:   // ↑ ↓ always move between cards
             state.move(event.keyCode == 126 ? -1 : 1, extending: flags.contains(.shift))
             return true
         case 51 where flags == .command:   // ⌘⌫
@@ -506,12 +506,12 @@ final class ClipShelfController {
             case "r" where targets.count == 1: rename(targets[0]); return true
             case "e" where targets.count == 1 && targets[0].isEditable: edit(targets[0]); return true
             case "a" where !typing: state.selection.all(items.map(\.id)); return true
-            // Texto marcado na busca é o que se quer copiar.
+            // Selected search text is what the user wants to copy.
             case "c" where (editor?.selectedRange().length ?? 0) == 0: copy(targets); return true
             default: break
             }
         }
-        // Começou a digitar sem o foco na busca: vai para ela.
+        // Typing without search focus moves focus to the search field.
         if editor == nil, flags.subtracting(.shift).isEmpty, let c = event.characters, c.count == 1,
            c.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.union(.punctuationCharacters).contains($0) }) {
             state.filter.query += c
@@ -572,7 +572,7 @@ private struct ClipShelfView: View {
         .foregroundStyle(.white)
         .overlay { if state.draft != nil { ClipEditor(state: state) } }
         .offset(y: state.shown ? 0 : size.shelfHeight)
-        // Excluído pelo mouse ou vencido sai também da seleção.
+        // Items deleted with the mouse or expired are also removed from the selection.
         .onChange(of: history.entries.map(\.id)) { _, _ in
             state.selection.keep(state.items.map(\.id))
             ClipShelfController.shared.previewFollows()
@@ -581,7 +581,7 @@ private struct ClipShelfView: View {
         .onChange(of: state.filter) { _, _ in ClipShelfController.shared.previewFollows() }
         .onChange(of: state.searchRequest) { _, _ in
             searching = true
-            // O foco novo seleciona tudo: a tecla que abriu a busca seria apagada pela próxima.
+            // New focus selects all: the next key would erase the character that opened search.
             DispatchQueue.main.async { (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
         }
     }
@@ -649,7 +649,7 @@ private struct ClipShelfView: View {
                     chip(nil, symbol: "plus", on: false, help: String(localized: "New pinboard")) { state.newPinboard() }
                 }
             }
-            // Fora do bloco dos pinboards: renomear um item e "Novo pinboard…" do cartão valem com eles escondidos.
+            // Outside the pinboards block: renaming an item and the card's "New pinboard…" work with pinboards hidden.
             if let naming = state.naming {
                 TextField(naming.placeholder, text: Binding(get: { state.naming?.text ?? "" }, set: { state.naming?.text = $0 }))
                     .textFieldStyle(.plain).font(.system(size: 12))
@@ -706,7 +706,7 @@ private struct ClipShelfView: View {
         .padding(.horizontal, 16).frame(height: 28)
     }
 
-    /// Gravando: o menu pausa por um tempo. Pausado: o botão retoma.
+    /// Recording: the menu pauses for a duration. Paused: the button resumes.
     @ViewBuilder private var pauseControl: some View {
         let until = history.pausedUntil
         if !capture || until != nil {
@@ -747,7 +747,7 @@ private struct ClipCard: View {
     let item: ClipItem
     let size: CGSize
     let selected: Bool
-    /// Posição na ordem de colar, na seleção múltipla.
+    /// Position in the paste order for multiple selections.
     let number: Int?
     let state: ClipShelfState
     let pinboards: [ClipPinboard]
@@ -759,7 +759,7 @@ private struct ClipCard: View {
         return Color(.sRGB, red: c?.r ?? 0, green: c?.g ?? 0, blue: c?.b ?? 0, opacity: 1)
     }
 
-    /// Os pinboards do item, na ordem em que foi posto neles.
+    /// The item's pinboards, in the order it was added to them.
     private var boards: [ClipPinboard] { item.pinboards.compactMap { id in pinboards.first { $0.id == id } } }
 
     var body: some View {
@@ -784,10 +784,10 @@ private struct ClipCard: View {
         .onTapGesture { tapped() }
         .onDrag { dragProvider }
         .overlay {
-            // `.onDrag` leva um só: com vários arquivos, o arrasto é do AppKit, um item por arquivo.
+            // `.onDrag` carries one item: for multiple files, AppKit handles dragging with one item per file.
             if dragsMany {
                 ManyDrag(writers: { ClipShare.objects(dragged) }) { tapped() }
-                    // Só o rodapé, com os botões, fica de fora.
+                    // Only the footer containing the buttons is excluded.
                     .padding(.bottom, 24)
             }
         }
@@ -811,7 +811,7 @@ private struct ClipCard: View {
                 Text(item.date, format: .relative(presentation: .named)).font(.system(size: 10)).opacity(0.75).lineLimit(1)
             }
             Spacer(minLength: 4)
-            // Em mais de um pinboard, um ponto para cada um dos outros.
+            // When in multiple pinboards, show a dot for each additional one.
             ForEach(boards.dropFirst().prefix(4)) { board in
                 Circle().fill(Self.tint(board)).frame(width: 7, height: 7)
                     .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1)).help(board.name)
@@ -912,7 +912,7 @@ private struct ClipCard: View {
     }
 
     @ViewBuilder private var menu: some View {
-        // Botão direito num cartão da seleção age sobre ela toda.
+        // Right-clicking a selected card acts on the entire selection.
         if number != nil {
             let all = state.targets(in: state.items)
             Button("Paste \(all.count) Items") { ClipShelfController.shared.paste(all) }
@@ -958,7 +958,7 @@ private struct ClipCard: View {
         Button("Delete", role: .destructive) { ClipboardHistory.shared.remove(item) }
     }
 
-    /// Marcado: entra ou sai do pinboard. Em vários, só sai quando todos já estão.
+    /// Toggle pinboard membership. For multiple items, remove only when all are already members.
     private func pinboardMenu(_ items: [ClipItem]) -> some View {
         Menu("Pinboards") {
             ForEach(pinboards) { board in
@@ -972,18 +972,18 @@ private struct ClipCard: View {
         }
     }
 
-    /// O que sai no arrasto: um cartão da seleção leva todos.
+    /// Drag contents: dragging a selected card carries the entire selection.
     private var dragged: [ClipItem] { number == nil ? [item] : state.targets(in: state.items) }
 
-    /// Vários arquivos, ou uma seleção com imagem ou arquivo no meio.
+    /// Multiple files, or a selection containing an image or file.
     private var dragsMany: Bool {
         if number == nil { return item.kind == .file && item.paths.count > 1 }
         let all = dragged
         return all.count > 1 && all.contains { $0.kind == .image || $0.kind == .file }
     }
 
-    /// Arrastar o cartão para fora leva o conteúdo, do formato mais rico ao mais simples. Um cartão da seleção
-    /// leva todos (só textos: um bloco; o resto é do `ManyDrag`).
+    /// Dragging a card out carries its contents, from richest to simplest format. A selected card carries all selected
+    /// items (text only: one block; otherwise handled by `ManyDrag`).
     private var dragProvider: NSItemProvider {
         let all = dragged
         if all.count > 1, all.allSatisfy({ $0.kind != .image && $0.kind != .file }) {
@@ -1019,7 +1019,7 @@ private struct ClipCard: View {
     }
 }
 
-/// O editor de texto por cima da prateleira: item novo ou o texto de um que já existe.
+/// The text editor over the Clipboard panel: a new item or the text of an existing one.
 private struct ClipEditor: View {
     @ObservedObject var state: ClipShelfState
     @FocusState private var focused: Bool
@@ -1053,7 +1053,7 @@ private struct ClipEditor: View {
         }
         .onAppear {
             focused = true
-            // O cursor começa no fim do texto, não onde o foco o deixar.
+            // Start the cursor at the end of the text, regardless of where focus would place it.
             DispatchQueue.main.async {
                 DispatchQueue.main.async { (NSApp.keyWindow?.firstResponder as? NSTextView)?.moveToEndOfDocument(nil) }
             }

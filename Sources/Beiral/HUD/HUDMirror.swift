@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 import Combine
 
-/// "Mostrar em todas as telas": o HUD aparece também nas telas sem notch do Beiral, numa janela
-/// própria que não recebe cliques e só existe enquanto o HUD está à vista.
+/// "Show on all displays": also show the HUD on displays without Beiral's notch, in a separate click-through window
+/// that exists only while the HUD is visible.
 @MainActor
 final class HUDMirror {
     static let shared = HUDMirror()
@@ -19,7 +19,8 @@ final class HUDMirror {
         }
     }
 
-    /// Telas que precisam da cópia: as sem notch do Beiral, menos as em tela cheia onde o HUD não foi liberado.
+    /// Displays needing a copy: those without Beiral's notch, excluding fullscreen displays where the HUD is not
+    /// allowed.
     nonisolated static func targets<ID: Hashable>(all: [ID], withNotch: Set<ID>, blocked: Set<ID>) -> [ID] {
         all.filter { !withNotch.contains($0) && !blocked.contains($0) }
     }
@@ -52,7 +53,7 @@ final class HUDMirror {
         }
     }
 
-    /// Deixa o HUD recolher antes de tirar as janelas.
+    /// Let the HUD collapse before removing the windows.
     private func close(after delay: TimeInterval) {
         guard !panels.isEmpty else { return }
         let work = DispatchWorkItem { [weak self] in
@@ -68,7 +69,7 @@ final class HUDMirror {
 private struct HUDMirrorView: View {
     let geometry: NotchGeometry
     @ObservedObject private var hud = HUDService.shared
-    /// Último evento, para o desenho não esvaziar enquanto recolhe.
+    /// Last event, so the view does not go blank while collapsing.
     @State private var last: HUDEvent?
 
     var body: some View {

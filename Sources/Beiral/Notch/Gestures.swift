@@ -1,21 +1,21 @@
 import AppKit
 
-/// Deslize de dois dedos, na direção em que os dedos andaram (independe de "rolagem natural").
+/// Two-finger swipe in the direction the fingers moved (independent of natural scrolling).
 enum Swipe: Equatable { case up, down, left, right }
 
-/// Junta os eventos de rolagem de um gesto e dispara uma vez só, no eixo que predominou.
+/// Accumulates a gesture's scroll events and fires once, on the dominant axis.
 struct SwipeRecognizer {
     static let threshold: CGFloat = 50
-    /// Pausa que separa um gesto do próximo quando os eventos não trazem fase.
+    /// Pause separating gestures when events have no phase.
     static let pause: TimeInterval = 0.25
 
     private var x: CGFloat = 0, y: CGFloat = 0
     private var fired = false
     private var last: TimeInterval = 0
 
-    /// `inverted`: rolagem natural ligada (`NSEvent.isDirectionInvertedFromDevice`).
+    /// `inverted`: natural scrolling enabled (`NSEvent.isDirectionInvertedFromDevice`).
     mutating func feed(dx: CGFloat, dy: CGFloat, inverted: Bool, began: Bool, ended: Bool, momentum: Bool, at time: TimeInterval) -> Swipe? {
-        // A inércia não conta: o gesto já disparou ou desistiu quando os dedos saíram.
+        // Ignore momentum: the gesture has already fired or been abandoned when the fingers lift.
         guard !momentum else { return nil }
         if began || time - last > Self.pause { x = 0; y = 0; fired = false }
         last = time
@@ -24,12 +24,12 @@ struct SwipeRecognizer {
         defer { if ended { x = 0; y = 0; fired = false } }
         guard !fired, max(abs(x), abs(y)) >= Self.threshold else { return nil }
         fired = true
-        // `y` positivo = dedos para baixo; `x` positivo = dedos para a direita.
+        // Positive `y` = fingers down; positive `x` = fingers right.
         return abs(x) > abs(y) ? (x > 0 ? .right : .left) : (y > 0 ? .down : .up)
     }
 }
 
-/// O que um deslize faz, conforme o estado do notch.
+/// What a swipe does, depending on the notch state.
 enum SwipeAction: Equatable {
     case open, close, dismiss, restore, next, previous, dismissMessage
 
@@ -38,9 +38,9 @@ enum SwipeAction: Equatable {
         var vertical = true
         var horizontal = true
         var invert = false
-        /// Há algo dispensado esperando para voltar.
+        /// A dismissed item is waiting to return.
         var hasDismissed = false
-        /// Há uma mensagem no notch fechado: o deslize para os lados a fecha, em vez de trocar de faixa.
+        /// A message is in the closed notch: a horizontal swipe dismisses it instead of changing tracks.
         var message = false
     }
 
@@ -48,12 +48,12 @@ enum SwipeAction: Equatable {
         switch swipe {
         case .up, .down:
             guard c.vertical else { return nil }
-            // Com atraso zero o notch já abriu sob o mouse quando o dedo desce: ainda assim traz de volta.
+            // With zero delay, the notch is already open under the mouse when the finger moves down: still restore the item.
             if c.isOpen { return swipe == .up ? .close : (c.hasDismissed ? .restore : nil) }
             if swipe == .up { return .dismiss }
             return c.hasDismissed ? .restore : .open
         case .left, .right:
-            // Aberto, quem troca de faixa é o próprio player, só com o mouse sobre ele.
+            // When open, the player itself handles track changes, only while the mouse is over it.
             guard !c.isOpen else { return nil }
             if c.message { return .dismissMessage }
             guard c.horizontal else { return nil }
@@ -61,18 +61,18 @@ enum SwipeAction: Equatable {
         }
     }
 
-    /// Dedos para a esquerda avançam, como quem empurra a faixa atual para fora; a opção troca os lados.
+    /// Fingers moving left advance, as if pushing the current track out; the option reverses the directions.
     static func track(_ swipe: Swipe, invert: Bool) -> SwipeAction? {
         guard swipe == .left || swipe == .right else { return nil }
         return (swipe == .left) != invert ? .next : .previous
     }
 }
 
-/// Onde o mouse está no notch fechado: no meio (o recorte) ou numa das abas, que mostram informação sem abrir.
+/// Mouse position in the closed notch: center (the cutout) or a side tab, which shows information without opening.
 enum ClosedZone: Equatable {
     case leading, trailing, center, card
 
-    /// `notch` é a largura do recorte; `strip`, a altura da faixa de cima (abaixo dela fica o cartão).
+    /// `notch` is the cutout width; `strip` is the top strip's height (the card is below it).
     static func at(_ p: CGPoint, midX: CGFloat, top: CGFloat, notch: CGFloat, strip: CGFloat) -> ClosedZone {
         if p.y < top - strip { return .card }
         if p.x < midX - notch / 2 { return .leading }

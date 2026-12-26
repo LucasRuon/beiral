@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// O que pode entrar na fileira do Nook. Terminal e Prompter ficam na área Widgets: precisam do notch inteiro.
+/// Items allowed in the Home row. Terminal and Prompter stay in the Widgets area: they need the entire notch.
 enum NookItem: String, CaseIterable, Identifiable {
     case media, calendar, notes, todos, pomodoro, timers, clipboard, mirror, pulse, shortcuts, tray, volume, usage, weather
     var id: String { rawValue }
 
-    /// O widget correspondente (mídia e bandeja não são widgets que se liguem ou desliguem).
+    /// The corresponding widget (media and Shelf are not widgets that can be enabled or disabled).
     var widget: WidgetKind? { WidgetKind(rawValue: rawValue) }
 
     init?(widget: WidgetKind) { self.init(rawValue: widget.rawValue) }
@@ -25,7 +25,7 @@ enum NookItem: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Largura em células.
+    /// Width in cells.
     var cells: Int {
         switch self {
         case .mirror: 2
@@ -36,108 +36,109 @@ enum NookItem: String, CaseIterable, Identifiable {
     var width: CGFloat { CGFloat(cells) * NookLayout.cell }
 }
 
-/// Contas da fileira, sem estado.
+/// Stateless row calculations.
 enum NookLayout {
     static let cell: CGFloat = 54
     static let spacing: CGFloat = 12
-    /// Margem lateral do conteúdo do notch aberto (os dois lados somados).
+    /// Side margins of the open notch content (both sides combined).
     static var margins: CGFloat { 2 * (Tunable.contentMargin.value() + 10) }
-    /// Largura mínima do notch aberto: cabe o menu de áreas de um lado e os botões do outro.
+    /// Minimum open notch width: fits the area menu on one side and buttons on the other.
     static let minNotchWidth: CGFloat = 640
-    /// O Nook de fábrica, como no original.
+    /// The default Home layout.
     static let defaults: [NookItem] = [.media, .pulse, .pomodoro, .todos]
-    /// O de fábrica até a versão 0.43: quem já usava o app sem ter mexido no Nook continua com ele.
+    /// The default through version 0.43: existing users who have not customized Home keep it.
     static let previousDefaults: [NookItem] = [.media, .calendar, .todos, .pomodoro]
 
     static func width(of items: [NookItem]) -> CGFloat {
         items.reduce(0) { $0 + $1.width } + spacing * CGFloat(max(items.count - 1, 0))
     }
 
-    /// Até quanto a fileira encolhe para caber: menos que isto não se lê.
+    /// How far the row can shrink to fit: anything smaller is unreadable.
     static let minScale: CGFloat = 0.55
 
-    /// Escala da fileira num espaço mais estreito que ela (1 quando cabe).
+    /// Row scale in a space narrower than the row (1 when it fits).
     static func scale(for items: [NookItem], available: CGFloat) -> CGFloat {
         let wanted = width(of: items)
-        // A folga cobre a conta de volta da largura mínima.
+        // The tolerance covers the reverse calculation from the minimum width.
         guard wanted > available + 0.5 else { return 1 }
         return max(available / wanted, minScale)
     }
 
-    /// Nem no menor tamanho a fileira cabe: aí ela rola de lado.
+    /// The row does not fit even at its smallest size: scroll horizontally instead.
     static func scrolls(_ items: [NookItem], available: CGFloat) -> Bool { width(of: items) * minScale > available + 0.5 }
 
-    /// O menor notch em que a fileira cabe sem cortar nada.
+    /// The smallest notch that fits the row without clipping anything.
     static func minWidth(for items: [NookItem]) -> CGFloat {
         max((width(of: items) * minScale + margins).rounded(.up), minNotchWidth)
     }
 
-    /// Largura do notch aberto: a escolhida (`chosen`; a fileira encolhe para caber) ou, sem escolha, a da fileira.
-    /// Nunca passa de `limit`. `headerFloor` é o que o cabeçalho precisa, com ou sem escolha.
+    /// Open notch width: the selected width (`chosen`; the row shrinks to fit), or the row width if unset. Never
+    /// exceeds `limit`. `headerFloor` is the header's required width, whether a width is selected or not.
     static func notchWidth(for items: [NookItem], limit: CGFloat, minimum: CGFloat = minNotchWidth,
                            chosen: CGFloat? = nil, headerFloor: CGFloat = 0) -> CGFloat {
         let wanted = chosen.map { max($0, minWidth(for: items)) } ?? max(width(of: items) + margins, minimum)
         return min(max(wanted, headerFloor, minNotchWidth), max(limit, minNotchWidth))
     }
 
-    /// O que o controle de largura oferece: do menor em que a fileira cabe até o que cabe na tela. Se nem o menor
-    /// cabe, as duas pontas são iguais e não há o que escolher.
+    /// Width control range: from the smallest width that fits the row to the screen's available width. If even the
+    /// smallest does not fit, both endpoints are equal and there is nothing to choose.
     static func sliderRange(for items: [NookItem], limit: CGFloat, bounds: ClosedRange<Double>) -> ClosedRange<Double> {
         let high = min(Double(max(limit, minNotchWidth)), bounds.upperBound)
         return min(Double(minWidth(for: items)), high)...high
     }
 
-    /// Arredonda ao passo, sem perder as pontas do intervalo quando elas não são múltiplas dele.
+    /// Rounds to the step while preserving range endpoints that are not multiples of it.
     static func snap(_ v: Double, to step: Double, in range: ClosedRange<Double>) -> Double {
-        // Perto de uma ponta vale a mais próxima: num intervalo curto as duas tolerâncias se sobrepõem.
+        // Near an endpoint, use the nearest one: in a short range, the two tolerances overlap.
         let toLow = v - range.lowerBound, toHigh = range.upperBound - v
         if min(toLow, toHigh) <= step / 2 { return toHigh <= toLow ? range.upperBound : range.lowerBound }
         return min(max((v / step).rounded() * step, range.lowerBound), range.upperBound)
     }
 
-    /// Largura das áreas fora do Nook. Tray e Música têm a sua, em células (`cells`); as outras usam a largura geral. `headerFloor` é o que o cabeçalho precisa para nada entrar sob a câmera.
+    /// Width of areas outside Home. Shelf and Music have their own width in cells (`cells`); others use the general
+    /// width. `headerFloor` is the header width needed to keep content out from under the camera.
     static func areaWidth(cells: Double?, general: CGFloat, headerFloor: CGFloat, limit: CGFloat) -> CGFloat {
         let wanted = cells.map { CGFloat($0) * cell + margins } ?? max(general, minNotchWidth)
         return min(max(wanted, headerFloor), max(limit, minNotchWidth))
     }
 
-    /// Os dois lados do cabeçalho têm a mesma largura, para a câmera ficar no vão do meio: vale o mais cheio (`side`).
+    /// Both header sides have equal width to keep the camera in the center gap: use the fuller side (`side`).
     static func headerFloor(side: CGFloat, notch: CGFloat) -> CGFloat {
         side > 0 ? 2 * (side + 24) + notch + 20 : 0
     }
 
-    /// Quanto esticar cada widget quando a fileira é mais estreita que o notch.
+    /// How much to stretch each widget when the row is narrower than the notch.
     static func stretch(for items: [NookItem], available: CGFloat) -> CGFloat {
         let cells = items.reduce(0) { $0 + $1.width }
         guard cells > 0 else { return 1 }
         return max((available - (width(of: items) - cells)) / cells, 1)
     }
 
-    /// Lê a ordem gravada: sem gravação vale o padrão; nomes desconhecidos e repetidos saem.
+    /// Reads the saved order: use defaults if absent; remove unknown and duplicate names.
     static func parse(_ saved: [String]?) -> [NookItem] {
         guard let saved else { return defaults }
         var seen = Set<NookItem>()
         return saved.compactMap(NookItem.init(rawValue:)).filter { seen.insert($0).inserted }
     }
 
-    /// A fileira enquanto se arrasta: o widget sai do lugar e reaparece onde cairia, se estiver sobre o notch.
+    /// The row during a drag: the widget leaves its position and reappears at the drop location if over the notch.
     static func preview(_ items: [NookItem], drag: NookDrag?) -> [NookItem] {
-        // Um cartão da galeria fora do notch não mexe na fileira, mesmo que o widget já esteja nela.
+        // A gallery card outside the notch leaves the row unchanged, even if the widget is already in it.
         guard let drag, drag.fromRow || drag.index != nil else { return items }
         var row = items.filter { $0 != drag.item }
         if let i = drag.index { row.insert(drag.item, at: min(max(i, 0), row.count)) }
         return row
     }
 
-    /// Posição de entrada: depois de todos os quadros cujo meio ficou à esquerda do cursor.
+    /// Insertion position: after all frames whose centers are to the left of the cursor.
     static func insertIndex(midXs: [CGFloat], x: CGFloat) -> Int { midXs.filter { $0 < x }.count }
 
-    /// O cursor está sobre o notch (com uma folga), isto é, soltar ali põe o widget na fileira.
+    /// The cursor is over the notch (with some tolerance), so dropping adds the widget to the row.
     static func isDropZone(_ point: CGPoint, notch: CGRect) -> Bool {
         !notch.isEmpty && notch.insetBy(dx: -40, dy: -30).contains(point)
     }
 
-    /// Leva `item` para a posição `index` entre os visíveis, sem mexer no lugar dos escondidos.
+    /// Moves `item` to `index` among visible items without changing hidden items' positions.
     static func move(_ item: NookItem, to index: Int, in items: [NookItem], visible: (NookItem) -> Bool) -> [NookItem] {
         guard items.contains(item) else { return items }
         var rest = items.filter { $0 != item }
@@ -153,19 +154,19 @@ enum NookLayout {
     }
 }
 
-/// Um widget sendo arrastado no modo de edição.
+/// A widget being dragged in edit mode.
 struct NookDrag: Equatable {
     let item: NookItem
-    /// Saiu da fileira (soltar fora tira) ou veio da galeria (soltar fora não faz nada).
+    /// From the row (dropping outside removes it) or the gallery (dropping outside does nothing).
     let fromRow: Bool
-    /// Onde cairia; `nil` quando o cursor está fora do notch.
+    /// The drop position; `nil` when the cursor is outside the notch.
     var index: Int?
 
-    /// O quadro de `item` na fileira é só o lugar onde o que está na mão cairia.
+    /// The row frame for `item` is just the drop placeholder for the dragged widget.
     func isPlaceholder(_ item: NookItem) -> Bool { item == self.item && (fromRow || index != nil) }
 }
 
-/// Quais widgets estão na fileira do Nook e em que ordem.
+/// Which widgets are in the Home row, and in what order.
 @MainActor
 final class NookStore: ObservableObject {
     static let shared = NookStore()
@@ -185,7 +186,7 @@ final class NookStore: ObservableObject {
         return item.widget.map { defaults.bool(forKey: $0.prefKey) } ?? true
     }
 
-    /// O widget que some junto com o módulo dele (guardando o lugar na fileira).
+    /// The widget that disappears with its module (preserving its row position).
     static func module(of item: NookItem) -> AppModule? {
         switch item {
         case .tray: .tray
@@ -194,19 +195,19 @@ final class NookStore: ObservableObject {
         }
     }
 
-    /// Ligar ou desligar um módulo muda a fileira sem mudar o que está gravado.
+    /// Enabling or disabling a module changes the row without changing the saved layout.
     func modulesChanged() { objectWillChange.send() }
 
-    /// O que aparece: um widget desligado nos Ajustes guarda o lugar, mas não é mostrado.
+    /// Visible items: a widget disabled in Settings keeps its position but is not shown.
     var visible: [NookItem] { items.filter(isOn) }
-    /// O que ainda dá para adicionar.
+    /// Items still available to add.
     var missing: [NookItem] { NookItem.allCases.filter { !visible.contains($0) } }
-    /// Widgets ligados que não estão na fileira: ficam na área Widgets.
+    /// Enabled widgets outside the row: shown in the Widgets area.
     var outside: [WidgetKind] {
         WidgetKind.allCases.filter { k in
             defaults.bool(forKey: k.prefKey) && !(NookItem(widget: k).map(items.contains) ?? false)
                 && !(k == .clipboard && !AppModule.clipboard.isOn(defaults))
-                // No menu de áreas eles já têm lugar próprio.
+                // They already have their own entries in the area menu.
                 && !(k == .terminal && Workspace.terminal.isAvailable(defaults))
                 && !(k == .calendar && Workspace.calendar.isAvailable(defaults))
         }
@@ -217,15 +218,15 @@ final class NookStore: ObservableObject {
         defaults.set(new.map(\.rawValue), forKey: Pref.nookItems)
     }
 
-    /// Põe no fim da fileira (e liga o widget, se estava desligado).
+    /// Appends to the row (and enables the widget if disabled).
     func add(_ item: NookItem) {
         if let k = item.widget { defaults.set(true, forKey: k.prefKey) }
         save(items.filter { $0 != item } + [item])
     }
-    /// Tira da fileira. O widget continua ligado e passa para a área Widgets.
+    /// Removes from the row. The widget stays enabled and moves to the Widgets area.
     func remove(_ item: NookItem) { save(items.filter { $0 != item }) }
     func move(_ item: NookItem, to index: Int) { save(NookLayout.move(item, to: index, in: items, visible: isOn)) }
-    /// Fim de um arrasto: entra (ou muda de lugar) onde foi solto; solto fora, o que veio da fileira sai.
+    /// End of a drag: insert (or move) at the drop position; dropping outside removes items dragged from the row.
     func drop(_ drag: NookDrag) {
         guard let index = drag.index else {
             if drag.fromRow { remove(drag.item) }

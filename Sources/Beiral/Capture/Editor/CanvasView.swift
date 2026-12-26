@@ -2,13 +2,13 @@ import AppKit
 import Carbon.HIToolbox
 import Combine
 
-/// A tela do editor: converte o ponteiro em pixels da imagem para criar e editar objetos. Portado do Printou.
+/// The editor canvas: converts pointer coordinates to image pixels to create and edit objects.
 final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     let doc: EditorDocument
     var onCopy: (() -> Void)?
-    /// Espaço das barras flutuantes.
+    /// Space for the floating bars.
     var insets = NSEdgeInsets(top: 52, left: 16, bottom: 56, right: 16) { didSet { needsDisplay = true } }
-    /// Deslocamento quando o zoom passa da janela.
+    /// Offset when the zoomed content extends beyond the window.
     private var pan: CGPoint = .zero
 
     private var cancellable: AnyCancellable?
@@ -41,20 +41,20 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    // MARK: Coordenadas
+    // MARK: Coordinates
 
     private var available: CGRect {
         CGRect(x: insets.left, y: insets.top, width: max(10, bounds.width - insets.left - insets.right),
                height: max(10, bounds.height - insets.top - insets.bottom))
     }
 
-    /// Tamanho visível em pixels, com o corte e a margem do fundo.
+    /// Visible size in pixels, including the crop and background margin.
     private var contentSize: CGSize {
         let p = doc.paddingPx
         return CGSize(width: doc.cropRect.width + 2 * p, height: doc.cropRect.height + 2 * p)
     }
 
-    /// Escala para caber na janela, sem passar do tamanho real.
+    /// Scale to fit the window without exceeding actual size.
     var fitScaleValue: CGFloat {
         let c = contentSize, avail = available
         return max(0.01, min(avail.width / c.width, avail.height / c.height, 1 / doc.pixelScale))
@@ -65,7 +65,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         return fitScaleValue
     }
 
-    /// Canto superior esquerdo do conteúdo (com o fundo) na view.
+    /// Top-left corner of the content (including the background) in the view.
     private var contentOrigin: CGPoint {
         let s = fitScale, c = contentSize, avail = available
         return CGPoint(x: (avail.midX - c.width * s / 2 + pan.x).rounded(), y: (avail.midY - c.height * s / 2 + pan.y).rounded())
@@ -117,7 +117,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
-        // Um degradê discreto dá aos controles de vidro o que refratar.
+        // A subtle gradient gives the glass controls something to refract.
         let gradient = NSGradient(colors: [NSColor(calibratedRed: 0.10, green: 0.10, blue: 0.14, alpha: 1),
                                            NSColor(calibratedRed: 0.16, green: 0.12, blue: 0.20, alpha: 1)])
         gradient?.draw(in: bounds, angle: -90)
@@ -126,11 +126,11 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         let dest = CGRect(origin: o, size: CGSize(width: crop.width * s, height: crop.height * s))
 
         if let bg = doc.background {
-            // O mesmo fundo, cantos e sombra da imagem exportada.
+            // The same background, corners, and shadow as the exported image.
             let c = contentSize
             WindowBackdrop.fill(bg.style, rect: CGRect(origin: contentOrigin, size: CGSize(width: c.width * s, height: c.height * s)),
                                 wallpaper: doc.wallpaper(for: window?.screen), in: ctx)
-            // Raio maior que metade do lado aborta o processo no CoreGraphics.
+            // A radius greater than half the side length aborts the process in CoreGraphics.
             let r = min(bg.cornerRadius * doc.pixelScale * s, dest.width / 2, dest.height / 2)
             ctx.saveGState()
             if bg.shadow {
@@ -190,7 +190,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         }
     }
 
-    /// Xadrez atrás da imagem: o que é transparente aqui sai transparente no arquivo.
+    /// Checkerboard behind the image: transparent areas here remain transparent in the file.
     private func drawCheckerboard(in rect: CGRect, ctx: CGContext) {
         let side: CGFloat = 8
         ctx.saveGState()
@@ -314,7 +314,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         return CGPoint(x: s.x + (p.x >= s.x ? side : -side), y: s.y + (p.y >= s.y ? side : -side))
     }
 
-    // MARK: Teclado
+    // MARK: Keyboard
 
     override func keyDown(with event: NSEvent) {
         let code = Int(event.keyCode)
@@ -366,9 +366,9 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     @objc func duplicate(_ sender: Any?) { doc.duplicateSelected() }
     @objc func paste(_ sender: Any?) { insertImages(from: ClipboardHistory.defaultPasteboard) }
 
-    // MARK: Várias imagens
+    // MARK: Multiple images
 
-    /// Arquivos de imagem, ou a imagem em si, vão para o lado da que já está aqui.
+    /// Image files, or the image data itself, are placed beside the existing image.
     @discardableResult
     private func insertImages(from pasteboard: NSPasteboard) -> Bool {
         let images = EditorImages.read(pasteboard)
@@ -380,7 +380,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
-        // Arrastar a própria imagem exportada de volta não duplica nada.
+        // Dragging the exported image back in does not duplicate anything.
         sender.draggingSource is EditorDragSource || !EditorImages.hasImage(sender.draggingPasteboard) ? [] : .copy
     }
 
@@ -397,7 +397,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         }
     }
 
-    // MARK: Texto
+    // MARK: Text
 
     private func beginText(at anchor: CGPoint, existing: Annotation?) {
         let fontSize = existing?.fontSize ?? doc.fontSize
@@ -445,7 +445,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
 
     func controlTextDidEndEditing(_ obj: Notification) { commitText() }
 
-    /// Fecha o texto que está sendo digitado (antes de salvar, copiar ou fechar).
+    /// Commits the text being typed (before saving, copying, or closing).
     func commitText() {
         guard let tf = textField, let edit = editingText else { return }
         textField = nil

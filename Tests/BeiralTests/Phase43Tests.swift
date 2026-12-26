@@ -8,7 +8,7 @@ import Testing
     @Test func previewMovesTheDraggedWidgetToWhereItWouldLand() {
         #expect(NookLayout.preview(row, drag: nil) == row)
         #expect(NookLayout.preview(row, drag: NookDrag(item: .todos, fromRow: true, index: 0)) == [.todos, .media, .calendar])
-        // Fora do notch: a fileira fecha o buraco.
+        // Outside the notch: the row closes the gap.
         #expect(NookLayout.preview(row, drag: NookDrag(item: .calendar, fromRow: true)) == [.media, .todos])
         #expect(NookLayout.preview(row, drag: NookDrag(item: .pulse, fromRow: false, index: 1)) == [.media, .pulse, .calendar, .todos])
         #expect(NookLayout.preview(row, drag: NookDrag(item: .pulse, fromRow: false, index: 9)) == row + [.pulse])

@@ -53,7 +53,7 @@ import Testing
         service.load(nil, from: nil)
         #expect(service.state == .idle && calls.n == 0)
         service.load(track, from: .music)
-        // Espera pelo resultado, não por um tempo fixo: com a máquina carregada a tarefa demora mais.
+        // Waits for the result, not a fixed delay: the task takes longer under heavy system load.
         for _ in 0..<100 where service.state != .none { try await Task.sleep(for: .milliseconds(50)) }
         #expect(service.state == .none && calls.n == 1)
         service.load(nil, from: nil)
@@ -65,7 +65,7 @@ import Testing
         let calls = Counter()
         let service = LyricsService(fetch: { _ in calls.n += 1; return .none })
         for title in ["1", "2", "3"] { service.load(.init(title: title, artist: "a", album: "x", duration: 1), from: nil) }
-        // Espera a busca acontecer (a máquina ocupada atrasa os 400 ms) e dá tempo de uma segunda aparecer.
+        // Waits for the fetch (a busy machine delays the 400 ms) and allows time for a second one to appear.
         for _ in 0..<500 where calls.n == 0 { try await Task.sleep(for: .milliseconds(10)) }
         try await Task.sleep(for: .milliseconds(100))
         #expect(calls.n == 1)
@@ -94,7 +94,7 @@ import Testing
         #expect(!PlayerAction.none.supports(.music))
     }
 
-    /// Cada script tem de compilar no dicionário do player que estiver instalado (não executa nada).
+    /// Each script must compile against the installed player's dictionary (nothing is executed).
     @Test func scriptsCompile() {
         for source in [NowPlayingService.Source.music, .spotify] {
             guard NSWorkspace.shared.urlForApplication(withBundleIdentifier: source.rawValue) != nil else { continue }
@@ -157,7 +157,7 @@ import Testing
         let source: [Float] = [1, -1, 1, -1]
         #expect(render(source, outputs: [2], frames: 2, from: 0.5, to: 0.5) == [[0.5, -0.5, 0.5, -0.5]])
         #expect(render(source, outputs: [1, 1], frames: 2, from: 1, to: 1) == [[1, 1], [-1, -1]])
-        // Seis canais: só a frente toca, o resto fica em silêncio.
+        // Six channels: only the front channels play; the rest are silent.
         #expect(render(source, outputs: [6], frames: 1, from: 1, to: 1) == [[1, -1, 0, 0, 0, 0]])
         #expect(render(source, outputs: [1], frames: 2, from: 1, to: 1) == [[0, 0]])
     }
@@ -170,7 +170,7 @@ import Testing
         let known: Set = ["caixa", "fone"]
         #expect(AppVolumeService.output(for: ["fone", "caixa"], default: "caixa", known: known) == "caixa")
         #expect(AppVolumeService.output(for: ["fone"], default: "caixa", known: known) == "fone")
-        // Aparelho agregado do próprio app, que não está na lista: volta para a padrão.
+        // The app's own aggregate device is not listed: falls back to the default.
         #expect(AppVolumeService.output(for: ["oculto"], default: "caixa", known: known) == "caixa")
         #expect(AppVolumeService.output(for: [], default: "caixa", known: known) == "caixa")
     }
@@ -181,8 +181,8 @@ import Testing
     }
 }
 
-/// A remoção de um listener do CoreAudio recebe de novo a closure do Swift; aqui se confere que ela funciona.
-/// Um aparelho agregado privado e vazio muda a lista de aparelhos só para este processo.
+/// Removing a CoreAudio listener receives the Swift closure again; this checks that it works. A private, empty
+/// aggregate device changes the device list for this process only.
 @Suite @MainActor struct AudioListenerTests {
     private final class Counter { var n = 0 }
 

@@ -5,7 +5,7 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var id = UUID()
     var text: String
     var done = false
-    /// Só o dia (ano, mês e dia): viajar para outro fuso não muda a data.
+    /// Date only (year, month, day): traveling to another time zone does not change it.
     var day: DateComponents?
     var archived: Bool?
     var isArchived: Bool { archived == true }
@@ -24,22 +24,22 @@ struct TodoItem: Identifiable, Codable, Equatable {
         return c
     }
 
-    /// O começo do dia no fuso de agora.
+    /// The start of the day in the current time zone.
     var due: Date? {
         get { day.flatMap(Self.gregorian.date(from:)) }
         set { day = newValue.map { Self.gregorian.dateComponents([.year, .month, .day], from: $0) } }
     }
 }
 
-/// O que a janela de To-dos mostra.
+/// What the To-dos window displays.
 enum TodoFilter: Equatable {
     case all, today, upcoming, noDate, archived
     case day(Date)
 }
 
-/// Contas das tarefas, sem estado.
+/// Stateless task calculations.
 enum TodoList {
-    /// `today` inclui as atrasadas. Arquivadas só aparecem no filtro delas.
+    /// `today` includes overdue tasks. Archived tasks appear only in their own filter.
     static func filter(_ items: [TodoItem], _ filter: TodoFilter, query: String = "", now: Date, calendar cal: Calendar = .current) -> [TodoItem] {
         let today = cal.startOfDay(for: now)
         return items.filter { item in
@@ -54,7 +54,8 @@ enum TodoList {
         }
     }
 
-    /// Arrastar `id` sobre `target`: descendo, fica depois dele; subindo, antes. Sem alvo, vai para o fim.
+    /// Drag `id` onto `target`: place it after the target when moving down, before when moving up. Without a target,
+    /// move to the end.
     static func move(_ id: UUID, onto target: UUID?, in items: [TodoItem]) -> [TodoItem] {
         guard let from = items.firstIndex(where: { $0.id == id }), id != target else { return items }
         var out = items
@@ -80,7 +81,7 @@ enum TodoList {
         !item.done && (item.due.map { $0 < cal.startOfDay(for: now) } ?? false)
     }
 
-    /// As casas do mês em semanas: `nil` antes do dia 1.
+    /// Month cells grouped into weeks: `nil` before day 1.
     static func monthCells(_ month: Date, calendar cal: Calendar = .current) -> [Date?] {
         guard let interval = cal.dateInterval(of: .month, for: month),
               let count = cal.range(of: .day, in: .month, for: month)?.count else { return [] }
@@ -120,7 +121,7 @@ final class TodoStore: ObservableObject {
         change {
             var moved = items[i]
             moved.done.toggle()
-            // Concluídos vão para o fim da lista. Uma gravação só: a lista não passa por um estado sem o item.
+            // Completed items move to the end. A single write keeps the list from ever losing the item temporarily.
             var out = items
             out.remove(at: i)
             out.insert(moved, at: moved.done ? out.endIndex : 0)

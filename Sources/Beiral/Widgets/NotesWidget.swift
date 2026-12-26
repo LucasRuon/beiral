@@ -4,9 +4,9 @@ struct Note: Identifiable, Codable, Equatable {
     var id = UUID()
     var text = ""
     var modified = Date()
-    /// O mesmo texto com a formatação (RTF). `text` continua sendo o que vale para título e listagem.
+    /// The same text with formatting (RTF). `text` remains the source for the title and list display.
     var rtf: Data?
-    /// Cor da nota (`NoteTint`), se tiver.
+    /// The note color (`NoteTint`), if any.
     var color: String?
     var tint: NoteTint? { color.flatMap(NoteTint.init(rawValue:)) }
     var title: String { NoteFormatting.title(of: text) }
@@ -24,7 +24,7 @@ final class NotesStore: ObservableObject {
     }
 
     func create() {
-        // Reaproveita uma nota vazia em vez de empilhar várias.
+        // Reuse an empty note instead of piling up several.
         if let empty = notes.first(where: { $0.text.isEmpty }) { selected = empty.id; return }
         let n = Note()
         notes.insert(n, at: 0)
@@ -36,7 +36,7 @@ final class NotesStore: ObservableObject {
         if selected == id { selected = notes.first?.id }
     }
 
-    /// A cor não muda a data: a nota não sobe na lista por causa dela.
+    /// Changing the color leaves the date unchanged, so the note does not move up the list.
     func setTint(_ tint: NoteTint?, for id: UUID) {
         guard let i = notes.firstIndex(where: { $0.id == id }) else { return }
         notes[i].color = tint?.rawValue
@@ -52,11 +52,11 @@ final class NotesStore: ObservableObject {
 }
 
 struct NotesWidget: View {
-    /// Na fileira do Nook: a lista vira um menu em cima do texto.
+    /// In the Home row: the list becomes a menu above the text.
     var compact = false
     @ObservedObject private var store = NotesStore.shared
     @StateObject private var editor = NoteEditorController()
-    /// A lixeira compacta fica sempre à vista, ao lado de "Nova nota": o primeiro clique só pede confirmação.
+    /// The compact trash button stays visible beside "New note": the first click only asks for confirmation.
     @State private var confirming: UUID?
 
     private var sorted: [Note] { store.notes.sorted { $0.modified > $1.modified } }
@@ -111,7 +111,7 @@ struct NotesWidget: View {
                     Button(String(localized: "delete.apagar.confirm", defaultValue: "Delete?")) { store.delete(id); confirming = nil }
                         .buttonStyle(.plain).font(.system(size: 11, weight: .semibold)).foregroundStyle(.red)
                         .task {
-                            // Sem o segundo clique, volta a ser lixeira.
+                            // Without a second click, revert to the trash button.
                             try? await Task.sleep(for: .seconds(3))
                             if !Task.isCancelled { confirming = nil }
                         }

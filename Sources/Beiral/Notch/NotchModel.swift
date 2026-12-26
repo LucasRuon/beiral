@@ -31,7 +31,8 @@ enum Workspace: String, CaseIterable, Identifiable {
         case .terminal: "terminal.fill"
         }
     }
-    /// Música e Calendário vêm ligadas e têm chave própria; o Terminal só é uma área quando você o põe no menu.
+    /// Music and Calendar are enabled by default with their own toggles; Terminal is only an area when added to the
+    /// menu.
     var isAvailable: Bool { isAvailable(.standard) }
 
     func isAvailable(_ d: UserDefaults) -> Bool {
@@ -47,7 +48,7 @@ enum Workspace: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Áreas com largura em células; `nil` usa a largura geral. O player sozinho ocupa o mesmo que o Tray de fábrica.
+    /// Areas with widths in cells; `nil` uses the general width. The player alone is as wide as the default Shelf.
     var widthCells: Double? {
         switch self {
         case .tray: Tunable.trayWidth.value()
@@ -57,17 +58,17 @@ enum Workspace: String, CaseIterable, Identifiable {
     }
 }
 
-/// Lembra a área em que o usuário estava antes de o app abrir outra sozinho.
+/// Remember the user's area before the app opens another one automatically.
 struct WorkspaceHome {
     private var detour: (shown: Workspace, home: Workspace)?
 
-    /// O app vai mostrar `ws` por conta própria.
+    /// The app is about to show `ws` automatically.
     mutating func leave(_ current: Workspace, to ws: Workspace) -> Workspace {
-        if current != ws { detour = (ws, current) }   // já está nela: mantém o desvio anterior, se houver
+        if current != ws { detour = (ws, current) }   // already there: keep the previous detour, if any
         return ws
     }
 
-    /// Área da próxima abertura normal. Se o usuário trocou de área nesse meio-tempo, vale a escolha dele.
+    /// Area for the next normal opening. If the user switched areas in the meantime, honor their choice.
     mutating func back(from current: Workspace) -> Workspace {
         defer { detour = nil }
         if let d = detour, d.shown == current { return d.home }
@@ -76,47 +77,48 @@ struct WorkspaceHome {
 }
 
 extension EnvironmentValues {
-    /// O notch em que a atividade está desenhada (`nil` nas prévias).
+    /// The notch displaying the activity (`nil` in previews).
     @Entry var notchModel: NotchModel?
 }
 
-/// Estado de um notch (um por tela).
+/// State of one notch (one per display).
 @MainActor
 final class NotchModel: ObservableObject {
     enum State { case closed, open }
 
-    /// Muda sem recriar o notch quando a tela só trocou de lugar na mesa.
+    /// Update without recreating the notch when the display merely moves on the desk.
     var geometry: NotchGeometry
-    /// Preso aberto (⌘L ou "bloquear enquanto digito"): nem o mouse fora nem um clique fora fecham.
+    /// Locked open (⌘L or "lock while typing"): moving or clicking outside does not close it.
     @Published var isLocked = false
-    /// O mouse está numa aba do notch fechado (ou no cartão que ela abriu).
+    /// The pointer is over a closed notch tab (or the card it opened).
     @Published var hoverZone: ClosedZone?
     @Published private(set) var state: State = .closed
     @Published var workspace: Workspace = .nook {
         willSet { if newValue != workspace && isOpen { onAreaWillChange?() } }
         didSet { if workspace != .nook { finishEditing() } }
     }
-    /// A largura muda com a área: a janela anota onde o notch estava para não fechar sob o mouse.
+    /// Width changes with the area: the window records the notch's position to avoid closing under the pointer.
     var onAreaWillChange: (() -> Void)?
-    /// Largura medida do menu de áreas quando ele fica no cabeçalho ("No notch").
+    /// Measured area menu width when placed in the header ("In notch").
     @Published var headerMenuWidth: CGFloat = 0
-    /// Modo de edição do Nook: a tela escurece com a galeria e o notch fica aberto até o ✕, um clique fora ou Esc.
+    /// Home edit mode: dim the screen behind the gallery and keep the notch open until ✕, an outside click, or Esc.
     @Published var isEditingNook = false {
         didSet { if !isEditingNook { nookDrag = nil } }
     }
     @Published var nookDrag: NookDrag?
-    /// A fileira como aparece agora, contando o widget que está sendo arrastado.
+    /// The row as currently displayed, including the widget being dragged.
     var nookRow: [NookItem] { NookLayout.preview(NookStore.shared.visible, drag: nookDrag) }
-    /// ✕ ou clique no fundo: sai da edição e fecha o notch, como no original.
+    /// ✕ or a background click: exit editing and close the notch.
     var onExitEditing: (() -> Void)?
-    /// O notch encolhe ao terminar de editar e o botão usado pode ficar fora dele: a janela decide se segura.
+    /// The notch shrinks after editing, possibly leaving the button outside: the window decides whether to keep it
+    /// open.
     var onEditFinished: (() -> Void)?
-    /// Entrou na edição: a janela pega o teclado, senão o Esc iria para o app da frente.
+    /// Editing started: the window takes keyboard focus, or Esc would go to the frontmost app.
     var onEditStarted: (() -> Void)?
-    /// Cadeado e menu: quem prende e solta é a janela.
+    /// Lock button and menu: the window handles locking and unlocking.
     var onToggleLock: (() -> Void)?
 
-    /// Fim da edição (✕, Esc, clique fora ou troca de área).
+    /// End editing (✕, Esc, outside click, or area change).
     func finishEditing() {
         guard isEditingNook else { return }
         isEditingNook = false
@@ -125,20 +127,20 @@ final class NotchModel: ObservableObject {
     private var home = WorkspaceHome()
     @Published var hoveringClosed = false
 
-    /// Aberto pelos Ajustes para mostrar um tamanho enquanto você o muda: acompanha o controle sem a mola lenta de abrir.
+    /// Opened by Settings to preview size changes: follow the control without the slow opening spring animation.
     @Published var isPreviewing = false
-    /// Os lados do notch fechado estão sendo ajustados: sem nada para mostrar neles, entra um exemplo.
+    /// The closed notch sides are being adjusted: show sample content if they are empty.
     @Published var closedSample = false
     var showsSample: Bool { closedSample && !isOpen && !showsHUD && closedActivity == nil && !showsClosedMusic }
 
-    /// Há um app em tela cheia nesta tela e o notch deve sair da frente: só aparece o que o usuário liberou.
+    /// A full-screen app is on this display, so the notch should get out of the way: show only items the user allowed.
     @Published var isFullscreen = false
 
     private var cancellables = Set<AnyCancellable>()
 
     init(geometry: NotchGeometry) {
         self.geometry = geometry
-        // Republica quando a música muda, porque a largura do notch fechado depende dela.
+        // Republish music changes because the closed notch width depends on them.
         NowPlayingService.shared.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
@@ -151,33 +153,33 @@ final class NotchModel: ObservableObject {
         ClosedMusicService.shared.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
-        // A largura do notch aberto depende do que está na fileira.
+        // The open notch width depends on the row's contents.
         NookStore.shared.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &cancellables)
     }
 
-    /// O HUD (volume, brilho, Caps Lock) ocupa o notch fechado por alguns instantes.
+    /// The HUD (volume, brightness, Caps Lock) briefly occupies the closed notch.
     var showsHUD: Bool { !isOpen && hudVisible }
-    /// Com o notch aberto o HUD vira uma cápsula no cabeçalho.
+    /// When the notch is open, the HUD becomes a capsule in the header.
     var showsHeaderHUD: Bool { isOpen && hudVisible }
     private var hudVisible: Bool { HUDService.shared.isShowing && allows(.hud) }
 
     func allows(_ item: FullscreenItem) -> Bool { !isFullscreen || item.isOn() }
 
-    /// Não há nada a mostrar por cima do app em tela cheia: a janela inteira some.
+    /// Nothing to show over the full-screen app: hide the entire window.
     var isHidden: Bool { isFullscreen && !isOpen && !showsHUD && closedActivity == nil && !showsClosedMusic }
 
     var isOpen: Bool { state == .open }
 
-    /// Mostra a música no notch fechado (capa à esquerda, barras à direita).
+    /// Show music in the closed notch (artwork on the left, bars on the right).
     var showsClosedMusic: Bool {
         UserDefaults.standard.bool(forKey: Pref.musicInClosedNotch)
             && allows(.music)
             && NowPlayingService.shared.track != nil && ClosedMusicService.shared.present
     }
 
-    /// Cartão sob o notch fechado: a música que acabou de mudar, ou o resumo do que está sob o mouse.
+    /// Card below the closed notch: the newly changed track, or a summary of the hovered item.
     enum Peek: Equatable {
         case song(title: String, artist: String)
         case activity(LiveActivity)
@@ -187,7 +189,7 @@ final class NotchModel: ObservableObject {
         guard !isOpen, !showsHUD else { return nil }
         let hovering = hoverZone == .leading || hoverZone == .card
         if let a = closedActivity {
-            // A gravação já mostra tudo na faixa: o resumo só tiraria espaço da tela gravada.
+            // Recording already shows everything in the strip: a summary would only take up recorded screen space.
             guard Preferences.hoverPeek, a.kind != .recording, !ActivityLayout.isCard(a, style: Preferences.closedStyle) else { return nil }
             return hovering || hoverZone == .trailing ? .activity(a) : nil
         }
@@ -196,38 +198,38 @@ final class NotchModel: ObservableObject {
         return .song(title: t.title, artist: t.artist)
     }
 
-    /// Atividade que ocupa o notch fechado (some com o HUD ou com o notch aberto).
+    /// Activity occupying the closed notch (hidden while the HUD is visible or the notch is open).
     var closedActivity: LiveActivity? { showsHUD || isOpen ? nil : activities.first }
 
-    /// Atividades desta tela, da mais importante para a menos.
+    /// Activities on this display, in descending priority order.
     private var activities: [LiveActivity] {
         var all = LiveActivityService.shared.visible
-        // Sem a segunda bolha, o atalho do Tray (que fica para sempre) esconderia a música.
+        // Without the second bubble, the persistent Shelf shortcut would hide the music.
         if !Preferences.secondBubble && showsClosedMusic { all.removeAll { $0.kind == .trayFiles } }
         return isFullscreen ? all.filter { allows($0.kind.fullscreenItem) } : all
     }
 
-    /// O que está na tela agora: a atividade do notch e a da bolha. O resto da fila não conta.
+    /// Currently visible content: the notch activity and bubble activity. The rest of the queue does not count.
     var shownActivities: [LiveActivity] {
         guard let first = closedActivity else { return [] }
         let second = hasBubbleRoom ? activities.dropFirst().first : nil
         return [first] + (second.map { [$0] } ?? [])
     }
 
-    /// A música aparece: no próprio notch ou na bolha (e não escondida atrás de atividades).
+    /// Music is visible in the notch or bubble, rather than hidden behind activities.
     var musicInSight: Bool {
         showsClosedMusic && (closedActivity == nil || (hasBubbleRoom && activities.count == 1))
     }
 
-    /// Há atividade no notch e a bolha pode ir ao lado (o cartão de resumo a recolhe só por um instante).
+    /// The notch has an activity and room for a bubble beside it (the summary card only hides it briefly).
     private var hasBubbleRoom: Bool {
         guard Preferences.secondBubble, let first = closedActivity else { return false }
         return !ActivityLayout.isCard(first, style: Preferences.closedStyle)
     }
 
-    /// Segunda bolha ao lado do notch: outra atividade ou, se não houver, a música.
+    /// Second bubble beside the notch: another activity or, if none, music.
     var bubble: SecondBubble.Content? {
-        // Um cartão maior engole a bolha: ela volta quando o cartão fecha.
+        // A larger card hides the bubble; it returns when the card closes.
         guard Preferences.secondBubble, peek == nil, let first = closedActivity,
               !ActivityLayout.isCard(first, style: Preferences.closedStyle) else { return nil }
         if let a = activities.dropFirst().first { return .activity(a) }
@@ -235,7 +237,7 @@ final class NotchModel: ObservableObject {
         return nil
     }
 
-    /// Identifica o conteúdo da bolha para recriá-la (e animar de novo) quando ele troca.
+    /// Identify bubble content to recreate it (and animate again) when it changes.
     var bubbleKey: String {
         switch bubble {
         case .activity(let a): "a-\(a.id)"
@@ -244,7 +246,7 @@ final class NotchModel: ObservableObject {
         }
     }
 
-    /// Retângulo da bolha em coordenadas de tela, para a área quente do mouse.
+    /// Bubble rectangle in screen coordinates for the pointer hit area.
     var bubbleRect: NSRect? {
         guard bubble != nil else { return nil }
         let d = ActivityLayout.bubbleDiameter(notch: geometry.notchSize)
@@ -259,26 +261,26 @@ final class NotchModel: ObservableObject {
         return CGSize(width: max(s.width, ActivityLayout.peekWidth), height: s.height + ActivityLayout.peekHeight)
     }
 
-    /// A faixa na altura da câmera (o notch fechado sem o cartão de baixo).
+    /// The strip at camera height (the closed notch without the card below).
     var stripSize: CGSize {
         let n = geometry.notchSize
         if showsHUD { return HUDLayout.size(notch: n, style: Preferences.hudStyle, labels: Preferences.hudLabels) }
         if let a = closedActivity { return ActivityLayout.size(notch: n, activity: a, style: Preferences.closedStyle) }
         guard showsClosedMusic || showsSample else { return geometry.idleSize }
         if Preferences.closedStyle == .inline { return CGSize(width: n.width + 2 * ActivityLayout.inlineWing, height: n.height) }
-        // Uma "aba" de cada lado com a altura do notch.
+        // A "tab" on each side as tall as the notch.
         return CGSize(width: n.width + 2 * (n.height + 12 + ActivityLayout.compactExtra), height: n.height)
     }
 
     var openSize: CGSize { CGSize(width: openWidth(for: workspace), height: openHeight(for: workspace)) }
 
-    /// O que o Calendário precisa mostrar (0 sem eventos): a área dele cresce com isso.
+    /// Content Calendar needs to show (0 with no events): its area grows accordingly.
     @Published var calendarContentHeight: CGFloat = 0 {
-        // Encolher com o mouse embaixo não pode fechar o notch: vale a mesma folga da troca de área.
+        // Shrinking above the pointer must not close the notch: use the same tolerance as an area change.
         willSet { if newValue < calendarContentHeight && isOpen && workspace == .calendar { onAreaWillChange?() } }
     }
 
-    /// Quanto as perguntas de um agente passam da altura padrão: a área cresce isso, até o limite.
+    /// How far an agent's questions exceed the default height: grow the area by this amount, up to the limit.
     @Published var agentsOverflow: CGFloat = 0 {
         willSet { if newValue < agentsOverflow && isOpen && workspace == .agents { onAreaWillChange?() } }
     }
@@ -297,10 +299,10 @@ final class NotchModel: ObservableObject {
                                          base: NotchGeometry.openHeight, limit: geometry.maxOpenHeight)
     }
 
-    /// Cada área tem a sua largura: o Nook acompanha a fileira, Tray e Música têm a sua em células e as outras usam a geral.
+    /// Each area has its own width: Home follows the row, Shelf and Music use cells, and others use the general width.
     func openWidth(for ws: Workspace) -> CGFloat {
         let inHeader = Preferences.showWorkspaceMenu && !Preferences.menuStyle.floats
-        // À direita, o cadeado e o HUD pedem lugar enquanto aparecem (a engrenagem sozinha sempre cabe).
+        // On the right, the lock and HUD need space while visible (the gear alone always fits).
         var trailing: CGFloat = isLocked || showsHeaderHUD ? 28 : 0
         if isLocked { trailing += 36 }
         if showsHeaderHUD { trailing += HeaderHUD.width + 8 }
@@ -314,17 +316,17 @@ final class NotchModel: ObservableObject {
                                     headerFloor: floor, limit: geometry.maxOpenWidth)
     }
 
-    /// Nada no notch fechado de uma tela sem recorte: desenha a alça (ou nada) no lugar do notch.
+    /// An empty closed notch on a display without a cutout: draw a handle (or nothing) in its place.
     var isIdleHandle: Bool {
         !isOpen && !geometry.hasNotch && Preferences.emptyNotch != .full && !showsHUD && closedActivity == nil
             && !showsClosedMusic && !showsSample && peek == nil
     }
 
     var showsFloatingMenu: Bool { isOpen && Preferences.showWorkspaceMenu && Preferences.menuStyle.floats }
-    /// Largura medida do menu flutuante, para a área quente não engolir cliques ao lado dele.
+    /// Measured floating menu width, so the hit area does not swallow clicks beside it.
     var floatingMenuWidth: CGFloat = 0
 
-    /// O notch aberto e, se houver, o menu logo abaixo (coordenadas de tela). `margin` afrouxa a borda.
+    /// The open notch and optional menu directly below it (screen coordinates). `margin` expands the boundary.
     func openContains(_ p: NSPoint, margin: CGSize = .zero) -> Bool {
         let body = geometry.rect(for: openSize)
         if body.insetBy(dx: -margin.width, dy: -margin.height).contains(p) { return true }
@@ -343,7 +345,7 @@ final class NotchModel: ObservableObject {
         .spring(response: 0.38 * Preferences.animationSpeed.factor, dampingFraction: 0.95)
     }
 
-    /// `preferred`: falso quando quem abre já escolheu a área (atalho), para a área de partida não mexer em nada.
+    /// `preferred`: false when the caller already chose an area (shortcut), so the starting area does not override it.
     func open(preferred: Bool = true) {
         guard state != .open else { return }
         let back = home.back(from: workspace)
@@ -354,7 +356,7 @@ final class NotchModel: ObservableObject {
         present()
     }
 
-    /// Botão direito no notch: abre o Nook já editando.
+    /// Right-click the notch to open Home in edit mode.
     func editNook() {
         guard !isFullscreen else { return }
         withAnimation(Self.openAnimation) {
@@ -364,9 +366,9 @@ final class NotchModel: ObservableObject {
         onEditStarted?()
     }
 
-    /// "Responder" no cartão: abre na conversa, com o teclado no campo.
+    /// "Reply" on the card: open the conversation with keyboard focus in the field.
     func reply(to chat: Int64) {
-        // Em tela cheia o cartão só aparece se você liberou: o clique vale como o do corpo dele.
+        // In full screen, the card appears only if allowed: treat this click like a click on its body.
         let store = MessagesStore.shared
         if chat >= 0 { store.select(chat); store.replyRequest = chat }
         LiveActivityService.shared.remove("message")
@@ -376,11 +378,11 @@ final class NotchModel: ObservableObject {
         onReply?()
     }
 
-    /// A janela pega o teclado e segura o notch aberto enquanto você escreve.
+    /// The window takes keyboard focus and keeps the notch open while typing.
     var onReply: (() -> Void)?
 
-    /// Abre a partir do que o notch fechado mostra: mensagem nova abre direto na conversa dela,
-    /// e um agente (trabalhando, pronto ou esperando você) abre na área Agentes. `onBubble`: vale o que está na segunda bolha.
+    /// Open based on the closed notch's content: a new message opens its conversation; an agent (working, done, or
+    /// waiting for you) opens Agents. `onBubble`: use the second bubble's content.
     func openFromClosed(onBubble: Bool = false) {
         var source = closedActivity
         if onBubble { if case .activity(let a) = bubble { source = a } else { source = nil } }
@@ -393,7 +395,7 @@ final class NotchModel: ObservableObject {
         } else if source?.kind == .agent || source?.kind == .agentApproval {
             target = .agents
         } else if source?.kind == .event || source?.kind == .eventNow {
-            // Onde o Calendário estiver: na fileira do Nook, na área própria ou na área Widgets.
+            // Wherever Calendar is: in the Home row, its own area, or Widgets.
             if NookStore.shared.visible.contains(.calendar) {
                 target = .nook
             } else if Workspace.calendar.isAvailable {
@@ -403,7 +405,7 @@ final class NotchModel: ObservableObject {
                 target = .widgets
             }
         }
-        // O que o aviso pede vale mais que a área preferida.
+        // The notification's target takes precedence over the preferred area.
         guard let target, state != .open else { return open() }
         _ = home.back(from: workspace)
         workspace = target
@@ -418,7 +420,8 @@ final class NotchModel: ObservableObject {
         withAnimation(Self.openAnimation) { state = .open }
     }
 
-    /// Abre numa área escolhida pelo app (arrasto, link de vídeo), ou troca para ela se já estiver aberto: a próxima abertura normal volta para a de antes.
+    /// Open an app-selected area (drag, video link), or switch to it if already open; the next normal opening returns
+    /// to the previous area.
     func open(showing ws: Workspace) {
         let from = state == .closed ? home.back(from: workspace) : workspace
         workspace = home.leave(from, to: ws)

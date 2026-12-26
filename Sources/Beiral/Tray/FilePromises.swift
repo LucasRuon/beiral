@@ -1,16 +1,16 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Arquivos prometidos (Fotos, anexos do Mail, alguns navegadores): só passam a existir depois de pedidos à
-/// origem. Portado do Ledge. Nada aqui espera na thread principal.
+/// Promised files (Photos, Mail attachments, some browsers) exist only after being requested from the source.
+/// Nothing here waits on the main thread.
 enum FilePromises {
-    /// Tipos que um destino do SwiftUI precisa aceitar para um arrasto só de promessas não ser recusado.
-    /// Os dois últimos são das promessas antigas, que o `readableDraggedTypes` não lista.
+    /// Types a SwiftUI drop target must accept to allow a drag containing only promises. The last two are legacy
+    /// promise types not listed by `readableDraggedTypes`.
     nonisolated static let dropTypes: [UTType] = (NSFilePromiseReceiver.readableDraggedTypes
         + ["com.apple.pasteboard.promised-file-url", "com.apple.pasteboard.promised-file-name"])
         .map { UTType($0) ?? UTType(importedAs: $0) }
 
-    /// Onde as promessas são escritas antes de entrar na lista: oculta, para um arquivo pela metade não aparecer.
+    /// Where promises are written before entering the list: hidden so partial files do not appear.
     nonisolated static let staging = ".promised"
 
     private static let queue: OperationQueue = {
@@ -19,8 +19,8 @@ enum FilePromises {
         return q
     }()
 
-    /// Pede os arquivos e os move para `directory`. `each` roda para cada arquivo que chega; `all`, uma vez,
-    /// quando todas as promessas responderam (com erro ou não).
+    /// Requests files and moves them to `directory`. `each` runs for every arriving file; `all` runs once after all
+    /// promises respond, with or without errors.
     @MainActor
     static func receive(_ promises: [NSFilePromiseReceiver], into directory: URL,
                         each: @escaping @MainActor @Sendable (URL) -> Void, all: (@MainActor @Sendable ([URL]) -> Void)? = nil) {
@@ -29,12 +29,12 @@ enum FilePromises {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let batch = PromiseBatch(count: promises.count) { urls in
             all?(urls)
-            // Só some se ficou vazia: um arquivo que não deu para mover continua lá.
+            // Removed only if empty: a file that could not be moved stays there.
             rmdir(folder.path)
             rmdir(folder.deletingLastPathComponent().path)
         }
         for (index, promise) in promises.enumerated() {
-            defer { batch.expect(promise.fileNames.count, from: index) }   // só conhecido depois do pedido
+            defer { batch.expect(promise.fileNames.count, from: index) }   // known only after the request
             promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { url, error in
                 if let error { NSLog("Beiral Shelf: the file promise failed: \(error.localizedDescription)") }
                 let file = error == nil ? take(url, into: directory) : nil
@@ -46,7 +46,7 @@ enum FilePromises {
         }
     }
 
-    /// Move o arquivo recebido para a pasta, com um nome livre. Um atalho da web continua sendo um link.
+    /// Moves the received file into the folder with an available name. A web shortcut remains a link.
     nonisolated static func take(_ url: URL, into directory: URL) -> URL? {
         if ["webloc", "inetloc"].contains(url.pathExtension.lowercased()) { TrayOrigin.link.mark(url) }
         return TrayStore.place(url.lastPathComponent, in: directory) {
@@ -55,9 +55,9 @@ enum FilePromises {
     }
 }
 
-/// Junta os arquivos de várias promessas num aviso só. Uma promessa moderna entrega um arquivo; uma antiga
-/// pode entregar vários, contados em `expect`. O lote fecha quando todas entregaram o que anunciaram; se o
-/// anúncio passar do que chega, só o empilhamento se perde (cada arquivo já entrou no Tray ao chegar).
+/// Combines files from multiple promises into one notification. A modern promise delivers one file; a legacy
+/// promise may deliver several, counted in `expect`. The batch closes when all deliver their announced counts; if
+/// fewer arrive, only stacking is lost (each file entered the Shelf on arrival).
 @MainActor
 final class PromiseBatch {
     private var waiting: [Int: Int]
@@ -69,7 +69,7 @@ final class PromiseBatch {
         self.done = done
     }
 
-    /// Chamar antes da primeira resposta.
+    /// Call before the first response.
     func expect(_ files: Int, from index: Int) {
         if waiting[index] != nil { waiting[index] = max(1, files) }
     }

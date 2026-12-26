@@ -2,13 +2,13 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// "Arquivos ao lado do notch fechado": o Tray vira uma atividade de baixa prioridade, com o ícone e a contagem
-/// ou com miniaturas que se arrastam dali mesmo.
+/// "Files beside the closed notch": the Shelf becomes a low-priority activity showing its icon and count, or
+/// thumbnails that can be dragged directly.
 @MainActor
 final class TrayShortcut {
     static let shared = TrayShortcut()
     private var watch: AnyCancellable?
-    /// Arrastando um arquivo tirado do notch fechado: ele não abre embaixo do próprio arrasto.
+    /// Dragging a file from the closed notch: it must not open beneath its own drag.
     static var isDragging = false
 
     func start() {
@@ -28,12 +28,12 @@ final class TrayShortcut {
     static func activity(_ ids: [String]) -> LiveActivity {
         LiveActivity(id: "trayFiles", kind: .trayFiles, symbol: "tray.fill", tint: .blue, title: String(localized: "Shelf"),
                      detail: ids.count == 1 ? String(localized: "1 file") : String(localized: "\(ids.count) files"), priority: 1,
-                     // As miniaturas mostram os três primeiros: trocar um deles redesenha.
+                     // Thumbnails show the first three items: replacing one triggers a redraw.
                      target: ids.prefix(3).joined(separator: "\n"), inlineDetail: "\(ids.count)")
     }
 }
 
-/// Até três miniaturas do Tray, cada uma arrastável.
+/// Up to three Shelf thumbnails, each draggable.
 struct TrayShortcutStrip: View {
     let height: CGFloat
     @ObservedObject private var store = TrayStore.shared

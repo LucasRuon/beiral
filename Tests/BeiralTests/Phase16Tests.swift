@@ -45,19 +45,19 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(event("copilot", #"{"hook_event_name":"Notification","notification_type":"permission_prompt"}"#) != nil)
     }
 
-    /// O Cursor e o Grok leem os hooks dos outros: esses eventos não podem virar sessão do Claude.
-    @Test func eventoDeOutroAgenteFicaDeFora() {
+    /// Cursor and Grok read other agents' hooks: these events must not become Claude sessions.
+    @Test func eventsFromOtherAgentsAreExcluded() {
         #expect(event("claude", #"{"hook_event_name":"Stop","cursor_version":"1.7","session_id":"c"}"#) == nil)
         #expect(event("claude", #"{"hook_event_name":"Stop","hookEventName":"stop","workspaceRoot":"/p"}"#) == nil)
         #expect(event("cursor", #"{"hook_event_name":"stop","hookEventName":"stop","workspaceRoot":"/p"}"#) == nil)
         #expect(event("claude", #"{"hook_event_name":"Stop","session_id":"c"}"#) != nil)
     }
 
-    @Test func permitirSempre() throws {
+    @Test func alwaysAllowIsSupported() throws {
         let json = #"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"npm test"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"npm test"}],"behavior":"allow","destination":"localSettings"},{"type":"setMode","mode":"bypassPermissions","destination":"session"}]}"#
         let rule = try #require(event("claude", json)?.always)
         #expect(rule.label == "Bash(npm test) in this project")
-        // O Codex recusa o campo: nunca é oferecido nem enviado a ele.
+        // Codex rejects the field: it is never offered or sent to it.
         #expect(event("codex", json)?.always == nil)
         let out = try #require(object(HookReply.decision(.claude, allow: true, always: rule))["hookSpecificOutput"] as? NSDictionary)
         let updates = try #require((out["decision"] as? NSDictionary)?["updatedPermissions"] as? [NSDictionary])
@@ -66,14 +66,14 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect((codex["decision"] as? NSDictionary) == ["behavior": "allow"])
     }
 
-    @Test func cadaRegraDizOndeVale() {
+    @Test func eachRuleStatesItsScope() {
         func add(_ cmd: String, _ to: String) -> [String: Any] {
             ["type": "addRules", "behavior": "allow", "destination": to, "rules": [["toolName": "Bash", "ruleContent": cmd]]]
         }
         #expect(PermissionRule(suggestions: [add("a", "session"), add("b", "userSettings")])?.label == "Bash(a) in this session; Bash(b) in all projects")
     }
 
-    @Test func pedidoDoCopilotSeLe() throws {
+    @Test func copilotRequestIsReadable() throws {
         func ask(_ extra: String) -> HookEvent? { event("copilot", #"{"hook_event_name":"PermissionRequest","session_id":"s",\#(extra)}"#) }
         #expect(ask(#""tool_name":"edit","tool_input":{"path":"/p/a.swift"}"#)?.summary == "/p/a.swift")
         #expect(ask(#""tool_name":"bash","tool_input":"{\"command\":\"ls\"}""#)?.summary == "ls")
@@ -83,27 +83,27 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(ask(#""tool_name":"x","tool_input":{}"#)?.opaque == false)
     }
 
-    @Test func avisoDePermissao() {
+    @Test func permissionNoticeIsShown() {
         #expect(event("claude", #"{"hook_event_name":"Notification","notification_type":"permission_prompt"}"#)?.asks == true)
         #expect(event("grok", #"{"hook_event_name":"Notification","notificationType":"permission_prompt"}"#)?.asks == true)
         #expect(event("claude", #"{"hook_event_name":"Notification","notification_type":"idle_prompt"}"#)?.asks == false)
     }
 
-    @Test func regraQueNaoSeLeNaoEOferecida() {
+    @Test func unreadableRuleIsNotOffered() {
         let long = String(repeating: "x", count: 200)
         #expect(PermissionRule(suggestions: [["type": "addRules", "behavior": "allow", "destination": "session", "rules": [["toolName": "Bash", "ruleContent": long]]]]) == nil)
         #expect(PermissionRule(suggestions: [["type": "addRules", "behavior": "deny", "destination": "session", "rules": [["toolName": "Bash"]]]]) == nil)
         #expect(PermissionRule(suggestions: nil) == nil)
     }
 
-    @Test func respostasPorAgente() {
+    @Test func responsesAreGroupedByAgent() {
         #expect(object(HookReply.decision(.copilot, allow: false)) == ["behavior": "deny", "message": "Denied by the user in Beiral."])
         #expect(object(HookReply.followUp(.claude, text: "x")) == ["decision": "block", "reason": "x"])
         #expect(object(HookReply.followUp(.cursor, text: "x")) == ["followup_message": "x"])
         #expect(object(HookReply.followUp(.antigravity, text: "x")) == ["decision": "continue", "reason": "x"])
     }
 
-    @Test func caminhoDoPedido() {
+    @Test func requestPathIsResolved() {
         let r = HookServer.parse(Data("POST /hook/antigravity/Stop HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}".utf8))
         #expect(r?.agent == "antigravity" && r?.event == "Stop")
         #expect(HookServer.parse(Data("POST /outro HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}".utf8))?.agent == "")
@@ -119,7 +119,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
     }
 
     @Test(arguments: AgentKind.allCases)
-    func instalaDuasVezesSemDuplicar(_ kind: AgentKind) throws {
+    func installingTwiceDoesNotDuplicate(_ kind: AgentKind) throws {
         try HookInstaller.install(kind, config: config, script: script)
         let once = try json()
         try HookInstaller.install(kind, config: config, script: script)
@@ -130,7 +130,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(!HookInstaller.isInstalled(kind, config: config))
     }
 
-    @Test func arquivoProprioSaiInteiro() throws {
+    @Test func ownedFileIsRemovedCompletely() throws {
         for kind in [AgentKind.copilot, .grok] {
             try HookInstaller.install(kind, config: config, script: script)
             try HookInstaller.uninstall(kind, config: config)
@@ -138,7 +138,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         }
     }
 
-    @Test func antigravityPreservaOsOutrosBlocos() throws {
+    @Test func antigravityPreservesOtherBlocks() throws {
         dir.write("cfg/hooks.json", #"{"outro":{"Stop":[{"type":"command","command":"say fim"}]}}"#)
         let before = try json()
         try HookInstaller.install(.antigravity, config: config, script: script)
@@ -148,7 +148,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(try json() == before)
     }
 
-    @Test func cursorPreservaEVersiona() throws {
+    @Test func cursorIsPreservedAndVersioned() throws {
         dir.write("cfg/hooks.json", #"{"version":1,"hooks":{"stop":[{"command":"./meu.sh"}]}}"#)
         let before = try json()
         try HookInstaller.install(.cursor, config: config, script: script)
@@ -159,7 +159,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(try json() == before)
     }
 
-    @Test func instalacaoAntigaPedeAtualizacao() throws {
+    @Test func legacyInstallationRequestsAnUpdate() throws {
         dir.write("cfg/hooks.json", "{}")
         try HookInstaller.install(.claude, config: config, script: script)
         let old = try String(contentsOfFile: config, encoding: .utf8).replacingOccurrences(of: " claude 320 Stop", with: " claude 3")
@@ -168,9 +168,10 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         #expect(HookInstaller.isOutdated(.claude, config: config, script: script))
     }
 
-    /// O comando instalado roda de verdade com o app fechado: sai com sucesso e só escreve onde o agente exige JSON.
+    /// The installed command actually runs with the app closed: exits successfully and writes only where the agent
+    /// requires JSON.
     @Test(arguments: AgentKind.allCases)
-    func comandoComAppFechado(_ kind: AgentKind) throws {
+    func commandWorksWithTheAppClosed(_ kind: AgentKind) throws {
         try HookInstaller.install(kind, config: config, script: script)
         let ev = kind == .cursor ? "stop" : "Stop"
         func run() throws -> (Int32, String) {
@@ -184,7 +185,7 @@ private func object(_ data: Data) -> NSDictionary { (try? JSONSerialization.json
         }
         let needsJSON = [AgentKind.cursor, .antigravity, .codex].contains(kind)
         #expect(try run() == (0, needsJSON ? "{}" : ""))
-        // Script apagado (só os agentes novos têm a proteção).
+        // Script deleted (only new agents have the safeguard).
         try FileManager.default.removeItem(atPath: script)
         if kind != .claude && kind != .codex { #expect(try run().0 == 0) }
     }

@@ -2,22 +2,22 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Uma captura feita (ou uma imagem aberta para o acesso rápido).
+/// A completed capture (or an image opened for quick access).
 @MainActor
 final class CaptureItem: ObservableObject, Identifiable {
     let id = UUID()
-    /// Muda quando o editor regrava a captura.
+    /// Changes when the editor rewrites the capture.
     @Published var image: CGImage
-    /// Pixels por ponto.
+    /// Pixels per point.
     let scale: CGFloat
     @Published var fileURL: URL
-    /// Já está na pasta de capturas (ou onde você salvou).
+    /// Already in the captures folder (or the chosen save location).
     @Published var isSaved: Bool
-    /// Arquivo seu, aberto pelo Beiral: não é movido nem vai para a Lixeira.
+    /// A user file opened by Beiral: never moved or sent to the Trash.
     var isExternal: Bool
     let kind: Kind
 
-    /// Numa gravação, `image` é só um quadro para a miniatura.
+    /// For a recording, `image` is just a frame for the thumbnail.
     enum Kind: Equatable {
         case image, video, gif
 
@@ -27,7 +27,7 @@ final class CaptureItem: ObservableObject, Identifiable {
         }
     }
 
-    /// Para uma gravação sem quadro legível.
+    /// For a recording with no readable frame.
     static let blank = CaptureSource.drawing(CGSize(width: 160, height: 100), label: String(localized: "Recording"))
 
     init(image: CGImage, fileURL: URL, scale: CGFloat, isSaved: Bool, isExternal: Bool = false, kind: Kind = .image) {
@@ -39,7 +39,7 @@ final class CaptureItem: ObservableObject, Identifiable {
         self.isExternal = isExternal
     }
 
-    /// Leva a temporária para a pasta de capturas. `false` quando não deu (o arquivo fica onde estava).
+    /// Moves the temporary file to the captures folder. `false` on failure (the file stays where it was).
     @discardableResult
     func saveToFolder() -> Bool {
         guard !isSaved else { return true }
@@ -51,7 +51,7 @@ final class CaptureItem: ObservableObject, Identifiable {
             return false
         }
         let destination = TrayStore.freeURL(for: fileURL.lastPathComponent, in: folder)
-        // A temporária pode ter sido apagada (limpeza, histórico) com a imagem ainda na tela: grava de novo.
+        // The temporary file may have been deleted (cleanup, history) while the image is still on screen: write it again.
         if kind == .image, !FileManager.default.fileExists(atPath: fileURL.path),
            let data = CaptureOutput.encode(image, format: EditorSave.format(for: fileURL) ?? .png, scale: scale),
            (try? data.write(to: destination, options: .atomic)) != nil {
@@ -67,7 +67,7 @@ final class CaptureItem: ObservableObject, Identifiable {
     func move(to destination: URL) -> Bool {
         do {
             let old = fileURL
-            // Vale também para substituir um arquivo em outro volume.
+            // Also works when replacing a file on another volume.
             try ClipBackup.move(old, to: destination)
             fileURL = destination
             isSaved = true
@@ -80,7 +80,7 @@ final class CaptureItem: ObservableObject, Identifiable {
     }
 }
 
-/// Nomes, formatos e gravação. Portado do Printou.
+/// Names, formats, and file writing.
 enum CaptureOutput {
     /// Factory names of captures and recordings, in the interface language. A pattern you saved stays as it is.
     static func defaultPattern(_ language: AppLanguage = .current) -> String {
@@ -111,7 +111,7 @@ enum CaptureOutput {
         return name.isEmpty ? expand(defaultPattern(language)) : name
     }
 
-    /// Sem barras nem dois-pontos, e sem ponto no começo (o arquivo sumiria no Finder).
+    /// No slashes, colons, or leading dot (which would hide the file in Finder).
     static func sanitized(_ name: String) -> String {
         var s = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -131,7 +131,7 @@ enum CaptureOutput {
         return CGImageDestinationFinalize(dest) ? data as Data : nil
     }
 
-    /// Grava com um nome livre em `folder`.
+    /// Writes to `folder` with an available name.
     @MainActor static func write(_ image: CGImage, scale: CGFloat, format: CaptureFormat, name: String, retinaSuffix: Bool,
                                  in folder: URL) throws -> URL {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -143,7 +143,7 @@ enum CaptureOutput {
         return url
     }
 
-    /// Reduz uma captura Retina para 1x.
+    /// Downscales a Retina capture to 1x.
     static func oneX(_ image: CGImage, scale: CGFloat) -> (CGImage, CGFloat) {
         guard scale > 1, let ctx = makeTopLeftContext(width: Int((CGFloat(image.width) / scale).rounded()),
                                                       height: Int((CGFloat(image.height) / scale).rounded())) else { return (image, scale) }
@@ -152,7 +152,7 @@ enum CaptureOutput {
         return ctx.makeImage().map { ($0, 1) } ?? (image, scale)
     }
 
-    /// Contorno fino, para a captura não se confundir com um fundo da mesma cor.
+    /// A thin outline keeps the capture distinct from a background of the same color.
     static func bordered(_ image: CGImage, scale: CGFloat) -> CGImage {
         guard let ctx = makeTopLeftContext(width: image.width, height: image.height) else { return image }
         let rect = CGRect(x: 0, y: 0, width: image.width, height: image.height)
@@ -163,7 +163,7 @@ enum CaptureOutput {
         return ctx.makeImage() ?? image
     }
 
-    /// A imagem (PNG e TIFF) e, se pedido, o arquivo junto.
+    /// The image (PNG and TIFF) and, if requested, the file as well.
     @discardableResult
     static func copy(_ image: CGImage, scale: CGFloat, fileURL: URL?, to pasteboard: NSPasteboard) -> Bool {
         let item = NSPasteboardItem()
@@ -177,18 +177,18 @@ enum CaptureOutput {
         return pasteboard.writeObjects([item])
     }
 
-    /// Uma gravação vai para a área de transferência como arquivo.
+    /// A recording goes to the clipboard as a file.
     static func copyFile(_ url: URL, to pasteboard: NSPasteboard) {
         pasteboard.clearForOwnWrite()
         pasteboard.writeObjects([url as NSURL])
     }
 
-    /// Uma imagem de arquivo ou de dados, com a densidade dela (72 dpi = 1x).
+    /// An image from a file or data, with its density (72 dpi = 1x).
     static func read(_ source: CGImageSource?) -> (CGImage, CGFloat)? {
         guard let source else { return nil }
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         let side = max(props?[kCGImagePropertyPixelWidth] as? Int ?? 0, props?[kCGImagePropertyPixelHeight] as? Int ?? 0)
-        // Uma foto vertical de iPhone vem deitada, com a orientação à parte: aplica.
+        // A portrait iPhone photo is stored sideways with separate orientation metadata: apply it.
         let turned = (props?[kCGImagePropertyOrientation] as? Int ?? 1) != 1
         let image = turned ? CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
@@ -200,7 +200,7 @@ enum CaptureOutput {
     }
 }
 
-/// Os arquivos de captura, do mais novo para o mais velho: o histórico, "Reabrir a última" e a área Captura.
+/// Capture files, newest first: history, "Reopen Last", and the Capture area.
 enum CaptureRecents {
     static let limit = 300
 

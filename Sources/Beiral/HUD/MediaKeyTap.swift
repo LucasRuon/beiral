@@ -1,20 +1,20 @@
 import AppKit
 
-/// Intercepta as teclas de volume, mudo e brilho (eventos de sistema) com um CGEventTap.
-/// Exige a permissão de Acessibilidade; sem ela `start()` não faz nada.
+/// Intercept volume, mute and brightness keys (system events) with a CGEventTap. Requires Accessibility permission;
+/// without it, `start()` does nothing.
 @MainActor
 final class MediaKeyTap {
     enum Code: Int { case volumeUp = 0, volumeDown = 1, brightnessUp = 2, brightnessDown = 3, mute = 7 }
     struct Key {
         let code: Code
         let isDown: Bool
-        /// ⇧⌥ juntos: passos de 1/4 do normal.
+        /// ⇧⌥ together: steps of 1/4 the normal size.
         let fine: Bool
-        /// ⇧ sozinho: inverte o som de volume neste toque.
+        /// ⇧ alone: toggle volume feedback for this press.
         var shift = false
     }
 
-    /// Devolve true para consumir o evento.
+    /// Return true to consume the event.
     var onKey: ((Key) -> Bool)?
 
     private var tap: CFMachPort?
@@ -22,7 +22,7 @@ final class MediaKeyTap {
 
     var isRunning: Bool { tap != nil }
 
-    /// O macOS pode desligar a interceptação sem avisar (repouso, lentidão): religa ou recria.
+    /// macOS may disable the tap without notice (sleep, slow responses): reenable or recreate it.
     func revive() {
         guard let port = tap else { return }
         if CFMachPortIsValid(port), CGEvent.tapIsEnabled(tap: port) { return }
@@ -67,11 +67,11 @@ final class MediaKeyTap {
         let data1 = ns.data1
         guard let code = Code(rawValue: (data1 & 0xFFFF0000) >> 16) else { return pass }
         let flags = event.flags
-        // ⌘ e ⌃ com as teclas de mídia têm outros significados no sistema.
+        // ⌘ and ⌃ with media keys have other system meanings.
         if flags.contains(.maskCommand) || flags.contains(.maskControl) { return pass }
         let isDown = ((data1 & 0xFF00) >> 8) == 0xA
         let fine = flags.contains(.maskShift) && flags.contains(.maskAlternate)
-        // ⌥ sozinho no brilho/volume abre os Ajustes do Sistema: deixa passar.
+        // ⌥ alone with brightness/volume opens System Settings: pass it through.
         if flags.contains(.maskAlternate) && !fine { return pass }
         let consumed = onKey?(Key(code: code, isDown: isDown, fine: fine, shift: flags.contains(.maskShift) && !fine)) ?? false
         return consumed ? nil : pass

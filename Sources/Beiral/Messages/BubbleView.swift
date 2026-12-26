@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Um balão: a quem responde, anexos, texto, reações e o aviso de falha.
+/// A bubble: reply target, attachments, text, reactions, and failure notice.
 struct Bubble: View {
     let message: ChatMessage
     let group: Bool
@@ -57,13 +57,13 @@ struct Bubble: View {
     }
 }
 
-/// Miniatura de foto e vídeo, botão de tocar para áudio, etiqueta para o resto.
+/// Photo and video thumbnails, a play button for audio, and a label for everything else.
 private struct AttachmentView: View {
     let attachment: MessageAttachment
     @ObservedObject private var playback = AudioPlayback.shared
     @State private var image: NSImage?
 
-    /// Arquivo que está mesmo no disco (anexo antigo do iCloud pode não ter sido baixado).
+    /// A file actually present on disk (an old iCloud attachment may not have been downloaded).
     private var file: URL? { attachment.url.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil } }
 
     var body: some View {
@@ -93,7 +93,7 @@ private struct AttachmentView: View {
         }
     }
 
-    // Tamanho fixo: a miniatura chegando depois não empurra a conversa.
+    // Fixed size: a thumbnail arriving later does not shift the conversation.
     private var preview: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.1))
@@ -122,7 +122,7 @@ private struct AttachmentView: View {
         .buttonStyle(.plain)
     }
 
-    /// Só abre direto o que é seguro de abrir; um arquivo qualquer recebido é apenas mostrado no Finder.
+    /// Open only safe file types directly; reveal other received files in Finder.
     private func open() {
         guard let file else { return }
         if attachment.kind != .file, let type = UTType(filenameExtension: file.pathExtension),

@@ -3,7 +3,7 @@ import AVFoundation
 import Speech
 import SwiftUI
 
-/// Estado do teleprompter: o roteiro, a palavra atual e os modos de avanço (velocidade fixa ou voz).
+/// Teleprompter state: script, current word, and advance modes (fixed speed or voice).
 @MainActor
 final class PrompterService: ObservableObject {
     static let shared = PrompterService()
@@ -14,7 +14,7 @@ final class PrompterService: ObservableObject {
     }
     enum VoiceState: Equatable { case off, starting, listening, denied(String) }
 
-    /// `script` é o texto do roteiro carregado: fica gravado para uma versão anterior do app continuar abrindo o arquivo.
+    /// `script` holds the loaded script text: keep it saved so an older app version can still open the file.
     struct Saved: Codable {
         var script: String; var wpm: Double; var fontSize: Double; var windowFontSize: Double?; var mirrored: Bool?
         var scripts: [PrompterScript]?; var selected: UUID?
@@ -22,31 +22,31 @@ final class PrompterService: ObservableObject {
 
     @Published private(set) var library: PrompterLibrary {
         didSet {
-            // Quem está no editor continua nele; um roteiro em branco leva a ele.
+            // Keep users in the editor if already there; a blank script opens the editor.
             if library.selected != oldValue.selected { pause(); position = 0; if library.text.isEmpty { isEditing = true } }
             if library.text != oldValue.text { reload() }
             save()
         }
     }
-    /// O texto do roteiro carregado.
+    /// The loaded script text.
     var script: String {
         get { library.text }
         set { library.text = newValue }
     }
-    /// Contagem antes de rolar (3, 2, 1); `nil` fora dela.
+    /// Countdown before scrolling (3, 2, 1); `nil` otherwise.
     @Published private(set) var countdown: Int?
-    /// As últimas palavras reconhecidas, para mostrar se você pedir.
+    /// The latest recognized words, displayed on request.
     @Published private(set) var heard: [String] = []
     @Published var wpm: Double { didSet { save() } }
     @Published var fontSize: Double { didSet { save() } }
     @Published var mode: Mode = .speed
-    /// Letra da janela flutuante, separada da do notch (ela é maior e fica mais longe dos olhos).
+    /// Floating window font, separate from the notch font (the window is larger and farther from the eyes).
     @Published var windowFontSize: Double { didSet { save() } }
-    /// Texto invertido na horizontal, para ler no vidro de um teleprompter.
+    /// Horizontally mirrored text for reading on teleprompter glass.
     @Published var mirrored: Bool { didSet { save() } }
     @Published var windowOpen = false
     @Published private(set) var words: [Word]
-    /// O roteiro em trechos curtos: só o trecho atual é redesenhado a cada palavra, e a rolagem segue por trecho.
+    /// Split the script into short chunks: redraw only the current chunk for each word, and scroll by chunk.
     @Published private(set) var blocks: [Block]
     @Published private(set) var position = 0
     @Published private(set) var isRunning = false
@@ -57,7 +57,7 @@ final class PrompterService: ObservableObject {
     struct Block: Identifiable, Equatable {
         let id: Int
         let texts: [String]
-        /// Índice da primeira palavra no roteiro.
+        /// Index of the first word in the script.
         let start: Int
         let startsParagraph: Bool
         var end: Int { start + texts.count }
@@ -70,12 +70,12 @@ final class PrompterService: ObservableObject {
     private var task: SFSpeechRecognitionTask?
     private var wantsVoice = false
     private var lastTranscriptCount = 0
-    /// Identifica a sessão de reconhecimento atual: callbacks de sessões antigas são ignorados.
+    /// Identifies the current recognition session: ignore callbacks from old sessions.
     private var voiceSession = 0
     private var voiceFailures = 0
     private var configObserver: NSObjectProtocol?
     private var lastHeard = Date()
-    /// Sem nenhuma palavra por esse tempo, o modo Voz pausa e solta o microfone.
+    /// After this long without a word, Voice mode pauses and releases the microphone.
     nonisolated static let silenceLimit: TimeInterval = 180
 
     private init() {
@@ -88,7 +88,7 @@ final class PrompterService: ObservableObject {
         words = []
         blocks = []
         reload()
-        // Mac bloqueado ou tela apagada: ninguém está lendo, o microfone não fica aberto.
+        // Mac locked or display off: nobody is reading, so release the microphone.
         for (center, name) in [(DistributedNotificationCenter.default() as NotificationCenter, Notification.Name("com.apple.screenIsLocked")),
                                (NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidSleepNotification)] {
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -103,7 +103,7 @@ final class PrompterService: ObservableObject {
         position = min(position, words.count)
     }
 
-    // MARK: roteiros
+    // MARK: Scripts
 
     func selectScript(_ id: UUID) { library.select(id) }
     @discardableResult
@@ -120,7 +120,7 @@ final class PrompterService: ObservableObject {
         }
     }
 
-    /// Chave de comparação: minúsculas, sem acentos nem pontuação.
+    /// Comparison key: lowercase, without accents or punctuation.
     nonisolated static func normalize(_ s: String) -> String {
         s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "pt_BR"))
             .filter { $0.isLetter || $0.isNumber }
@@ -138,7 +138,8 @@ final class PrompterService: ObservableObject {
         return out
     }
 
-    /// Quebra nos parágrafos e, nos longos, no fim da frase depois de 25 palavras (ou em 60, se a frase não acabar).
+    /// Split at paragraphs and, in long ones, at sentence endings after 25 words (or at 60 if the sentence does not
+    /// end).
     nonisolated static func blocks(_ words: [Word], soft: Int = 25, hard: Int = 60) -> [Block] {
         var out: [Block] = []
         var texts: [String] = []
@@ -157,7 +158,7 @@ final class PrompterService: ObservableObject {
         return out
     }
 
-    /// Trecho que contém a palavra `position` (o último, no fim do roteiro).
+    /// The chunk containing word `position` (the last chunk at the end of the script).
     nonisolated static func blockIndex(_ blocks: [Block], at position: Int) -> Int {
         var lo = 0, hi = blocks.count
         while lo < hi { let mid = (lo + hi) / 2; if blocks[mid].end <= position { lo = mid + 1 } else { hi = mid } }
@@ -167,11 +168,11 @@ final class PrompterService: ObservableObject {
     var progress: Double { words.isEmpty ? 0 : Double(position) / Double(words.count) }
     var finished: Bool { !words.isEmpty && position >= words.count }
 
-    // MARK: controle
+    // MARK: Control
 
     func play() {
         guard !words.isEmpty else { return }
-        if isRunning && mode == .voice && wantsVoice { return }   // já está ouvindo
+        if isRunning && mode == .voice && wantsVoice { return }   // already listening
         if finished { position = 0 }
         isEditing = false
         isRunning = true
@@ -244,7 +245,7 @@ final class PrompterService: ObservableObject {
         if position >= words.count { position = words.count; pause() }
     }
 
-    // MARK: voz
+    // MARK: Voice
 
     private func startVoice() {
         voiceFailures = 0
@@ -266,7 +267,7 @@ final class PrompterService: ObservableObject {
 
     nonisolated static func silenceExpired(last: Date, now: Date) -> Bool { now.timeIntervalSince(last) >= silenceLimit }
 
-    /// Silêncio não conta como falha do reconhecedor: sem isto o microfone seria reaberto para sempre.
+    /// Silence is not a recognizer failure: without this, the microphone would reopen forever.
     private func watchSilence() {
         lastHeard = Date()
         timer?.invalidate()
@@ -306,7 +307,7 @@ final class PrompterService: ObservableObject {
             voiceState = .denied(String(localized: "Speech recognition in \(name) isn’t available right now."))
             isRunning = false; return
         }
-        // Privacidade: o áudio só é reconhecido no próprio Mac. Sem modelo local, não usa os servidores da Apple.
+        // Privacy: recognize audio only on the Mac. Without a local model, do not use Apple's servers.
         guard rec.supportsOnDeviceRecognition else {
             voiceState = .denied(String(localized: "On-device speech recognition in \(name) isn’t available, and Beiral doesn’t send your audio to Apple. Download the dictation language in System Settings > Keyboard > Dictation."))
             isRunning = false; return
@@ -320,7 +321,7 @@ final class PrompterService: ObservableObject {
         voiceSession += 1
         let session = voiceSession
         if configObserver == nil {
-            // Trocar de fone/microfone muda o formato do engine: reabre o reconhecimento.
+            // Changing headphones or microphones changes the engine format: restart recognition.
             configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: eng, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { if let self, self.wantsVoice { self.restartRecognition() } }
             }
@@ -342,7 +343,7 @@ final class PrompterService: ObservableObject {
         voiceState = .listening
         task = rec.recognitionTask(with: req) { [weak self] result, error in
             let text = result?.bestTranscription.formattedString
-            // "Sem fala detectada" (1110) e cancelamento (216) são normais, não contam como falha.
+            // "No speech detected" (1110) and cancellation (216) are normal and do not count as failures.
             let code = (error as NSError?)?.code
             let hadError = error != nil
             let failed = hadError && code != 1110 && code != 216
@@ -360,15 +361,16 @@ final class PrompterService: ObservableObject {
         }
     }
 
-    /// O reconhecedor tem limite de ~1 min por pedido: abre outro sem soltar o microfone.
+    /// The recognizer limits each request to ~1 min: start another without releasing the microphone.
     private func restartRecognition() {
-        voiceSession += 1                 // o callback da tarefa cancelada agora é ignorado (não conta como falha)
+        voiceSession += 1                 // the canceled task's callback is now ignored (does not count as a failure)
         task?.cancel(); task = nil
         request?.endAudio(); request = nil
         engine?.inputNode.removeTap(onBus: 0)
         engine?.stop()
         guard wantsVoice else { return }
-        // Erros seguidos sem nenhuma fala: espera crescente e desiste (nada de abrir e fechar o microfone sem parar).
+        // Consecutive errors without speech: use increasing delays, then give up (avoid repeatedly opening and closing the
+        // microphone).
         if voiceFailures >= 4 {
             voiceState = .denied(String(localized: "Speech recognition stopped responding. Try again in a moment."))
             wantsVoice = false; isRunning = false; return
@@ -404,7 +406,7 @@ final class PrompterService: ObservableObject {
         if position >= words.count { pause() }
     }
 
-    /// Acha, até 8 palavras à frente, cada palavra nova dita e avança até a última casada.
+    /// Find each newly spoken word up to 8 words ahead, and advance to the last match.
     nonisolated static func advance(from position: Int, hearing spoken: ArraySlice<String>, in words: [Word]) -> Int {
         var p = position
         for w in spoken {
@@ -416,7 +418,7 @@ final class PrompterService: ObservableObject {
     }
 }
 
-/// Teleprompter: edita o roteiro e o lê em voz alta com avanço por velocidade ou pela sua voz.
+/// Teleprompter: edit the script and read it aloud, advancing at a fixed speed or following your voice.
 struct PrompterWidget: View {
     @ObservedObject private var p = PrompterService.shared
 
@@ -424,7 +426,7 @@ struct PrompterWidget: View {
         Group {
             if p.isEditing { editor } else { PrompterReader(inWindow: false) }
         }
-        // Com a janela flutuante aberta, fechar o notch não para a leitura.
+        // With the floating window open, closing the notch does not stop reading.
         .onDisappear { if p.isRunning && !p.windowOpen { p.pause() } }
     }
 
@@ -474,7 +476,7 @@ struct PrompterWidget: View {
                     Label("Read", systemImage: "play.fill").font(.system(size: 11, weight: .semibold))
                         .padding(.horizontal, 12).padding(.vertical, 5)
                         .background(p.words.isEmpty ? Color.white.opacity(0.1) : Color.accentColor, in: Capsule())
-                        .contentShape(Capsule())   // a cápsula inteira clica, não só o desenho do texto
+                        .contentShape(Capsule())   // the entire capsule is clickable, not just the text glyphs
                 }
                     .buttonStyle(.plain)
                     .disabled(p.words.isEmpty)
@@ -489,7 +491,7 @@ struct PrompterWidget: View {
 
 }
 
-/// A leitura: o texto que rola e os controles. A mesma no notch e na janela flutuante.
+/// Reading view: scrolling text and controls. Shared by the notch and floating window.
 struct PrompterReader: View {
     let inWindow: Bool
     @ObservedObject private var p = PrompterService.shared
@@ -518,7 +520,7 @@ struct PrompterReader: View {
                 .onChange(of: fontSize) { _, _ in proxy.scrollTo(currentBlock, anchor: .center) }
                 .onAppear { proxy.scrollTo(currentBlock, anchor: .center) }
             }
-            .scaleEffect(x: p.mirrored ? -1 : 1, y: 1)   // só o texto: os controles continuam legíveis
+            .scaleEffect(x: p.mirrored ? -1 : 1, y: 1)   // text only: controls remain readable
             .widgetCard(padding: 0)
             .overlay {
                 if let n = p.countdown {
@@ -636,11 +638,11 @@ struct PrompterReader: View {
     }
 }
 
-/// Um trecho do roteiro: lido (apagado), palavra atual (amarela) e o que falta. Por ser `Equatable`, os trechos em que
-/// nada mudou não são refeitos quando a leitura anda.
+/// A script chunk: read text (dimmed), current word (yellow), and remaining text. Because it is `Equatable`,
+/// unchanged chunks are not rebuilt as reading advances.
 private struct BlockText: View, Equatable {
     let block: PrompterService.Block
-    /// Quantas palavras do trecho já foram lidas.
+    /// Number of words already read in the chunk.
     let read: Int
     let isCurrent: Bool
     let fontSize: Double

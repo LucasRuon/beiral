@@ -1,15 +1,16 @@
 import Foundation
 
-/// Por onde sai uma conversa nova.
+/// Service used for a new conversation.
 enum SendService: String, CaseIterable, Identifiable {
     case iMessage, SMS
     var id: String { rawValue }
 }
 
-/// O que foi digitado em "Para:", pronto para o app Mensagens.
+/// The contents of "To:", ready for Messages.
 enum Recipient {
-    /// E-mail em minúsculas ou telefone com "+código do país". Sem código, um número de 10 ou 11 dígitos é
-    /// tratado como brasileiro com DDD. `nil` quando não dá para saber para quem vai (nome solto, número sem DDD).
+    /// Lowercase email or phone number with "+country code". Without a country code, a 10- or 11-digit number is
+    /// treated as Brazilian with an area code. `nil` if the recipient cannot be determined (bare name, number without
+    /// area code).
     static func normalize(_ input: String) -> String? {
         let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.contains("@") {
@@ -21,7 +22,7 @@ enum Recipient {
         guard !text.isEmpty, text.allSatisfy({ $0.isASCII && $0.isNumber || " ()-+.\u{00A0}".contains($0) }) else { return nil }
         var digits = text.filter(\.isNumber)
         if text.hasPrefix("+") { return (8...15).contains(digits.count) ? "+" + digits : nil }
-        // Número curto de serviço.
+        // Short service number.
         if (3...6).contains(digits.count) { return digits }
         if digits.hasPrefix("0") { digits.removeFirst() }
         switch digits.count {
@@ -31,15 +32,15 @@ enum Recipient {
         }
     }
 
-    /// O destinatário a quem dá para enviar. Um número curto só vale com conversa existente: "9876" pode ser
-    /// só o começo de um telefone.
+    /// A recipient that can be messaged. Short numbers are valid only for existing conversations: "9876" could just be
+    /// the start of a phone number.
     static func resolve(_ input: String, in chats: [ChatSummary]) -> String? {
         guard let handle = normalize(input) else { return nil }
         let short = !handle.contains("@") && !handle.hasPrefix("+")
         return short && existingChat(handle, in: chats) == nil ? nil : handle
     }
 
-    /// A conversa individual que já existe com esta pessoa (o número completo, não só o final).
+    /// The existing one-to-one conversation with this person (full number, not just the ending).
     static func existingChat(_ handle: String, in chats: [ChatSummary]) -> ChatSummary? {
         chats.first { chat in
             guard !chat.isGroup else { return false }
@@ -50,9 +51,9 @@ enum Recipient {
     }
 }
 
-/// Envio pelo app Mensagens (AppleScript). Texto ou arquivo, para uma conversa que existe ou um destinatário novo.
+/// Send through Messages (AppleScript). Text or file, to an existing conversation or a new recipient.
 struct Outgoing: Equatable {
-    /// `attachment` é um arquivo seu, copiado antes de sair; `file` já está numa pasta que o Mensagens lê.
+    /// `attachment` is a user file copied before sending; `file` is already in a folder Messages can read.
     enum Content: Equatable { case text(String), file(URL), attachment(URL) }
     enum Target: Equatable { case chat(guid: String), new(handle: String, service: SendService) }
     let content: Content
@@ -76,13 +77,14 @@ struct Outgoing: Equatable {
         return "tell application \"Messages\"\n" + to.map { "    " + $0 + "\n" }.joined() + "end tell"
     }
 
-    /// `nil` = o Mensagens aceitou. Com um banco de teste nada é enviado: o script só é anotado ao lado dele.
+    /// `nil` = Messages accepted the send. With a test database, nothing is sent: the script is only recorded beside
+    /// it.
     func run() -> String? {
         if case .attachment(let url) = content {
             AttachmentStaging.sweep()
             guard let copy = try? AttachmentStaging.stage(url) else { return String(localized: "Couldn’t read the chosen file.") }
             let error = Outgoing(content: .file(copy), target: target).run()
-            // Não saiu: a cópia não tem por que ficar.
+            // Not sent: no reason to keep the copy.
             if error != nil { try? FileManager.default.removeItem(at: copy.deletingLastPathComponent()) }
             return error
         }

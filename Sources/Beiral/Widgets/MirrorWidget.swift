@@ -2,7 +2,7 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-/// O formato da imagem do espelho.
+/// Mirror image shape.
 enum MirrorShape: String, CaseIterable, Identifiable {
     case wide, square, circle
     var id: String { rawValue }
@@ -13,14 +13,14 @@ enum MirrorShape: String, CaseIterable, Identifiable {
         case .circle: String(localized: "Circle")
         }
     }
-    /// Largura ÷ altura; `nil` ocupa o espaço todo.
+    /// Width ÷ height; `nil` fills all available space.
     var ratio: CGFloat? { self == .wide ? nil : 1 }
     var clip: AnyShape {
         self == .circle ? AnyShape(Circle()) : AnyShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
-/// Câmera como espelho. A sessão só roda enquanto o widget está na tela.
+/// Camera as a mirror. The session runs only while the widget is onscreen.
 @MainActor
 final class MirrorSession: ObservableObject {
     static let shared = MirrorSession()
@@ -28,23 +28,23 @@ final class MirrorSession: ObservableObject {
     enum State { case idle, running, denied, noCamera }
     @Published private(set) var state: State = .idle
     let session = AVCaptureSession()
-    /// Muda quando a câmera troca, para a prévia ser refeita.
+    /// Changes when the camera switches so the preview is rebuilt.
     @Published private(set) var preview = UUID()
-    /// A câmera que está na sessão (ou a caminho dela).
+    /// The camera in the session (or being added to it).
     private var device: AVCaptureDevice?
     private var watching = false
-    /// Quantas views do Mirror estão na tela (uma por monitor). A câmera só fica ligada com pelo menos uma.
+    /// Number of onscreen Mirror views (one per display). Keep the camera on only if at least one is visible.
     private var users = 0
-    /// Fila serial: start e stop nunca se ultrapassam (numa fila concorrente o stop podia vir antes do start).
+    /// Serial queue: start and stop never overtake each other (on a concurrent queue, stop could precede start).
     private let sessionQueue = DispatchQueue(label: "beiral.mirror.session", qos: .userInitiated)
 
-    /// Câmeras ligadas ao Mac: a embutida, externas, o iPhone e virtuais.
+    /// Cameras connected to the Mac: built-in, external, iPhone, and virtual.
     static func cameras() -> [AVCaptureDevice] {
         AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera, .deskViewCamera],
                                          mediaType: .video, position: .unspecified).devices
     }
 
-    /// A câmera escolhida, se estiver ligada; senão a do sistema (`nil`: qualquer uma).
+    /// The selected camera, if connected; otherwise the system default (`nil`: any camera).
     nonisolated static func pick(chosen: String, available: [String], standard: String?) -> String? {
         if available.contains(chosen) { return chosen }
         return standard ?? available.first
@@ -53,7 +53,7 @@ final class MirrorSession: ObservableObject {
     func start() {
         if !watching {
             watching = true
-            // Trocar de câmera nos Ajustes vale na hora. A sessão vive enquanto o app roda: não há o que remover.
+            // Camera changes in Settings take effect immediately. The session lasts while the app runs: nothing to remove.
             NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { if let self, self.state == .running { self.run() } }
             }
@@ -64,7 +64,7 @@ final class MirrorSession: ObservableObject {
         case .authorized: run()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { ok in
-                // O diálogo pode demorar e o widget já ter saído da tela: só liga se ainda houver quem use.
+                // The dialog may take a while and the widget may leave the screen: start only if it still has a user.
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     guard self.users > 0 else { return }
                     if ok { self.run() } else { self.state = .denied }
@@ -81,7 +81,8 @@ final class MirrorSession: ObservableObject {
                            standard: AVCaptureDevice.default(for: .video)?.uniqueID)
         state = .running
         let s = session
-        // Nada mudou: não mexe na sessão. Trocou a escolha, ou a câmera saiu (webcam, iPhone): troca a entrada.
+        // Nothing changed: leave the session alone. If the selection changes or the camera disconnects (webcam, iPhone),
+        // replace the input.
         if device?.uniqueID == id && device?.isConnected == true {
             sessionQueue.async { if !s.isRunning { s.startRunning() } }
             return
@@ -89,7 +90,7 @@ final class MirrorSession: ObservableObject {
         guard let new = cameras.first(where: { $0.uniqueID == id }),
               let input = try? AVCaptureDeviceInput(device: new) else { device = nil; state = .noCamera; return }
         device = new
-        // Configurar e ligar na mesma fila: `startRunning` no meio de uma configuração derruba o app.
+        // Configure and start on the same queue: calling `startRunning` during configuration crashes the app.
         sessionQueue.async {
             s.beginConfiguration()
             s.inputs.forEach(s.removeInput)
@@ -97,7 +98,7 @@ final class MirrorSession: ObservableObject {
             if s.canAddInput(input) { s.addInput(input) }
             s.commitConfiguration()
             if !s.isRunning { s.startRunning() }
-            // A entrada nova nasce com outra conexão de vídeo: a prévia é refeita e espelha de novo.
+            // The new input has a new video connection: rebuild the preview and apply mirroring again.
             DispatchQueue.main.async { MainActor.assumeIsolated { self.preview = UUID() } }
         }
     }
@@ -108,7 +109,7 @@ final class MirrorSession: ObservableObject {
         turnOff()
     }
 
-    /// Desliga mesmo que alguma tela tenha saído sem avisar.
+    /// Shut down even if a view disappeared without notifying us.
     func releaseAll() {
         users = 0
         turnOff()
@@ -128,7 +129,7 @@ private struct CameraPreview: NSViewRepresentable {
         v.wantsLayer = true
         let layer = AVCaptureVideoPreviewLayer(session: session)
         layer.videoGravity = .resizeAspectFill
-        // Espelhado, como um espelho de verdade.
+        // Mirrored, like a real mirror.
         layer.connection?.automaticallyAdjustsVideoMirroring = false
         layer.connection?.isVideoMirrored = true
         v.layer = layer
@@ -140,7 +141,7 @@ private struct CameraPreview: NSViewRepresentable {
 struct MirrorWidget: View {
     var compact = false
     @ObservedObject private var mirror = MirrorSession.shared
-    /// A câmera só liga no clique: passar o mouse no notch com o Mirror escolhido não acende a luz verde.
+    /// The camera starts only on click: hovering over the notch with Mirror selected does not turn on the green light.
     @State private var active = false
     @AppStorage(Pref.mirrorShape) private var shapeRaw = MirrorShape.wide.rawValue
     @AppStorage(Pref.mirrorAutoStart) private var autoStart = false
@@ -190,7 +191,7 @@ struct MirrorWidget: View {
             }
         }
         .onAppear {
-            // Ligar sozinho não pede a permissão: isso só no clique.
+            // Automatic startup does not request permission: only a click does.
             if autoStart && !active && AVCaptureDevice.authorizationStatus(for: .video) == .authorized { active = true; mirror.start() }
         }
         .onDisappear { if active { mirror.stop(); active = false } }

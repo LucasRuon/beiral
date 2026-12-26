@@ -1,7 +1,7 @@
 import EventKit
 import SwiftUI
 
-/// Um evento já copiado do EventKit (os objetos do EventKit ficam na fila que os leu).
+/// An event copied from EventKit (EventKit objects stay on the queue that read them).
 struct DayEvent: Identifiable, Equatable, Sendable {
     let id: Int
     let title: String
@@ -10,22 +10,22 @@ struct DayEvent: Identifiable, Equatable, Sendable {
     let isAllDay: Bool
     let color: CGColor?
     var calendarID: String? = nil
-    /// `calendarItemIdentifier`: é o que o app Calendário reconhece no link, e o mesmo em toda a série.
+    /// `calendarItemIdentifier`: what Calendar recognizes in the link, shared across the entire series.
     var itemID: String? = nil
     var meeting: URL? = nil
     var isRecurring = false
     var canDelete = false
     var hasGuests = false
-    /// Cancelado, ou você recusou o convite.
+    /// Canceled, or you declined the invitation.
     var declined = false
 }
 
 extension DayEvent {
-    /// Identidade da linha na lista: `id` é só a posição na consulta, e a confirmação de "Excluir" não pode
-    /// passar para outro evento quando o dia muda ou o calendário sincroniza.
+    /// List row identity: `id` is only the query position; the "Delete" confirmation must not transfer to another event
+    /// when the day changes or the calendar syncs.
     var occurrence: String { Countdown.key(self) }
 
-    /// Só o que o filtro lê: os pontinhos do mês não precisam de convidados nem do link.
+    /// Only fields read by the filter: month dots need neither guests nor the URL.
     init(light e: EKEvent) {
         self.init(id: 0, title: "", start: e.startDate, end: e.endDate, isAllDay: e.isAllDay, color: nil,
                   calendarID: e.calendar?.calendarIdentifier)
@@ -43,7 +43,7 @@ extension DayEvent {
     }
 }
 
-/// Um calendário do Mac, para escolher nos Ajustes quais aparecem.
+/// A Mac calendar, for choosing which calendars appear in Settings.
 struct CalendarSource: Identifiable, Equatable {
     let id: String
     let title: String
@@ -51,7 +51,7 @@ struct CalendarSource: Identifiable, Equatable {
     let color: CGColor?
 }
 
-/// Um lembrete do dia, já copiado do EventKit.
+/// A reminder for the day, copied from EventKit.
 struct DayReminder: Identifiable, Equatable, Sendable {
     let id: String
     let title: String
@@ -61,13 +61,13 @@ struct DayReminder: Identifiable, Equatable, Sendable {
     let color: CGColor?
 }
 
-/// Calendário (ou lista de Lembretes) que aceita itens novos.
+/// A calendar (or Reminders list) that accepts new items.
 struct CalendarChoice: Identifiable, Equatable {
     let id: String
     let title: String
 }
 
-/// Eventos do Calendário do macOS e Lembretes (EventKit), do dia escolhido.
+/// macOS Calendar events and Reminders (EventKit) for the selected day.
 @MainActor
 final class CalendarService: ObservableObject {
     static let shared = CalendarService()
@@ -75,15 +75,15 @@ final class CalendarService: ObservableObject {
     enum Access { case unknown, granted, denied }
     @Published private(set) var access: Access = .unknown
     @Published private(set) var events: [DayEvent] = []
-    /// Dias do mês exibido que têm eventos (para os pontinhos).
+    /// Days with events in the displayed month (for the dots).
     @Published private(set) var busyDays: Set<Int> = []
     @Published private(set) var reminderAccess: Access = .unknown
     @Published private(set) var reminders: [DayReminder] = []
-    /// Marcados agora: continuam na lista até trocar de dia, para dar para desfazer um clique errado.
+    /// Just completed: keep them in the list until the day changes so an accidental click can be undone.
     private var justDone: [String: DayReminder] = [:]
 
     private let store = EKEventStore()
-    /// A consulta ao EventKit é síncrona e pode demorar com muitos calendários: nunca na thread principal.
+    /// EventKit queries are synchronous and may be slow with many calendars: never run on the main thread.
     private let queue = DispatchQueue(label: "beiral.calendar", qos: .userInitiated)
     private var request = 0
     private var observer: NSObjectProtocol?
@@ -114,7 +114,7 @@ final class CalendarService: ObservableObject {
         store.requestFullAccessToReminders { granted, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    // O aviso do macOS tira o foco do notch; a lista chega aqui quando ele é respondido.
+                    // The macOS prompt takes focus from the notch; the list arrives here once it is answered.
                     self.reminderAccess = granted ? .granted : .denied
                     if granted { self.reload() }
                 }
@@ -154,7 +154,7 @@ final class CalendarService: ObservableObject {
             let events = Self.events(store, day: day, back: back, ahead: ahead, filter: filter)
             let busy = Self.busyDays(store, month: month, filter: filter)
             DispatchQueue.main.async { MainActor.assumeIsolated {
-                guard self.request == id else { return }   // já trocou de dia ou de mês
+                guard self.request == id else { return }   // Day or month has already changed
                 if self.events != events { self.events = events }
                 if self.busyDays != busy { self.busyDays = busy }
             } }
@@ -165,9 +165,9 @@ final class CalendarService: ObservableObject {
         guard reminderAccess == .granted else { reminders = []; return }
         let id = request, day = self.day
         let end = Calendar.current.date(byAdding: .day, value: 1, to: day)!
-        // Desmarcado ou apagado no app Lembretes (ou no iPhone): deixa de contar como concluído aqui.
+        // Unchecked or deleted in Reminders (or on iPhone): no longer count it as completed here.
         justDone = justDone.filter { (store.calendarItem(withIdentifier: $0.key) as? EKReminder)?.isCompleted == true }
-        // Em "hoje" entram também os atrasados.
+        // "Today" also includes overdue reminders.
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: Calendar.current.isDateInToday(day) ? nil : day,
                                                               ending: end, calendars: nil)
         store.fetchReminders(matching: predicate) { found in
@@ -184,19 +184,19 @@ final class CalendarService: ObservableObject {
         }
     }
 
-    /// Lembretes por horário, com os que acabaram de ser marcados no fim.
+    /// Reminders ordered by time, with newly completed ones at the end.
     nonisolated static func merge(_ open: [DayReminder], done: [DayReminder]) -> [DayReminder] {
         let order: (DayReminder, DayReminder) -> Bool = { ($0.due ?? .distantPast, $0.title) < ($1.due ?? .distantPast, $1.title) }
         let ids = Set(done.map(\.id))
         return open.filter { !ids.contains($0.id) }.sorted(by: order) + done.sorted(by: order)
     }
 
-    // MARK: Criar
+    // MARK: Create
 
     func choices(for type: EKEntityType) -> (list: [CalendarChoice], preferred: String?) {
         let preferred = type == .event ? store.defaultCalendarForNewEvents : store.defaultCalendarForNewReminders()
         let writable = store.calendars(for: type).filter(\.allowsContentModifications)
-        // Um evento criado num calendário oculto sumiria da lista (e seria criado de novo).
+        // An event created in a hidden calendar would disappear from the list (and be created again).
         let hidden = type == .event ? EventFilter.current.hidden : []
         let visible = writable.filter { !hidden.contains($0.calendarIdentifier) }
         let list = (visible.isEmpty ? writable : visible)
@@ -206,7 +206,7 @@ final class CalendarService: ObservableObject {
         return (list, preferredID ?? list.first?.id)
     }
 
-    /// Começo sugerido: a próxima meia hora, se o dia é hoje; senão, 9h.
+    /// Suggested start: the next half hour for today; otherwise, 9 AM.
     nonisolated static func defaultStart(day: Date, now: Date, _ cal: Calendar = .current) -> Date {
         let start = cal.startOfDay(for: day)
         guard cal.isDate(day, inSameDayAs: now) else { return cal.date(bySettingHour: 9, minute: 0, second: 0, of: start)! }
@@ -215,13 +215,13 @@ final class CalendarService: ObservableObject {
         return time(minutes, on: start, cal)
     }
 
-    /// O horário `minutes` (desde 0h) no dia `day`, sem passar para o dia seguinte.
+    /// Time `minutes` (since midnight) on `day`, without rolling into the next day.
     nonisolated static func time(_ minutes: Int, on day: Date, _ cal: Calendar = .current) -> Date {
         let m = min(max(minutes, 0), 23 * 60 + 45)
         return cal.date(bySettingHour: m / 60, minute: m % 60, second: 0, of: cal.startOfDay(for: day))!
     }
 
-    /// Cria o evento. Devolve a mensagem de erro, ou `nil` se deu certo.
+    /// Create the event. Return an error message, or `nil` on success.
     func addEvent(title: String, start: Date, minutes: Int, allDay: Bool, calendar id: String?) -> String? {
         let event = EKEvent(eventStore: store)
         event.title = title
@@ -246,7 +246,7 @@ final class CalendarService: ObservableObject {
         reminder.calendar = calendar
         let fields: Set<Calendar.Component> = hasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
         reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
-        // Com horário, avisa na hora, como o app Lembretes.
+        // With a time set, notify at that time, as Reminders does.
         if hasTime { reminder.addAlarm(EKAlarm(absoluteDate: due)) }
         do { try store.save(reminder, commit: true) } catch { return error.localizedDescription }
         reload()
@@ -269,7 +269,7 @@ final class CalendarService: ObservableObject {
         return store.events(matching: store.predicateForEvents(withStart: first, end: end, calendars: nil))
             .enumerated().map { DayEvent($1, id: $0) }
             .filter { filter.allows($0, now: now) }
-            // Por dia; dentro dele, os de dia inteiro primeiro.
+            // By day, with all-day events first within each day.
             .sorted { order($0, first: first, cal) < order($1, first: first, cal) }
     }
 
@@ -283,7 +283,7 @@ final class CalendarService: ObservableObject {
         let first = cal.date(from: cal.dateComponents([.year, .month], from: month))!
         let next = cal.date(byAdding: .month, value: 1, to: first)!
         var filter = filter
-        filter.past = true   // o ponto marca o dia, não o que ainda falta
+        filter.past = true   // The dot marks the day, not just what is still upcoming
         let spans = store.events(matching: store.predicateForEvents(withStart: first, end: next, calendars: nil))
             .map(DayEvent.init(light:))
             .filter { filter.allows($0, now: Date()) }
@@ -291,7 +291,7 @@ final class CalendarService: ObservableObject {
         return days(of: spans, from: first, to: next, cal)
     }
 
-    /// Calendários de eventos, por conta, para os Ajustes.
+    /// Event calendars grouped by account, for Settings.
     func sources() -> [CalendarSource] {
         guard access == .granted else { return [] }
         return store.calendars(for: .event)
@@ -299,12 +299,12 @@ final class CalendarService: ObservableObject {
             .sorted { ($0.account.lowercased(), $0.title.lowercased()) < ($1.account.lowercased(), $1.title.lowercased()) }
     }
 
-    /// Exclui só esta ocorrência. Devolve a mensagem de erro, ou `nil` se deu certo.
+    /// Delete only this occurrence. Return an error message, or `nil` on success.
     func delete(_ item: DayEvent) -> String? {
         guard let id = item.itemID, let start = item.start else { return String(localized: "Event not found.") }
         let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-86400),
                                                  end: start.addingTimeInterval(86400), calendars: nil)
-        // Numa série todas as ocorrências têm o mesmo identificador: o começo diz qual é.
+        // All occurrences in a series share an identifier: the start time distinguishes them.
         guard let event = store.events(matching: predicate).first(where: { $0.calendarItemIdentifier == id && $0.startDate == start }) else {
             reload()
             return String(localized: "The event changed. Try again.")
@@ -314,11 +314,11 @@ final class CalendarService: ObservableObject {
         return nil
     }
 
-    /// Dias do mês `[first, next)` tocados por algum dos intervalos.
+    /// Days in the month `[first, next)` touched by any interval.
     nonisolated static func days(of spans: [(start: Date, end: Date)], from first: Date, to next: Date, _ cal: Calendar) -> Set<Int> {
         var days = Set<Int>()
         for s in spans where s.end > first || s.start >= first {
-            // Evento sem duração (início = fim) também ocupa o dia dele.
+            // A zero-duration event (start = end) also occupies its day.
             var d = max(s.start, first)
             repeat {
                 if d >= next { break }
@@ -330,21 +330,21 @@ final class CalendarService: ObservableObject {
     }
 }
 
-/// A altura da área Calendário: cresce com a agenda do dia, como no original.
+/// Calendar area height: grows with the day's agenda.
 enum CalendarLayout {
-    /// A altura que o original usa na área, mesmo sem eventos.
+    /// The area's minimum height, even without events.
     static let minHeight: CGFloat = 288
     static let maxHeight: CGFloat = 440
     static let dayHeight: CGFloat = 27
-    /// Seis semanas, o título, os dias da semana e as folgas do cartão: o mês não encolhe nem cresce ao navegar.
+    /// Six weeks, the title, weekdays, and card spacing: the month stays the same size while browsing.
     static let monthHeight: CGFloat = 6 * dayHeight + 5 + 18 + 4 + 12 + 4 + 16
-    /// Título do dia e a folga até a lista.
+    /// Day title and spacing before the list.
     static let agendaHeader: CGFloat = 24
 
-    /// `content`: altura da lista do dia; `header`: o cabeçalho do notch; `limit`: o que cabe na tela.
+    /// `content`: day list height; `header`: notch header; `limit`: available screen space.
     static func areaHeight(content: CGFloat, header: CGFloat, margin: CGFloat, base: CGFloat, limit: CGFloat) -> CGFloat {
         let body = max(monthHeight, content > 0 ? content + agendaHeader : 0)
-        // As folgas do conteúdo em `OpenNotchView`: 6 em cima e margem + 4 embaixo.
+        // Content spacing in `OpenNotchView`: 6 above and margin + 4 below.
         let needed = header + 6 + body + margin + 4
         let floor = max(base, minHeight)
         return min(max(needed.rounded(.up), floor), max(floor, min(maxHeight, limit)))
@@ -352,9 +352,9 @@ enum CalendarLayout {
 }
 
 struct CalendarWidget: View {
-    /// Na fileira do Nook: a semana em cima e a agenda embaixo, no lugar do mês inteiro ao lado.
+    /// In the Home row: the week above and agenda below, replacing the full month alongside it.
     var compact = false
-    /// Só na área Calendário: avisa a altura da lista para o notch crescer. O mês usa dias mais altos.
+    /// Calendar area only: report the list height so the notch can grow. The month uses taller day cells.
     var onContentHeight: ((CGFloat) -> Void)?
     @ObservedObject private var service = CalendarService.shared
     @State private var month = Date()
@@ -375,7 +375,7 @@ struct CalendarWidget: View {
         Group {
             if compact {
                 VStack(spacing: 6) {
-                    // O formulário precisa da altura toda.
+                    // The form needs the full height.
                     if !creating { weekStrip }
                     agenda
                 }
@@ -392,16 +392,16 @@ struct CalendarWidget: View {
         }
         .onChange(of: selected) { _, d in service.show(day: d, month: month) }
         .onChange(of: month) { _, m in service.show(day: selected, month: m) }
-        // Filtros dos Ajustes: vale na hora.
+        // Settings filters take effect immediately.
         .onChange(of: settings) { _, _ in service.reload() }
     }
 
     private var hiddenNow: String { (UserDefaults.standard.stringArray(forKey: Pref.calendarHidden) ?? []).joined(separator: ",") }
 
-    /// Tudo dos Ajustes que muda a lista, num valor só.
+    /// All settings that affect the list, combined into one value.
     private var settings: String { "\(hidden)|\(allDay)|\(past)|\(multiDay)|\(daysBack)|\(daysAhead)" }
 
-    // MARK: Semana (compacto)
+    // MARK: Week (compact)
 
     private var weekStrip: some View {
         HStack(spacing: 0) {
@@ -437,7 +437,7 @@ struct CalendarWidget: View {
         select(cal.date(byAdding: .day, value: 7 * by, to: selected) ?? selected)
     }
 
-    /// Os sete dias da semana de `day`, começando no primeiro dia da semana do calendário.
+    /// The seven days of `day`'s week, starting on the calendar's first weekday.
     nonisolated static func week(of day: Date, _ cal: Calendar) -> [Date] {
         let start = cal.startOfDay(for: day)
         let back = (cal.component(.weekday, from: start) - cal.firstWeekday + 7) % 7
@@ -445,7 +445,7 @@ struct CalendarWidget: View {
         return (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: first) }
     }
 
-    // MARK: Mês
+    // MARK: Month
 
     private var monthGrid: some View {
         VStack(spacing: 4) {
@@ -519,7 +519,7 @@ struct CalendarWidget: View {
         return Array(s[first...] + s[..<first])
     }
 
-    /// Dias do mês, com `nil` antes do dia 1 para alinhar com o dia da semana.
+    /// Days of the month, with `nil` before day 1 to align weekdays.
     private func monthCells() -> [Date?] {
         let first = cal.date(from: cal.dateComponents([.year, .month], from: month))!
         let count = cal.range(of: .day, in: .month, for: first)!.count
@@ -530,7 +530,7 @@ struct CalendarWidget: View {
         return cells
     }
 
-    // MARK: Agenda do dia
+    // MARK: Daily agenda
 
     @ViewBuilder private var agenda: some View {
         if creating {
@@ -580,7 +580,7 @@ struct CalendarWidget: View {
                                 reminderRows
                             } else {
                                 let sections = DaySection.group(service.events, from: cal.date(byAdding: .day, value: -daysBack, to: selected) ?? selected)
-                                // Os lembretes são do dia escolhido: entram antes dos dias seguintes.
+                                // Reminders belong to the selected day: place them before subsequent days.
                                 ForEach(sections.filter { $0.day <= selected }) { section(for: $0, first: sections.first?.day) }
                                 if !service.reminders.isEmpty {
                                     if sections.contains(where: { $0.day < selected }) && !sections.contains(where: { $0.day == selected }) {
@@ -610,7 +610,7 @@ struct CalendarWidget: View {
     }
 
     @ViewBuilder private func section(for section: DaySection, first: Date?) -> some View {
-        // O dia escolhido já está no título, a não ser que venha depois de outros.
+        // The selected day is already in the title, unless it follows other days.
         if section.day != selected || first != selected { dayHeader(section.day) }
         ForEach(section.events, id: \.occurrence) { EventRow(event: $0) }
     }
@@ -619,7 +619,7 @@ struct CalendarWidget: View {
         day.formatted(.dateTime.weekday(.wide).day().month(.wide)).firstUpper
     }
 
-    /// Os lembretes pedem permissão própria: só quando você clica.
+    /// Reminders require separate permission: request it only on click.
     @ViewBuilder private var remindersLink: some View {
         if service.reminderAccess == .unknown {
             Button("Show reminders too") { service.requestReminderAccess() }
@@ -688,7 +688,7 @@ private struct EventRow: View {
         VStack(alignment: .leading, spacing: 1) {
             Text(event.isRecurring ? "Just this one?" : "Delete?")
                 .font(.system(size: 11, weight: .semibold)).lineLimit(1)
-            // O servidor do calendário pode mandar o aviso de cancelamento sozinho.
+            // The calendar server may send the cancellation notice automatically.
             Text(event.hasGuests ? String(localized: "May notify guests") : event.title)
                 .font(.system(size: 9)).foregroundStyle(event.hasGuests ? Color.orange : .secondary).lineLimit(1)
         }
@@ -752,7 +752,7 @@ private struct ReminderRow: View {
     }
 }
 
-/// Formulário de evento ou lembrete novo, no lugar da agenda. O dia é o escolhido no mês ao lado.
+/// New event or reminder form, replacing the agenda. Use the day selected in the adjacent month.
 private struct NewItemForm: View {
     enum Kind: CaseIterable {
         case event, reminder
@@ -765,7 +765,7 @@ private struct NewItemForm: View {
     @ObservedObject private var service = CalendarService.shared
     @State private var kind = Kind.event
     @State private var title = ""
-    /// Minutos desde a meia-noite; `nil` enquanto vale o horário sugerido.
+    /// Minutes since midnight; `nil` while using the suggested time.
     @State private var chosenTime: Int?
     @State private var duration = 60
     @State private var allDay = false

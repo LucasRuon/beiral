@@ -13,7 +13,7 @@ private func png(_ side: Int = 8) -> Data {
 private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.beiral.teste.\(UUID().uuidString)")) }
 
 @Suite struct DragRulesTests {
-    @Test func teclaOuAppIgnoradoNaoAbre() {
+    @Test func ignoredKeyOrAppDoesNotOpen() {
         func quiet(_ flags: NSEvent.ModifierFlags = [], _ apps: [String?] = ["com.a"], _ key: DragSkipKey = .function,
                    _ ignored: [String] = []) -> Bool {
             DragRules.suppressed(flags: flags, apps: apps, key: key, ignored: ignored)
@@ -28,7 +28,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(!quiet([], [nil], .function, ["com.b"]))
     }
 
-    @Test func formatoExtraSoParaImagemEmOutroFormato() throws {
+    @Test func extraFormatIsOfferedOnlyForOtherImageFormats() throws {
         let tmp = TempDir()
         let file = tmp.url.appendingPathComponent("foto.png")
         try png().write(to: file)
@@ -60,7 +60,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         return g
     }
 
-    @Test func toqueDuploELongo() {
+    @Test func doubleAndLongPressesAreRecognized() {
         let log = Log()
         let g = gesture(log)
         g.press(at: 1); g.release(at: 1.05)
@@ -70,7 +70,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(log.events == ["toque", "duplo", "longo", "toque"])
     }
 
-    @Test func atalhoSoltoDoSistemaNaoDeixaNadaPendente() {
+    @Test func releasingASystemShortcutLeavesNothingPending() {
         let log = Log()
         let g = gesture(log)
         g.press(at: 1)
@@ -79,7 +79,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(log.events.isEmpty)
     }
 
-    @Test func historicoEFixarTemAtalhoProprio() {
+    @Test func historyAndPinningHaveSeparateShortcuts() {
         #expect(ShortcutAction.shotHistory.captureAction == .history)
         #expect(ShortcutAction.shotPin.captureAction == .pinImage)
         let standards = ShortcutAction.allCases.map(\.standard)
@@ -89,7 +89,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
 }
 
 @Suite struct TrayEntriesTests {
-    @Test func fotoDoIPhoneViraArquivo() throws {
+    @Test func iPhonePhotoBecomesAFile() throws {
         let tmp = TempDir()
         let pasteboard = board()
         defer { pasteboard.releaseGlobally() }
@@ -106,7 +106,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(TrayDrop.isCaptureType(.pdf) && TrayDrop.isCaptureType(.tiff) && !TrayDrop.isCaptureType(.string))
     }
 
-    @Test func compartilharEntregaArquivoLinkTextoEDados() throws {
+    @Test func sharingProvidesFilesLinksTextAndData() throws {
         let tmp = TempDir()
         let file = NSPasteboardItem()
         file.setString(URL(fileURLWithPath: "/tmp/a.png").absoluteString, forType: .fileURL)
@@ -125,7 +125,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(names == ["Gráfico.png", "exemplo.com.webloc", "um texto.txt"])
     }
 
-    @Test func soOLinkDeCompartilharDispensaAAPI() {
+    @Test func onlyShareLinksBypassTheAPI() {
         let id = UUID()
         #expect(TrayShare.id(from: URL(string: "meunotch://share?id=\(id.uuidString)")!) == id)
         for other in ["meunotch://share", "meunotch://share?id=../x", "meunotch://add?id=\(id)", "outro://share?id=\(id)"] {
@@ -133,7 +133,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         }
     }
 
-    @Test @MainActor func copiaInterrompidaNaoViraArquivo() throws {
+    @Test @MainActor func interruptedCopyDoesNotBecomeAFile() throws {
         let tmp = TempDir()
         let tray = tmp.url.appendingPathComponent("Tray")
         let partial = tray.appendingPathComponent("\(TrayStore.copying)/x/video.mp4")
@@ -153,7 +153,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
 }
 
 @Suite struct ClosingReviewTests {
-    @Test func salvarPorCimaDeArquivoBloqueadoNaoPerdeOOriginal() throws {
+    @Test func savingOverALockedFilePreservesTheOriginal() throws {
         let tmp = TempDir()
         let fm = FileManager.default
         let source = tmp.url.appendingPathComponent("captura.png")
@@ -167,7 +167,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect((try? Data(contentsOf: locked)) == Data("antigo".utf8))
     }
 
-    @Test func soApagaAsSobrasDeQuemJaSaiu() throws {
+    @Test func onlyDepartedItemsLeaveResidueToDelete() throws {
         let tmp = TempDir()
         let fm = FileManager.default
         let dead = "Beiral-backup-999999-a", mine = "Beiral-backup-\(getpid())-b", other = "outra-pasta"
@@ -180,7 +180,7 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(try fm.contentsOfDirectory(atPath: tmp.url.path) == [other])
     }
 
-    @Test func apiNaoSeEnganaComMaiusculas() {
+    @Test func apiHandlesCaseDifferences() {
         let home = URL(fileURLWithPath: "/Users/pessoa")
         for path in ["/users/pessoa", "/Users/Pessoa", "/Users/pessoa/library/Keychains", "/USERS", "/volumes/Disco"] {
             #expect(!URLCommand.accepts(URL(fileURLWithPath: path), home: home), "\(path)")
@@ -188,19 +188,19 @@ private func board() -> NSPasteboard { NSPasteboard(name: .init("com.lucasruon.b
         #expect(URLCommand.accepts(URL(fileURLWithPath: "/Users/pessoa/Documents/a.txt"), home: home))
     }
 
-    @Test func redefinirNaoEncolheOHistorico() {
+    @Test func resetDoesNotShrinkHistory() {
         for key in [Pref.clipboardSpaceMB, Pref.clipboardKeepImages, Pref.clipboardImageQuality, Pref.clipboardOCR] {
             #expect(Preferences.keptOnReset.contains(key), "\(key)")
         }
     }
 
-    @Test func atalhosAdotadosNaoFicamSemDonoComOPrintou() {
+    @Test func adoptedShortcutsRetainOwnershipWithPrintou() {
         let adopted = SystemShortcuts.combination(kVK_ANSI_4)
         #expect(!Rival.claims(adopted, action: .shotArea, running: [.printou], adopted: [adopted]))
         #expect(Rival.claims(adopted, action: .shotArea, running: [.printou]))
     }
 
-    @Test func destrancarJuntaOQueFoiMarcadoDosDoisLados() {
+    @Test func unlockingMergesSelectionsFromBothSides() {
         let a = UUID(), b = UUID()
         var saved = ClipItem(kind: .text, text: "x", digest: "d")
         saved.pinboards = [a]

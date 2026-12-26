@@ -5,13 +5,13 @@ import Testing
 @Suite struct LockExtrasTests {
     let screen = CGRect(x: 0, y: 0, width: 1728, height: 1117)
 
-    @Test func letraNaoSaiDoMacSemAMusicaNaTela() {
+    @Test func lyricsStayOnTheMacUnlessMusicIsVisible() {
         #expect(LockScreenView.sendsLyricsQuery(music: true, lyrics: true))
         #expect(!LockScreenView.sendsLyricsQuery(music: false, lyrics: true))
         #expect(!LockScreenView.sendsLyricsQuery(music: true, lyrics: false))
     }
 
-    @Test @MainActor func tituloDaReuniaoNaoSaiNaLinhaDeStatus() {
+    @Test @MainActor func meetingTitleStaysOutOfTheStatusline() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let event = DayEvent(id: 1, title: "Segredo", start: now.addingTimeInterval(600), end: now.addingTimeInterval(900),
                              isAllDay: false, color: nil)
@@ -20,7 +20,7 @@ import Testing
         #expect(items.map(\.help) == [LockStatus.event.title])
     }
 
-    @Test func posicaoFicaDentroDosLimites() {
+    @Test func positionStaysWithinBounds() {
         let low = LockLayoutMath.cards(in: screen, position: 0, wide: false)
         let high = LockLayoutMath.cards(in: screen, position: 1, wide: false)
         #expect(low.minY == (screen.height * 0.14).rounded())
@@ -30,7 +30,7 @@ import Testing
         #expect(LockLayoutMath.cards(in: CGRect(x: 0, y: 0, width: 600, height: 800), position: 0.2, wide: true).width == 600)
     }
 
-    @Test func controlesNasBordasNaoInvademOMeio() {
+    @Test func edgeControlsDoNotIntrudeIntoTheCenter() {
         let left = LockLayoutMath.edge(in: screen, left: true), right = LockLayoutMath.edge(in: screen, left: false)
         let cards = LockLayoutMath.cards(in: screen, position: 0.2, wide: true)
         #expect(left.maxX < cards.minX)
@@ -38,7 +38,7 @@ import Testing
         #expect(left.midY == right.midY)
     }
 
-    @Test func telaAtivaSoComOBloqueioLigadoEATelaAcesa() {
+    @Test func activeScreenRequiresLockEnabledAndScreenAwake() {
         func wants(_ mode: LockAwakeMode, enabled: Bool = true, locked: Bool = true, playing: Bool = false,
                    asleep: Bool = false, inactive: Bool = false) -> Bool {
             mode.wants(enabled: enabled, locked: locked, playing: playing, asleep: asleep, inactive: inactive)
@@ -53,7 +53,7 @@ import Testing
         #expect(!wants(.locked, inactive: true))
     }
 
-    @Test @MainActor func afirmacaoDeEnergiaESoltaAoDesligar() {
+    @Test @MainActor func powerAssertionIsReleasedWhenDisabled() {
         let awake = LockAwake()
         awake.set(true)
         #expect(awake.isHeld)
@@ -62,7 +62,7 @@ import Testing
         #expect(!awake.isHeld)
     }
 
-    @Test func sonsDoSistema() {
+    @Test func systemSoundsAreAvailable() {
         let names = SystemSounds.names()
         #expect(names.contains("Blow"))
         #expect(names == names.sorted())
@@ -72,7 +72,7 @@ import Testing
         #expect(SystemSounds.wanted("", enabled: true) == nil)
     }
 
-    @Test func deFabricaNadaNovoVemLigado() {
+    @Test func newFeaturesAreDisabledByDefault() {
         let factory = Preferences.factory
         for key in [Pref.lockWidgets, Pref.lockArtwork, Pref.lockLyrics, Pref.lockAgents, Pref.lockStatusRow, Pref.lockVolumeControl,
                     Pref.lockBrightnessControl, Pref.lockVolumeIndicator, Pref.lockBrightnessIndicator, Pref.lockGlass, Pref.lockDarker] {
@@ -92,7 +92,7 @@ import Testing
                         air: .init(aqi: 40))
     }
 
-    @Test @MainActor func linhaDeStatusSoMostraOQueExiste() {
+    @Test @MainActor func statuslineShowsOnlyAvailableData() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let timers = [NotchTimer.countdown(600, now: now), NotchTimer.countdown(60, now: now), NotchTimer.stopwatch(now: now)]
         let all = LockStatusModel.items(on: LockStatus.allCases, now: now, event: nil, timers: timers, usage: 42, headset: nil,
@@ -103,14 +103,14 @@ import Testing
         #expect(all.first { $0.id == .air }?.value == "40")
     }
 
-    @Test @MainActor func previsaoVelhaNaoAparece() {
+    @Test @MainActor func staleForecastIsHidden() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         let old = LockStatusModel.items(on: [.weather, .sun, .air], now: now, event: nil, timers: [], usage: nil, headset: nil,
                                         mac: nil, weather: snapshot(now: now, age: LockStatus.weatherMaxAge + 1), unit: .celsius)
         #expect(old.isEmpty)
     }
 
-    @Test func timersPausadosContinuamNaListaComBotoes() {
+    @Test func pausedTimersRemainListedWithButtons() {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         var paused = NotchTimer.countdown(600, now: now)
         paused.pause(now: now.addingTimeInterval(60))
@@ -130,7 +130,7 @@ import Testing
         return s
     }
 
-    @Test func agentesNoBloqueio() {
+    @Test func agentsAppearOnTheLockScreen() {
         let shown = LockAgents.shown([session("a", .working, at: 1), session("b", .done, at: 9), session("c", .waiting, at: 2),
                                       session("d", .working, at: 5), session("e", .working, at: 4), session("f", .idle, at: 8)])
         #expect(shown.map(\.sessionId) == ["c", "d", "e"])
@@ -138,14 +138,14 @@ import Testing
         #expect(LockAgents.title(shown[0], privacy: true) == AgentKind.claude.title)
     }
 
-    @Test @MainActor func letraMostraAAnteriorEDuasSeguintes() {
+    @Test @MainActor func lyricsShowThePreviousAndNextTwoLines() {
         let lines = [LyricLine(time: 0, text: "a"), LyricLine(time: 1, text: ""), LyricLine(time: 2, text: "c")]
         #expect(LockLyrics.window(lines, current: nil).map(\.text) == [nil, nil, "a", "♪"])
         #expect(LockLyrics.window(lines, current: 2).map(\.text) == ["♪", "c", nil, nil])
         #expect(Set(LockLyrics.window(lines, current: 0).map(\.index)).count == 4)
     }
 
-    @Test @MainActor func indicadorIgnoraMudancaMinimaERespeitaOQueEstaLigado() {
+    @Test @MainActor func indicatorIgnoresTinyChangesAndRespectsEnabledFeatures() {
         #expect(!LockLevels.changed(0.5, 0.51))
         #expect(LockLevels.changed(0.5, 0.5625))
         let l = LockLevels(volumeControl: true, volumeIndicator: false, brightnessControl: false, brightnessIndicator: true)
@@ -153,7 +153,7 @@ import Testing
         #expect(!l.isVisible(.brightness))
     }
 
-    @Test @MainActor func fundoTransparenteNoRelogioENaSenha() {
+    @Test @MainActor func clockAndPasswordHaveTransparentBackgrounds() {
         #expect(LockBackdrop.mask.first?.location == 0)
         #expect(LockBackdrop.mask.filter { $0.location <= 0.2 || $0.location >= 0.86 }.allSatisfy { $0.color == .clear })
         let image = NSImage(size: CGSize(width: 100, height: 100), flipped: false) { r in NSColor.red.setFill(); r.fill(); return true }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A lista de permissões com o estado de cada uma. Usada no tour da primeira abertura e nos Ajustes.
+/// Permission list with each permission's state. Used in the first-launch tour and Settings.
 struct PermissionRows: View {
     @StateObject private var watch = PermissionWatch()
 
@@ -40,7 +40,7 @@ struct PermissionRows: View {
     }
 }
 
-/// Um laço de consulta só para a lista inteira: os modificadores do `ForEach` valem para cada linha.
+/// One polling loop for the entire list: `ForEach` modifiers apply to each row.
 @MainActor
 private final class PermissionWatch: ObservableObject {
     @Published private(set) var states: [AppPermission: PermissionState] = [:]
@@ -50,7 +50,7 @@ private final class PermissionWatch: ObservableObject {
     func rowAppeared() {
         rows += 1
         guard loop == nil else { return }
-        // O macOS não avisa quando uma permissão muda: relê enquanto a lista está aberta.
+        // macOS does not notify permission changes: check again while the list is open.
         loop = Task { [weak self] in
             while !Task.isCancelled, self != nil {
                 self?.refresh()
@@ -68,7 +68,7 @@ private final class PermissionWatch: ObservableObject {
     private func refresh() {
         let now = Dictionary(uniqueKeysWithValues: AppPermission.allCases.map { ($0, $0.state()) })
         guard now != states else { return }
-        // Acabou de liberar o banco: a área Mensagens tenta de novo sem esperar.
+        // Database access was just granted: the Messages area retries immediately.
         if now[.fullDisk] == .granted && states[.fullDisk] == .notAsked { MessagesStore.shared.retryAccess() }
         if now[.contacts] != states[.contacts] { ContactNames.shared.refreshStatus() }
         states = now

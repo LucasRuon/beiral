@@ -4,41 +4,41 @@ import Testing
 @testable import Beiral
 
 @Suite struct Phase20AgentTests {
-    @Test func pedidoMostraTodosOsCampos() {
+    @Test func requestShowsAllFields() {
         #expect(AgentText.summary(tool: "mcp__pg__run", input: ["sql": "DROP TABLE u", "database": "prod", "n": 1])
                 == "database=prod · n=1 · sql=DROP TABLE u")
         #expect(AgentText.summary(tool: "mcp__pg__run", input: ["a": "x", "sql": String(repeating: "y", count: 700)]).hasSuffix("…"))
     }
 
-    @Test func patchMostraArquivosEConteudo() {
+    @Test func patchShowsFilesAndContent() {
         let patch = "*** Begin Patch\n*** Update File: /Users/x/.zshrc\n+rm -rf y\n*** End Patch"
         let s = AgentText.summary(tool: "apply_patch", input: ["command": patch])
         #expect(s.hasPrefix("/Users/x/.zshrc — ") && s.contains("+rm -rf y"))
-        // Sem o texto do patch devolve o nome da ferramenta, que o cartão trata como ilegível.
+        // Without patch text, returns the tool name, which the card treats as unreadable.
         #expect(AgentText.summary(tool: "apply_patch", input: [:]) == "apply_patch")
     }
 
-    @Test func alcanceDoPedidoAparece() {
+    @Test func requestScopeIsShown() {
         #expect(AgentText.summary(tool: "Bash", input: ["command": "ls", "dangerouslyDisableSandbox": true]) == "NO SANDBOX: ls")
         #expect(AgentText.summary(tool: "Grep", input: ["pattern": "key", "path": NSHomeDirectory() + "/.ssh"]) == "key in ~/.ssh")
     }
 
-    @Test func quebrasEControlesFicamVisiveis() {
+    @Test func lineBreaksAndControlsRemainVisible() {
         #expect(AgentText.summary(tool: "Bash", input: ["command": "a\r\nb\rc\u{2028}d\n"]) == "a ⏎ b ⏎ c ⏎ d")
         #expect(AgentText.flat("a\u{202E}b\u{1B}") == "a\u{FFFD}b\u{FFFD}")
-        // Espaços bem no ponto do corte não escondem o que vem depois.
+        // Spaces right at the truncation point do not hide what follows.
         let long = String(repeating: "x", count: 590) + String(repeating: " ", count: 30) + "; rm y"
         #expect(AgentText.summary(tool: "Bash", input: ["command": long]).hasSuffix("…"))
     }
 
-    @Test func cartaoFechadoSoLiberaOQueCabe() {
+    @Test func closedCardReleasesOnlyWhatFits() {
         #expect(AgentApproval.fitsCard("npm install"))
         #expect(!AgentApproval.fitsCard("ls ⏎ rm x"))
         #expect(!AgentApproval.fitsCard("cat x; " + String(repeating: "a", count: 73)))
         #expect(!AgentApproval.fitsCard(String(repeating: "漢", count: 80)))
     }
 
-    @Test func avisoEExpiracaoDaSessao() {
+    @Test func sessionNoticeAndExpirationWork() {
         #expect(AgentState.done.afterNotice == .done)
         #expect(AgentState.working.afterNotice == .working)
         #expect(AgentState.idle.afterNotice == .waiting)
@@ -50,7 +50,7 @@ import Testing
         #expect(!s.expired(now: s.lastEvent, hasApproval: false))
     }
 
-    @Test func instalarSegueOSymlink() throws {
+    @Test func installationFollowsSymlinks() throws {
         let dir = TempDir()
         let real = dir.write("dotfiles/settings.json", "{}")
         let link = dir.path("settings.json")
@@ -61,13 +61,13 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: link + ".meunotch-backup"))
     }
 
-    @Test func nomeDoVideoLevaOId() {
+    @Test func videoNameIncludesItsID() {
         let args = VideoDownloader.arguments(url: URL(string: "https://youtu.be/a")!, output: URL(fileURLWithPath: "/tmp/o"),
                                              partials: URL(fileURLWithPath: "/tmp/p"))
         #expect(args.contains { $0.contains("[%(id)") })
     }
 
-    @Test func achaOsFilhosDoProcesso() async throws {
+    @Test func childProcessesAreFound() async throws {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", "/bin/sleep 30 & wait"]
@@ -81,7 +81,7 @@ import Testing
         #expect(tree.count == 2)
     }
 
-    @Test func ordemPelaEntradaNoTray() throws {
+    @Test func orderFollowsShelfArrival() throws {
         let dir = TempDir()
         let first = dir.write("novo.txt", "a")
         try FileManager.default.setAttributes([.creationDate: Date()], ofItemAtPath: first.path)
@@ -91,7 +91,7 @@ import Testing
         #expect(TrayStore.newestFirst([first, last]).map(\.lastPathComponent) == ["antigo.txt", "novo.txt"])
     }
 
-    @Test func copiaQueFalhaNaoApagaOQueJaExistia() throws {
+    @Test func failedCopyPreservesExistingContent() throws {
         let dir = TempDir()
         let src = dir.write("a.txt", "novo"), dst = dir.write("b.txt", "antigo")
         #expect(!TrayStore.copy(src, to: dst))

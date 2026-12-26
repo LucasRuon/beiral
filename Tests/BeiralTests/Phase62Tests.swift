@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import Testing
 @testable import Beiral
 
-/// Sem `register`: o domínio de registro vale para o processo inteiro e mudaria o que os outros testes leem.
+/// Avoid `register`: its registration domain applies process-wide and would change what other tests read.
 private func freshDefaults() -> UserDefaults { UserDefaults(suiteName: testSuiteName())! }
 
 private func url(_ text: String) -> URL { URL(string: text)! }
@@ -57,7 +57,7 @@ private func url(_ text: String) -> URL { URL(string: text)! }
     }
 }
 
-/// Um macOS de mentira: guarda o dicionário na memória.
+/// A mock macOS: keeps the dictionary in memory.
 private final class FakeHotKeys: @unchecked Sendable {
     var all: [String: Any]
     var accepts = true
@@ -74,7 +74,7 @@ private final class FakeHotKeys: @unchecked Sendable {
 @MainActor
 @Suite struct Phase62SystemShortcutTests {
     @Test func adoptAndGiveBack() {
-        // ⇧⌘4 já desligado por quem usa, e um atalho de copiar que não é para tocar.
+        // The user already disabled ⇧⌘4; leave the copy shortcut untouched.
         let mac = FakeHotKeys(["30": ["enabled": false, "value": ["parameters": [52, 21, 1_179_648], "type": "standard"]],
                                "31": ["enabled": true]])
         let d = freshDefaults()
@@ -88,7 +88,7 @@ private final class FakeHotKeys: @unchecked Sendable {
         #expect(ShortcutAction.shotArea.current(d) == KeyShortcut(code: kVK_ANSI_4, modifiers: shiftKey | cmdKey))
         #expect(ShortcutAction.shotAllInOne.current(d) == KeyShortcut(code: kVK_ANSI_5, modifiers: shiftKey | cmdKey))
         #expect(d.bool(forKey: Pref.captureShortcuts))
-        // Pedir de novo não sobrescreve a volta.
+        // Requesting again does not overwrite the restore state.
         #expect(!SystemShortcuts.adopt(d, system: mac.store))
 
         #expect(SystemShortcuts.giveBack(d, system: mac.store))

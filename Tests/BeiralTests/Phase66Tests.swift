@@ -5,19 +5,19 @@ import Testing
 struct Phase66Tests {
     private func defaults(_ dir: TempDir) throws -> UserDefaults { try #require(UserDefaults(suiteName: dir.path("prefs"))) }
 
-    @Test func larguraEscolhidaValeMaisQueAFileira() {
+    @Test func chosenWidthOverridesTheRow() {
         let row = NookLayout.defaults
         let auto = NookLayout.notchWidth(for: row, limit: 1700)
         #expect(auto == NookLayout.width(of: row) + NookLayout.margins)
-        // Menor e maior que a fileira: as duas têm efeito.
+        // Widths smaller and larger than the row both take effect.
         #expect(NookLayout.notchWidth(for: row, limit: 1700, chosen: 800) == 800)
         #expect(NookLayout.notchWidth(for: row, limit: 1700, chosen: 1500) == 1500)
         #expect(NookLayout.notchWidth(for: row, limit: 1200, chosen: 1500) == 1200)
-        // O menu no cabeçalho continua mandando no mínimo.
+        // The header menu still determines the minimum width.
         #expect(NookLayout.notchWidth(for: row, limit: 1700, chosen: 700, headerFloor: 728) == 728)
     }
 
-    @Test func semEscolhaGravadaONookEAutomatico() throws {
+    @Test func homeIsAutomaticWithoutASavedChoice() throws {
         let dir = TempDir()
         let d = try defaults(dir)
         #expect(Tunable.nookWidth.chosen(d) == nil)
@@ -28,7 +28,7 @@ struct Phase66Tests {
         #expect(Tunable.nookWidth.chosen(d) == nil)
     }
 
-    @Test func aPreviaMostraUmaAreaQueOAjusteMuda() throws {
+    @Test func previewShowsTheAreaChangedByTheSetting() throws {
         let dir = TempDir()
         let d = try defaults(dir)
         #expect(NotchPreview.closed.workspace(current: .nook, isOpen: true, d) == nil)
@@ -43,51 +43,51 @@ struct Phase66Tests {
         #expect(NotchPreview.generalWidth.workspace(current: .nook, isOpen: false, d) == .widgets)
     }
 
-    @Test func ajustesNoTextoViramLinkParaAPagina() {
+    @Test func settingsInTextBecomePageLinks() {
         let text = SettingsText.linked("Turn it on in Settings > Clipboard or Settings > Displays.")
         #expect(text.runs.compactMap(\.link).compactMap(SettingsText.page) == [.clipboard, .displays])
         #expect(SettingsText.linked("System Settings > Sound").runs.allSatisfy { $0.link == nil })
         #expect(SettingsText.page(URL(string: "https://x.com")!) == nil)
     }
 
-    @Test func aFileiraEncolheEmVezDeCortar() {
+    @Test func rowShrinksInsteadOfClipping() {
         let row = NookLayout.defaults
         let full = NookLayout.width(of: row)
         #expect(NookLayout.scale(for: row, available: full) == 1)
         #expect(NookLayout.scale(for: row, available: full + 200) == 1)
         #expect(abs(NookLayout.scale(for: row, available: full * 0.7) - 0.7) < 0.001)
-        // Da menor largura que o controle aceita para cima, nada rola nem passa da borda.
+        // At or above the minimum width accepted by the control, nothing scrolls or overflows.
         for items in [row, row + [.calendar, .notes], NookItem.allCases] {
             let space = NookLayout.notchWidth(for: items, limit: 5000, chosen: 640) - NookLayout.margins
             #expect(!NookLayout.scrolls(items, available: space))
             #expect(NookLayout.width(of: items) * NookLayout.scale(for: items, available: space) <= space + 0.5)
         }
-        // Tela pequena demais para a fileira: aí rola.
+        // The screen is too small for the row: scrolling is enabled.
         #expect(NookLayout.scrolls(NookItem.allCases, available: 1000))
     }
 
-    @Test func oControleDoNookOfereceSoOQueCabe() {
+    @Test func homeControlOffersOnlyWhatFits() {
         let bounds = Tunable.nookWidth.range
         let row = NookLayout.defaults
         let wide = NookLayout.sliderRange(for: row, limit: 1455, bounds: bounds)
         #expect(wide == Double(NookLayout.minWidth(for: row))...1455)
-        // Fileira maior que a tela: nada acima do limite, e uma largura só.
+        // Row wider than the screen: nothing exceeds the limit, and only one width is available.
         #expect(NookLayout.sliderRange(for: NookItem.allCases, limit: 1000, bounds: bounds) == 1000...1000)
         #expect(NookLayout.sliderRange(for: row, limit: 500, bounds: bounds) == 640...640)
-        // As pontas quebradas são alcançáveis; o meio anda de 10 em 10.
+        // Non-step-aligned endpoints are reachable; intermediate values move in steps of 10.
         let range = 826.0...1455.0
         #expect(NookLayout.snap(826, to: 10, in: range) == 826)
         #expect(NookLayout.snap(1455, to: 10, in: range) == 1455)
         #expect(NookLayout.snap(1452, to: 10, in: range) == 1455)
         #expect(NookLayout.snap(1003, to: 10, in: range) == 1000)
-        // Intervalo mais curto que meio passo: as duas pontas continuam alcançáveis.
+        // Range shorter than half a step: both endpoints remain reachable.
         #expect(NookLayout.snap(640, to: 10, in: 640...644) == 640)
         #expect(NookLayout.snap(641, to: 10, in: 640...644) == 640)
         #expect(NookLayout.snap(643, to: 10, in: 640...644) == 644)
         #expect(NookLayout.snap(644, to: 10, in: 640...644) == 644)
     }
 
-    @Test func aSessaoDoGhosttyEhReconhecida() throws {
+    @Test func ghosttySessionIsRecognized() throws {
         let ref = try #require(TerminalRef(headers: ["x-meunotch-tty": "ttys008", "x-meunotch-pid": "42",
                                                      "x-meunotch-term": "ghostty"]))
         #expect(ref.host == .ghostty)
@@ -95,7 +95,7 @@ struct Phase66Tests {
         #expect(bare.host == .ghostty)
     }
 
-    @Test @MainActor func aAreaAgentesCresceComAPergunta() {
+    @Test @MainActor func agentAreaGrowsWithTheQuestion() {
         let base = NotchGeometry.openHeight
         #expect(NotchModel.agentsHeight(overflow: 0, limit: 900) == base)
         #expect(NotchModel.agentsHeight(overflow: 60, limit: 900) == base + 60)
@@ -103,7 +103,7 @@ struct Phase66Tests {
         #expect(NotchModel.agentsHeight(overflow: 900, limit: 100) == base)
     }
 
-    @Test func ladosDoNotchFechado() {
+    @Test func closedNotchSidesArePositioned() {
         #expect(ActivityLayout.inlineSide(for: .recording) >= Tunable.closedInlineSide.standard)
         #expect(ActivityLayout.inlineSide(for: .battery) == ActivityLayout.inlineWing)
         #expect(NotchPreview.closedSides.workspace(current: .nook, isOpen: true) == nil)

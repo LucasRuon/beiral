@@ -3,10 +3,10 @@ import CryptoKit
 import Testing
 @testable import Beiral
 
-private let marca = "MARCA-conhecida-7391"
+private let marker = "MARCA-conhecida-7391"
 
-/// Todos os arquivos de uma pasta que têm a marca em claro.
-private func emClaro(_ dir: URL, _ needle: String = marca) -> [String] {
+/// All files in a folder containing the marker in plaintext.
+private func plaintext(_ dir: URL, _ needle: String = marker) -> [String] {
     let files = (FileManager.default.enumerator(at: dir, includingPropertiesForKeys: nil)?.allObjects as? [URL]) ?? []
     return files.filter { (try? Data(contentsOf: $0))?.range(of: Data(needle.utf8)) != nil }.map(\.lastPathComponent)
 }
@@ -19,7 +19,7 @@ private func library(_ texts: String...) -> ClipLibrary {
 
 private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
 
-/// Grava o histórico no formato antigo, em claro.
+/// Writes history in the old plaintext format.
 private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] = [:]) throws {
     try FileManager.default.createDirectory(at: dir.appendingPathComponent("imagens"), withIntermediateDirectories: true)
     try JSONEncoder().encode(lib).write(to: dir.appendingPathComponent("historico.json"))
@@ -32,53 +32,53 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
     private var dir: URL { tmp.url.appendingPathComponent("Clipboard") }
     private var archive: ClipArchive { ClipArchive(dir: dir, keys: keys) }
 
-    @Test func nadaEmClaroNoDisco() throws {
+    @Test func noPlaintextRemainsOnDisk() throws {
         let archive = archive
         _ = try archive.open()
-        #expect(archive.save(library(marca)))
-        #expect(archive.saveImage(Data(marca.utf8), as: "a.png"))
-        #expect(emClaro(tmp.url).isEmpty)
-        #expect(archive.image("a.png") == Data(marca.utf8))
-        #expect(try self.archive.open().items.map(\.text) == [marca])
+        #expect(archive.save(library(marker)))
+        #expect(archive.saveImage(Data(marker.utf8), as: "a.png"))
+        #expect(plaintext(tmp.url).isEmpty)
+        #expect(archive.image("a.png") == Data(marker.utf8))
+        #expect(try self.archive.open().items.map(\.text) == [marker])
         #expect(keys.added == 1)
     }
 
-    @Test func migraOAntigoESoDepoisApaga() throws {
-        var old = library("comum", marca)
+    @Test func legacyDataMigratesBeforeDeletion() throws {
+        var old = library("comum", marker)
         old.addPinboard("Trabalho")
-        try writePlain(old, in: dir, images: ["i.png": Data(marca.utf8)])
-        try Data(marca.utf8).write(to: dir.appendingPathComponent("historico.json.tmp"))
-        try Data("lixo \(marca)".utf8).write(to: dir.appendingPathComponent("historico.corrompido.json"))
+        try writePlain(old, in: dir, images: ["i.png": Data(marker.utf8)])
+        try Data(marker.utf8).write(to: dir.appendingPathComponent("historico.json.tmp"))
+        try Data("lixo \(marker)".utf8).write(to: dir.appendingPathComponent("historico.corrompido.json"))
         let archive = archive
         let got = try archive.open()
-        #expect(got.items.map(\.text) == [marca, "comum"])
+        #expect(got.items.map(\.text) == [marker, "comum"])
         #expect(got.pinboards.map(\.name) == ["Trabalho"])
-        #expect(archive.image("i.png") == Data(marca.utf8))
+        #expect(archive.image("i.png") == Data(marker.utf8))
         #expect(!exists(dir.appendingPathComponent("historico.json")))
         #expect(!exists(dir.appendingPathComponent("imagens")))
-        #expect(emClaro(tmp.url).isEmpty)
+        #expect(plaintext(tmp.url).isEmpty)
     }
 
-    @Test func migracaoQueNaoGravaMantemOAntigo() throws {
-        try writePlain(library(marca), in: dir, images: ["i.png": Data("x".utf8)])
+    @Test func failedMigrationPreservesLegacyData() throws {
+        try writePlain(library(marker), in: dir, images: ["i.png": Data("x".utf8)])
         keys.key = SymmetricKey(size: .bits256)
-        // Uma pasta no lugar do arquivo novo faz a gravação falhar.
+        // A folder in place of the new file causes the write to fail.
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("imagens-cifradas/i.png/dentro"), withIntermediateDirectories: true)
         #expect(throws: ClipArchive.Problem.writeFailed) { try archive.open() }
         #expect(exists(dir.appendingPathComponent("historico.json")))
         #expect(exists(dir.appendingPathComponent("imagens/i.png")))
     }
 
-    @Test func antigoIlegivelVaiCifradoENaoSePerde() throws {
+    @Test func unreadableLegacyDataIsEncryptedAndPreserved() throws {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try Data("{quebrado \(marca)".utf8).write(to: dir.appendingPathComponent("historico.json"))
+        try Data("{quebrado \(marker)".utf8).write(to: dir.appendingPathComponent("historico.json"))
         #expect(try archive.open() == ClipLibrary())
-        #expect(emClaro(tmp.url).isEmpty)
+        #expect(plaintext(tmp.url).isEmpty)
         let kept = try Data(contentsOf: dir.appendingPathComponent("historico.ilegivel.cifrado"))
-        #expect(ClipSealer.open(kept, key: keys.key!) == Data("{quebrado \(marca)".utf8))
+        #expect(ClipSealer.open(kept, key: keys.key!) == Data("{quebrado \(marker)".utf8))
     }
 
-    @Test func imagensDeUmIndiceIlegivelFicam() throws {
+    @Test func imagesFromAnUnreadableIndexRemain() throws {
         try writePlain(library("a"), in: dir, images: ["i.png": Data([1])])
         try Data("{truncado".utf8).write(to: dir.appendingPathComponent("historico.json"))
         let archive = archive
@@ -90,10 +90,10 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(archive.image("i.png") == nil)
     }
 
-    @Test func chaveAusenteOuTrocadaNaoMexeEmNada() throws {
+    @Test func missingOrReplacedKeyChangesNothing() throws {
         let first = archive
         _ = try first.open()
-        first.save(library(marca))
+        first.save(library(marker))
         first.saveImage(Data([1]), as: "a.png")
         let before = try Data(contentsOf: dir.appendingPathComponent("historico.cifrado"))
         let right = keys.key
@@ -101,7 +101,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         keys.key = nil
         let locked = archive
         #expect(throws: ClipArchive.Problem.keyMissing) { try locked.open() }
-        #expect(keys.added == 1)   // nenhuma chave nova por cima
+        #expect(keys.added == 1)   // no new key written over it
         #expect(!locked.save(library("outro")))
         #expect(!locked.saveImage(Data([2]), as: "b.png"))
         locked.sweep(keeping: [])
@@ -116,10 +116,10 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         keys.key = right
         #expect(try Data(contentsOf: dir.appendingPathComponent("historico.cifrado")) == before)
         #expect(exists(dir.appendingPathComponent("imagens-cifradas/a.png")))
-        #expect(try archive.open().items.map(\.text) == [marca])
+        #expect(try archive.open().items.map(\.text) == [marker])
     }
 
-    @Test func estragadoGuardaCopia() throws {
+    @Test func corruptedDataGetsABackup() throws {
         let first = archive
         _ = try first.open()
         first.save(library("antes"))
@@ -130,7 +130,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(exists(dir.appendingPathComponent("historico.corrompido.cifrado")))
     }
 
-    @Test func contaDeTesteNuncaEADoHistorico() {
+    @Test func testAccountNeverUsesTheHistoryAccount() {
         #expect(KeychainKeyStore.account(for: [:]) == "chave")
         #expect(KeychainKeyStore.account(for: ["BEIRAL_DATA_DIR": "/tmp/x"]) == "chave")
         #expect(KeychainKeyStore.account(for: ["BEIRAL_DEBUG": "1", "BEIRAL_DATA_DIR": "/tmp/x"]).hasPrefix("chave-teste-"))
@@ -164,17 +164,17 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         history.poll(frontmost: ("com.exemplo.editor", "Editor"))
     }
 
-    @Test func oQueFoiCopiadoSoVaiCifrado() throws {
+    @Test func copiedContentIsStoredOnlyEncrypted() throws {
         defaults.set(true, forKey: Pref.clipboardPersist)
         history.start()
-        copy(marca, in: history)
+        copy(marker, in: history)
         DelayedSaver.shared.flush()
-        #expect(history.entries.map(\.text) == [marca])
+        #expect(history.entries.map(\.text) == [marker])
         #expect(exists(dir.appendingPathComponent("historico.cifrado")))
-        #expect(emClaro(tmp.url).isEmpty)
+        #expect(plaintext(tmp.url).isEmpty)
     }
 
-    @Test func semAChaveFicaSoNaMemoriaEOSalvoNaoMuda() throws {
+    @Test func missingKeyKeepsDataInMemoryAndSavedDataUnchanged() throws {
         defaults.set(true, forKey: Pref.clipboardPersist)
         let first = ClipArchive(dir: dir, keys: keys)
         _ = try first.open()
@@ -200,7 +200,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(try ClipArchive(dir: dir, keys: keys).open().items.map(\.text) == ["outro"])
     }
 
-    @Test func sensivelSegueAEscolha() {
+    @Test func sensitiveContentFollowsTheSetting() {
         history.sync()
         copy("529.982.247-25", in: history)
         let cpf = history.entries[0]
@@ -224,7 +224,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(history.entries[0].sensitive == nil)
     }
 
-    @Test func desligarTrancadoMandaParaALixeira() throws {
+    @Test func disablingWhileLockedMovesToTrash() throws {
         defaults.set(true, forKey: Pref.clipboardPersist)
         let first = ClipArchive(dir: dir, keys: keys)
         _ = try first.open()
@@ -234,7 +234,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         var trashed: [String] = []
         let kept = tmp.url.appendingPathComponent("lixeira")
         history.trash = { trashed.append($0.lastPathComponent); try FileManager.default.moveItem(at: $0, to: kept) }
-        // Chave negada: começar de novo não adiantaria e não mexe em nada.
+        // Key access denied: starting over would not help and changes nothing.
         history.startOver()
         #expect(trashed.isEmpty)
         defaults.set(false, forKey: Pref.clipboardPersist)
@@ -243,13 +243,13 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(exists(kept.appendingPathComponent("historico.cifrado")))
     }
 
-    @Test func senhaFicaEscondidaSemPrazo() {
+    @Test func passwordRemainsHiddenIndefinitely() {
         history.sync()
         copy("iPhone15Pro", in: history)
         #expect(history.entries[0].sensitiveKind == .password && history.entries[0].expiresAt == nil)
     }
 
-    @Test func prazoApagaMenosOFixado() {
+    @Test func expirationDeletesEverythingExceptPinnedItems() {
         var lib = library("a", "b")
         lib.items[0].expiresAt = Date(timeIntervalSinceNow: -1)
         lib.items[1].expiresAt = Date(timeIntervalSinceNow: -1)
@@ -259,7 +259,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(lib.items.map(\.text) == ["a"])
     }
 
-    @Test func oTimerApagaNaHora() async throws {
+    @Test func timerErasesOnTime() async throws {
         defaults.set(1, forKey: Pref.clipboardSensitiveSeconds)
         history.sync()
         copy("529.982.247-25", in: history)
@@ -268,13 +268,13 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         #expect(history.entries.isEmpty)
     }
 
-    @Test func oSalvoAntesDoDetectorGanhaMascaraSemPrazo() throws {
+    @Test func contentSavedBeforeDetectionGetsAPermanentMask() throws {
         try writePlain(library("529.982.247-25"), in: dir)
         let got = try ClipArchive(dir: dir, keys: keys).open()
         #expect(got.items[0].sensitiveKind == .cpf && got.items[0].expiresAt == nil)
     }
 
-    @Test func linkLimpo() {
+    @Test func linkIsCleaned() {
         history.sync()
         copy("https://loja.com/p?id=7&utm_source=x", in: history)
         #expect(history.entries[0].text == "https://loja.com/p?id=7&utm_source=x")
@@ -287,12 +287,12 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         copy("https://site.com/?fbclid=abc", in: history)
         #expect(history.entries[0].text == "https://site.com/")
         #expect(pasteboard.string(forType: .string) == "https://site.com/")
-        // Texto que não é só um link fica como veio.
+        // Text that is not just a link stays as received.
         copy("veja https://site.com/?fbclid=abc", in: history)
         #expect(pasteboard.string(forType: .string) == "veja https://site.com/?fbclid=abc")
     }
 
-    @Test func historicoAntigoDecodificaSemOsCamposNovos() throws {
+    @Test func legacyHistoryDecodesWithoutNewFields() throws {
         let json = #"{"items":[{"id":"8E1F2C3A-0000-4000-8000-000000000001","kind":"text","text":"x","paths":[],"width":0,"height":0,"digest":"d","date":0,"copies":1,"favorite":false}],"categories":[]}"#
         let lib = try JSONDecoder().decode(ClipLibrary.self, from: Data(json.utf8))
         #expect(lib.items[0].sensitive == nil && lib.items[0].expiresAt == nil)
@@ -308,7 +308,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         ("AKIAIOSFODNN7EXAMPLE", .apiKey), ("Authorization: Bearer abcdefghijklmnopqrstuvwxyz123456", .apiKey),
         ("aB3dE5fG7hJ9kL1mN3pQ5rS7tU9vW1xY3zA5", .apiKey),
         ("segue a chave: sk-proj-abcdefghijklmnopqrstuvwxyz123 valeu", .apiKey),
-    ]) func reconhece(_ text: String, _ kind: SensitiveKind) {
+    ]) func sensitiveContentIsRecognized(_ text: String, _ kind: SensitiveKind) {
         #expect(SensitiveDetector.detect(text) == kind)
     }
 
@@ -318,7 +318,7 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         "3f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39", "550e8400-e29b-41d4-a716-446655440000",
         "https://www.apple.com/br/macbook-air/", "/Users/alguem/Developer/Prancheta", "useState",
         String(repeating: "texto longo com CPF 529.982.247-25 no meio. ", count: 10),
-    ]) func ignora(_ text: String) {
+    ]) func ignoredItemsAreSkipped(_ text: String) {
         #expect(SensitiveDetector.detect(text) == nil)
     }
 }
@@ -331,21 +331,21 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         ("https://youtu.be/dQw4w9WgXcQ?si=AbC123", "https://youtu.be/dQw4w9WgXcQ"),
         ("https://l.facebook.com/l.php?u=https%3A%2F%2Floja.com%2Fpromo%3Futm_source%3Dfb&h=AT0", "https://loja.com/promo"),
         ("https://www.google.com/url?q=https://site.com/artigo&sa=D", "https://site.com/artigo"),
-    ]) func limpa(_ input: String, _ expected: String) {
+    ]) func contentIsCleaned(_ input: String, _ expected: String) {
         #expect(LinkCleaner.clean(input) == expected)
     }
 
     @Test(arguments: [
         "https://site.com/p?id=7&ref=menu", "https://www.amazon.com.br/dp/B0?tag=afiliado-20",
         "https://site.com/p?si=1", "https://site.com/sem-parametros", "texto qualquer",
-    ]) func naoMexe(_ input: String) {
+    ]) func existingContentIsUntouched(_ input: String) {
         #expect(LinkCleaner.clean(input) == nil)
     }
 }
 
-/// As Chaves de verdade, com uma conta de teste apagada no fim.
+/// The real Keychain, with a test account deleted at the end.
 @Suite struct KeychainKeyStoreTests {
-    @Test func gravaELeDeVolta() {
+    @Test func savedDataCanBeReadBack() {
         let store = KeychainKeyStore(account: "chave-teste-swift-\(UUID().uuidString)")
         defer { store.delete() }
         guard case .notFound = store.read() else { Issue.record("a conta nova já existia"); return }

@@ -1,15 +1,14 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// O que a extensão Compartilhar entrega: um item de área de transferência por coisa compartilhada, numa área
-/// com nome próprio, anunciada por `beiral://share?id=…`. Portado do Ledge. Os nomes têm de bater com os de
-/// `Sources/BeiralShare`.
+/// What the Share extension delivers: one pasteboard item per shared item, in a named pasteboard announced by
+/// `beiral://share?id=…`. Names must match those in `Sources/BeiralShare`.
 enum TrayShare {
     static let prefix = "com.lucasruon.beiral.share."
-    /// Nome sugerido para o que veio sem arquivo.
+    /// Suggested name for items received without a file.
     static let nameType = NSPasteboard.PasteboardType("com.lucasruon.beiral.name")
 
-    /// O identificador de um link de compartilhamento; `nil` se o link é outra coisa.
+    /// The identifier from a share link; `nil` if it is another kind of link.
     static func id(from url: URL) -> UUID? {
         guard URLCommand.schemes.contains(url.scheme?.lowercased() ?? ""), url.host()?.lowercased() == "share",
               let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value
@@ -17,8 +16,8 @@ enum TrayShare {
         return UUID(uuidString: value)
     }
 
-    /// Fora da thread principal: grava arquivos pela fila de cópias da Bandeja. Devolve os arquivos a copiar e
-    /// quantos itens foram criados na pasta.
+    /// Off the main thread: writes files through the Shelf copy queue. Returns files to copy and the number of items
+    /// created in the folder.
     static func read(_ items: [NSPasteboardItem], into directory: URL) -> (files: [URL], made: Int) {
         var files: [URL] = [], made = 0
         for item in items {
@@ -34,7 +33,7 @@ enum TrayShare {
             let suggested = item.string(forType: nameType)
             let dataType = item.types.lazy.filter { $0 != nameType && $0 != .string && $0 != .URL }
                 .compactMap { UTType($0.rawValue) }
-                // SVG é texto (XML) e mesmo assim um arquivo de imagem.
+                // SVG is text (XML) and still an image file.
                 .first { $0.conforms(to: .data) && (!$0.conforms(to: .text) || $0.conforms(to: .image)) }
             if let dataType, var data = item.data(forType: .init(dataType.identifier)), !data.isEmpty {
                 var kind = dataType
@@ -61,7 +60,7 @@ enum TrayShare {
             pasteboard.releaseGlobally()
             return CaptureNotice.info(String(localized: "The Shelf is off (Settings > Modules)."))
         }
-        // Os itens só valem enquanto a área existe: os dados são lidos antes de soltá-la.
+        // Items are valid only while the pasteboard exists: read the data before releasing it.
         nonisolated(unsafe) let items = (pasteboard.pasteboardItems ?? []).map { item in
             let copy = NSPasteboardItem()
             for type in item.types { item.data(forType: type).map { _ = copy.setData($0, forType: type) } }
@@ -79,7 +78,7 @@ enum TrayShare {
                     tray.reload()
                     let finish = { (stored: Int) in
                         if stored > 0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) }
-                        // A folha de compartilhamento já fechou como se tivesse dado certo.
+                        // The share sheet has already closed as if sharing succeeded.
                         if stored < count { CaptureNotice.error(String(localized: "Some of what you shared didn’t get into the Shelf.")) }
                     }
                     if result.files.isEmpty { finish(result.made) }

@@ -1,7 +1,7 @@
 import CoreAudio
 import AudioToolbox
 
-/// Volume e mudo da saída de áudio padrão (CoreAudio). Não precisa de permissão.
+/// Default audio output volume and mute (CoreAudio). No permission required.
 enum SystemAudio {
     private static func address(_ selector: AudioObjectPropertySelector,
                                 scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeOutput,
@@ -35,7 +35,7 @@ enum SystemAudio {
         return AudioObjectSetPropertyData(dev, &a, 0, nil, UInt32(MemoryLayout<Float32>.size), &v) == noErr
     }
 
-    /// Volume de 0 a 1 (dispositivos sem volume mestre usam a média dos canais 1 e 2).
+    /// Volume from 0 to 1 (devices without master volume use the average of channels 1 and 2).
     static func volume() -> Float? {
         let dev = defaultOutput
         if let v = getFloat(dev, kAudioHardwareServiceDeviceProperty_VirtualMainVolume) { return v }
@@ -80,19 +80,19 @@ enum SystemAudio {
         return AudioObjectSetPropertyData(dev, &a, 0, nil, UInt32(MemoryLayout<UInt32>.size), &v) == noErr
     }
 
-    // MARK: Observação
+    // MARK: Observation
 
     @MainActor final class Observer {
         fileprivate var listeners: [AudioListener] = []
         fileprivate var systemListener: AudioListener?
-        /// Sem chamar `stop` o observador não morre: o aviso de troca de dispositivo o segura.
+        /// Without calling `stop`, the observer stays alive: the device change notification retains it.
         func stop() {
             listeners = []
             systemListener = nil
         }
     }
 
-    /// Avisa (na fila principal) quando o volume ou o mudo mudam, e quando o dispositivo padrão troca.
+    /// Notify on the main queue when volume or mute changes, or the default device changes.
     @MainActor static func observe(onChange: @escaping @MainActor () -> Void,
                                    onDeviceChange: @escaping @MainActor () -> Void) -> Observer {
         let observer = Observer()

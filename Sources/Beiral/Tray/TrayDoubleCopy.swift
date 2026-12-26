@@ -1,7 +1,7 @@
 import AppKit
 
-/// ⌘C duas vezes seguidas guarda uma cópia na Bandeja. Só olha o contador da área de transferência (não lê o
-/// teclado) e só lê o conteúdo depois da segunda cópia. Portado do Ledge. Desligado de fábrica.
+/// ⌘C twice in succession saves a copy to the Shelf. Checks only the clipboard counter (does not read the keyboard)
+/// and reads contents only after the second copy. Disabled by default.
 @MainActor
 final class TrayDoubleCopy {
     static let shared = TrayDoubleCopy()
@@ -11,9 +11,9 @@ final class TrayDoubleCopy {
             if $0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) }
         })
     }
-    /// A última escrita do próprio Beiral na área de transferência: não é um ⌘C seu.
+    /// Beiral's last clipboard write: not a user ⌘C.
     nonisolated(unsafe) static var ownWrite = -1
-    /// O maior intervalo entre as duas cópias.
+    /// The maximum interval between the two copies.
     static let window: TimeInterval = 0.6
 
     private var timer: Timer?
@@ -50,7 +50,7 @@ final class TrayDoubleCopy {
     func tick(count current: Int, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard current != count else { return }
         count = current
-        // Escrita do app (colar, Pilha, link limpo): não conta e não emenda com a cópia anterior.
+        // App writes (paste, Stack, clean link) do not count or combine with the previous copy.
         if current == Self.ownWrite {
             last = 0
             return
@@ -65,7 +65,7 @@ final class TrayDoubleCopy {
 }
 
 extension NSPasteboard {
-    /// `clearContents` para o que o Beiral escreve, para o "⌘C duas vezes" não contar.
+    /// `clearContents` for Beiral's writes, so "⌘C twice" does not count them.
     @discardableResult
     func clearForOwnWrite() -> Int {
         let change = clearContents()

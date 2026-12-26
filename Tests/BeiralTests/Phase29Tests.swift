@@ -27,7 +27,7 @@ private func tempDir() -> URL {
         try FileManager.default.createDirectory(at: package, withIntermediateDirectories: true)
         try write(package.appendingPathComponent("video.mp4"))
         let seen = try #require(DownloadsMonitor.partials(dir).first)
-        // O Safari escolhe outro nome quando já há um arquivo igual.
+        // Safari chooses another name when an identical filename already exists.
         try FileManager.default.moveItem(at: package.appendingPathComponent("video.mp4"), to: dir.appendingPathComponent("video-2.mp4"))
         try FileManager.default.removeItem(at: package)
         #expect(DownloadsMonitor.finished(seen, in: dir)?.lastPathComponent == "video-2.mp4")
@@ -36,7 +36,7 @@ private func tempDir() -> URL {
     @Test func cancelledDownloadIsNotFinished() throws {
         let dir = tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
         let part = dir.appendingPathComponent("filme.mkv.part")
-        // O Firefox guarda o lugar com um arquivo vazio de mesmo nome.
+        // Firefox reserves the location with an empty file of the same name.
         try write(dir.appendingPathComponent("filme.mkv"), "")
         try write(part)
         let seen = try #require(DownloadsMonitor.partials(dir).first)
@@ -80,7 +80,7 @@ private func tempDir() -> URL {
         var warned = false
         #expect(BatteryMonitor.event(from: R(percent: 31, onAC: false), to: R(percent: 30, onAC: false), low: 30, warned: &warned) == .low)
         #expect(BatteryMonitor.event(from: R(percent: 30, onAC: false), to: R(percent: 29, onAC: false), low: 30, warned: &warned) == nil)
-        // Uma oscilação perto do limite não repete o aviso.
+        // Fluctuation near the threshold does not repeat the warning.
         #expect(BatteryMonitor.event(from: R(percent: 33, onAC: false), to: R(percent: 30, onAC: false), low: 30, warned: &warned) == nil)
     }
 
@@ -171,7 +171,7 @@ private func tempDir() -> URL {
         view.dismantle()
     }
 
-    /// A onda nasce antes de ter tamanho e já com escala: o tamanho dela tem de continuar o da vista.
+    /// The wave starts before it has a size, with a scale already set: its size must stay equal to the view's.
     @Test func waveKeepsTheViewSizeAfterLayout() {
         let view = MusicBarsView(frame: .zero)
         view.isSample = true

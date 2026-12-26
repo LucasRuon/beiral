@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Forma do notch: cantos de cima curvados para fora (encaixam na borda da tela)
-/// e cantos de baixo arredondados.
+/// Notch shape: top corners curve outward (meeting the screen edge), with rounded bottom corners.
 struct NotchShape: Shape {
-    /// Curva de cima do notch fechado: o corpo começa este tanto para dentro da borda da forma.
+    /// Top curve of the closed notch: inset the body this far from the shape's edge.
     static let closedTopRadius: CGFloat = 6
 
     var topRadius: CGFloat

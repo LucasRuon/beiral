@@ -2,20 +2,21 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// O que um item leva para fora: compartilhar e arrastar.
+/// What an item provides for sharing and dragging.
 @MainActor
 enum ClipShare {
     private static var folder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Beiral-compartilhar", isDirectory: true) }
 
-    /// Apaga as imagens em claro feitas para compartilhar e arrastar: ao abrir e sair do app, ao excluir e limpar.
+    /// Deletes plaintext images created for sharing and dragging: on app launch and quit, deletion, and clearing
+    /// history.
     static func purge() { try? FileManager.default.removeItem(at: folder) }
 
-    /// Nome de arquivo de uma imagem: o do item, sem o que o Finder recusa.
+    /// Image filename: the item's name, stripped of characters Finder rejects.
     nonisolated static func imageName(_ item: ClipItem) -> String {
         TrayDrop.fileName(item.title, fallback: String(localized: "Image"))
     }
 
-    /// A imagem como arquivo PNG, para quem só aceita arquivo. Sai em 10 minutos.
+    /// Image as a PNG file for destinations requiring files. Removed after 10 minutes.
     static func imageFile(_ item: ClipItem) -> URL? {
         guard let data = ClipboardHistory.shared.pngData(item) else { return nil }
         let fm = FileManager.default
@@ -23,12 +24,12 @@ enum ClipShare {
         guard (try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])) != nil else { return nil }
         let file = dir.appendingPathComponent("\(imageName(item)).png")
         guard (try? data.write(to: file)) != nil else { return nil }
-        // Quem recebe já copiou o arquivo muito antes disso.
+        // The recipient will have copied the file long before then.
         DispatchQueue.main.asyncAfter(deadline: .now() + 600) { try? FileManager.default.removeItem(at: dir) }
         return file
     }
 
-    /// Textos e links vão juntos num bloco; imagens e arquivos, um a um.
+    /// Text and links form one block; images and files are sent individually.
     static func objects(_ items: [ClipItem]) -> [NSPasteboardWriting] {
         var out: [NSPasteboardWriting] = []
         let texts = items.filter { $0.kind != .image && $0.kind != .file }
@@ -53,7 +54,7 @@ enum ClipShare {
         let provider = NSItemProvider()
         let name = imageName(item)
         provider.suggestedName = name
-        // Como arquivo (soltar no Finder cria "nome.png") e como imagem.
+        // As a file (dropping in Finder creates "name.png") and as an image.
         provider.registerDataRepresentation(forTypeIdentifier: UTType.png.identifier, visibility: .all) { done in
             done(data, nil)
             return nil
@@ -62,7 +63,7 @@ enum ClipShare {
     }
 }
 
-/// O seletor de compartilhamento do macOS, preso à prateleira.
+/// macOS sharing picker, anchored to the Clipboard panel.
 @MainActor
 final class ClipSharePicker: NSObject, NSSharingServicePickerDelegate {
     private var picker: NSSharingServicePicker?
@@ -86,13 +87,13 @@ final class ClipSharePicker: NSObject, NSSharingServicePickerDelegate {
     nonisolated func sharingServicePicker(_ picker: NSSharingServicePicker, didChoose service: NSSharingService?) {
         MainActor.assumeIsolated {
             self.picker = nil
-            // Depois de o serviço receber os itens, a prateleira sai da frente da janela dele.
+            // After the service receives the items, the Clipboard panel moves out of its window's way.
             if service != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { self.chose() } }
         }
     }
 }
 
-/// Arrasto do AppKit, para levar vários itens (o `.onDrag` do SwiftUI leva um só).
+/// AppKit drag for multiple items (SwiftUI's `.onDrag` supports only one).
 struct ManyDrag: NSViewRepresentable {
     let writers: () -> [NSPasteboardWriting]
     let click: () -> Void
@@ -106,7 +107,7 @@ struct ManyDrag: NSViewRepresentable {
         private var down: NSEvent?
 
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        /// Só o botão esquerdo: o direito segue para o menu do cartão.
+        /// Left button only: right clicks go to the card menu.
         override func hitTest(_ point: NSPoint) -> NSView? {
             switch NSApp.currentEvent?.type {
             case .leftMouseDown, .leftMouseDragged, .leftMouseUp:

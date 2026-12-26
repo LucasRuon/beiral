@@ -5,14 +5,14 @@ import Testing
 @Suite struct TrayBesideStyleTests {
     private func defaults() -> UserDefaults { UserDefaults(suiteName: testSuiteName())! }
 
-    @Test func quemJaTinhaLigadoFicaComAsMiniaturas() {
+    @Test func previouslyEnabledUsersKeepThumbnails() {
         let d = defaults()
         d.set(true, forKey: Pref.trayBeside)
         Preferences.migrateTrayBeside(d)
         #expect(d.string(forKey: Pref.trayBesideStyle) == TrayBesideStyle.thumbnails.rawValue)
     }
 
-    @Test func quemNaoTinhaLigadoRecebeOContadorMesmoLigandoDepois() {
+    @Test func previouslyDisabledUsersReceiveTheCounterEvenWhenEnabledLater() {
         let d = defaults()
         Preferences.migrateTrayBeside(d)
         d.set(true, forKey: Pref.trayBeside)
@@ -21,7 +21,7 @@ import Testing
         #expect(Preferences.factory[Pref.trayBesideStyle] as? String == TrayBesideStyle.count.rawValue)
     }
 
-    @Test func escolhaGravadaNaoMuda() {
+    @Test func savedChoiceDoesNotChange() {
         let d = defaults()
         d.set(true, forKey: Pref.trayBeside)
         d.set(TrayBesideStyle.count.rawValue, forKey: Pref.trayBesideStyle)
@@ -29,7 +29,7 @@ import Testing
         #expect(d.string(forKey: Pref.trayBesideStyle) == TrayBesideStyle.count.rawValue)
     }
 
-    @Test func redefinirNaoRepeteAMigracao() {
+    @Test func resetDoesNotRepeatMigration() {
         let d = defaults()
         Preferences.migrateTrayBeside(d)
         d.set(TrayBesideStyle.thumbnails.rawValue, forKey: Pref.trayBesideStyle)

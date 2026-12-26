@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// As páginas do tour de boas-vindas. Textos e demonstrações são daqui.
+/// Welcome tour pages. Their text and demos live here.
 enum TourPage: Int, CaseIterable, Identifiable {
     case welcome, modules, music, agents, clipboard, videos, pocket, nook, prompter, devices, displays, appearance, hud, permissions, ready
     var id: Int { rawValue }
@@ -60,7 +60,7 @@ enum TourPage: Int, CaseIterable, Identifiable {
         }
     }
 
-    /// Quanto dura o laço da demonstração, em segundos.
+    /// Demo loop duration in seconds.
     var loop: Double {
         switch self {
         case .welcome, .videos, .pocket, .nook: 6
@@ -69,28 +69,28 @@ enum TourPage: Int, CaseIterable, Identifiable {
         }
     }
 
-    /// Páginas com demonstração animada; as outras mostram escolhas ou listas.
+    /// Pages with animated demos; the others show choices or lists.
     var isAnimated: Bool { self != .modules && self != .appearance && self != .hud && self != .permissions }
 
     var isFirst: Bool { self == Self.allCases.first }
     var isLast: Bool { self == Self.allCases.last }
 
-    /// Sem passar das pontas.
+    /// Stay within the bounds.
     func moved(by delta: Int) -> TourPage {
         TourPage(rawValue: min(max(rawValue + delta, 0), Self.allCases.count - 1)) ?? self
     }
 }
 
-/// Contas das animações: tudo sai do tempo, sem estado.
+/// Animation calculations: derive everything from time, without state.
 enum TourTime {
-    /// 0 antes de `start`, 1 depois de `end`, com aceleração e freio no meio.
+    /// 0 before `start`, 1 after `end`, with easing in between.
     static func ease(_ t: Double, from start: Double, to end: Double) -> Double {
         guard end > start else { return t >= end ? 1 : 0 }
         let x = min(max((t - start) / (end - start), 0), 1)
         return x * x * (3 - 2 * x)
     }
 
-    /// O instante dentro do laço. Com "Reduzir movimento", um quadro parado onde a demonstração já aconteceu.
+    /// The instant within the loop. With "Reduce Motion", show a still frame after the demo has played out.
     static func instant(elapsed: Double, loop: Double, still: Bool) -> Double {
         guard loop > 0 else { return 0 }
         return still ? loop * 0.7 : max(elapsed, 0).truncatingRemainder(dividingBy: loop)
@@ -186,7 +186,7 @@ struct TourView: View {
             Button("Skip Tour") { close() }
                 .keyboardShortcut(.cancelAction)
                 .buttonStyle(.link)
-                // Some na última página sem ser desabilitado: botão desabilitado não responde ao Esc.
+                // Hide on the last page without disabling: a disabled button does not respond to Esc.
                 .opacity(page.isLast ? 0 : 1)
                 .allowsHitTesting(!page.isLast)
                 .accessibilityHidden(page.isLast)
@@ -201,7 +201,7 @@ struct TourView: View {
     }
 }
 
-/// O que a página deixa fazer, além de ler.
+/// What the page lets users do besides reading.
 private struct TourExtra: View {
     let page: TourPage
     @AppStorage(Pref.clipboardHistory) private var clipboard = true

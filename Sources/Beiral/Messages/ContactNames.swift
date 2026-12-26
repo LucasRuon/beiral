@@ -1,8 +1,8 @@
 import AppKit
 import Contacts
 
-/// Resolve telefone/e-mail para o nome do contato. Só funciona com a permissão de Contatos;
-/// sem ela, a interface mostra o telefone ou e-mail como veio.
+/// Resolves phone numbers/emails to contact names. Requires Contacts permission; otherwise, the interface shows the
+/// original phone number or email.
 @MainActor
 final class ContactNames: ObservableObject {
     static let shared = ContactNames()
@@ -11,24 +11,25 @@ final class ContactNames: ObservableObject {
     private var index = ContactIndex()
     private var photos = ContactPhotos()
     private var images: [String: NSImage] = [:]
-    /// As fotos só são lidas com as Mensagens ligadas, que é quem as usa.
+    /// Read photos only when Messages is enabled, since that is what uses them.
     private var withPhotos = false
     private var loading = false
-    private let store = CNContactStore()     // vivo o tempo todo: é ele que recebe os avisos de mudança da agenda
-    private var reloadAgain = false          // a agenda mudou durante uma leitura
+    private let store = CNContactStore()     // kept alive throughout: receives address book change notifications
+    private var reloadAgain = false          // address book changed during a read
     private var changeObserver: NSObjectProtocol?
 
     var isAuthorized: Bool { status == .authorized }
 
     private init() {
         if isAuthorized { reload() }
-        // Contato criado, editado ou sincronizado: relê a agenda (sem isto o nome só mudava ao reabrir o app).
+        // Contact created, edited, or synced: reload the address book (otherwise names update only after reopening the
+        // app).
         changeObserver = NotificationCenter.default.addObserver(forName: .CNContactStoreDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
     }
 
-    /// Relê a permissão (pode ter mudado nos Ajustes do Sistema) e carrega os nomes se ela acabou de ser dada.
+    /// Recheck permission (it may have changed in System Settings) and load names if it was just granted.
     func refreshStatus() {
         let now = CNContactStore.authorizationStatus(for: .contacts)
         guard now != status else { return }
@@ -87,10 +88,10 @@ final class ContactNames: ObservableObject {
         }
     }
 
-    /// Nome do contato, se houver.
+    /// Contact name, if available.
     func name(for handle: String) -> String? { index.name(for: handle) }
 
-    /// Foto do contato, se houver.
+    /// Contact photo, if available.
     func photo(for handle: String) -> NSImage? {
         if let hit = images[handle] { return hit }
         guard let name = index.name(for: handle), let data = photos.data(for: handle, name: name),

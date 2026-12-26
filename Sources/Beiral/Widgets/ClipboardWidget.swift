@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Os itens recentes, dentro do notch. A busca, os filtros e os pinboards ficam na prateleira (⌃⌘6).
+/// Recent items inside the notch. Search, filters, and pinboards are in the Clipboard panel (⌃⌘6).
 struct ClipboardWidget: View {
     @ObservedObject private var history = ClipboardHistory.shared
     @AppStorage(Pref.clipboardHistory) private var enabled = true

@@ -4,19 +4,19 @@ import Testing
 @testable import Beiral
 
 @Suite struct PulseTests {
-    @Test func taxaEntreLeituras() {
+    @Test func rateUsesSuccessiveReadings() {
         let a = ["en0": ByteCounters(down: 1000, up: 500), "en1": ByteCounters(down: 10, up: 10)]
-        // en1 sumiu, en5 apareceu com o acumulado dela: nenhuma das duas entra.
+        // en1 disappeared; en5 appeared with its accumulated total: neither is included.
         let b = ["en0": ByteCounters(down: 5000, up: 1500), "en5": ByteCounters(down: 9_000_000, up: 9_000_000)]
         let r = ByteCounters.rate(from: a, to: b, seconds: 2)
         #expect(r.down == 2000 && r.up == 500)
-        // Contador que volta atrás não vira número gigante.
+        // A counter going backward does not become a huge number.
         let z = ByteCounters.rate(from: b, to: a, seconds: 1)
         #expect(z.down == 0 && z.up == 0)
         #expect(ByteCounters.rate(from: a, to: b, seconds: 0).down == 0)
     }
 
-    @Test func velocidadeLegivel() {
+    @Test func speedIsReadable() {
         #expect(ByteCounters.speed(0) == "0 KB/s")
         #expect(ByteCounters.speed(340_400) == "340 KB/s")
         #expect(ByteCounters.speed(999_600) == "1.0 MB/s")
@@ -25,7 +25,7 @@ import Testing
         #expect(ByteCounters.speed(2_300_000_000) == "2.3 GB/s")
     }
 
-    @Test func leiturasDoSistemaRespondem() {
+    @Test func systemReadingsRespond() {
         #expect(SystemCounters.network().keys.allSatisfy { $0.hasPrefix("en") })
         #expect(SystemCounters.network().values.contains { $0.down > 0 })
         #expect(SystemCounters.disks().values.contains { $0.down > 0 })
@@ -38,16 +38,16 @@ import Testing
     private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "America/Sao_Paulo")!; return c }
     private func d(_ day: Int, _ h: Int = 0, _ m: Int = 0) -> Date { cal.date(from: DateComponents(year: 2026, month: 12, day: day, hour: h, minute: m))! }
 
-    @Test func horarioSugerido() {
+    @Test func suggestedTimeIsProvided() {
         #expect(CalendarService.defaultStart(day: d(5), now: d(5, 14, 7), cal) == d(5, 14, 30))
         #expect(CalendarService.defaultStart(day: d(5), now: d(5, 14, 30), cal) == d(5, 15, 0))
         #expect(CalendarService.defaultStart(day: d(9), now: d(5, 14, 7), cal) == d(9, 9))
-        // No fim do dia não pula para o dia seguinte.
+        // Does not jump to the next day at the end of the day.
         #expect(CalendarService.defaultStart(day: d(5), now: d(5, 23, 50), cal) == d(5, 23, 45))
         #expect(CalendarService.time(-15, on: d(5), cal) == d(5, 0))
     }
 
-    @Test func lembretesMarcadosVaoParaOFim() {
+    @Test func checkedRemindersMoveToTheEnd() {
         func r(_ id: String, _ h: Int, done: Bool = false) -> DayReminder {
             DayReminder(id: id, title: id, due: d(5, h), hasTime: true, done: done, color: nil)
         }
@@ -67,7 +67,7 @@ import Testing
         return NSAttributedString(string: text, attributes: a)
     }
 
-    @Test func formatacaoSobreviveAoArquivo() throws {
+    @Test func formattingSurvivesFileStorage() throws {
         let s = NSMutableAttributedString()
         s.append(styled("Título\n", heading: true))
         s.append(styled("negrito", bold: true))
@@ -86,7 +86,7 @@ import Testing
         #expect(at("negrito")[.foregroundColor] as? NSColor == .white)
     }
 
-    @Test func colagemPerdeFonteECorDeFora() {
+    @Test func pastedTextDropsExternalFontAndColor() {
         let outside = NSAttributedString(string: "preto\u{FFFC}", attributes: [
             .font: NSFont(name: "Times New Roman", size: 12)!, .foregroundColor: NSColor.black,
             .backgroundColor: NSColor.yellow, .link: URL(string: "https://exemplo.invalid")!])
@@ -98,7 +98,7 @@ import Testing
         #expect((a[.font] as? NSFont)?.pointSize == F.bodySize)
     }
 
-    @Test func letraGrandeDeForaNaoViraTitulo() {
+    @Test func largeExternalTextDoesNotBecomeAHeading() {
         for (size, bold) in [(16.0, false), (24.0, true), (17.0, false)] {
             let font = NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
             let clean = F.normalize(NSAttributedString(string: "fora", attributes: [.font: font]))
@@ -107,7 +107,7 @@ import Testing
         }
     }
 
-    @Test @MainActor func arrastarEColarNaoLeemHTML() {
+    @Test @MainActor func draggingAndPastingDoNotReadHTML() {
         let tv = NoteTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
         tv.isRichText = true
         #expect(tv.readablePasteboardTypes == [.rtf, .string])
@@ -123,7 +123,7 @@ import Testing
         #expect((tv.textStorage?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)?.pointSize == F.bodySize)
     }
 
-    @Test @MainActor func returnAntesDoMarcadorNaoDuplica() {
+    @Test @MainActor func returnBeforeTheMarkerDoesNotDuplicate() {
         let tv = NoteTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
         for at in [0, 1] {
             tv.textStorage?.setAttributedString(NSAttributedString(string: "• leite", attributes: F.baseAttributes))
@@ -133,7 +133,7 @@ import Testing
         }
     }
 
-    @Test @MainActor func cadaEditorTemOSeuDesfazer() {
+    @Test @MainActor func eachEditorHasItsOwnUndoHistory() {
         let a = NoteEditor.Coordinator(id: UUID()), b = NoteEditor.Coordinator(id: UUID())
         let tv = NoteTextView(frame: .zero)
         tv.allowsUndo = true
@@ -141,26 +141,26 @@ import Testing
         #expect(tv.undoManager === a.undo && a.undo !== b.undo)
     }
 
-    @Test func notaAntigaContinuaEmTextoPuro() throws {
+    @Test func legacyNoteRemainsPlainText() throws {
         let note = try JSONDecoder().decode(Note.self, from: Data(#"{"id":"00000000-0000-0000-0000-000000000001","text":"antiga","modified":0}"#.utf8))
         #expect(note.rtf == nil)
         #expect(F.attributed(text: note.text, rtf: note.rtf).string == "antiga")
     }
 
-    @Test func listas() {
+    @Test func listsAreParsed() {
         #expect(F.toggle(.bullet, lines: ["a", "• b"]).map { "\($0.remove):\($0.insert)" } == ["0:• ", "0:"])
         #expect(F.toggle(.bullet, lines: ["• a", "• b"]).map { "\($0.remove):\($0.insert)" } == ["2:", "2:"])
         #expect(F.toggle(.check, lines: ["• a"]).map { "\($0.remove):\($0.insert)" } == ["2:☐ "])
         #expect(F.toggle(.check, lines: ["☑ a", "☐ b"]).allSatisfy { $0.remove == 2 && $0.insert.isEmpty })
     }
 
-    @Test func tituloSemMarcador() {
+    @Test func titleHasNoMarker() {
         #expect(F.title(of: "\n  ☐ \n• Comprar pão\n") == "Comprar pão")
         #expect(F.title(of: "☑ feito") == "feito")
         #expect(F.title(of: "   ") == "New Note")
     }
 
-    @Test @MainActor func editorAplicaEstiloELista() {
+    @Test @MainActor func editorAppliesStylesAndLists() {
         let tv = NoteTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
         tv.isRichText = true
         tv.textStorage?.setAttributedString(NSAttributedString(string: "um\ndois", attributes: F.baseAttributes))
@@ -172,7 +172,7 @@ import Testing
         #expect(F.isBold(tv.textStorage?.attribute(.font, at: 2, effectiveRange: nil) as? NSFont))
         tv.toggle(.bold)
         #expect(!F.isBold(tv.textStorage?.attribute(.font, at: 2, effectiveRange: nil) as? NSFont))
-        // Return continua a lista; num item vazio, sai dela.
+        // Return continues the list; on an empty item, exits it.
         tv.setSelectedRange(NSRange(location: (tv.string as NSString).length, length: 0))
         tv.insertNewline(nil)
         #expect(tv.string == "☐ um\n☐ dois\n☐ ")
@@ -193,35 +193,35 @@ import Testing
         S.Saved(phase: phase, completedFocus: done, countedOn: day ?? now, remaining: remaining, endDate: end)
     }
 
-    @Test func paradoVoltaComoEstava() {
+    @Test func stoppedStateIsRestored() {
         let r = S.restore(saved(), now: now, length: length)
         #expect(r.saved.remaining == 600 && r.saved.completedFocus == 2 && r.saved.phase == .focus && !r.resume)
     }
 
-    @Test func rodandoContinua() {
+    @Test func runningTimerContinues() {
         let r = S.restore(saved(end: now.addingTimeInterval(100)), now: now, length: length)
         #expect(r.resume && r.saved.remaining == 100)
     }
 
-    @Test func focoQueAcabouFechadoConta() {
+    @Test func focusCompletedWhileClosedCounts() {
         let r = S.restore(saved(done: 3, end: now.addingTimeInterval(-60)), now: now, length: length)
         #expect(!r.resume && r.saved.completedFocus == 4 && r.saved.phase == .longBreak && r.saved.remaining == 900)
         #expect(r.saved.endDate == nil)
     }
 
-    @Test func outroDiaZeraAContagem() {
+    @Test func newDayResetsTheCount() {
         let yesterday = now.addingTimeInterval(-86400)
         let r = S.restore(saved(done: 5, day: yesterday, end: yesterday.addingTimeInterval(60)), now: now, length: length)
         #expect(r.saved.completedFocus == 0 && r.saved.phase == .shortBreak)
     }
 
-    @Test func duracaoMenorNosAjustesVale() {
+    @Test func shorterConfiguredDurationIsRespected() {
         #expect(S.restore(saved(remaining: 9999), now: now, length: length).saved.remaining == 1500)
     }
 }
 
 @Suite struct TerminalThemeTests {
-    @Test func temasCompletos() {
+    @Test func themesAreComplete() {
         #expect(TerminalTheme.all.allSatisfy { $0.ansi.count == 16 })
         #expect(Set(TerminalTheme.all.map(\.id)).count == TerminalTheme.all.count)
         #expect(TerminalTheme.named("nada").id == "dark")
@@ -232,7 +232,7 @@ import Testing
 }
 
 @Suite struct PrompterSavedTests {
-    @Test func arquivoAntigoAindaAbre() throws {
+    @Test func legacyFileStillOpens() throws {
         let s = try JSONDecoder().decode(PrompterService.Saved.self, from: Data(#"{"script":"a","wpm":120,"fontSize":20}"#.utf8))
         #expect(s.mirrored == nil && s.windowFontSize == nil)
     }

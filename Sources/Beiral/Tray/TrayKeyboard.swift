@@ -3,11 +3,10 @@ import Carbon.HIToolbox
 import QuickLookUI
 import SwiftUI
 
-/// O que o teclado faz na área Tray do notch (com o notch aberto e o teclado nele, depois de um clique).
-/// Portado do Ledge.
+/// Keyboard actions in the notch's Shelf area (with the notch open and keyboard focus there after a click).
 enum TrayKey: Equatable {
     case quickLook, open, copy, paste, selectAll, delete, restore, clearSelection
-    /// Anda a seleção; `extend` (⇧) soma ao que já está selecionado.
+    /// Moves the selection; `extend` (⇧) adds to the current selection.
     case move(Int, extend: Bool)
 
     static func from(keyCode: UInt16, flags: NSEvent.ModifierFlags, characters: String?) -> TrayKey? {
@@ -38,7 +37,7 @@ enum TrayKey: Equatable {
         }
     }
 
-    /// O quadro em que a seleção para depois de andar `delta` a partir do atual (`cursor`).
+    /// The tile where selection lands after moving `delta` from the current tile (`cursor`).
     static func step(from cursor: Int?, by delta: Int, count: Int) -> Int? {
         guard count > 0 else { return nil }
         guard let cursor else { return delta > 0 ? 0 : count - 1 }
@@ -48,10 +47,10 @@ enum TrayKey: Equatable {
 
 @MainActor
 enum TrayKeyboard {
-    /// Onde as setas estão.
+    /// The current arrow-key position.
     private static var cursor: String?
 
-    /// `true` quando a tecla foi usada.
+    /// `true` when the key was handled.
     static func handle(_ event: NSEvent) -> Bool {
         guard let key = TrayKey.from(keyCode: event.keyCode, flags: event.modifierFlags,
                                      characters: event.charactersIgnoringModifiers) else { return false }
@@ -97,20 +96,20 @@ enum TrayKeyboard {
     }
 }
 
-/// As ações de arquivo do Ledge sobre o que está na Bandeja.
+/// File actions for items in the Shelf.
 @MainActor
 enum TrayFiles {
     static func open(_ url: URL) {
         if case .link(let link) = TrayContent(url) { NSWorkspace.shared.open(link) } else { NSWorkspace.shared.open(url) }
     }
 
-    /// Texto e link saem como texto e link; o resto, como arquivo (o mesmo que o arrasto leva).
+    /// Text and links are copied as text and links; everything else as files (matching drag contents).
     static func copy(_ urls: [URL], to pasteboard: NSPasteboard = .general) {
         pasteboard.clearForOwnWrite()
         pasteboard.writeObjects(urls.map { TrayContent($0).writer })
     }
 
-    /// Os apps que abrem todos os arquivos, com o padrão do primeiro na frente.
+    /// Apps that open all the files, with the first file's default app first.
     static func openers(for urls: [URL]) -> [URL] {
         guard let first = urls.first else { return [] }
         var common = NSWorkspace.shared.urlsForApplications(toOpen: first)
@@ -124,14 +123,14 @@ enum TrayFiles {
         return Array(common.prefix(12))
     }
 
-    /// Para a pasta escolhida. Mover tira da Bandeja; o que não couber (nome repetido) ganha um número.
-    /// Devolve quantos foram.
+    /// Transfers to the chosen folder. Moving removes items from the Shelf; duplicate names get a number. Returns the
+    /// number transferred.
     @discardableResult
     nonisolated static func transfer(_ urls: [URL], to folder: URL, move: Bool) -> Int {
         var done = 0
         TrayStore.copyQueue.sync {
             for url in urls {
-                // Já está lá.
+                // Already there.
                 if url.deletingLastPathComponent().standardizedFileURL == folder.standardizedFileURL { done += 1; continue }
                 let target = TrayStore.freeURL(for: url.lastPathComponent, in: folder)
                 do {
@@ -154,7 +153,7 @@ enum TrayFiles {
         panel.prompt = move ? String(localized: "Move") : String(localized: "Copy")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let folder = panel.url else { return }
-        // Vídeo grande: a cópia não pode congelar o notch.
+        // Large video: copying must not freeze the notch.
         Task.detached {
             let done = transfer(urls, to: folder, move: move)
             await MainActor.run {
@@ -165,7 +164,7 @@ enum TrayFiles {
     }
 }
 
-/// A visualização rápida do macOS sobre os itens da Bandeja.
+/// macOS Quick Look for Shelf items.
 @MainActor
 final class TrayQuickLook: NSObject, @preconcurrency QLPreviewPanelDataSource {
     static let shared = TrayQuickLook()
@@ -189,7 +188,7 @@ final class TrayQuickLook: NSObject, @preconcurrency QLPreviewPanelDataSource {
         panel.makeKeyAndOrderFront(nil)
     }
 
-    /// Com a janela aberta, as setas trocam o que ela mostra.
+    /// While the window is open, arrow keys change what it displays.
     func follow(_ new: [URL]) {
         guard let panel else { return }
         urls = new

@@ -8,7 +8,6 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The constant values let appintentsmetadataprocessor describe the Shortcuts actions (Xcode does this by itself).
-# Ported from Ledge.
 SWIFT_FLAGS=(-Xswiftc -emit-const-values -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file
              -Xswiftc -Xfrontend -Xswiftc "$PWD/scripts/appintents-protocols.json")
 swift build -c release --arch arm64 "${SWIFT_FLAGS[@]}"
@@ -54,7 +53,7 @@ make_intents_metadata() {
 }
 make_intents_metadata || echo "WARNING: the Shortcuts app will not list Beiral actions." >&2
 
-# Share extension: Contents/PlugIns/BeiralShare.appex, sandboxed, signed before the app. Ported from Ledge.
+# Share extension: Contents/PlugIns/BeiralShare.appex, sandboxed, signed before the app.
 APPEX="$APP/Contents/PlugIns/BeiralShare.appex"
 mkdir -p "$APPEX/Contents/MacOS"
 cp "$(dirname "$BIN")/BeiralShare" "$APPEX/Contents/MacOS/BeiralShare"

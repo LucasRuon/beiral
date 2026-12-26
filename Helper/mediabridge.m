@@ -1,10 +1,10 @@
-// Ponte para o MediaRemote (framework privado do "Tocando agora" do sistema).
-// Escrita do zero para o Beiral. No macOS 15.4+ só processos da Apple conseguem
-// usar o MediaRemote, então esta biblioteca é carregada pelo /usr/bin/perl (binário da
-// Apple) e roda dentro dele. Pontos de entrada, instalados como XSUB pelo perl:
-//   mn_stream   -> imprime uma linha JSON a cada mudança do "Tocando agora" (não retorna)
-//   mn_command  -> executa o comando em $MN_CMD ("play", "pause", "toggle", "next",
-//                  "previous", "seek:<segundos>") e retorna
+// Bridge to MediaRemote (the system’s private Now Playing framework).
+// Written from scratch for Beiral. On macOS 15.4+, only Apple processes can
+// use MediaRemote, so /usr/bin/perl (an Apple binary) loads this library
+// and runs it in its process. Entry points installed as XSUBs by perl:
+//   mn_stream   -> prints one JSON line per Now Playing change (never returns)
+//   mn_command  -> runs the command in $MN_CMD ("play", "pause", "toggle", "next",
+//                  "previous", "seek:<seconds>") and returns
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
 
@@ -39,13 +39,13 @@ static id str(id v) { return [v isKindOfClass:NSString.class] ? v : NSNull.null;
 static id num(id v) { return [v isKindOfClass:NSNumber.class] ? v : NSNull.null; }
 
 static NSString *lastLine;
-static NSData *lastArt;      // capa já enviada: só vai de novo quando muda
-static BOOL artSent;        // a primeira linha sempre diz qual é a capa (ou que não há)
+static NSData *lastArt;      // artwork already sent: resend only when it changes
+static BOOL artSent;        // the first line always includes the artwork (or its absence)
 
 static void fetch(void);
 static NSTimer *pollTimer;
 
-// Reconcilia a posição (e pega mudanças sem notificação): a cada 5 s tocando, a cada 30 s parado.
+// Reconcile position and catch unnotified changes: every 5 s while playing, every 30 s while stopped.
 static void schedulePoll(NSTimeInterval interval) {
     if (pollTimer && pollTimer.timeInterval == interval) return;
     [pollTimer invalidate];
@@ -90,7 +90,7 @@ static void fetch(void) {
                 o[@"rate"] = num(i[@"kMRMediaRemoteNowPlayingInfoPlaybackRate"]);
                 NSDate *ts = i[@"kMRMediaRemoteNowPlayingInfoTimestamp"];
                 o[@"timestamp"] = [ts isKindOfClass:NSDate.class] ? @(ts.timeIntervalSince1970) : NSNull.null;
-                // Chave "artwork" ausente = a mesma capa de antes (não codifica nem transmite centenas de KB à toa).
+                // Missing "artwork" key means unchanged artwork; avoid encoding and sending hundreds of KB again.
                 if (![art isKindOfClass:NSData.class]) art = nil;
                 if (!artSent || (art != lastArt && !(art && lastArt && [art isEqualToData:lastArt]))) {
                     artSent = YES;
@@ -105,7 +105,7 @@ static void fetch(void) {
 
 void mn_stream(void *interp, void *cv) {
     @autoreleasepool {
-        if (!load()) { emit(@{@"error": @"MediaRemote indisponível"}); return; }
+        if (!load()) { emit(@{@"error": @"MediaRemote unavailable"}); return; }
         setvbuf(stdout, NULL, _IOLBF, 0);
         MRRegister(dispatch_get_main_queue());
         for (NSString *n in @[@"kMRMediaRemoteNowPlayingInfoDidChangeNotification",
@@ -115,12 +115,12 @@ void mn_stream(void *interp, void *cv) {
                                                         usingBlock:^(NSNotification *x) { fetch(); }];
         }
         schedulePoll(30);
-        // Termina junto com o app pai (o perl é filho dele), sem acordar para conferir.
+        // Exit with the parent app (perl is its child), without polling.
         dispatch_source_t w = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, getppid(), DISPATCH_PROC_EXIT,
                                                      dispatch_get_main_queue());
         dispatch_source_set_event_handler(w, ^{ exit(0); });
         dispatch_resume(w);
-        if (getppid() == 1) exit(0);   // o pai saiu antes de a vigia começar
+        if (getppid() == 1) exit(0);   // the parent exited before monitoring started
         fetch();
         [[NSRunLoop mainRunLoop] run];
     }
@@ -140,7 +140,7 @@ void mn_command(void *interp, void *cv) {
             NSNumber *code = m[cmd];
             if (code) MRSend(code.intValue, nil);
         }
-        // Dá tempo de o comando sair do processo.
+        // Allow time for the command to leave the process.
         [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.2]];
     }
 }

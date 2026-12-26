@@ -3,7 +3,7 @@ import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A janela de edição de uma captura ou de um projeto. Portado do Printou.
+/// The editing window for a capture or project.
 @MainActor
 final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private static var open: [EditorWindowController] = []
@@ -11,7 +11,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     let doc: EditorDocument
     let item: CaptureItem
     private let canvas: CanvasView
-    /// Preenchido quando se edita um projeto: "Salvar" regrava o projeto.
+    /// Set when editing a project: "Save" rewrites the project.
     private(set) var projectURL: URL?
 
     static var openCount: Int { open.count }
@@ -91,7 +91,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         for bar in [topBar as NSView, bottomBar] { bar.translatesAutoresizingMaskIntoConstraints = false }
         topBar.sizingOptions = [.intrinsicContentSize]
         bottomBar.sizingOptions = [.intrinsicContentSize]
-        topBar.safeAreaRegions = [] // alinha com os botões da janela
+        topBar.safeAreaRegions = [] // aligns with the window buttons
         bottomBar.safeAreaRegions = []
         canvas.translatesAutoresizingMaskIntoConstraints = false
         let container = NSView()
@@ -115,10 +115,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    // MARK: Ações
+    // MARK: Actions
 
     private func handle(_ key: String, shift: Bool) -> Bool {
-        // Digitando um texto, ⌘Z, ⌘C e ⌘V são do campo de texto.
+        // While typing text, ⌘Z, ⌘C, and ⌘V belong to the text field.
         if window?.firstResponder === canvas {
             switch (key, shift) {
             case ("z", false): doc.undo(); return true
@@ -157,12 +157,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         CaptureNotice.info(String(localized: "copied.feminine", defaultValue: "Copied"))
     }
 
-    /// Grava o projeto, ou a imagem no destino de `EditorSave`. `false` quando não deu.
+    /// Writes the project, or the image to the `EditorSave` destination. `false` on failure.
     @discardableResult
     func saveDocument() -> Bool {
         canvas.commitText()
         if let projectURL { return writeProject(to: projectURL) }
-        // Sem mudança numa imagem que já está em disco, não há o que regravar (nem recomprimir).
+        // With no changes to an image already on disk, there is nothing to rewrite (or recompress).
         if !doc.isDirty, item.isSaved { return true }
         guard let image = rendered() else { return false }
         let preferred = CaptureFormat(rawValue: UserDefaults.standard.string(forKey: Pref.captureFormat) ?? "") ?? .png
@@ -181,7 +181,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             return false
         }
         let old = item.fileURL
-        // A temporária já foi para a pasta: não precisa mais dela.
+        // The temporary file has already moved to the folder: it is no longer needed.
         if !item.isSaved, !item.isExternal, old != url {
             try? FileManager.default.removeItem(at: old)
             CaptureRecents.remove(old)
@@ -234,7 +234,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// Um arquivo temporário da imagem editada, para arrastar e compartilhar.
+    /// A temporary file of the edited image for dragging and sharing.
     func exportTempFile() -> URL? {
         guard let image = rendered() else { return nil }
         do {
@@ -260,7 +260,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         NSPrintOperation(view: view, printInfo: info).runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
     }
 
-    /// ⌘I: imagens de arquivo ao lado da que está aqui.
+    /// ⌘I: image files beside the existing image.
     private func addImageFromFile() {
         guard let window, window.attachedSheet == nil else { return }
         let panel = NSOpenPanel()
@@ -278,7 +278,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// ⇧⌘I: uma captura nova entra nesta mesma tela.
+    /// ⇧⌘I: a new capture is added to this canvas.
     private func addNewCapture() {
         canvas.commitText()
         window?.orderOut(nil)
@@ -293,7 +293,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if !doc.insertImage(image, scale: scale) { CaptureNotice.error(String(localized: "Image too large to add to this one.")) }
     }
 
-    /// Salva, copia e fecha.
+    /// Saves, copies, and closes.
     func done() {
         guard saveDocument(), let image = rendered() else { return }
         CaptureOutput.copy(image, scale: doc.pixelScale, fileURL: nil, to: ClipboardHistory.defaultPasteboard)
@@ -303,7 +303,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if showCard { QuickAccess.shared.show(item) }
     }
 
-    // MARK: Janela
+    // MARK: Window
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         canvas.commitText()
@@ -327,15 +327,16 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        // Captura que só existe na pasta temporária: a miniatura volta, para não sumir sem aviso.
+        // A capture that exists only in the temporary folder: restore the thumbnail so it does not disappear without
+        // notice.
         if projectURL == nil, !item.isSaved, !item.isExternal { QuickAccess.shared.show(item) }
-        // Solta a imagem e o desfazer junto com a janela.
+        // Releases the image and undo history along with the window.
         window?.contentView = nil
         Self.open.removeAll { $0 === self }
     }
 }
 
-/// App de barra de menus não tem menu Arquivo: ⌘S, ⌘I e os outros são tratados na janela.
+/// A menu bar app has no File menu: ⌘S, ⌘I, and other shortcuts are handled in the window.
 private final class EditorWindow: NSWindow {
     var shortcut: ((String, Bool) -> Bool)?
 

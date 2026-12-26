@@ -3,13 +3,13 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Espaço livre no disco da gravação.
+/// Free space on the recording disk.
 enum DiskSpace {
-    /// Abaixo disto a gravação não começa.
+    /// Below this threshold, recording does not start.
     static let minimumToStart: Int64 = 300 * 1_048_576
-    /// Abaixo disto, avisa.
+    /// Below this threshold, show a warning.
     static let warning: Int64 = 1_000 * 1_048_576
-    /// Abaixo disto, para e salva o que já há.
+    /// Below this threshold, stop and save what has been recorded.
     static let critical: Int64 = 150 * 1_048_576
 
     enum Level: Equatable { case fine, low, critical }
@@ -20,11 +20,11 @@ enum DiskSpace {
     }
 
     static func available(at url: URL) -> Int64? {
-        // A pasta pode ainda não existir: sobe até uma que exista.
+        // The folder may not exist yet: walk up to one that does.
         var url = url
         while !FileManager.default.fileExists(atPath: url.path), url.path != "/" { url.deleteLastPathComponent() }
         let values = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
-        // Em disco que não é o do sistema a medida "importante" vem zerada: vale a comum.
+        // On a non-system disk, the "important" capacity is zero: use the regular value.
         if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 { return important }
         return values?.volumeAvailableCapacity.map(Int64.init)
     }
@@ -34,8 +34,8 @@ enum DiskSpace {
     }
 }
 
-/// Uma pasta por gravação, com os trechos e um `manifest.json`: se o app cair, os trechos fechados continuam lá.
-/// Não fica em Caches: o macOS pode esvaziar Caches, e isto é o único exemplar até a gravação terminar.
+/// One folder per recording, with segments and a `manifest.json`: finalized segments survive an app crash. Kept
+/// outside Caches: macOS may clear Caches, and this is the only copy until recording ends.
 struct RecordingFolder {
     struct Manifest: Codable, Equatable {
         var asGIF: Bool
@@ -65,7 +65,7 @@ struct RecordingFolder {
         return folder
     }
 
-    /// Gravações que não terminaram, da mais antiga para a mais nova.
+    /// Unfinished recordings, oldest first.
     static func pending(in root: URL, excluding active: URL? = nil) -> [RecordingFolder] {
         let dirs = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         return dirs.compactMap { dir -> RecordingFolder? in
@@ -79,13 +79,13 @@ struct RecordingFolder {
 
     func segmentURL(_ index: Int) -> URL { url.appendingPathComponent(String(format: "trecho-%03d.mp4", index)) }
 
-    /// Os trechos gravados, na ordem.
+    /// Recorded segments, in order.
     var segments: [URL] {
         let files = (try? FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)) ?? []
         return files.filter { $0.pathExtension == "mp4" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
     }
 
-    /// Os eventos do zoom automático vão junto, para a recuperação também os ter.
+    /// Automatic zoom events are stored alongside the recording so recovery has them too.
     private var eventsURL: URL { url.appendingPathComponent("eventos.json") }
 
     func save(_ events: StudioEvents) {
@@ -99,23 +99,23 @@ struct RecordingFolder {
         (try? Data(contentsOf: eventsURL)).flatMap { try? JSONDecoder().decode(StudioEvents.self, from: $0) }
     }
 
-    /// Apaga a pasta só quando não sobrou nenhum trecho nela.
+    /// Deletes the folder only when no segments remain in it.
     func removeIfEmpty() {
         guard segments.isEmpty else { return }
         try? FileManager.default.removeItem(at: url)
     }
 }
 
-/// Junta os trechos e leva o resultado para a pasta de capturas.
+/// Joins the segments and moves the result to the captures folder.
 enum RecordingAssembly {
     struct Result: Equatable {
-        /// O vídeo pronto ou, se não deu para juntar, cada trecho.
+        /// The finished video or, if assembly failed, each individual segment.
         var files: [URL]
-        /// O que deu errado, para avisar; nada do que foi gravado é apagado por isso.
+        /// What went wrong, for the notice; no recorded content is deleted because of it.
         var problem: String?
     }
 
-    /// Um trecho interrompido no meio fica sem o índice do MP4 e não abre.
+    /// A segment interrupted midway lacks the MP4 index and cannot be opened.
     static func isPlayable(_ url: URL) async -> Bool {
         let asset = AVURLAsset(url: url)
         guard let ok = try? await asset.load(.isPlayable), ok, let d = try? await asset.load(.duration).seconds else { return false }
@@ -126,7 +126,7 @@ enum RecordingAssembly {
         (try? await AVURLAsset(url: url).load(.duration).seconds) ?? 0
     }
 
-    /// Os trechos não são recomprimidos: só passam para um arquivo só.
+    /// Segments are not recompressed: they are simply combined into one file.
     static func concatenate(_ urls: [URL], to dest: URL) async throws {
         let composition = AVMutableComposition()
         var cursor = CMTime.zero
@@ -148,7 +148,7 @@ enum RecordingAssembly {
                     guard let new = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { break }
                     audios.append(new)
                 }
-                // Cada faixa de som no lugar dela, mesmo que um trecho anterior não a tivesse.
+                // Each audio track stays in its place, even if an earlier segment did not have it.
                 try audios[i].insertTimeRange(range, of: track, at: cursor)
             }
             cursor = CMTimeAdd(cursor, duration)
@@ -159,7 +159,7 @@ enum RecordingAssembly {
         try await session.export(to: dest, as: .mp4)
     }
 
-    /// `name` sem extensão. Os trechos só saem da pasta da gravação quando o resultado existe.
+    /// `name` has no extension. Segments leave the recording folder only after the result exists.
     @MainActor
     static func assemble(_ recording: RecordingFolder, name: String, into folder: URL,
                          concatenate: ([URL], URL) async throws -> Void = concatenate) async -> Result {
@@ -183,7 +183,7 @@ enum RecordingAssembly {
                 parts.forEach { try? FileManager.default.removeItem(at: $0) }
                 return Result(files: [dest], problem: problem)
             } catch {
-                try? FileManager.default.removeItem(at: dest) // o pedaço que sobrou da tentativa
+                try? FileManager.default.removeItem(at: dest) // the partial file left by the attempt
                 problem = String(localized: "Couldn’t join the segments (\(error.localizedDescription)): they were kept separate.")
             }
         }
@@ -192,7 +192,7 @@ enum RecordingAssembly {
             let title = parts.count > 1 ? String(localized: "\(name) (part \(i + 1))") : name
             let dest = TrayStore.freeURL(for: "\(title).mp4", in: folder)
             do {
-                // Para outro volume é uma cópia de vários GB: fora da thread principal.
+                // Moving to another volume copies several GB: run off the main thread.
                 try await Task.detached(priority: .userInitiated) { try ClipBackup.move(part, to: dest) }.value
                 files.append(dest)
             } catch {
@@ -205,11 +205,11 @@ enum RecordingAssembly {
 }
 
 enum GIFExporter {
-    /// Os quadros ficam na memória até o fim: acima disto, a gravação continua vídeo.
+    /// Frames stay in memory until the end: above this limit, keep the recording as video.
     static let maxFrames = 1800
 
-    /// O GIF conta em centésimos: a 15 quadros por segundo, 7 em todos tocaria devagar. Os quadros alternam
-    /// entre 6 e 7 para o total bater.
+    /// GIF uses hundredths of a second: at 15 frames per second, using 7 for every frame would play too slowly. Frames
+    /// alternate between 6 and 7 to match the total duration.
     static func delay(frame i: Int, fps: Int) -> Double {
         let cs = 100 / Double(fps)
         return ((Double(i + 1) * cs).rounded() - (Double(i) * cs).rounded()) / 100
@@ -217,12 +217,12 @@ enum GIFExporter {
 
     static func frameCount(duration: Double, fps: Int) -> Int { max(1, Int(duration * Double(fps))) }
 
-    /// Teto para os quadros somados, que ficam na memória.
+    /// Total size limit for frames held in memory.
     static let maxBytes = 800 * 1_048_576
-    /// Abaixo desta largura o GIF já não se lê: fica o vídeo.
+    /// Below this width, the GIF becomes unreadable: keep the video.
     static let minWidth = 320
 
-    /// A largura que cabe no teto, sem passar de `maxWidth` nem da do vídeo. `nil`: não cabe.
+    /// The width that fits the limit without exceeding `maxWidth` or the video width. `nil`: does not fit.
     static func fittedWidth(video: CGSize, maxWidth: Int, frames: Int) -> Int? {
         guard video.width > 0, video.height > 0, frames > 0 else { return nil }
         let wanted = min(Double(maxWidth), video.width)
@@ -235,7 +235,7 @@ enum GIFExporter {
         try await export(asset: AVURLAsset(url: video), videoComposition: nil, to: dest, fps: fps, maxWidth: maxWidth)
     }
 
-    /// O mesmo, com os cortes e o zoom do editor de vídeo. Cancelar a tarefa para entre um quadro e outro.
+    /// The same export, with the video editor's cuts and zoom. Task cancellation stops between frames.
     static func export(asset: AVAsset, videoComposition: AVVideoComposition?, to dest: URL, fps: Int,
                        maxWidth: Int) async throws {
         let duration = try await asset.load(.duration).seconds

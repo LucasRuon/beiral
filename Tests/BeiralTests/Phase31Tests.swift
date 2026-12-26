@@ -13,9 +13,9 @@ struct Phase31Tests {
     }
     private func day(_ d: Int, _ m: Int = 12) -> Date { calendar.date(from: DateComponents(year: 2026, month: m, day: d))! }
 
-    // MARK: Código
+    // MARK: Code
 
-    @Test func testBlocosDeCodigo() {
+    @Test func codeBlocksAreRecognized() {
         let text = "a\n```Swift\nlet x = 1\n```\nb\n```\nsem fim"
         let blocks = NoteCode.blocks(in: text)
         #expect(blocks.count == 2)
@@ -27,19 +27,19 @@ struct Phase31Tests {
         #expect(s.substring(with: blocks[1].content) == "sem fim")
     }
 
-    @Test func testDestaque() {
+    @Test func highlightingIsApplied() {
         func words(_ code: String, _ language: String) -> [String] {
             NoteCode.tokens(code, language: language).map { "\($0.token):\((code as NSString).substring(with: $0.range))" }
         }
         #expect(words("let url = \"http://a\" // 1", "swift") == ["keyword:let", "string:\"http://a\"", "comment:// 1"])
         #expect(words("x = 42  # nota", "python") == ["number:42", "comment:# nota"])
         #expect(words("SELECT a -- b", "sql") == ["keyword:SELECT", "comment:-- b"])
-        // `#` no meio de uma palavra do shell não é comentário.
+        // `#` inside a shell word is not a comment.
         #expect(words("echo a#b", "sh") == [])
         #expect(words("{\"a\": \"//\"}", "json") == ["string:\"a\"", "string:\"//\""])
     }
 
-    @Test func testEstiloEntraESaiDoBloco() {
+    @Test func styleEntersAndLeavesTheBlock() {
         let s = NSMutableAttributedString(string: "```\nlet a\n```\nfim", attributes: NoteFormatting.baseAttributes)
         NoteCode.style(s)
         func mono(_ i: Int) -> Bool { (s.attribute(.font, at: i, effectiveRange: nil) as! NSFont).fontDescriptor.symbolicTraits.contains(.monoSpace) }
@@ -53,15 +53,15 @@ struct Phase31Tests {
         #expect(s.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor == .white)
     }
 
-    /// Na thread principal, como no app: em paralelo com o resto, o AppKit já derrubou esta rodada uma vez.
-    @MainActor @Test func testCercaSemParNaoApagaAFormatacao() {
+    /// On the main thread, as in the app: running alongside the rest once caused AppKit to crash this test run.
+    @MainActor @Test func unmatchedFencePreservesFormatting() {
         let s = NSMutableAttributedString(string: "antes\nTítulo\nforte\n", attributes: NoteFormatting.baseAttributes)
         let text = s.string as NSString
         s.addAttribute(.font, value: NoteFormatting.font(heading: true, bold: false, italic: false), range: text.range(of: "Título"))
         s.addAttribute(.font, value: NoteFormatting.font(heading: false, bold: true, italic: true), range: text.range(of: "forte"))
         s.insert(NSAttributedString(string: "```\n", attributes: NoteFormatting.baseAttributes), at: 0)
         NoteCode.style(s)
-        // Ida e volta pelo RTF, como na gravação.
+        // RTF round trip, as when saving.
         let saved = NSMutableAttributedString(attributedString: NoteFormatting.attributed(text: s.string, rtf: NoteFormatting.rtf(s)))
         saved.replaceCharacters(in: NSRange(location: 0, length: 4), with: "")
         NoteCode.style(saved)
@@ -71,18 +71,18 @@ struct Phase31Tests {
         #expect(!NoteFormatting.isBold(font("antes")))
     }
 
-    @Test func testBotaoCodigoNoFimDoTexto() {
+    @Test func codeButtonWorksAtTheEndOfText() {
         let text = "```\nx\n```"
         let edit = NoteCode.toggle(text, selection: NSRange(location: (text as NSString).length, length: 0))
         #expect(apply(edit, to: text) == "x\n")
     }
 
-    @Test func testItemRiscadoContinuaItem() {
+    @Test func struckThroughItemRemainsAnItem() {
         let s = NSAttributedString(string: "☑ pago", attributes: [.strikethroughStyle: 1])
         #expect(NoteExport.markdown(s) == "- [x] ~~pago~~\n")
     }
 
-    @Test func testDataNaoMudaComOFuso() throws {
+    @Test func dateDoesNotChangeWithTimeZone() throws {
         let item = TodoItem(text: "x", due: Date())
         let back = try JSONDecoder().decode(TodoItem.self, from: JSONEncoder().encode(item))
         #expect(back.day == item.day)
@@ -95,7 +95,7 @@ struct Phase31Tests {
         return s as String
     }
 
-    @Test func testBotaoCodigoCercaEDescerca() {
+    @Test func codeButtonAddsAndRemovesFences() {
         let wrapped = apply(NoteCode.toggle("um\ndois\ntrês", selection: NSRange(location: 4, length: 0)), to: "um\ndois\ntrês")
         #expect(wrapped == "um\n```\ndois\n```\ntrês")
         let edit = NoteCode.toggle(wrapped, selection: NSRange(location: 8, length: 0))
@@ -104,13 +104,13 @@ struct Phase31Tests {
         #expect(apply(NoteCode.toggle("", selection: NSRange(location: 0, length: 0)), to: "") == "```\n\n```")
     }
 
-    @Test func testTituloPulaACerca() {
+    @Test func headingSkipsTheFence() {
         #expect(NoteFormatting.title(of: "```swift\nlet a = 1\n```") == "let a = 1")
     }
 
-    // MARK: Busca e exportação
+    // MARK: Search and export
 
-    @Test func testBuscaSemAcento() {
+    @Test func searchIgnoresAccents() {
         #expect(TextSearch.matches("Reunião de Sábado", "sabado REUNIAO"))
         #expect(!TextSearch.matches("Reunião", "reuniao sexta"))
         #expect(TextSearch.matches("qualquer", "  "))
@@ -128,7 +128,7 @@ struct Phase31Tests {
         #expect(md == "# Plano\n- um & dois\n- [x] feito\n**forte** aqui\n```sh\necho \"<a>\"\n```\n")
     }
 
-    @Test func testAppNotas() {
+    @Test func notesAppIsSupported() {
         let note = sample()
         let html = NoteExport.html(NoteFormatting.attributed(text: note.text, rtf: note.rtf))
         #expect(html.hasPrefix("<div><h1>Plano</h1></div><div>• um &amp; dois</div>"))
@@ -139,7 +139,7 @@ struct Phase31Tests {
         #expect(script.hasPrefix("tell application \"Notes\""))
     }
 
-    @Test func testTextoRtfEPdf() throws {
+    @Test func textRTFAndPDFAreExported() throws {
         let note = sample()
         #expect(NoteExport.data(note, as: .txt) == Data(note.text.utf8))
         let rtf = try #require(NSAttributedString(rtf: NoteExport.data(note, as: .rtf)!, documentAttributes: nil))
@@ -153,20 +153,20 @@ struct Phase31Tests {
         #expect(doc.numberOfPages > 2)
     }
 
-    @Test func testNomeDeArquivo() {
+    @Test func filenameIsGenerated() {
         #expect(NoteExport.fileName("a/b: c") == "a-b- c")
         #expect(NoteExport.fileName(" .. ") == "Note")
     }
 
-    @Test func testNotaAntigaSemCor() throws {
+    @Test func legacyNoteWithoutColorLoads() throws {
         let old = #"{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","text":"oi","modified":0}"#
         let note = try JSONDecoder().decode(Note.self, from: Data(old.utf8))
         #expect(note.tint == nil)
     }
 
-    // MARK: Tarefas
+    // MARK: Tasks
 
-    @Test func testFiltros() {
+    @Test func noteFiltersWork() {
         let items = [TodoItem(text: "atrasada", due: day(20)), TodoItem(text: "feita ontem", done: true, due: day(22)),
                      TodoItem(text: "hoje", due: day(23)), TodoItem(text: "depois", due: day(28)), TodoItem(text: "solta"),
                      TodoItem(text: "velha", done: true, archived: true)]
@@ -182,7 +182,7 @@ struct Phase31Tests {
         #expect(names(.all, "HOJE") == ["hoje"])
     }
 
-    @Test func testArrastar() {
+    @Test func draggingIsSupported() {
         let items = ["a", "b", "c"].map { TodoItem(text: $0) }
         func names(_ from: Int, _ to: Int?) -> [String] {
             TodoList.move(items[from].id, onto: to.map { items[$0].id }, in: items).map(\.text)
@@ -193,19 +193,19 @@ struct Phase31Tests {
         #expect(names(1, 1) == ["a", "b", "c"])
     }
 
-    @Test func testDataEMes() {
+    @Test func dateAndMonthAreFormatted() {
         #expect(TodoList.dueLabel(day(23), now: day(23), calendar: calendar) == "Today")
         #expect(TodoList.dueLabel(day(24), now: day(23), calendar: calendar) == "Tomorrow")
         #expect(TodoList.dueLabel(day(22), now: day(23), calendar: calendar) == "Yesterday")
         #expect(TodoList.isLate(TodoItem(text: "x", due: day(20)), now: day(23), calendar: calendar))
-        // Dezembro de 2026 começa numa terça: duas casas vazias antes, com a semana começando no domingo.
+        // December 2026 starts on a Tuesday: two empty cells before it, with weeks starting on Sunday.
         let cells = TodoList.monthCells(day(23), calendar: calendar)
         #expect(cells.count == 33)
         #expect(cells.prefix(2).allSatisfy { $0 == nil })
         #expect(cells[2] == day(1))
     }
 
-    @MainActor @Test func testGravaDataEArquivo() throws {
+    @MainActor @Test func dateAndFileAreSaved() throws {
         let dir = TempDir()
         dir.write("todos.json", #"[{"id":"6F9619FF-8B86-D011-B42D-00CF4FC964FF","text":"antiga","done":true}]"#)
         let store = TodoStore(directory: dir.url)

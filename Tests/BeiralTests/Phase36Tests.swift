@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Beiral
 
-/// Respostas no formato do Open-Meteo, com números inventados. `start` é 23/12/2026 00:00 em UTC−3.
+/// Responses in Open-Meteo format, with invented numbers. `start` is 23/12/2026 00:00 in UTC−3.
 private let start = 1_797_994_800.0
 
 private func forecastJSON(temperature: Double = 24.6) -> Data {
@@ -51,7 +51,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
 }
 
 @Suite struct WeatherModelTests {
-    @Test func previsaoDoServico() throws {
+    @Test func serviceForecastIsParsed() throws {
         let now = Date(timeIntervalSince1970: start + 10.5 * 3600)
         let s = try OpenMeteo.snapshot(forecast: forecastJSON(), air: airJSON, place: city, now: now)
         #expect(s.temperature == 24.6 && s.humidity == 70)
@@ -66,13 +66,13 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(s.weekday(s.days[0].date) == "Wed")
     }
 
-    @Test func depoisDaMeiaNoiteOntemSai() throws {
+    @Test func yesterdayDisappearsAfterMidnight() throws {
         let s = try OpenMeteo.snapshot(forecast: forecastJSON(), air: nil, place: city, now: Date(timeIntervalSince1970: start))
         #expect(s.days(from: Date(timeIntervalSince1970: start + 86_400 + 60)).map(\.code) == [61, 95])
         #expect(s.air == nil)
     }
 
-    @Test func proximoEventoDoSol() throws {
+    @Test func nextSolarEventIsCalculated() throws {
         let s = try OpenMeteo.snapshot(forecast: forecastJSON(), air: nil, place: city, now: .now)
         let noon = s.nextSunEvent(after: Date(timeIntervalSince1970: start + 12 * 3600))
         #expect(noon?.isSunrise == false && noon?.date == Date(timeIntervalSince1970: start + 18.5 * 3600))
@@ -80,25 +80,25 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(night?.isSunrise == true && night?.date == Date(timeIntervalSince1970: start + 30 * 3600))
     }
 
-    @Test func respostaQuebradaNaoVira() {
+    @Test func brokenResponseIsNotConverted() {
         #expect(throws: (any Error).self) { try OpenMeteo.snapshot(forecast: Data("{}".utf8), air: nil, place: city, now: .now) }
         #expect(OpenMeteo.airQuality(Data(#"{"current":{"us_aqi":null}}"#.utf8)) == nil)
     }
 
-    @Test func soCoordenadasArredondadasSaem() {
+    @Test func onlyRoundedCoordinatesLeaveTheApp() {
         let u = OpenMeteo.forecastURL(city).absoluteString
         #expect(u.contains("latitude=38.72&longitude=-9.13&"))
         #expect(!u.contains("38.71667"))
         #expect(OpenMeteo.searchURL("A+B").absoluteString.contains("name=A%2BB"))
     }
 
-    @Test func buscaDeCidade() throws {
+    @Test func citySearchFindsMatches() throws {
         let data = Data(#"{"results":[{"name":"Lisboa","latitude":38.7,"longitude":-9.1,"admin1":"Lisboa","country":"Portugal"}]}"#.utf8)
         #expect(try OpenMeteo.places(data) == [WeatherPlace(name: "Lisboa", detail: "Portugal", latitude: 38.7, longitude: -9.1)])
         #expect(try OpenMeteo.places(Data(#"{"generationtime_ms":1}"#.utf8)).isEmpty)
     }
 
-    @Test func textos() {
+    @Test func hookTextsAreGenerated() {
         #expect(TemperatureUnit.celsius.text(24.6) == "25°")
         #expect(TemperatureUnit.fahrenheit.text(24.6) == "76°")
         #expect(WeatherCondition(code: 0, isDay: false).symbol == "moon.stars.fill")
@@ -107,7 +107,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
                 == [.good, .good, .moderate, .sensitive, .unhealthy, .hazardous])
     }
 
-    @Test func climaNasceDesligado() {
+    @Test func weatherStartsDisabled() {
         #expect(Preferences.factory[WidgetKind.weather.prefKey] as? Bool == false)
         #expect(Preferences.factory[WidgetKind.pulse.prefKey] as? Bool == true)
         #expect(Preferences.factory[Pref.weatherSource] as? String == "")
@@ -115,7 +115,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
 }
 
 @MainActor @Suite struct WeatherServiceTests {
-    @Test func nadaSaiSemWidgetLigadoEOrigem() async {
+    @Test func nothingIsEmittedWithoutAnEnabledWidgetAndSource() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         let service = makeService(requests, temp, d)
@@ -127,7 +127,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(requests.all.isEmpty)
     }
 
-    @Test func buscaGuardaERespeitaAIdade() async {
+    @Test func searchCachesResultsAndRespectsTheirAge() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -138,13 +138,13 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(service.snapshot?.air?.aqi == 57 && requests.all.count == 2)
         await service.refresh(now: now.addingTimeInterval(60))
         #expect(requests.all.count == 2)
-        // Reaberto, o app mostra a última previsão sem buscar.
+        // On reopening, the app shows the last forecast without fetching.
         #expect(makeService(requests, temp, d).snapshot?.placeKey == city.key)
         await service.refresh(now: now.addingTimeInterval(WeatherService.maxAge))
         #expect(requests.all.count == 4)
     }
 
-    @Test func falhaMantemAPrevisaoEEsperaParaTentar() async {
+    @Test func failureKeepsTheForecastAndDelaysRetry() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -161,7 +161,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(requests.all.count == count)
     }
 
-    @Test func buscaCanceladaNaoContaComoFalha() async {
+    @Test func cancelledSearchDoesNotCountAsFailure() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -175,7 +175,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(service.snapshot != nil)
     }
 
-    @Test func desligarApagaOArquivo() async {
+    @Test func disablingDeletesTheFile() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -187,7 +187,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(service.snapshot == nil && !FileManager.default.fileExists(atPath: temp.path("weather.json")))
     }
 
-    @Test func localizacaoNegada() async {
+    @Test func deniedLocationIsHandled() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -197,7 +197,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(service.status == .locationDenied && requests.all.isEmpty)
     }
 
-    @Test func acessoRevogadoNaoUsaAPosicaoGuardada() async {
+    @Test func revokedAccessDoesNotUseTheSavedLocation() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -210,14 +210,14 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         await service.refresh(force: true, now: now.addingTimeInterval(60))
         #expect(requests.all.count == 2 && service.status == .locationDenied && service.snapshot == nil)
         #expect(!FileManager.default.fileExists(atPath: temp.path("weather.json")))
-        // Liberado de novo, a busca não espera os 5 minutos.
+        // Access restored: fetching does not wait the 5 minutes.
         denied = false
         service.authorizationChanged()
         await service.refresh(now: now.addingTimeInterval(120))
         #expect(service.snapshot != nil && service.status == .idle)
     }
 
-    @Test func avisoSaiQuandoAPosicaoVolta() async {
+    @Test func warningDisappearsWhenLocationReturns() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -233,12 +233,12 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         await service.refresh(force: true, now: now.addingTimeInterval(60))
         #expect(service.status == .locationFailed)
         fail = false
-        // Passada a espera, com a previsão ainda recente.
+        // After the retry delay, while the forecast is still recent.
         await service.refresh(now: now.addingTimeInterval(60 + WeatherService.retryAfter))
         #expect(service.status == .idle && requests.all.count == 2)
     }
 
-    @Test func widgetDesligadoEsqueceOLugar() async {
+    @Test func disabledWidgetForgetsItsPosition() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)
@@ -249,7 +249,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(service.snapshot == nil && !FileManager.default.fileExists(atPath: temp.path("weather.json")))
     }
 
-    @Test func localizacaoAproximada() async {
+    @Test func approximateLocationIsUsed() async {
         let (d, clean) = makeDefaults(); defer { clean() }
         let temp = TempDir(), requests = Requests()
         d.set(true, forKey: WidgetKind.weather.prefKey)

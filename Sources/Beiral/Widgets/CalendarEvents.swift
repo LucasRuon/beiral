@@ -1,12 +1,12 @@
 import AppKit
 
-/// Link de videochamada de um evento. O texto vem de convites de terceiros: só vale `https` para um dos
-/// serviços conhecidos, num caminho que entra numa sala.
+/// An event's video call link. Text comes from third-party invitations: accept only `https` links to known services
+/// on a path that joins a room.
 enum MeetingLink {
-    /// Imutável depois de criado; um só para todos os eventos.
+    /// Immutable after creation; one shared instance for all events.
     private static let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
-    /// Procura no link do evento, no local e nas notas, nessa ordem.
+    /// Search the event URL, location, then notes, in that order.
     static func find(_ texts: [String?]) -> URL? {
         guard let detector else { return nil }
         for text in texts.compactMap({ $0 }) {
@@ -18,7 +18,7 @@ enum MeetingLink {
         return nil
     }
 
-    /// O Outlook embrulha os links dos convites no "Safe Links".
+    /// Outlook wraps invitation links in "Safe Links".
     private static func unwrapped(_ url: URL) -> URL {
         guard url.host()?.lowercased().hasSuffix(".safelinks.protection.outlook.com") == true,
               let real = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "url" })?.value,
@@ -32,7 +32,7 @@ enum MeetingLink {
         let path = url.path().lowercased()
         switch host {
         case "meet.google.com":
-            // Salas são `abc-defg-hij`; `/lookup/…` é o apelido de uma sala.
+            // Room IDs are `abc-defg-hij`; `/lookup/…` is a room nickname.
             return path.wholeMatch(of: #/\/([a-z]{3}-[a-z]{4}-[a-z]{3}|lookup\/[\w-]+)\/?/#) != nil
         case "teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft":
             return path.hasPrefix("/l/meetup-join/") || path.hasPrefix("/meet/")
@@ -43,12 +43,12 @@ enum MeetingLink {
     }
 }
 
-/// O que o widget mostra, pelos Ajustes do Calendário.
+/// What the widget shows, based on Calendar settings.
 struct EventFilter: Equatable, Sendable {
-    /// Calendários desmarcados (um calendário novo aparece sozinho).
+    /// Unchecked calendars (new calendars appear automatically).
     var hidden: Set<String> = []
     var allDay = true
-    /// Os de hoje que já acabaram.
+    /// Today's events that have already ended.
     var past = true
     var multiDay = true
 
@@ -64,21 +64,21 @@ struct EventFilter: Equatable, Sendable {
         if let id = e.calendarID, hidden.contains(id) { return false }
         if !allDay && e.isAllDay { return false }
         guard let start = e.start, let end = e.end else { return true }
-        // Um segundo antes: quem termina à meia-noite não ocupa o dia seguinte.
+        // One second earlier: an event ending at midnight does not occupy the next day.
         if !multiDay && end > start && !cal.isDate(start, inSameDayAs: end.addingTimeInterval(-1)) { return false }
-        // Dias anteriores só aparecem porque foram pedidos: a chave vale para o que acabou hoje.
+        // Earlier days appear only because they were requested: the toggle applies to events that ended today.
         if !past && !e.isAllDay && end <= now && cal.isDate(end, inSameDayAs: now) { return false }
         return true
     }
 }
 
-/// Os eventos de um dia, para a lista com mais de um dia.
+/// A day's events, for the list spanning multiple days.
 struct DaySection: Identifiable, Equatable {
     let day: Date
     let events: [DayEvent]
     var id: Date { day }
 
-    /// Cada evento no dia em que começa (o que começou antes do intervalo entra no primeiro).
+    /// Place each event on its start day (events starting before the range go on the first day).
     static func group(_ events: [DayEvent], from first: Date, _ cal: Calendar = .current) -> [DaySection] {
         Dictionary(grouping: events) { cal.startOfDay(for: max($0.start ?? first, first)) }
             .map { DaySection(day: $0.key, events: $0.value) }
@@ -86,13 +86,13 @@ struct DaySection: Identifiable, Equatable {
     }
 }
 
-/// Abre o app Calendário no evento. O esquema `ical://` é do próprio Calendário, sem pedir Automação.
+/// Open the event in Calendar. The `ical://` scheme belongs to Calendar and needs no Automation permission.
 enum CalendarApp {
     static func url(for e: DayEvent, calendar: Calendar = .current) -> URL? {
         guard let item = e.itemID?.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_.")))
         else { return nil }
         var path = item
-        // Numa série, sem a data ele abriria a primeira ocorrência.
+        // Without the date, a recurring event would open its first occurrence.
         if e.isRecurring, let start = e.start {
             let f = DateFormatter()
             f.locale = Locale(identifier: "en_US_POSIX")

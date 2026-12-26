@@ -1,8 +1,9 @@
 import AppKit
 import SwiftUI
 
-/// Prévias dos Ajustes: um pedaço do alto da tela com o notch e dados de exemplo. HUD e atividades usam as views
-/// do app; a música, o notch aberto e a bolha são desenhos simplificados. Nada aqui lê música, mensagens ou preferências alheias à própria prévia.
+/// Settings previews: a slice of the screen top with the notch and sample data. HUD and activities use app views;
+/// music, the open notch, and the bubble use simplified drawings. Nothing reads music, messages, or preferences
+/// outside the preview itself.
 struct PreviewStage<Content: View>: View {
     var height: CGFloat = 96
     @ViewBuilder var content: Content
@@ -27,7 +28,7 @@ private enum PreviewNotch {
     static let size = CGSize(width: 150, height: 30)
 }
 
-/// Fundo preto na forma do notch fechado ou da ilha.
+/// Black background shaped like the closed notch or island.
 private struct ClosedShell<Content: View>: View {
     let size: CGSize
     var island = false
@@ -69,7 +70,7 @@ private struct SampleBars: View {
     }
 }
 
-/// Notch fechado com música, nos dois estilos.
+/// Closed notch with music, in both styles.
 struct ClosedStylePreview: View {
     let style: ClosedStyle
 
@@ -100,7 +101,7 @@ struct ClosedStylePreview: View {
     }
 }
 
-/// Notch aberto em miniatura, para comparar Classic e Glass.
+/// Miniature open notch to compare Classic and Glass.
 struct OpenStylePreview: View {
     let style: NotchStyle
     var glass = Tunable.glassLevel.standard
@@ -123,7 +124,7 @@ struct OpenStylePreview: View {
                     Image(systemName: "gearshape.fill").font(.system(size: 10))
                 }
                 .padding(.horizontal, 20)
-                // A fileira do Nook: player, calendário e to-dos.
+                // The Home row: player, calendar, and to-dos.
                 HStack(spacing: 8) {
                     card(width: 168) {
                         HStack(spacing: 8) {
@@ -176,7 +177,7 @@ struct OpenStylePreview: View {
     }
 }
 
-/// O HUD de volume como vai aparecer.
+/// The volume HUD as it will appear.
 struct HUDPreview: View {
     let style: HUDStyle
     let labels: Bool
@@ -184,7 +185,7 @@ struct HUDPreview: View {
     var body: some View {
         let notch = PreviewNotch.size
         let size = HUDLayout.size(notch: notch, style: style, labels: labels)
-        // O Inline com nomes é mais largo que a página: encolhe o conjunto.
+        // Inline with names is wider than the page: scale the whole preview down.
         let scale = min(1, 420 / size.width)
         PreviewStage(height: 84) {
             ClosedShell(size: size) {
@@ -195,7 +196,7 @@ struct HUDPreview: View {
     }
 }
 
-/// Uma atividade no notch fechado, com ou sem a segunda bolha.
+/// An activity in the closed notch, with or without the second bubble.
 struct ActivityPreview: View {
     let activity: LiveActivity
     let style: ClosedStyle
@@ -227,7 +228,7 @@ struct ActivityPreview: View {
                      detail: "64%", progress: 0.64, priority: 0)
     }
 
-    /// O id é o do download em andamento, para o desenho seguir o estilo escolhido.
+    /// Uses the active download's id so the drawing follows the selected style.
     static var download: LiveActivity {
         LiveActivity(id: "download", kind: .download, symbol: "arrow.down.circle.fill", tint: .cyan, title: String(localized: "report.pdf"),
                      detail: "62%", progress: 0.62, priority: 0, eta: "12 s")
@@ -241,7 +242,7 @@ struct ActivityPreview: View {
     }
 }
 
-/// Notch fechado com a capa de exemplo e a visualização escolhida, sem ouvir o som.
+/// Closed notch with sample artwork and the selected visualization, without listening to audio.
 struct VisualizationPreview: View {
     let visual: MusicVisual
     let radius: Double
@@ -271,7 +272,7 @@ struct VisualizationPreview: View {
     }
 }
 
-/// Recorte colado na borda ou ilha solta.
+/// A cutout attached to the edge or a floating island.
 struct IslandPreview: View {
     let island: Bool
     var body: some View {

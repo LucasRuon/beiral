@@ -11,7 +11,7 @@ enum RecordingResolution: String, CaptureOption {
         }
     }
 
-    /// Pixels por ponto de uma área de `height` pontos numa tela de `pointScale`.
+    /// Pixels per point for an area `height` points tall on a screen with `pointScale`.
     func scale(height: CGFloat, pointScale: CGFloat) -> CGFloat {
         let cap: CGFloat? = switch self {
         case .original: nil
@@ -24,7 +24,7 @@ enum RecordingResolution: String, CaptureOption {
     }
 }
 
-/// Que teclas aparecem no vídeo.
+/// Which keystrokes appear in the video.
 enum KeystrokeMode: String, CaptureOption {
     case off, shortcuts, all
     var title: String {
@@ -36,7 +36,7 @@ enum KeystrokeMode: String, CaptureOption {
     }
 }
 
-/// O que uma gravação usa, lido das preferências no começo dela.
+/// Recording options, read from preferences when recording starts.
 struct RecordingOptions: Equatable {
     var fps = 30
     var resolution = RecordingResolution.original
@@ -45,7 +45,7 @@ struct RecordingOptions: Equatable {
     var microphone = false
     var microphoneID = ""
 
-    /// GIF não tem som.
+    /// GIF has no sound.
     static func current(gif: Bool, _ d: UserDefaults = .standard) -> RecordingOptions {
         RecordingOptions(fps: d.integer(forKey: Pref.recordFPS) == 60 ? 60 : 30,
                          resolution: RecordingResolution(rawValue: d.string(forKey: Pref.recordResolution) ?? "") ?? .original,
@@ -55,7 +55,7 @@ struct RecordingOptions: Equatable {
                          microphoneID: d.string(forKey: Pref.recordMicrophoneID) ?? "")
     }
 
-    /// Tamanho do vídeo em pixels: o H.264 pede medidas pares.
+    /// Video dimensions in pixels: H.264 requires even dimensions.
     func pixelSize(area: CGSize, pointScale: CGFloat) -> (width: Int, height: Int) {
         let s = resolution.scale(height: area.height, pointScale: pointScale)
         return (max(2, Int(area.width * s) / 2 * 2), max(2, Int(area.height * s) / 2 * 2))

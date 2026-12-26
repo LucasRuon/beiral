@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Os Pockets: prateleiras flutuantes com arquivos à mão. Um arquivo que já existe fica onde está (o Pocket só
-/// guarda o caminho); o que nasce no arrasto (link, texto, captura de tela) ganha uma pasta do próprio Pocket.
+/// Baskets: floating Clipboard panels that keep files handy. Existing files stay in place (the Basket stores only
+/// the path); items created during a drag (links, text, screenshots) get a folder owned by the Basket.
 @MainActor
 final class PocketStore: ObservableObject {
     static let shared = PocketStore(directory: TrayStore.supportDirectory.deletingLastPathComponent()
@@ -12,7 +12,7 @@ final class PocketStore: ObservableObject {
         var id = UUID()
         var paths: [String] = []
         var minimized = false
-        /// Canto superior esquerdo da janela, em coordenadas de tela.
+        /// Top-left corner of the window, in screen coordinates.
         var x: Double = 0
         var y: Double = 0
         var urls: [URL] { paths.map { URL(fileURLWithPath: $0) } }
@@ -34,15 +34,15 @@ final class PocketStore: ObservableObject {
     subscript(id: UUID) -> Pocket? { pockets.first { $0.id == id } }
     func folder(of id: UUID) -> URL { directory.appendingPathComponent(id.uuidString, isDirectory: true) }
 
-    /// Um Pocket vazio; só passa a existir no disco quando recebe algo.
+    /// An empty Basket; created on disk only when it receives something.
     func create(at corner: CGPoint) -> UUID {
         let p = Pocket(x: corner.x, y: corner.y)
         pockets.append(p)
         return p.id
     }
 
-    /// Arquivo num lugar temporário do sistema (miniatura de captura de tela, anexo de outro app): ele some
-    /// sozinho, então o Pocket precisa de uma cópia.
+    /// A file in a temporary system location (screenshot thumbnail, another app's attachment) disappears on its own, so
+    /// the Basket needs a copy.
     nonisolated static func isTemporary(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
         return path.contains("/TemporaryItems/") || path.hasPrefix("/private/var/folders/") && path.contains("/T/")
@@ -58,22 +58,22 @@ final class PocketStore: ObservableObject {
         save()
     }
 
-    /// O arquivo de onde o Pocket pode usá-lo: onde está, ou copiado para a pasta dele quando é temporário
-    /// ou pertence a outro Pocket (fechar o outro levaria o arquivo junto).
+    /// Where the Basket can use the file: its current location, or a copy in its own folder if temporary or owned by
+    /// another Basket (closing that Basket would remove the file).
     func keep(_ url: URL, in id: UUID, isTemporary: (URL) -> Bool = PocketStore.isTemporary) -> URL? {
         let own = folder(of: id).standardizedFileURL.path + "/"
         let elsewhere = directory.standardizedFileURL.path + "/"
         let file = url.standardizedFileURL
         guard !file.path.hasPrefix(own), file.path.hasPrefix(elsewhere) || isTemporary(file) else { return file }
-        // Sem a fila de cópias do Tray: esperar um vídeo grande dela travaria o app. No mesmo disco a
-        // cópia é um clone do APFS, imediata.
+        // Bypasses the Shelf copy queue: waiting for a large video there would stall the app. On the same disk, the copy
+        // is an immediate APFS clone.
         try? FileManager.default.createDirectory(at: folder(of: id), withIntermediateDirectories: true)
         let copy = TrayStore.freeURL(for: file.lastPathComponent, in: folder(of: id))
         return TrayStore.copy(file, to: copy) ? copy : nil
     }
 
-    /// Cópias feitas só para converter (na pasta do Pocket, fora da lista) vão para a Lixeira: uma captura de
-    /// tela arrastada pode não existir em mais lugar nenhum.
+    /// Copies made only for conversion (in the Basket folder, outside the list) go to the Trash: a dragged screenshot
+    /// may not exist anywhere else.
     func discard(_ paths: [String], in id: UUID) {
         let own = folder(of: id).standardizedFileURL.path + "/"
         let listed = Set((self[id]?.urls ?? []).map(\.standardizedFileURL.path))
@@ -85,7 +85,7 @@ final class PocketStore: ObservableObject {
         }
     }
 
-    /// Pastas de Pockets que nunca chegaram a ser salvos (o app fechou com o cartão de conversão aberto).
+    /// Folders of Baskets that were never saved (the app quit with the conversion card open).
     func sweep() {
         let folders = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
         for name in folders {
@@ -94,7 +94,7 @@ final class PocketStore: ObservableObject {
         }
     }
 
-    /// Tira itens do Pocket. Os arquivos de fora ficam intactos; os criados por ele vão para a Lixeira.
+    /// Removes items from the Basket. External files stay intact; files it created go to the Trash.
     func remove(_ paths: [String], from id: UUID) {
         guard let i = pockets.firstIndex(where: { $0.id == id }) else { return }
         let own = folder(of: id).standardizedFileURL.path + "/"
@@ -129,8 +129,8 @@ final class PocketStore: ObservableObject {
         save()
     }
 
-    /// Arquivos movidos ou apagados saem da lista. Se a pasta deles também não existe (disco desconectado),
-    /// ficam: voltam quando o disco voltar.
+    /// Moved or deleted files leave the list. If their folder is also missing (disconnected disk), they stay: they
+    /// return when the disk does.
     func prune() {
         for p in pockets {
             let gone = p.paths.filter {

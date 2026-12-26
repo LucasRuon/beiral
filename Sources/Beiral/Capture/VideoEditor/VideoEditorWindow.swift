@@ -4,8 +4,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// A janela de edição de um vídeo: aparar, dividir, remover trechos, zoom e exportar. O arquivo aberto nunca é
-/// alterado. Portado do Printou.
+/// Video editing window: trim, split, remove segments, zoom, and export. The opened file is never modified.
 @MainActor
 final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     private static var open: [VideoEditorWindowController] = []
@@ -24,7 +23,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     private var export: Task<Void, Never>?
 
     static var openCount: Int { open.count }
-    /// Há edição que ainda não saiu num arquivo, ou uma exportação no meio.
+    /// Edits have not yet been exported, or an export is in progress.
     static var hasPendingWork: Bool { open.contains { $0.model.isDirty || $0.model.busy != nil } }
 
     static func open(_ url: URL, scale: CGFloat = 2) {
@@ -73,7 +72,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         self.actions = actions
 
         playerView.player = player
-        playerView.controlsStyle = .none // o transporte é o da linha do tempo, que conhece os cortes
+        playerView.controlsStyle = .none // playback controls belong to the timeline, which knows the cuts
         player.actionAtItemEnd = .pause
         let top = NSHostingView(rootView: VideoEditorTopBar(model: model, actions: actions))
         let bottom = NSHostingView(rootView: VideoEditorTimeline(model: model, playing: false, actions: actions))
@@ -105,7 +104,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         player.publisher(for: \.timeControlStatus).receive(on: RunLoop.main)
             .sink { [weak self] status in self?.setPlaying(status != .paused) }
             .store(in: &watchers)
-        // A prévia acompanha os zooms (`$edit` avisa antes de mudar: o atraso já resolve).
+        // The preview follows zoom changes (`$edit` notifies before changing: the delay handles this).
         model.$edit.map(\.zoom).removeDuplicates().dropFirst()
             .debounce(for: .milliseconds(150), scheduler: RunLoop.main)
             .sink { [weak self] _ in self?.refreshPreview() }
@@ -122,7 +121,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
     required init?(coder: NSCoder) { fatalError() }
 
-    // MARK: Reprodução
+    // MARK: Playback
 
     private func setPlaying(_ now: Bool) {
         guard now != playing, let actions else { return }
@@ -133,7 +132,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     private func playPause() {
         guard model.loaded else { return }
         if player.timeControlStatus != .paused { return player.pause() }
-        // Parado no fim (ou depois do último trecho), começa de novo.
+        // When stopped at the end (or after the last segment), starts over.
         let last = model.timeline.keptRanges.last?.upperBound ?? model.duration
         if model.playhead >= last - 0.05 { seek(model.timeline.keptRanges.first?.lowerBound ?? 0) }
         player.play()
@@ -145,9 +144,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         player.seek(to: CMTime(seconds: t, preferredTimescale: 60_000), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
-    /// Tocando, pula o que não vai para o vídeo final.
+    /// During playback, skips content excluded from the final video.
     private func timeChanged(_ t: Double) {
-        // Enquanto um pulo não chega, o tempo ainda é o de antes dele.
+        // Until a seek completes, time still refers to the position before it.
         guard player.rate != 0, !skipping else { return }
         model.playhead = min(t, model.duration)
         guard let target = model.timeline.skipTarget(from: t) else { return }
@@ -179,12 +178,12 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             }
             guard !Task.isCancelled, let self else { return }
             player.currentItem?.videoComposition = composition
-            // Parado, o quadro só muda quando se busca de novo.
+            // When paused, the frame only changes after seeking again.
             if player.rate == 0 { seek(model.playhead) }
         }
     }
 
-    // MARK: Teclado
+    // MARK: Keyboard
 
     private func handle(_ code: UInt16, _ flags: NSEvent.ModifierFlags) -> Bool {
         guard model.loaded, window?.attachedSheet == nil else { return false }
@@ -214,9 +213,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         return true
     }
 
-    // MARK: Saídas
+    // MARK: Output
 
-    /// Um nome novo na pasta de capturas: o que foi aberto não é sobrescrito.
+    /// A new name in the captures folder: the opened file is not overwritten.
     private func destination(_ ext: String) -> URL {
         let name = model.url.deletingPathExtension().lastPathComponent
         let mine = model.url.deletingLastPathComponent().standardizedFileURL == CaptureFolders.save().standardizedFileURL
@@ -266,7 +265,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    /// O quadro sai como uma captura: com o destino, o formato e a miniatura dos Ajustes.
+    /// Exports the frame as a capture, using the destination, format, and thumbnail options from Settings.
     private func saveFrame() {
         run(String(localized: "Saving the frame…")) { [self] in
             let image = try await VideoExport.frame(model.recipe, at: model.playhead)
@@ -275,7 +274,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    // MARK: Janela
+    // MARK: Window
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         guard model.isDirty || model.busy != nil else { return true }
@@ -286,7 +285,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
             : String(localized: "The cuts and zooms are lost. The original video stays as it is.")
         alert.addButton(withTitle: String(localized: "Back to Editor")).keyEquivalent = "\u{1b}"
         alert.addButton(withTitle: model.busy != nil ? String(localized: "Cancel and Close") : String(localized: "Discard"))
-        // Sem isto o AppKit não encerra com a folha aberta, nem pelo sinal do build.sh.
+        // Without this, AppKit will not quit while the sheet is open, even on a signal from build.sh.
         alert.window.preventsApplicationTerminationWhenModal = false
         alert.beginSheetModal(for: sender) { response in
             if response == .alertSecondButtonReturn { sender.close() }
@@ -306,7 +305,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
-/// Os atalhos valem em qualquer lugar da janela, sem depender de qual controle tem o foco.
+/// Shortcuts work anywhere in the window, regardless of which control has focus.
 private final class VideoEditorWindow: NSWindow {
     var shortcut: ((UInt16, NSEvent.ModifierFlags) -> Bool)?
 

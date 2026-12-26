@@ -1,6 +1,6 @@
 import Foundation
 
-/// Um passo da lista de tarefas ou do plano do agente.
+/// A step in the agent's task list or plan.
 struct AgentStep: Identifiable, Equatable, Sendable {
     enum Status: String, Sendable { case pending, inProgress, done }
     let id: String
@@ -16,16 +16,16 @@ struct AgentStep: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Um subagente rodando dentro da sessão.
+/// A subagent running within the session.
 struct AgentSubagent: Identifiable, Equatable, Sendable {
     let id: String
     var type: String
     var step: String?
 }
 
-/// Como um evento muda a lista de passos.
+/// How an event changes the step list.
 enum StepsChange: Equatable, Sendable {
-    /// Lista inteira (`TodoWrite` do Claude Code, `update_plan` do Codex).
+    /// Full list (Claude Code's `TodoWrite`, Codex's `update_plan`).
     case replace([AgentStep])
     case add(AgentStep)
     case update(id: String, status: AgentStep.Status?, title: String?, deleted: Bool)
@@ -75,7 +75,7 @@ enum StepsChange: Equatable, Sendable {
     }
 }
 
-/// Os blocos de código cercados por ``` de uma resposta.
+/// Code blocks fenced with ``` in a response.
 enum CodeBlocks {
     static func extract(_ text: String) -> String? {
         var blocks: [String] = [], current: [String]?
@@ -87,7 +87,7 @@ enum CodeBlocks {
                 current?.append(line)
             }
         }
-        // Resposta cortada no meio de um bloco: o que há dele ainda serve.
+        // Response truncated inside a block: the partial block is still useful.
         if let c = current, !c.isEmpty { blocks.append(c.joined(separator: "\n")) }
         let out = blocks.joined(separator: "\n\n")
         return out.isEmpty ? nil : out

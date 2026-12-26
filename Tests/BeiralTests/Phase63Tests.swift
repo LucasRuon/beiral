@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import Testing
 @testable import Beiral
 
-/// Os padrões gravados um a um: `register` vale para o processo inteiro e sujaria os outros testes.
+/// Write defaults individually: `register` applies process-wide and would affect other tests.
 private func prefs() -> UserDefaults {
     let d = UserDefaults(suiteName: testSuiteName())!
     for key in [Pref.workspaceShortcuts, Pref.clipboardShortcut, Pref.clipboardHistory, Pref.clipboardStackShortcut,
@@ -13,7 +13,7 @@ private func prefs() -> UserDefaults {
 }
 
 @Suite struct ModuleTests {
-    @Test func deFabricaTodosLigados() {
+    @Test func allOriginalFeaturesAreEnabledByDefault() {
         let d = prefs()
         for module in AppModule.allCases { #expect(module.isOn(d)) }
         for key in [Pref.trayModule, Pref.captureModule] {
@@ -22,7 +22,7 @@ private func prefs() -> UserDefaults {
         }
     }
 
-    @Test func moduloDesligadoNaoTemAreaNemAtalho() {
+    @Test func disabledModuleHasNoAreaOrShortcut() {
         let cases: [(AppModule, Workspace, [ShortcutAction])] = [
             (.tray, .tray, [.tray, .pocket]),
             (.capture, .capture, [.capture, .shotArea, .shotRecord, .shotDesktopIcons]),
@@ -43,7 +43,7 @@ private func prefs() -> UserDefaults {
         #expect(Workspace.nook.isAvailable(d) && Workspace.widgets.isAvailable(d))
     }
 
-    @Test @MainActor func osWidgetsDosModulosSomemGuardandoOLugar() {
+    @Test @MainActor func moduleWidgetsDisappearButKeepTheirPosition() {
         let d = prefs()
         let store = NookStore(defaults: d)
         store.add(.tray)
@@ -59,7 +59,7 @@ private func prefs() -> UserDefaults {
         #expect(store.visible == all)
     }
 
-    @Test func osLinksSabemDeQueModuloSao() {
+    @Test func linksIdentifyTheirModule() {
         func module(_ link: String) -> AppModule? { URLCommand(URL(string: link)!)?.module }
         #expect(module("meunotch://show") == .tray)
         #expect(module("meunotch://add?text=oi") == .tray)
@@ -70,13 +70,13 @@ private func prefs() -> UserDefaults {
 }
 
 @Suite struct RivalTests {
-    @Test func reconhecePeloIdentificador() {
+    @Test func moduleIsRecognizedByIdentifier() {
         #expect(Rival.running(in: []).isEmpty)
         #expect(Rival.running(in: ["com.apple.finder", "com.lucasruon.Prancheta", "app.printou.Printou"]) == [.prancheta, .printou])
         #expect(Rival.running(in: ["io.github.lucasruon.ledge", "io.github.lucasruon.entalhe.prototipo"]) == [.ledge, .entalhe])
     }
 
-    @Test func oAtalhoDoAppAbertoNaoEDisputado() {
+    @Test func openAppShortcutIsNotContested() {
         let shiftCommandV = KeyShortcut(code: kVK_ANSI_V, modifiers: shiftKey | cmdKey)
         let controlOptionSpace = KeyShortcut(code: kVK_Space, modifiers: controlKey | optionKey)
         let ours = ShortcutAction.clipboard.standard
@@ -84,7 +84,7 @@ private func prefs() -> UserDefaults {
         #expect(!Rival.claims(shiftCommandV, action: .clipboard, running: [.printou, .ledge]))
         #expect(!Rival.claims(ours, action: .clipboard, running: Rival.allCases))
         #expect(Rival.claims(controlOptionSpace, action: .pocket, running: [.ledge]))
-        // Com o Printou, qualquer atalho de captura fica com ele, mesmo um que você trocou.
+        // When a competing capture app is running, it owns every capture shortcut, including customized ones.
         #expect(Rival.claims(ours, action: .shotArea, running: [.printou]))
         #expect(!Rival.claims(ShortcutAction.shotArea.standard, action: .shotArea, running: []))
     }
@@ -114,7 +114,7 @@ private func prefs() -> UserDefaults {
         history.poll(frontmost: ("com.exemplo.editor", "Editor"))
     }
 
-    @Test func desligadoNaoDeixaRelogioNemVigia() {
+    @Test func disabledServiceLeavesNoClockOrWatcher() {
         history.start()
         copy("texto comum de teste")
         copy("sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD")
@@ -126,7 +126,7 @@ private func prefs() -> UserDefaults {
         defaults.set(false, forKey: Pref.clipboardHistory)
         history.sync()
         #expect(!history.hasLiveTimers && !history.watchesApps)
-        // O que tinha prazo saiu na hora; o resto continua guardado.
+        // Entries with an expiration were removed immediately; the rest remain stored.
         #expect(history.entries.map(\.text) == ["texto comum de teste"])
 
         defaults.set(true, forKey: Pref.clipboardHistory)
@@ -138,7 +138,7 @@ private func prefs() -> UserDefaults {
 }
 
 @Suite @MainActor struct TrayKeyboardTests {
-    @Test func asTeclasDaBandeja() {
+    @Test func shelfKeysPerformTheirActions() {
         func key(_ code: Int, _ flags: NSEvent.ModifierFlags = [], _ chars: String? = nil) -> TrayKey? {
             TrayKey.from(keyCode: UInt16(code), flags: flags, characters: chars)
         }
@@ -153,13 +153,13 @@ private func prefs() -> UserDefaults {
         #expect(key(kVK_ANSI_Z, .command, "z") == .restore)
         #expect(key(kVK_RightArrow) == .move(1, extend: false))
         #expect(key(kVK_UpArrow, .shift) == .move(-1, extend: true))
-        // Atalhos de outros ficam de fora.
+        // Other apps' shortcuts are excluded.
         #expect(key(kVK_ANSI_C, [.command, .shift], "c") == nil)
         #expect(key(kVK_Space, .control) == nil)
         #expect(key(kVK_ANSI_C, [], "c") == nil)
     }
 
-    @Test func asSetasNaoPassamDasPontas() {
+    @Test func arrowKeysStayWithinBounds() {
         #expect(TrayKey.step(from: nil, by: 1, count: 3) == 0)
         #expect(TrayKey.step(from: nil, by: -1, count: 3) == 2)
         #expect(TrayKey.step(from: 2, by: 1, count: 3) == 2)
@@ -167,7 +167,7 @@ private func prefs() -> UserDefaults {
         #expect(TrayKey.step(from: nil, by: 1, count: 0) == nil)
     }
 
-    @Test func selecionarAndarEApagar() {
+    @Test func selectionNavigationAndDeletionWork() {
         let dir = TempDir(), trash = TempDir()
         dir.write("a.txt", "a"); dir.write("b.txt", "b")
         let store = TrayStore(directory: dir.url) { url in
@@ -176,7 +176,7 @@ private func prefs() -> UserDefaults {
         }
         store.reload()
         #expect(store.items.count == 2)
-        // Sem seleção, o que mexe em arquivo não faz nada.
+        // Without a selection, file operations do nothing.
         #expect(!TrayKeyboard.perform(.delete, store: store))
         #expect(!TrayKeyboard.perform(.open, store: store))
         #expect(TrayKeyboard.perform(.selectAll, store: store))
@@ -190,7 +190,7 @@ private func prefs() -> UserDefaults {
         #expect(store.items.count == 2)
     }
 
-    @Test func copiarEMoverParaUmaPasta() throws {
+    @Test func filesCanBeCopiedAndMovedToAFolder() throws {
         let from = TempDir(), to = TempDir()
         let file = from.write("nota.txt", "um")
         to.write("nota.txt", "já existia")
@@ -203,7 +203,7 @@ private func prefs() -> UserDefaults {
         #expect(TrayFiles.transfer([file], to: to.url, move: true) == 0)
     }
 
-    @Test func oAtalhoDoFinderLevaAoOriginal() throws {
+    @Test func finderShortcutLeadsToTheOriginal() throws {
         let dir = TempDir()
         let original = dir.write("original.txt", "conteúdo")
         let alias = dir.url.appendingPathComponent("atalho")
@@ -213,7 +213,7 @@ private func prefs() -> UserDefaults {
         #expect(TrayStore.resolvingAlias(original) == original)
     }
 
-    @Test func duasCopiasSeguidas() {
+    @Test func twoConsecutiveCopiesAreHandled() {
         let watcher = TrayDoubleCopy()
         var doubles = 0
         watcher.onDoubleCopy = { doubles += 1 }
@@ -222,13 +222,13 @@ private func prefs() -> UserDefaults {
         #expect(doubles == 0)
         watcher.tick(count: 2, now: 10.4)
         #expect(doubles == 1)
-        // A terceira não emenda no par anterior, e cópias distantes não contam.
+        // The third copy does not extend the previous pair, and copies far apart in time do not count.
         watcher.tick(count: 3, now: 10.5)
         watcher.tick(count: 4, now: 12)
         #expect(doubles == 1)
     }
 
-    @Test func escritaDoProprioAppNaoContaComoCopia() {
+    @Test func appWritesDoNotCountAsCopies() {
         let watcher = TrayDoubleCopy()
         var doubles = 0
         watcher.onDoubleCopy = { doubles += 1 }
@@ -236,14 +236,14 @@ private func prefs() -> UserDefaults {
         defer { TrayDoubleCopy.ownWrite = before }
         TrayDoubleCopy.ownWrite = 8
         watcher.tick(count: 7, now: 20)
-        watcher.tick(count: 8, now: 20.2)   // o link limpo, reescrito pelo histórico
+        watcher.tick(count: 8, now: 20.2)   // the cleaned link, rewritten by history
         watcher.tick(count: 9, now: 20.4)
         #expect(doubles == 0)
         watcher.tick(count: 10, now: 20.6)
         #expect(doubles == 1)
     }
 
-    @Test func duasCopiasSoVigiaComAOpcaoLigada() {
+    @Test func repeatedCopiesAreWatchedOnlyWhenEnabled() {
         let d = prefs()
         let watcher = TrayDoubleCopy()
         watcher.sync(d)
@@ -258,7 +258,7 @@ private func prefs() -> UserDefaults {
 }
 
 @Suite struct TrayEntryTests {
-    @Test func imagensVaoParaACapturaEOResto() {
+    @Test func imagesGoToCaptureAndOtherContentIsRouted() {
         for name in ["foto.png", "foto.HEIC", "video.mp4", "clipe.mov", "projeto.meunotch", "antigo.printou"] {
             #expect(AppDelegate.isForCapture(URL(fileURLWithPath: "/tmp/\(name)")), "\(name)")
         }
@@ -267,7 +267,7 @@ private func prefs() -> UserDefaults {
         }
     }
 
-    @Test func servicoPDFSoMexeNoQueENosso() throws {
+    @Test func pdfServiceChangesOnlyOwnedContent() throws {
         let tmp = TempDir()
         let app = tmp.url.appendingPathComponent("Beiral.app")
         try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
@@ -275,7 +275,7 @@ private func prefs() -> UserDefaults {
         #expect(service.state == .notInstalled)
         try service.install()
         #expect(service.state == .installed)
-        // A cópia apontada sumiu: o atalho quebrado ainda é nosso.
+        // The target copy is gone: the broken shortcut still belongs to us.
         try FileManager.default.removeItem(at: app)
         let moved = tmp.url.appendingPathComponent("Outro/Beiral.app")
         try FileManager.default.createDirectory(at: moved, withIntermediateDirectories: true)
@@ -296,7 +296,7 @@ private func prefs() -> UserDefaults {
         #expect(FileManager.default.fileExists(atPath: service.link.path))
     }
 
-    @Test @MainActor func oMenuMascaraOQueESensivel() {
+    @Test @MainActor func menuMasksSensitiveContent() {
         var item = ClipItem(kind: .text, text: "primeira linha\nsegunda", digest: "a")
         #expect(ModuleMenus.title(item) == "primeira linha")
         item.text = "sk-proj-abcdefghijklmnopqrstuvwxyz0123456789ABCD"

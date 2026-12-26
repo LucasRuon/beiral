@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// O que entra na janela do histórico: busca por nome, data ou tipo.
+/// History window contents: search by name, date, or type.
 enum CaptureHistory {
     enum Filter: String, CaseIterable, Identifiable {
         case all, image, video, gif
@@ -20,7 +20,7 @@ enum CaptureHistory {
         var id: URL { url }
         let url: URL
         let date: Date
-        /// Ainda está na pasta temporária: vai ser apagada em alguns dias.
+        /// Still in the temporary folder: will be deleted in a few days.
         let temporary: Bool
         var kind: CaptureItem.Kind { CaptureItem.Kind(url) }
 
@@ -44,7 +44,7 @@ enum CaptureHistory {
         }
     }
 
-    /// Todas as palavras têm de aparecer; maiúsculas e acentos não importam.
+    /// All words must match; case and accents are ignored.
     static func filtered(_ entries: [Entry], query: String, filter: Filter, now: Date = Date(),
                          calendar: Calendar = .current, region: Locale = .current) -> [Entry] {
         func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
@@ -70,7 +70,7 @@ enum CaptureHistory {
         }
     }
 
-    /// Limpar: as temporárias vão para a Lixeira; as salvas ficam onde estão e só saem da lista.
+    /// Clear: temporary files go to the Trash; saved files stay in place and are only removed from the list.
     @MainActor static func clear(_ d: UserDefaults = .standard, temporaryFolder: URL = CaptureFolders.temporary) {
         for url in CaptureRecents.list(d) where CaptureFolders.isTemporary(url, in: temporaryFolder) {
             try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
@@ -79,7 +79,7 @@ enum CaptureHistory {
     }
 }
 
-/// A janela "Histórico de capturas". Portada do Printou.
+/// The "Capture History" window.
 struct CaptureHistoryView: View {
     @ObservedObject private var capture = CaptureCoordinator.shared
     @State private var entries: [CaptureHistory.Entry] = []
@@ -130,7 +130,7 @@ struct CaptureHistoryView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear(perform: reload)
-        // Entrou captura, o editor salvou, ou você voltou para a janela depois de mexer no Finder.
+        // A capture was added, the editor saved, or the user returned to the window after making changes in Finder.
         .onChange(of: capture.revision) { reload() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in reload() }
         .confirmationDialog("Clear the history?", isPresented: $confirmingClear) {

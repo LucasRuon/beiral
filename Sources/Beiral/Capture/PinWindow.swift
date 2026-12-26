@@ -1,11 +1,11 @@
 import AppKit
 import SwiftUI
 
-/// Uma imagem fixada por cima das outras janelas: arrastar move, rolar ou pinçar redimensiona, duplo clique ou Esc
-/// fecham, botão direito traz o resto. Portado do Printou.
+/// An image pinned above other windows: drag to move, scroll or pinch to resize, double-click or Esc to close, and
+/// right-click for more actions.
 @MainActor
 final class PinWindow: NSPanel {
-    /// Para a área Captura e o menu da barra mostrarem o que há.
+    /// Lets the Capture area and menu bar menu show what is available.
     @MainActor final class Board: ObservableObject {
         @Published fileprivate(set) var count = 0
         @Published fileprivate(set) var locked = false
@@ -18,18 +18,18 @@ final class PinWindow: NSPanel {
     let item: CaptureItem
     private let baseSize: CGSize
     private(set) var zoom: CGFloat = 1
-    /// Travada: os cliques passam para o que está embaixo, e a imagem some quando o ponteiro passa por cima.
+    /// Locked: clicks pass through to the content below, and the image hides when the pointer hovers over it.
     private(set) var locked = false
     private var monitors: [Any] = []
     private var opacity: CGFloat = 1
 
     static func show(_ item: CaptureItem) {
-        // Uma imagem nova traz junto as escondidas: senão elas ficariam esquecidas.
+        // A new image also reveals hidden images so they are not forgotten.
         setHidden(false)
         let pin = PinWindow(item: item)
         open.append(pin)
         refresh()
-        // Sem `makeKey`: o teclado só vem com um clique, para fixar não tirar o do app em uso.
+        // No `makeKey`: keyboard focus comes only with a click, so pinning does not take it from the active app.
         pin.orderFrontRegardless()
     }
 
@@ -52,7 +52,7 @@ final class PinWindow: NSPanel {
         if open.isEmpty { board.hidden = false }
     }
 
-    /// Cabe em 60% da tela, sem aumentar; a imagem minúscula continua pegável.
+    /// Fits within 60% of the screen without upscaling; tiny images remain easy to grab.
     nonisolated static func fittedSize(pixels: CGSize, scale: CGFloat, in visible: CGSize) -> CGSize {
         let size = CGSize(width: pixels.width / scale, height: pixels.height / scale)
         let fit = min(1, visible.width * 0.6 / size.width, visible.height * 0.6 / size.height)
@@ -64,7 +64,7 @@ final class PinWindow: NSPanel {
         let visible = NSScreen.underMouse()?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let size = Self.fittedSize(pixels: CGSize(width: item.image.width, height: item.image.height), scale: item.scale, in: visible.size)
         baseSize = size
-        // Em cascata, para a segunda não esconder a primeira.
+        // Cascaded so the second image does not hide the first.
         let step = CGFloat(Self.open.count % 8) * 24
         let origin = CGPoint(x: visible.midX - size.width / 2 + step, y: visible.midY - size.height / 2 - step)
         super.init(contentRect: CGRect(origin: origin, size: size), styleMask: [.borderless, .nonactivatingPanel],
@@ -86,7 +86,7 @@ final class PinWindow: NSPanel {
     func closePin() {
         if locked { setLocked(false) }
         orderOut(nil)
-        contentView = nil // solta a imagem
+        contentView = nil // releases the image
         Self.open.removeAll { $0 === self }
         Self.refresh()
     }
@@ -104,7 +104,7 @@ final class PinWindow: NSPanel {
                 guard abs(alphaValue - target) > 0.01 else { return }
                 NSAnimationContext.runAnimationGroup { $0.duration = 0.15; self.animator().alphaValue = target }
             }
-            // O global não vê os eventos do próprio Beiral: o local cobre quando ele está na frente.
+            // The global monitor does not see Beiral's own events: the local monitor covers when it is in front.
             if let m = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { _ in
                 MainActor.assumeIsolated { fade() }
             }) { monitors.append(m) }
@@ -126,7 +126,7 @@ final class PinWindow: NSPanel {
 
     func zoom(by delta: CGFloat) { setZoom(zoom * (1 + delta)) }
 
-    /// Cresce e encolhe em torno do centro.
+    /// Grows and shrinks around the center.
     func setZoom(_ value: CGFloat) {
         zoom = min(4, max(0.15, value))
         let size = CGSize(width: baseSize.width * zoom, height: baseSize.height * zoom)

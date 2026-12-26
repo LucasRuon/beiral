@@ -3,7 +3,7 @@ import SwiftUI
 import Combine
 import SwiftTerm
 
-/// Uma janela de notch por tela escolhida.
+/// One notch window per selected display.
 @MainActor
 final class NotchWindowController {
     let model: NotchModel
@@ -25,32 +25,33 @@ final class NotchWindowController {
             .environmentObject(NowPlayingService.shared)
         let host = NotchHostingView(rootView: root)
         host.sizingOptions = []
-        // No modo de edição a janela cobre a tela inteira.
+        // In edit mode, the window covers the entire screen.
         host.autoresizingMask = [.width, .height]
         panel.contentView = host
         panel.orderFrontRegardless()
         keyObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.endTyping() }
         }
-        // A janela de escolher arquivo fechou: o mouse está longe e o notch não pode recolher antes do envio.
+        // The file picker closed: the mouse is far away and the notch must not collapse before sending.
         MessagesStore.shared.$choosingFile.dropFirst().filter { !$0 }.receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.holdAfterFilePanel() }
             .store(in: &cancellables)
-        // A mensagem pode surgir sob um mouse parado, sem nenhum evento de movimento.
+        // A message can appear under a stationary mouse, without any movement event.
         LiveActivityService.shared.$visible.receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.holdMessageUnderMouse() }
             .store(in: &cancellables)
         panel.isNotchOpen = { [weak self] in self?.model.isOpen == true }
         panel.onKeyDown = { [weak self] e in self?.keyDown(e) ?? false }
         model.onEditStarted = { [weak self] in
-            // Depois de o menu de contexto fechar: pedido durante ele, o teclado fica no app da frente e o Esc vai para lá.
+            // After the context menu closes: requesting the keyboard during it leaves focus in the frontmost app, which gets
+            // Esc.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                 guard let self, self.model.isEditingNook else { return }
                 self.panel.makeKeyAndOrderFront(nil)
             }
         }
         model.onExitEditing = { [weak self] in self?.exitEditing() }
-        // No ciclo seguinte: redimensionar antes de o valor mudar redesenharia o notch com o antigo.
+        // On the next cycle: resizing before the value changes would redraw the notch with the old value.
         model.$isEditingNook.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
             .sink { [weak self] on in self?.editingChanged(on) }
             .store(in: &cancellables)
@@ -59,10 +60,10 @@ final class NotchWindowController {
             self.panel.makeKey()
             self.typing = true
         }
-        // Como na abertura pelo teclado: fica até o mouse passar por ele, um clique fora ou o atalho.
+        // As with keyboard opening: stays until the mouse passes over it, a click outside, or the shortcut.
         model.onEditFinished = { [weak self] in
             guard let self, self.model.isOpen else { return }
-            // Trocar de área encerra a edição: ali quem segura é a folga, que solta quando o mouse sai.
+            // Switching areas ends editing: the grace area keeps it open until the mouse leaves.
             self.heldByKeyboard = self.areaGrace == nil && !self.isOverOpenNotch(NSEvent.mouseLocation)
         }
         model.onAreaWillChange = { [weak self] in
@@ -72,13 +73,13 @@ final class NotchWindowController {
         }
         panel.onLockShortcut = { [weak self] in self?.toggleLock() ?? false }
         model.onToggleLock = { [weak self] in _ = self?.toggleLock() }
-        // O aviso vem antes da mudança: confere no próximo ciclo, com o valor novo.
+        // The notification precedes the change: check next cycle, with the new value.
         model.objectWillChange.receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.updateVisibility() }
             .store(in: &cancellables)
     }
 
-    /// A janela cresce para a galeria de edição e volta ao tamanho do notch depois que ela some.
+    /// The window grows for the editing gallery and returns to notch size after the gallery disappears.
     private func editingChanged(_ on: Bool) {
         if on {
             openWork?.cancel(); openWork = nil
@@ -86,7 +87,7 @@ final class NotchWindowController {
             panel.setFrame(model.geometry.screen.frame, display: true)
             panel.ignoresMouseEvents = false
         } else {
-            // Fechado, a janela deixa o clique passar: quem decide o contrário é o próximo movimento do mouse.
+            // When closed, the window passes clicks through: the next mouse movement decides otherwise.
             panel.ignoresMouseEvents = !(model.isOpen && isOverOpenNotch(NSEvent.mouseLocation))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
                 guard let self, !self.model.isEditingNook else { return }
@@ -100,7 +101,7 @@ final class NotchWindowController {
         model.isEditingNook = false
         guard !model.isLocked else { return }
         typing = false
-        // O mouse parado sobre o notch não o reabre em seguida.
+        // A stationary mouse over the notch does not immediately reopen it.
         hoverBlocked = true
         close()
     }
@@ -110,7 +111,7 @@ final class NotchWindowController {
         closeWork?.cancel(); closeWork = nil
         heldByKeyboard = !isOverOpenNotch(NSEvent.mouseLocation)
         panel.makeKey()
-        // Com o cursor ainda sobre o notch a regra do teclado não basta: vale como quem está escrevendo.
+        // With the cursor still over the notch, the keyboard rule is insufficient: treat it as active typing.
         typing = true
         MessagesStore.shared.replyRequest = MessagesStore.shared.selectedChat
     }
@@ -120,7 +121,7 @@ final class NotchWindowController {
         panel.makeKey()
     }
 
-    /// Um campo de texto apareceu no notch aberto (renomear): pega o teclado e não fecha enquanto se digita.
+    /// A text field appeared in the open notch (renaming): take keyboard focus and stay open while typing.
     func beginTyping() {
         guard model.isOpen else { return }
         panel.makeKey()
@@ -130,19 +131,19 @@ final class NotchWindowController {
     private func holdMessageUnderMouse() {
         guard shown, !model.isOpen, model.closedActivity?.kind == .message,
               model.geometry.rect(for: model.closedSize).insetBy(dx: -6, dy: 0).contains(NSEvent.mouseLocation) else { return }
-        // O clique sem mover o mouse também é do aviso, não do app de baixo.
+        // A click without mouse movement also belongs to the alert, not the app underneath.
         panel.ignoresMouseEvents = false
         LiveActivityService.shared.hold("message", by: self, true)
     }
 
-    /// Abre o notch no Tray (link de vídeo copiado, arquivo guardado pelo Pocket).
-    /// `held`: foi um pedido seu, com o mouse longe daqui, e fica até o mouse passar por ele ou um clique fora.
-    /// Aberto pelo app, fica alguns segundos: sem isso o primeiro movimento do mouse já o fecharia.
+    /// Opens the notch in Shelf (copied video link, file saved by Basket). `held`: explicitly requested with the mouse
+    /// elsewhere; stays until the mouse passes over it or a click outside. When opened by the app, stays for a few
+    /// seconds; otherwise, the first mouse movement would close it.
     func showTray(held: Bool) {
-        // Não abre sobre um app em tela cheia.
+        // Do not open over a fullscreen app.
         guard !model.isFullscreen, AppModule.tray.isOn() else { return }
         openWork?.cancel(); openWork = nil
-        // O mouse já tinha saído: cancelado o fechamento, é o fim da prévia que o recolhe.
+        // The mouse had already left: after canceling closure, collapse when the preview ends.
         let closing = closeWork != nil
         closeWork?.cancel(); closeWork = nil
         let wasOpen = model.isOpen
@@ -154,15 +155,16 @@ final class NotchWindowController {
             previewReturn = nil
             heldByKeyboard = true
         } else if !wasOpen || closing || previewWork != nil {
-            // Fim já agendado: outra chegada renova o prazo. Controle sendo arrastado não tem fim, e não ganha um.
+            // End already scheduled: another arrival extends the deadline. A control being dragged has no deadline and gets
+            // none.
             model.isPreviewing = true
             schedulePreviewEnd(after: 5)
         }
     }
 
-    // MARK: Tela cheia
+    // MARK: Fullscreen
 
-    /// A sessão do Terminal é uma só para todas as telas: só encerra quando nenhum outro notch está aberto.
+    /// The Terminal session is shared across displays: end it only when no other notch is open.
     private func endTerminalIfAsked() {
         guard TerminalSession.exists,
               !NSApp.windows.contains(where: { $0 !== panel && $0.isVisible && ($0 as? NotchPanel)?.isNotchOpen?() == true })
@@ -170,10 +172,10 @@ final class NotchWindowController {
         TerminalSession.shared.notchClosed()
     }
 
-    /// A janela está na tela.
+    /// The window is on screen.
     private(set) var shown = true
 
-    /// Um app entrou ou saiu de tela cheia nesta tela; ao entrar, o notch aberto fecha junto.
+    /// An app entered or left fullscreen on this display; entering also closes the open notch.
     func setFullscreen(_ on: Bool) {
         if on != model.isFullscreen {
             if on {
@@ -192,7 +194,7 @@ final class NotchWindowController {
         updateVisibility()
     }
 
-    /// Em tela cheia a janela só existe enquanto há algo liberado para mostrar.
+    /// In fullscreen, the window exists only while there is something allowed to display.
     private func updateVisibility() {
         guard model.isHidden else {
             hideWork?.cancel(); hideWork = nil
@@ -200,7 +202,7 @@ final class NotchWindowController {
             return
         }
         guard shown, hideWork == nil else { return }
-        // Deixa a atividade recolher antes de tirar a janela.
+        // Let the activity collapse before removing the window.
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.hideWork = nil
@@ -217,23 +219,24 @@ final class NotchWindowController {
         panel.orderOut(nil)
     }
 
-    // MARK: Digitação
+    // MARK: Typing
 
-    /// Começou a escrever num campo do notch: ele fica aberto mesmo com o mouse fora, até clicar fora,
-    /// apertar Esc (menos no Terminal, que usa a tecla) ou passar para outra janela.
+    /// Typing started in a notch field: keep it open even with the mouse outside, until a click outside, Esc (except in
+    /// Terminal, which uses the key), or focus moves to another window.
     private var typing = false
-    /// Aberto pelo teclado com o mouse fora: só o mouse passar por ele, um clique fora ou o atalho devolvem a regra normal.
+    /// Opened by keyboard with the mouse outside: only hovering over it, clicking outside, or the shortcut restores
+    /// normal behavior.
     private var heldByKeyboard = false
-    /// Onde o notch estava, com o mouse dentro, antes de uma área mais estreita: ali ele ainda não fecha.
+    /// The notch's previous bounds with the mouse inside, before switching to a narrower area: it stays open there.
     private var areaGrace: NSRect?
     var isTyping: Bool { typing && panel.isKeyWindow && panel.textFocus != nil && Preferences.keepOpenTyping }
 
-    /// Depois de fechar ou dispensar com um deslize, o mouse ainda em cima não reabre.
+    /// After closing or dismissing with a swipe, a mouse still hovering does not reopen it.
     private var hoverBlocked = false
 
-    // MARK: Bloquear
+    // MARK: Lock
 
-    /// ⌘L, o menu do botão direito e o cadeado do cabeçalho.
+    /// ⌘L, the context menu, and the header padlock.
     @discardableResult
     func toggleLock() -> Bool {
         guard shown, model.isLocked || !model.isFullscreen else { return false }
@@ -249,9 +252,9 @@ final class NotchWindowController {
         return true
     }
 
-    // MARK: Gestos
+    // MARK: Gestures
 
-    /// O mouse está onde um deslize vale para este notch.
+    /// The mouse is where a swipe applies to this notch.
     func takesSwipe(at p: NSPoint) -> Bool {
         guard shown else { return false }
         let g = model.geometry
@@ -262,7 +265,7 @@ final class NotchWindowController {
     }
 
     func swipe(_ swipe: Swipe, at p: NSPoint) {
-        // Sobre um pedido de permissão ou o HUD, nenhum gesto.
+        // No gestures over a permission request or the HUD.
         guard model.closedActivity?.kind != .agentApproval, !model.showsHUD else { return }
         let music = ClosedMusicService.shared
         let activities = LiveActivityService.shared
@@ -291,7 +294,7 @@ final class NotchWindowController {
             feedback()
         case .restore:
             if model.isOpen {
-                // Só no cabeçalho (onde o mouse chega ao abrir); no conteúdo, para baixo é rolagem.
+                // Only in the header (where the mouse lands on opening); in the content, downward movement scrolls.
                 guard isOverHeader(p), !model.isLocked, !model.isEditingNook, !isTyping, !isRecording else { return }
                 typing = false
                 close()
@@ -329,10 +332,10 @@ final class NotchWindowController {
             - max(model.geometry.notchSize.height, 30) * model.geometry.scale
     }
 
-    /// Sobre uma lista que rola (ou o Terminal), o deslize para cima é rolagem, não "fechar".
+    /// Over a scrolling list (or Terminal), an upward swipe scrolls rather than closing.
     private func scrollsVertically(at p: NSPoint) -> Bool {
         guard let content = panel.contentView else { return false }
-        // `hitTest` recebe o ponto no sistema da superview; o conteúdo é invertido (flipped) e espelharia o Y.
+        // `hitTest` takes a point in superview coordinates; the content is flipped and would mirror Y.
         let inWindow = panel.convertPoint(fromScreen: p)
         var view = content.hitTest(content.superview?.convert(inWindow, from: nil) ?? inWindow)
         while let v = view {
@@ -369,11 +372,11 @@ final class NotchWindowController {
         return false
     }
 
-    /// ⌘P, ⌘R, ⇧setas e ⌘1-3 com o Prompter lendo no notch.
+    /// ⌘P, ⌘R, ⇧arrows, and ⌘1-3 while Prompter is reading in the notch.
     private func prompterKey(_ e: NSEvent) -> Bool {
         let p = PrompterService.shared
         guard model.isOpen, model.workspace == .widgets, !p.isEditing,
-              // Desligado, a área mostra outro widget, mas a escolha gravada continua sendo o Prompter.
+              // When disabled, the area shows another widget, but the saved selection remains Prompter.
               NookStore.shared.outside.contains(.prompter),
               UserDefaults.standard.string(forKey: Pref.widgetSelected) == WidgetKind.prompter.rawValue,
               let key = PrompterKey.from(keyCode: e.keyCode, characters: e.charactersIgnoringModifiers, flags: e.modifierFlags)
@@ -385,7 +388,7 @@ final class NotchWindowController {
     func isOverOpenNotch(_ p: NSPoint) -> Bool { model.openContains(p) }
 
     private var demoWork: DispatchWorkItem?
-    /// Abre e fecha sozinho, para mostrar a velocidade ou o menu que você acabou de escolher nos Ajustes.
+    /// Opens and closes automatically to demonstrate the speed or menu just chosen in Settings.
     func demo() {
         guard shown, !model.isFullscreen else { return }
         demoWork?.cancel()
@@ -409,11 +412,11 @@ final class NotchWindowController {
     }
 
     private var previewWork: DispatchWorkItem?
-    /// A área de antes da prévia, se foi ela que abriu o notch. Fica até ser restaurada.
+    /// The area before the preview, if the preview opened the notch. Retained until restored.
     private var previewReturn: Workspace?
 
-    /// Um ajuste de tamanho ou de aparência mudando: mostra o notch de verdade com ele. `held` enquanto o controle
-    /// está sendo arrastado; solto, a prévia some sozinha.
+    /// A size or appearance setting is changing: show it on the real notch. `held` while dragging the control; once
+    /// released, the preview disappears automatically.
     func preview(_ target: NotchPreview, held: Bool) {
         sampleSides(target == .closedSides, held: held)
         guard shown, !model.isFullscreen, !model.isEditingNook, !isTyping, !isRecording else {
@@ -441,7 +444,7 @@ final class NotchWindowController {
 
     private var sampleWork: DispatchWorkItem?
 
-    /// Antes de qualquer condição da prévia: soltar o controle sempre agenda o fim do exemplo.
+    /// Before any preview condition: releasing the control always schedules the sample to end.
     private func sampleSides(_ on: Bool, held: Bool) {
         sampleWork?.cancel(); sampleWork = nil
         if model.closedSample != on { withAnimation(NotchModel.openAnimation) { model.closedSample = on } }
@@ -463,13 +466,13 @@ final class NotchWindowController {
         guard model.isPreviewing else { return }
         model.isPreviewing = false
         let back = previewReturn
-        // Em uso, preso com ⌘L ou com o mouse em cima: continua aberto, na área em que está.
+        // In use, locked with ⌘L, or hovered: stay open in the current area.
         guard model.isOpen, !model.isLocked, !isTyping, !isRecording, !heldByKeyboard, !model.isEditingNook,
               !DurationRulerView.isDragging, !isOverOpenNotch(NSEvent.mouseLocation) else { previewReturn = nil; return }
         close()
-        // Outra prévia antes da restauração ainda precisa da área de antes, e não desta que está sendo mostrada.
+        // Another preview before restoration still needs the original area, not the one currently shown.
         previewReturn = back
-        // Depois de recolher: trocar já mudaria o conteúdo no meio da animação.
+        // After collapsing: switching now would change the content mid-animation.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
             guard let self, !self.model.isPreviewing else { return }
             self.previewReturn = nil
@@ -477,7 +480,7 @@ final class NotchWindowController {
         }
     }
 
-    /// Clique fora do notch ou foco em outra janela: volta a valer a regra do mouse.
+    /// Click outside the notch or focus another window: restore mouse-based behavior.
     func endTyping() {
         guard typing || heldByKeyboard || areaGrace != nil || model.isEditingNook else { return }
         areaGrace = nil
@@ -487,7 +490,7 @@ final class NotchWindowController {
         handleMouse(at: NSEvent.mouseLocation, dragging: false)
     }
 
-    /// Atalho ⌃⌘número: abre na área pedida; repetido na área já aberta, fecha.
+    /// ⌃⌘number shortcut: opens the requested area; repeating it in the already open area closes it.
     func toggle(_ workspace: Workspace) {
         guard shown, !model.isFullscreen else { return }
         openWork?.cancel(); openWork = nil
@@ -502,7 +505,7 @@ final class NotchWindowController {
         model.workspace = workspace
         if !model.isOpen {
             model.open(preferred: false)
-            // A abertura normal volta à área de antes de um desvio; aqui vale a que você pediu.
+            // Normal opening restores the area from before a detour; here, use the requested area.
             model.workspace = workspace
         }
     }
@@ -517,10 +520,10 @@ final class NotchWindowController {
         setHoverZone(nil)
         model.close()
         endTerminalIfAsked()
-        // Depois de fechar, o painel volta a deixar os cliques passarem.
+        // After closing, the panel passes clicks through again.
         panel.ignoresMouseEvents = true
         guard panel.isKeyWindow else { return }
-        // Devolve o teclado ao app da frente: um painel fechado não tem onde escrever.
+        // Return keyboard focus to the frontmost app: a closed panel has nowhere to type.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
             guard let self, !self.model.isOpen, self.panel.isKeyWindow else { return }
             self.panel.orderOut(nil)
@@ -536,7 +539,7 @@ final class NotchWindowController {
     }
 
     func tearDown() {
-        // Tirar a janela nem sempre avisa a tela que estava gravando.
+        // Removing the window does not always notify the view that was recording.
         if model.isOpen { VoiceRecorder.shared.abandon() }
         ClosedMusicService.shared.hold(self, false)
         LiveActivityService.shared.hold("message", by: self, false)
@@ -549,48 +552,50 @@ final class NotchWindowController {
         panel.close()
     }
 
-    /// Chamado a cada movimento do mouse (coordenadas globais).
+    /// Called on every mouse movement (global coordinates).
     func handleMouse(at point: NSPoint, dragging: Bool) {
         guard shown else { return }
         let g = model.geometry
-        // A área quente vai até o topo da tela e um pouco para os lados do notch fechado.
+        // The hot zone reaches the top of the screen and extends slightly past the closed notch's sides.
         let shapeRect = g.rect(for: model.closedSize).insetBy(dx: -6, dy: 0)
         let closedRect = model.bubbleRect.map { shapeRect.union($0) } ?? shapeRect
         if model.isOpen { setHoverZone(nil) }
 
         switch model.state {
         case .closed:
-            // O limite de cima impede que o mouse numa tela empilhada acima conte como topo desta.
+            // The upper bound prevents a mouse on a display stacked above from counting as this display's top edge.
             let atTop = point.y >= g.screen.frame.maxY - 2 && point.y <= g.screen.frame.maxY
             let inside = closedRect.contains(point) || (atTop && abs(point.x - g.screen.frame.midX) < shapeRect.width / 2)
             panel.ignoresMouseEvents = !inside
             if !inside { hoverBlocked = false }
-            // Numa aba com música ou atividade, o mouse mostra informação; o recorte, no meio, continua abrindo.
+            // Hovering over a music or activity tab shows information; the center cutout still opens the notch.
             var zone: ClosedZone?
-            // A segunda bolha fica à direita, fora das abas: ali vale o de sempre (abrir), e ela não some do caminho.
+            // The second bubble sits on the right, outside the tabs: normal opening behavior applies, and it stays in place.
             let onBubble = model.bubbleRect?.contains(point) ?? false
-            // Timers têm os botões na aba: valem mesmo com o resumo ao passar o mouse desligado.
+            // Timers have buttons in the tab: they work even when the hover summary is disabled.
             let hasControls = model.closedActivity.map { ActivityControls.isRunning($0) != nil || $0.kind == .message || $0.kind == .recording || $0.kind == .trayFiles && Preferences.trayBesideStyle == .thumbnails } ?? false
-            // O ícone e o número do Tray se clicam: sem reservar as abas, o hover abriria o notch antes do clique.
+            // The Shelf icon and count are clickable: without reserving the tabs, hovering would open the notch before a
+            // click.
             let countsTray = model.closedActivity?.kind == .trayFiles && Preferences.trayBesideStyle == .count
             if inside && !onBubble && !dragging && (Preferences.hoverPeek || hasControls || countsTray) && !model.showsHUD && (model.closedActivity != nil || model.showsClosedMusic)
                 && !(model.closedActivity.map { ActivityLayout.isCard($0, style: Preferences.closedStyle) } ?? false) {
                 let z = ClosedZone.at(point, midX: g.screen.frame.midX, top: g.screen.frame.maxY - g.screenTopGap,
                                       notch: g.notchSize.width * g.scale, strip: model.stripSize.height * g.scale)
-                // Sem o resumo, só a aba dos botões responde; a outra continua abrindo o notch.
+                // Without the summary, only the button tab responds; the other still opens the notch.
                 if Preferences.hoverPeek || countsTray ? z != .center : z == .trailing { zone = z }
             }
             setHoverZone(hoverBlocked ? nil : zone)
-            // Mouse em cima da mensagem: ela espera você.
+            // Hovering over the message keeps it waiting for you.
             LiveActivityService.shared.hold("message", by: self, inside && model.closedActivity?.kind == .message)
             let hovering = inside && zone == nil
             if model.hoveringClosed != hovering { model.hoveringClosed = hovering }
-            // Com um cartão de botões aberto (timer, reunião, pedido) o hover não abre o notch, para dar tempo de clicar em Parar/Repetir.
+            // With a button card open (timer, meeting, request), hovering does not open the notch, allowing time to click
+            // Stop/Repeat.
             let cardShowing = model.closedActivity.map {
                 [.timerDone, .eventNow, .agentApproval].contains($0.kind) || ActivityLayout.isCard($0, style: Preferences.closedStyle)
             } ?? false
-            // Em tela cheia o topo é do app da frente: o notch só abre com clique na atividade.
-            // Arrasto com a tecla de não aparecer, ou de um app ignorado: o notch fica como está.
+            // In fullscreen, the top edge belongs to the frontmost app: only clicking the activity opens the notch. Dragging
+            // with the suppression key held, or from an ignored app, leaves the notch unchanged.
             if inside && !model.isFullscreen && !TrayShortcut.isDragging && !(dragging && PocketController.dragHasContent && DragRules.suppressesDrag())
                 && ((Preferences.openOnHover && !cardShowing && zone == nil && !hoverBlocked) || dragging) {
                 scheduleOpen(forDrag: dragging)
@@ -599,7 +604,7 @@ final class NotchWindowController {
             }
         case .open:
             LiveActivityService.shared.hold("message", by: self, false)
-            // A janela é maior que o notch: na margem transparente o clique é do app de baixo.
+            // The window is larger than the notch: clicks in the transparent margin go to the app underneath.
             let over = model.openContains(point, margin: CGSize(width: 12, height: 14))
             panel.ignoresMouseEvents = !over && !DurationRulerView.isDragging && !model.isEditingNook
             if over || areaGrace?.contains(point) != true { areaGrace = nil }
@@ -619,8 +624,8 @@ final class NotchWindowController {
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.openWork = nil
-            // Arrastando arquivos até o notch: abre direto no Tray.
-            // Arquivo arrastado vai sempre para o Tray: abrir a conversa o transformaria em anexo para quem escreveu.
+            // Dragging files to the notch opens Shelf directly. Dragged files always go to Shelf: opening the conversation
+            // would attach them for the sender.
             if forDrag, AppModule.tray.isOn(), UserDefaults.standard.bool(forKey: Pref.trayOpenOnDrag), PocketController.dragHasContent {
                 self.model.open(showing: .tray)
             } else {
@@ -631,7 +636,7 @@ final class NotchWindowController {
         DispatchQueue.main.asyncAfter(deadline: .now() + Preferences.openDelay, execute: work)
     }
 
-    /// Gravando uma nota de voz aqui: o mouse fora não fecha o notch.
+    /// Recording a voice note here: moving the mouse outside does not close the notch.
     private var isRecording: Bool {
         model.workspace == .messages && (VoiceRecorder.shared.holdsNotch || MessagesStore.shared.choosingFile)
     }
@@ -648,7 +653,7 @@ final class NotchWindowController {
     }
 }
 
-/// Cria e recria os notches quando telas entram ou saem, e repassa o mouse para eles.
+/// Creates and recreates notches as displays connect or disconnect, and forwards mouse input to them.
 @MainActor
 final class NotchManager {
     private(set) var controllers: [NotchWindowController] = []
@@ -663,31 +668,31 @@ final class NotchManager {
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.rebuildIfDisplaysChanged() }
         }
-        // Um só abre: o da tela do mouse, ou o primeiro quando ela não tem notch.
+        // Only one opens: the notch on the mouse's display, or the first if that display has none.
         NotificationCenter.default.addObserver(forName: .beiralShowTray, object: nil, queue: .main) { [weak self] note in
             let held = note.userInfo?["held"] as? Bool == true
             MainActor.assumeIsolated { self?.controllerAtMouse?.showTray(held: held) }
         }
         FullscreenMonitor.shared.onChange = { [weak self] in self?.applyFullscreen() }
         FullscreenMonitor.shared.start()
-        // Ponto de partida do Pocket: sem isto, o primeiro arrasto depois de abrir o app passaria por "velho".
+        // Basket baseline: without this, the first drag after launching the app would count as stale.
         PocketController.dragEnded()
         let mask: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .leftMouseUp, .leftMouseDown, .rightMouseDown, .scrollWheel]
         func handle(_ e: NSEvent, inApp: Bool) {
             if e.type == .scrollWheel { scrolled(e); return }
             if e.type == .leftMouseDown || e.type == .rightMouseDown {
-                // Um clique daqui sempre começa um arrasto novo (um arrasto do próprio app pode não avisar o fim).
+                // A click here always starts a new drag (a drag from this app may not report its end).
                 if inApp { PocketController.dragEnded() }
                 PocketController.draggingFromPocket = false
                 TrayShortcut.isDragging = false
                 DragRules.mouseDown()
                 TrayStore.isDraggingOut = false
-                // Na edição a janela inteira é do notch: quem trata o clique no fundo é a galeria.
+                // During editing, the entire window belongs to the notch: the gallery handles background clicks.
                 for c in controllers where !inApp || e.window !== c.panel
                     || (!c.isOverOpenNotch(NSEvent.mouseLocation) && !c.model.isEditingNook) { c.endTyping() }
                 return
             }
-            // Soltar o botão encerra o arrasto: o que sobra na pasteboard de arrasto passa a ser "velho".
+            // Releasing the button ends the drag: anything left on the drag pasteboard becomes stale.
             if e.type == .leftMouseUp {
                 let afterDrag = PocketController.dragHasContent
                 PocketController.dragEnded()
@@ -710,10 +715,10 @@ final class NotchManager {
     private var swipes = SwipeRecognizer()
 
     private func scrolled(_ e: NSEvent) {
-        // Só trackpad e Magic Mouse; a roda comum não faz gesto.
+        // Trackpad and Magic Mouse only; a regular scroll wheel does not trigger gestures.
         guard e.hasPreciseScrollingDeltas else { return }
         let p = NSEvent.mouseLocation
-        // Fora do notch nem acumula: este monitor vê toda rolagem do Mac.
+        // Do not even accumulate outside the notch: this monitor sees all scrolling on the Mac.
         guard let c = controllers.first(where: { $0.takesSwipe(at: p) }) else { return }
         if let s = swipes.feed(dx: e.scrollingDeltaX, dy: e.scrollingDeltaY, inverted: e.isDirectionInvertedFromDevice,
                                began: e.phase.contains(.began), ended: e.phase.contains(.ended) || e.phase.contains(.cancelled),
@@ -722,7 +727,7 @@ final class NotchManager {
         }
     }
 
-    /// O notch da tela do mouse ou, se ela não tem um, o primeiro fora de tela cheia.
+    /// The notch on the mouse's display or, if it has none, the first one outside fullscreen.
     private var controllerAtMouse: NotchWindowController? {
         let screens = NSScreen.screens.map(\.frame)
         let here = ScreenPick.index(of: NSEvent.mouseLocation, in: screens)
@@ -732,32 +737,33 @@ final class NotchManager {
 
     func demo() { controllerAtMouse?.demo() }
 
-    /// O notch que mostra um ajuste enquanto ele muda. Num arrasto é sempre o mesmo, mesmo que o mouse troque de tela.
+    /// The notch previewing a setting as it changes. During a drag, it stays the same even if the mouse changes
+    /// displays.
     func preview(_ target: NotchPreview, held: Bool = false) {
         let c = controllers.first { $0.model.isPreviewing || $0.model.closedSample } ?? controllers.first { $0.model.isOpen } ?? controllerAtMouse
         c?.preview(target, held: held)
     }
 
-    /// Até onde o notch aberto pode crescer na tela em que ele está.
+    /// Maximum open notch width on its current display.
     var maxOpenWidth: CGFloat? { controllers.map(\.model.geometry.maxOpenWidth).max() }
-    /// A largura do Nook agora, com ou sem escolha.
+    /// The current Home width, whether explicitly selected or not.
     var nookWidth: CGFloat? { controllers.first?.model.openWidth(for: .nook) }
 
-    /// ⌃⌘6 com "abrir no notch": o widget na fileira do Nook ou na área Widgets, ligando-o se preciso.
-    /// `false` quando não há onde abrir (tela cheia): aí vale a prateleira.
+    /// ⌃⌘6 with "open in notch": the widget in the Home row or Widgets area, enabling it if needed. `false` when there
+    /// is nowhere to open (fullscreen): use the Clipboard panel instead.
     func showClipboard() -> Bool {
         guard let c = controllers.first(where: { $0.model.isOpen }) ?? controllerAtMouse, c.shown, !c.model.isFullscreen else { return false }
         let d = UserDefaults.standard
         if !d.bool(forKey: WidgetKind.clipboard.prefKey) { d.set(true, forKey: WidgetKind.clipboard.prefKey) }
         if NookStore.shared.visible.contains(.clipboard) { c.toggle(.nook); return true }
-        // Só fecha se o histórico já está na tela; com outro widget aberto, troca para ele.
+        // Only close if history is already visible; if another widget is open, switch to history.
         let other = d.string(forKey: Pref.widgetSelected) != WidgetKind.clipboard.rawValue
         d.set(WidgetKind.clipboard.rawValue, forKey: Pref.widgetSelected)
         if !(other && c.model.isOpen && c.model.workspace == .widgets) { c.toggle(.widgets) }
         return true
     }
 
-    /// O teclado vai para o notch clicado, sem prender o notch aberto (atalhos da Bandeja).
+    /// Keyboard focus goes to the clicked notch without keeping it open (Shelf shortcuts).
     func takeKeyboard() {
         let p = NSEvent.mouseLocation
         controllers.first { $0.model.isOpen && $0.isOverOpenNotch(p) }?.takeKeyboard()
@@ -765,7 +771,7 @@ final class NotchManager {
 
     func endTyping() { controllers.forEach { $0.endTyping() } }
 
-    /// No notch aberto sob o mouse, ou no primeiro aberto.
+    /// In the open notch under the mouse, or the first open notch.
     func beginTyping() {
         let p = NSEvent.mouseLocation
         (controllers.first { $0.model.isOpen && $0.isOverOpenNotch(p) } ?? controllers.first { $0.model.isOpen })?.beginTyping()
@@ -773,35 +779,35 @@ final class NotchManager {
 
     var isAnyOpen: Bool { controllers.contains { $0.model.isOpen } }
 
-    /// Fecha os notches abertos: antes de capturar, para ele não ficar na frente do que se quer pegar.
+    /// Closes open notches before capture so they do not cover the content being captured.
     func closeAll() {
         for c in controllers where c.model.isOpen { c.toggle(c.model.workspace) }
     }
 
     private func toggle(_ ws: Workspace) {
-        // Um notch já aberto recebe o atalho, mesmo que o mouse tenha ido para outra tela.
+        // An already open notch receives the shortcut, even if the mouse has moved to another display.
         (controllers.first { $0.model.isOpen } ?? controllerAtMouse)?.toggle(ws)
     }
 
-    /// Tudo o que, ao mudar, pede para recriar as janelas.
+    /// Everything whose changes require recreating the windows.
     private var config: String {
         "\(Preferences.displays.rawValue)|\(Preferences.chosenDisplays.sorted())|\(Preferences.islandMode.rawValue)"
     }
 
     private func rebuildIfDisplaysChanged() {
         if lastConfig != config { rebuild() }
-        // Tamanho do notch mudado nos Ajustes: a mesma janela com as medidas novas.
+        // Notch size changed in Settings: reuse the window with the new dimensions.
         for c in controllers {
             let geometry = NotchGeometry(screen: c.model.geometry.screen)
             if !c.model.geometry.sameShape(as: geometry) { c.move(to: geometry) }
         }
-        // Estilo do notch fechado e itens liberados em tela cheia mudam o que o notch mostra agora.
+        // Closed notch style and items allowed in full screen change what the notch currently shows.
         for c in controllers { c.model.objectWillChange.send() }
         applyFullscreen()
     }
 
-    /// Acerta os notches com as telas: o que continua igual fica como está (área aberta e tudo), o que só mudou
-    /// de lugar é reposicionado e o resto é criado ou desfeito.
+    /// Match notches to displays: leave unchanged ones as they are (including the open area), reposition moved ones,
+    /// and create or remove the rest.
     func rebuild() {
         lastConfig = config
         var old = controllers
@@ -821,8 +827,9 @@ final class NotchManager {
                 created.append((fresh, previous))
             }
         }
-        // Tirar a janela nem sempre avisa a tela: câmera, medições e microfone são soltos aqui. Só quando sai o
-        // quando algum notch sai e nenhum dos que ficam está aberto, para não desligar o que está na tela em outro.
+        // Removing a window does not always notify its view: release the camera, measurements, and microphone here. Only
+        // do so when a notch is removed and none of the remaining ones is open, to avoid stopping content visible on
+        // another display.
         if !old.isEmpty && !next.contains(where: { $0.model.isOpen }) { WidgetResources.releaseAll() }
         for c in old { c.tearDown() }
         for (fresh, previous) in created { if let previous { fresh.model.workspace = previous.model.workspace } }
@@ -831,24 +838,25 @@ final class NotchManager {
     }
 
     static weak var current: NotchManager?
-    /// Algum notch pode mostrar isto agora (nas telas que têm notch, não em todas as telas do Mac).
+    /// Whether any notch can show this now (on displays with a notch, not every display on the Mac).
     func canShow(_ item: FullscreenItem) -> Bool { controllers.contains { $0.model.allows(item) } }
 
-    /// Há um notch fora de tela cheia, que abre quando você quiser.
+    /// There is a notch outside full screen that can be opened at any time.
     var hasWindowedNotch: Bool { controllers.contains { !$0.model.isFullscreen } }
 
-    /// Esconde ou mostra cada notch conforme a tela dele esteja ou não com um app em tela cheia.
+    /// Hide or show each notch based on whether its display has a full-screen app.
     func applyFullscreen() {
         for c in controllers { c.setFullscreen(FullscreenMonitor.shared.isFullscreen(c.model.geometry.screen)) }
         NowPlayingService.shared.updateSpectrum()
-        // Tela cheia que começa depois do pedido: sem onde mostrar o cartão, as aprovações pendentes caem no prompt do terminal.
+        // Full screen started after the request: with nowhere to show the card, pending approvals fall back to the
+        // terminal prompt.
         if !canShow(.approvals) { AgentStore.shared.dropApprovalsWithoutNotch() }
         if !hasWindowedNotch { AgentStore.shared.closeAllReplies() }
     }
 
     private func targetScreens() -> [NSScreen] {
         let screens = NSScreen.screens
-        // Sem nenhuma tela (desktop com o monitor desligado) não há onde pôr o notch.
+        // Without a display (a desktop with its monitor off), there is nowhere to put the notch.
         guard !screens.isEmpty else { return [] }
         switch Preferences.displays {
         case .allScreens: return screens

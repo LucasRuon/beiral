@@ -1,7 +1,8 @@
 import CoreBluetooth
 import SwiftUI
 
-/// A chave geral das Live Activities desligada cala avisos ajustados em outras páginas: diz isso onde eles estão.
+/// Disabling the Live Activities master toggle silences alerts configured on other pages: explain this on those
+/// pages.
 struct ActivitiesOffNotice: View {
     let what: String
     @AppStorage(Pref.liveActivities) private var activities = true
@@ -14,7 +15,7 @@ struct ActivitiesOffNotice: View {
     }
 }
 
-/// Bluetooth negado: o macOS não pergunta de novo.
+/// Bluetooth denied: macOS will not ask again.
 struct BluetoothDeniedNotice: View {
     @State private var denied = Self.isDenied
     private static var isDenied: Bool { [.denied, .restricted].contains(CBManager.authorization) }

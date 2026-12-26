@@ -15,23 +15,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pinWatch: AnyCancellable?
     private var moduleWatch: AnyCancellable?
     private var pocketWatch: AnyCancellable?
-    /// Encerrado por sinal (o build.sh): sem perguntas.
+    /// Terminated by a signal (build.sh): no prompts.
     private var terminatedBySignal = false
     private(set) static var editsDiscarded = false
-    /// A saída não aconteceu: o "Sair sem salvar" não vale para a próxima.
+    /// The app did not quit: "Quit Without Saving" does not apply to the next attempt.
     static func keepEdits() { editsDiscarded = false }
 
-    /// `pkill` (usado pelo build.sh) encerra pelo caminho normal: grava o que falta e limpa os parciais de vídeo.
+    /// `pkill` (used by build.sh) follows normal shutdown: saves pending data and cleans up partial video files.
     private func handleTermination() {
-        // Um tratador vazio, e não SIG_IGN: "ignorar" passaria para os processos filhos (yt-dlp, terminal).
+        // An empty handler rather than SIG_IGN: ignoring the signal would be inherited by child processes (yt-dlp,
+        // terminal).
         signal(SIGTERM) { _ in }
         let s = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         s.setEventHandler { [weak self] in
             MainActor.assumeIsolated {
                 self?.terminatedBySignal = true
-                // Fora desta fila: chamado daqui, o encerramento adiado (gravação sendo salva) ficaria esperando
-                // tarefas que só rodariam quando este bloco terminasse.
-                // `.common` para sair também com um alerta na tela.
+                // Run outside this queue: terminating here would defer shutdown (while saving a recording) and wait for tasks that
+                // can only run after this block ends. Use `.common` to quit even while an alert is shown.
                 RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
             }
         }
@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         handleTermination()
-        // Antes de qualquer gravação: é assim que se sabe que o app nunca rodou neste Mac.
+        // Before any writes: this is how we know the app has never run on this Mac.
         let firstRun = Bundle.main.bundleIdentifier.map {
             Preferences.isFirstRun(.standard, domain: $0, hasData: FileManager.default.fileExists(atPath: AgentPaths.support))
         } ?? false
@@ -80,9 +80,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.post(name: .beiralShowTray, object: nil)
         }
         CaptureFolders.cleanTemporary()
-        // Gravação que não terminou da última vez: oferece recuperar, depois de o app estar de pé.
+        // A recording left unfinished last time: offer recovery once the app is running.
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
-            // Com o módulo desligado os trechos ficam onde estão e são oferecidos quando ele voltar.
+            // With the module off, segments stay in place and are offered when it is enabled again.
             if AppModule.capture.isOn() { Task { await RecordingController.shared.offerRecovery() } }
         }
         notches = NotchManager()
@@ -92,14 +92,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         installEditMenu()
         UpdateChecker.shared.start()
         ModuleService.shared.start()
-        // Menu Serviços e app Atalhos: só depois de tudo ligado.
+        // Services menu and Shortcuts app: only after everything is initialized.
         NSApp.servicesProvider = ServicesProvider.shared
         NSUpdateDynamicServices()
         IntentBridge.isReady = true
         openLaunchScreen(firstRun: firstRun)
     }
 
-    /// Tour na primeira abertura; Novidades uma vez depois de atualizar.
+    /// Tour on first launch; What's New once after an update.
     private func openLaunchScreen(firstRun: Bool) {
         let d = UserDefaults.standard
         let screen = LaunchScreen.pick(isFirstRun: firstRun, lastSeen: d.string(forKey: Pref.lastSeenVersion), current: AppVersion.current)
@@ -115,17 +115,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// O que o "Abrir com" leva para a captura: imagens, vídeos e projetos. O resto é da Bandeja.
+    /// What "Open With" sends to capture: images, videos, and projects. Everything else goes to the Shelf.
     nonisolated static func isForCapture(_ url: URL) -> Bool {
         let ext = url.pathExtension.lowercased()
         let type = UTType(filenameExtension: ext)
         return ["beiral", "meunotch", "printou"].contains(ext) || type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true
     }
 
-    /// "Abrir com" no Finder e o menu PDF da impressão (imagem e vídeo viram miniatura de acesso rápido, o resto vai para a
-    /// Bandeja) e os links `beiral://`.
+    /// Finder's "Open With", the print dialog's PDF menu (images and videos become quick-access thumbnails; everything
+    /// else goes to the Shelf), and `beiral://` links.
     func application(_ application: NSApplication, open urls: [URL]) {
-        // Ao abrir o app com um arquivo, isto chega antes de os ajustes de fábrica estarem registrados.
+        // When launching the app with a file, this arrives before factory defaults are registered.
         DispatchQueue.main.async {
             for url in urls {
                 if !url.isFileURL { URLCommand.handle(url) }
@@ -144,10 +144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Sair pelo menu com o editor aberto e mudanças por salvar pede confirmação.
+    /// Quitting from the menu with the editor open and unsaved changes requires confirmation.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if !terminatedBySignal, !Self.confirmDiscardingEdits() { return .terminateCancel }
-        // Gravando: salva antes de sair.
+        // Recording: save before quitting.
         guard RecordingController.shared.phase != .idle else { return .terminateNow }
         Task {
             await RecordingController.shared.finishBeforeQuit()
@@ -156,7 +156,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// `true` quando não há mudança por salvar, ou quando se escolhe perdê-las.
+    /// `true` when there are no unsaved changes, or the user chooses to discard them.
     static func confirmDiscardingEdits() -> Bool {
         let images = EditorWindowController.hasUnsavedChanges, videos = VideoEditorWindowController.hasPendingWork
         guard !editsDiscarded, images || videos else { return true }
@@ -178,8 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DelayedSaver.shared.flush()
     }
 
-    /// App de barra de menus não mostra menu próprio, mas sem este os atalhos ⌘C, ⌘V, ⌘X, ⌘A e ⌘Z não chegam
-    /// aos campos do notch, ao Terminal nem à janela do Prompter.
+    /// A menu bar app shows no menu of its own, but without this, ⌘C, ⌘V, ⌘X, ⌘A, and ⌘Z never reach notch fields,
+    /// Terminal, or the Prompter window.
     private func installEditMenu() {
         let edit = NSMenu(title: String(localized: "Edit"))
         edit.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let item = NSMenuItem()
         item.submenu = edit
         let main = NSMenu()
-        main.addItem(NSMenuItem())   // o primeiro item é o do app
+        main.addItem(NSMenuItem())   // the first item is the app menu
         main.addItem(item)
         NSApp.mainMenu = main
     }
@@ -221,7 +221,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(timerItem)
         let captureItem = NSMenuItem(title: String(localized: "Capture"), action: nil, keyEquivalent: "")
         let captureMenu = NSMenu()
-        // Só com uma gravação em andamento.
+        // Only while a recording is in progress.
         let pauseItem = captureMenu.addItem(withTitle: String(localized: "Pause Recording"), action: #selector(pauseRecording), keyEquivalent: "")
         let stopItem = captureMenu.addItem(withTitle: String(localized: "Stop Recording"), action: #selector(stopRecording), keyEquivalent: "")
         for entry in [pauseItem, stopItem] { entry.target = self }
@@ -236,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.representedObject = action.rawValue
             entry.target = self
         }
-        // Só com imagens fixadas: é por aqui que uma travada volta a responder.
+        // Only with pinned images: this lets a locked image respond again.
         let unlockItem = ClosureMenuItem(String(localized: "Unlock Pinned Images")) { PinWindow.unlockAll() }
         let closePinsItem = ClosureMenuItem(String(localized: "Close Pinned Images")) { PinWindow.closeAll() }
         captureMenu.addItem(unlockItem)
@@ -247,7 +247,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         captureItem.submenu = captureMenu
         menu.addItem(captureItem)
-        // Cada módulo desligado some do menu.
+        // Disabled modules disappear from the menu.
         let clipboardItem = NSMenuItem(title: String(localized: "Clipboard"), action: nil, keyEquivalent: "")
         clipboardItem.submenu = LazyMenu { ModuleMenus.clipboard($0) }
         menu.addItem(clipboardItem)
@@ -281,7 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] count in MainActor.assumeIsolated { self?.showTrayCount(count) } }
     }
 
-    /// Os Pockets abertos e minimizados, para trazer de volta.
+    /// Open and minimized Baskets, ready to restore.
     private func fillPocketMenu(_ item: NSMenuItem, pockets: [PocketStore.Pocket]) {
         item.isHidden = pockets.isEmpty
         let sub = NSMenu()
@@ -306,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func showAllPockets() { PocketController.shared.showAll() }
     @objc func closeAllPockets() { PocketStore.shared.closeAll() }
 
-    /// Selo azul ao lado do ícone com quantos arquivos estão no Tray.
+    /// Blue badge next to the icon showing the number of files on the Shelf.
     private func showTrayCount(_ count: Int) {
         guard let button = statusItem?.button else { return }
         button.imagePosition = count > 0 ? .imageLeading : .imageOnly
@@ -330,7 +330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc func startStopwatch() { TimerService.shared.startStopwatch() }
     @objc func stopTimers() { TimerService.shared.cancelAll() }
 
-    /// Só para o teste com BEIRAL_DEBUG: abre o menu sem o mouse.
+    /// Only for testing with BEIRAL_DEBUG: opens the menu without the mouse.
     func openStatusMenu() { statusItem?.button?.performClick(nil) }
 
     @objc func openSettings() { SettingsWindowController.shared.show() }
