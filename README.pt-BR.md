@@ -19,10 +19,11 @@ Requer macOS 26 (Tahoe) ou posterior em um Mac com Apple Silicon.
 curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash
 ```
 
-Use o mesmo comando para instalar ou atualizar. O script baixa a última versão, confere o SHA-256 da imagem de disco e
-a integridade da assinatura do app, copia o app para `/Applications` (ou atualiza a cópia que está em
-`~/Applications`), remove a marca de quarentena e abre o Beiral. Se a versão instalada for igual ou mais nova, nada
-muda. Para instalar uma versão específica, troque `| bash` por `| BEIRAL_VERSION=1.0.0 bash`.
+Rode o mesmo comando para instalar ou atualizar. O script baixa a última versão, confere o SHA-256 da imagem de disco e
+se o app está assinado com o certificado das releases do Beiral, copia o app para `/Applications` (ou atualiza a cópia em
+`~/Applications`), remove a marca de quarentena e abre. Se a versão instalada for mais nova, ou for a mesma e estiver
+assinada com esse certificado, nada muda; uma cópia da mesma versão que não seja a da release é substituída. Para
+instalar uma versão específica, troque `| bash` por `| BEIRAL_VERSION=1.0.0 bash`.
 
 ### DMG
 
@@ -85,10 +86,10 @@ uma interface que a Apple não documenta e que uma atualização do macOS pode m
 | Letras (LRCLIB) | Nenhuma | Envia título, artista, álbum e duração da música | `lrclib.net` | Não | Não |
 | Prévia de links | Nenhuma | Os links que você copia, sem os parâmetros de rastreio conhecidos; links sensíveis e da rede local ficam de fora | A página do link, que vê o seu endereço IP; a prévia interativa pergunta antes | Não | Não |
 | Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |
-| Histórico da área de transferência | Acessibilidade, só para colar direto no app | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |
-| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |
+| Histórico da área de transferência | Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |
+| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher; capturas não salvas ficam 3 dias em `~/Library/Caches/Beiral/Capturas`. O estúdio de gravação, ligado de fábrica, também anota o cursor e os cliques para o zoom automático e, se o Monitoramento de Entrada já estiver liberado, o instante de cada tecla (não qual foi) | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |
 | Avisos de volume e brilho | Acessibilidade, só para substituir o aviso do macOS | Volume, brilho, Caps Lock e, com a permissão, as teclas de mídia | Nenhum | Sim: DisplayServices, para o brilho | Sim (substituir o aviso do macOS desligado) |
-| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar a permissão | Sim (só age abaixo de 100%) |
+| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar e pedir a permissão, e `responsibility_get_pid_responsible_for_pid`, para saber de qual app vem cada som | Sim (só age abaixo de 100%) |
 | Aviso de fones e Bluetooth | Bluetooth | Nome e bateria do acessório | Nenhum | Sim: uma função não documentada do IOKit para a bateria dos acessórios | Não |
 | Progresso de downloads | Pasta Downloads | Nomes e tamanhos dos arquivos temporários dos downloads em andamento | Nenhum | Não | Não |
 | Calendário e lembretes | Calendário e Lembretes, quando você clica para permitir | Mostra, cria e apaga eventos; mostra, cria e conclui lembretes | Nenhum próprio; o macOS sincroniza as suas contas | Não | Sim |
@@ -109,7 +110,7 @@ transferência em disco também vem desligado, e o que os gerenciadores de senha
 - macOS 26 (Tahoe) ou posterior.
 - Apple Silicon (arm64). Macs com Intel não são suportados.
 - Opcionais: `yt-dlp` para baixar vídeos; `ffmpeg` para cortar vídeos, para baixar acima de 1080p e para converter
-  um vídeo em GIF; `cwebp` para converter imagens em WebP. O Beiral não os instala.
+  um vídeo em GIF; `cwebp` e `gif2webp` para converter imagens e GIFs em WebP. O Beiral não os instala.
 
 ## Idioma
 

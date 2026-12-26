@@ -20,9 +20,10 @@ curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scr
 ```
 
 Run the same command to install or update. The script downloads the latest release, checks the SHA-256 of the disk
-image and the integrity of the app's signature, copies the app to `/Applications` (or updates the copy in
-`~/Applications`), removes the quarantine flag and opens it. If the installed version is the same or newer, nothing is
-changed. To install a specific version, replace `| bash` with `| BEIRAL_VERSION=1.0.0 bash`.
+image and that the app is signed with the certificate of the Beiral releases, copies it to `/Applications` (or updates
+the copy in `~/Applications`), removes the quarantine flag and opens it. If the installed version is newer, or is the
+same and signed with that certificate, nothing is changed; a copy of the same version that is not the release one is
+replaced. To install a specific version, replace `| bash` with `| BEIRAL_VERSION=1.0.0 bash`.
 
 ### DMG
 
@@ -84,10 +85,10 @@ macOS API" means an interface Apple does not document, which a macOS update can 
 | Lyrics (LRCLIB) | None | Sends the title, artist, album and duration of the song | `lrclib.net` | No | No |
 | Link previews | None | The links you copy, without known tracking parameters; sensitive and local network links are left out | The page of the link, which sees your IP address; the interactive preview asks first | No | No |
 | New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |
-| Clipboard history | Accessibility, only to paste directly into the app | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |
-| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |
+| Clipboard history | Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |
+| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas` for 3 days. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |
 | Volume and brightness notices | Accessibility, only to replace the macOS notice | Volume, brightness, Caps Lock and, with the permission, the media keys | None | Yes: DisplayServices, for brightness | Yes (replacing the macOS notice off) |
-| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check the permission | Yes (acts only below 100%) |
+| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check and request the permission, and `responsibility_get_pid_responsible_for_pid`, to find which app each sound comes from | Yes (acts only below 100%) |
 | Headphones and Bluetooth notice | Bluetooth | Accessory name and battery level | None | Yes: an undocumented IOKit function for accessory batteries | No |
 | Download progress | Downloads folder | Names and sizes of the temporary files of downloads in progress | None | No | No |
 | Calendar and reminders | Calendar and Reminders, when you click to allow | Shows, creates and deletes events; shows, creates and completes reminders | None of its own; macOS syncs your accounts | No | Yes |
@@ -108,7 +109,7 @@ disk is off by default too, and items that password managers mark as hidden are 
 - macOS 26 (Tahoe) or later.
 - Apple Silicon (arm64). Intel Macs are not supported.
 - Optional: `yt-dlp` to download videos; `ffmpeg` to trim videos, to download above 1080p and to convert a video to
-  GIF; `cwebp` to convert images to WebP. Beiral does not install them.
+  GIF; `cwebp` and `gif2webp` to convert images and GIFs to WebP. Beiral does not install them.
 
 ## Language
 
