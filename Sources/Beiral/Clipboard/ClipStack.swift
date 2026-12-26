@@ -318,7 +318,7 @@ extension ClipItem {
     /// Uma linha que descreve o item, sem mostrar o que está escondido.
     var stackTitle: String {
         switch kind {
-        case .image: String(localized: "Image \(width)×\(height)")
+        case .image: String(localized: "Image \(String(width))×\(String(height))")
         case .file: fileNames
         case .text, .link, .color:
             String(shownText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)).replacingOccurrences(of: "\n", with: " ⏎ ")
