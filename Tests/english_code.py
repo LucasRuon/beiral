@@ -1,4 +1,5 @@
-"""Reject Portuguese in source comments and Swift test identifiers."""
+"""Reject Portuguese in source comments, messages, test names, workflows and Swift test identifiers."""
+import ast
 import io
 import re
 import sys
@@ -6,7 +7,7 @@ import tokenize
 import unicodedata
 from pathlib import Path
 
-from swift_literals import literals
+from swift_literals import literals, parts
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -18,8 +19,15 @@ def folded(text):
 
 # Words both languages write.
 ENGLISH = {'converter', 'principal', 'cores'}
-VOCABULARY = set(' '.join(line.split('#', 1)[0] for line in
-                         (ROOT / 'Tests/portuguese-words.txt').read_text().splitlines()).split()) - ENGLISH
+# The interface vocabulary plus the one of comments, messages and test names.
+VOCABULARY = set(' '.join(line.split('#', 1)[0] for name in ('portuguese-words.txt', 'portuguese-code-words.txt')
+                         for line in (ROOT / 'Tests' / name).read_text().splitlines()).split()) - ENGLISH
+# Calls whose text a person reads. In Swift, only the first argument of @Test and @Suite is a name: the rest is data.
+SWIFT_CALL = re.compile(r'(@(?:Test|Suite)|(?<![\w.])(?:print|debugPrint|NSLog|fatalError|preconditionFailure|assertionFailure)'
+                        r'|\b(?:[Ll]og(?:ger)?|Logger\([^()\n]*\))\.'
+                        r'(?:trace|debug|info|notice|warning|error|critical|fault|log))\s*\(')
+SHELL_CALL = re.compile(r'(?<![\w.$/-])(?:die|echo|print|printf|fail|info|warn|error|NSLog|fprintf)(?![\w=-]).*')
+PYTHON_CALLS = {'print', 'exit', 'write', 'fail', 'SystemExit'}
 
 
 def words(text):
@@ -93,15 +101,60 @@ def hash_comments(source):
                     break
 
 
+def blank(source, spans):
+    """The source with these (start, text) spans turned into spaces, keeping the line breaks."""
+    masked = list(source)
+    for start, text in spans:
+        masked[start:start + len(text)] = ['\n' if c == '\n' else ' ' for c in text]
+    return ''.join(masked)
+
+
+def swift_messages(source):
+    """(line, text) of the literals written inside a log, print or failure call, and of the test names."""
+    strings = list(literals(source))
+    code = blank(source, strings + list(code_comments(source)))
+    for call in SWIFT_CALL.finditer(source):
+        if code[call.start()] == ' ':
+            continue  # written inside a comment or a string
+        end, depth = call.end(), 1
+        while end < len(code) and depth:
+            depth += {'(': 1, ')': -1}.get(code[end], 0)
+            end += 1
+        for start, raw in strings:
+            if call.end() <= start < end:
+                if call[1] in ('@Test', '@Suite') and source[call.end():start].strip():
+                    continue
+                yield source.count('\n', 0, start) + 1, ' '.join(parts(raw))
+
+
+def script_messages(source):
+    """(line, text) of what follows die, echo, print and the like on a shell, Perl or Objective-C line."""
+    for number, line in enumerate(source.splitlines(), 1):
+        match = SHELL_CALL.search(line)
+        if match and not line.lstrip().startswith(('#', '//')):
+            yield number, re.sub(r'["\']', ' ', match[0])
+
+
+def python_messages(source):
+    """(line, text) of the string constants passed to print, sys.exit and the like."""
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            name = getattr(node.func, 'id', None) or getattr(node.func, 'attr', None)
+            if name in PYTHON_CALLS:
+                for item in ast.walk(node):
+                    if isinstance(item, ast.Constant) and isinstance(item.value, str):
+                        yield item.lineno, item.value
+
+
 def check():
     errors = set()
     paths = [ROOT / 'Package.swift']
-    for directory in ('Sources', 'Tests', 'scripts', 'Helper'):
+    for directory in ('Sources', 'Tests', 'scripts', 'Helper', '.github'):
         paths.extend(sorted((ROOT / directory).rglob('*')))
     for path in paths:
         if not path.is_file() or path.name.startswith('portuguese-'):
             continue
-        if path.suffix not in ('.swift', '.m', '.h', '.sh', '.pl', '.py', '.plist', '.xml'):
+        if path.suffix not in ('.swift', '.m', '.h', '.sh', '.pl', '.py', '.plist', '.xml', '.yml', '.yaml'):
             continue
         source = path.read_text()
         if path.suffix in ('.swift', '.m', '.h'):
@@ -110,6 +163,9 @@ def check():
         elif path.suffix in ('.plist', '.xml'):
             comments = [(source.count('\n', 0, match.start()) + 1, match[0])
                         for match in re.finditer(r'<!--.*?-->', source, re.S)]
+        elif path.suffix in ('.yml', '.yaml'):
+            # A workflow is read whole: comments, step names and the script lines.
+            comments = [(number, re.sub(r'["\']', ' ', line)) for number, line in enumerate(source.splitlines(), 1)]
         else:
             comments = list(hash_comments(source))
         for number, text in comments:
@@ -118,13 +174,21 @@ def check():
                 if found:
                     errors.add((str(path.relative_to(ROOT)), number + offset,
                                 'Portuguese comment: ' + ', '.join(sorted(found))))
+        if path.suffix == '.swift':
+            messages = swift_messages(source)
+        elif path.suffix in ('.sh', '.pl', '.m', '.h'):
+            messages = script_messages(source)
+        elif path.suffix == '.py':
+            messages = python_messages(source)
+        else:
+            messages = []
+        for number, text in messages:
+            found = words(text) & VOCABULARY
+            if found:
+                errors.add((str(path.relative_to(ROOT)), number, 'Portuguese message: ' + ', '.join(sorted(found))))
         if path.suffix == '.swift' and path.parent == ROOT / 'Tests/BeiralTests':
-            masked = list(source)
-            for start, text in literals(source):
-                masked[start:start + len(text)] = ['\n' if c == '\n' else ' ' for c in text]
-            for start, text in code_comments(source):
-                masked[start:start + len(text)] = ['\n' if c == '\n' else ' ' for c in text]
-            for match in re.finditer(r'\b(?:func|struct|class|enum|let|var)\s+(`?\w+`?)', ''.join(masked)):
+            masked = blank(source, list(literals(source)) + list(code_comments(source)))
+            for match in re.finditer(r'\b(?:func|struct|class|enum|let|var)\s+(`?\w+`?)', masked):
                 found = words(match[1]) & VOCABULARY
                 if found:
                     errors.add((str(path.relative_to(ROOT)), source.count('\n', 0, match.start()) + 1,
