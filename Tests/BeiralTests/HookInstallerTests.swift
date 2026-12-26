@@ -69,7 +69,7 @@ import Testing
         let e = try #require(event(#"{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/p","tool_name":"Bash","tool_input":{"command":"npm i\nls"}}"#))
         #expect(e.name == "PermissionRequest" && e.sessionId == "s" && e.cwd == "/p" && e.tool == "Bash")
         #expect(e.summary == "npm i ⏎ ls")
-        #expect(e.step == "Executando npm i ⏎ ls")
+        #expect(e.step == "Running npm i ⏎ ls")
     }
 
     @Test func invalidos() {

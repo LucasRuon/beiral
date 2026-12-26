@@ -254,15 +254,15 @@ struct NoteToolbar: View {
 
     var body: some View {
         HStack(spacing: 2) {
-            button("textformat.size.larger", "Título") { $0.toggle(.heading) }
-            button("bold", "Negrito (⌘B)") { $0.toggle(.bold) }
-            button("italic", "Itálico (⌘I)") { $0.toggle(.italic) }
-            button("underline", "Sublinhado (⌘U)") { $0.toggle(.underline) }
-            button("strikethrough", "Riscado") { $0.toggle(.strike) }
+            button("textformat.size.larger", String(localized: "Heading")) { $0.toggle(.heading) }
+            button("bold", String(localized: "Bold (⌘B)")) { $0.toggle(.bold) }
+            button("italic", String(localized: "Italic (⌘I)")) { $0.toggle(.italic) }
+            button("underline", String(localized: "Underline (⌘U)")) { $0.toggle(.underline) }
+            button("strikethrough", String(localized: "Strikethrough")) { $0.toggle(.strike) }
             Divider().frame(height: 12).padding(.horizontal, 3)
-            button("list.bullet", "Lista") { $0.toggleList(.bullet) }
-            button("checklist", "Lista de tarefas") { $0.toggleList(.check) }
-            button("chevron.left.forwardslash.chevron.right", "Bloco de código (a linguagem vai depois de ```)") { $0.toggleCode() }
+            button("list.bullet", String(localized: "List")) { $0.toggleList(.bullet) }
+            button("checklist", String(localized: "Checklist")) { $0.toggleList(.check) }
+            button("chevron.left.forwardslash.chevron.right", String(localized: "Code block (the language goes after ```)")) { $0.toggleCode() }
             Spacer(minLength: 0)
         }
     }

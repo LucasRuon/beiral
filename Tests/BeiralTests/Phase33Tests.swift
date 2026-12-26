@@ -172,7 +172,7 @@ import Testing
         let one = try await Archive.zip([a], into: out)
         let many = try await Archive.zip([a, b], into: out)
         let again = try await Archive.zip([a, b], into: out)
-        #expect([one, many, again].map(\.lastPathComponent) == ["a.zip", "Arquivos.zip", "Arquivos 2.zip"])
+        #expect([one, many, again].map(\.lastPathComponent) == ["a.zip", "Files.zip", "Files 2.zip"])
         let open = dir.url.appendingPathComponent("aberto")
         try await Tools.run(URL(fileURLWithPath: "/usr/bin/ditto"), ["-x", "-k", many.path, open.path], failure: "abrir")
         #expect(try FileManager.default.contentsOfDirectory(atPath: open.path).sorted() == ["a.txt", "b.txt"])
@@ -191,9 +191,9 @@ import Testing
         #expect(FileConverter.external(for: urls("a.png", "b.mov"), find: all).isEmpty)
         #expect(FileConverter.external(for: [], find: all).isEmpty)
         #expect(FileConverter.external(for: urls("a.gif"), find: none)
-            == [.init(target: .webp, missing: "instale o gif2webp (brew install webp)")])
+            == [.init(target: .webp, missing: "install gif2webp (brew install webp)")])
         #expect(FileConverter.external(for: urls("a.mp4"), find: none)
-            == [.init(target: .gif, missing: "instale o ffmpeg (brew install ffmpeg)")])
+            == [.init(target: .gif, missing: "install ffmpeg (brew install ffmpeg)")])
     }
 
     @Test(.enabled(if: Tools.find("cwebp") != nil)) func converteParaWebP() async throws {
@@ -229,7 +229,7 @@ import Testing
 @Suite struct TrayActivityTests {
     @Test @MainActor func atalhoDoTrayEConversao() {
         let one = TrayShortcut.activity(["/a"]), four = TrayShortcut.activity(["/a", "/b", "/c", "/d"])
-        #expect(one.detail == "1 arquivo" && four.detail == "4 arquivos")
+        #expect(one.detail == "1 file" && four.detail == "4 files")
         #expect(one != four)
         // Trocar um dos três primeiros redesenha; o quinto não muda nada.
         #expect(TrayShortcut.activity(["/a", "/b"]) != TrayShortcut.activity(["/a", "/x"]))

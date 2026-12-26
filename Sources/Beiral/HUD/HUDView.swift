@@ -53,7 +53,7 @@ struct HUDView: View {
 
     @ViewBuilder private func trailing(segments: Int) -> some View {
         if event.kind == .capsLock {
-            Text(event.capsOn ? "Ligado" : "Desligado")
+            Text(event.capsOn ? "On" : "Off")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(maxWidth: .infinity, alignment: style == .inline ? .trailing : .leading)
@@ -96,7 +96,7 @@ struct HeaderHUD: View {
         HStack(spacing: 5) {
             HUDIcon(event: event, size: 11).frame(width: 18)
             if event.kind == .capsLock {
-                Text(event.capsOn ? "Caps Lock ligado" : "Caps Lock desl.")
+                Text(event.capsOn ? "Caps Lock on" : "Caps Lock off")
                     .font(.system(size: 10.5, weight: .semibold)).lineLimit(1).fixedSize()
                 Spacer(minLength: 0)
             } else {

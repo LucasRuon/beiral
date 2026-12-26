@@ -59,9 +59,9 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(s.upcomingHours(after: now, count: 3).map(\.temperature) == [11, 12, 13])
         #expect(s.hourLabel(s.upcomingHours(after: now, count: 1)[0].time) == "11h")
         #expect(s.days.count == 3 && s.days[1].rainChance == nil)
-        #expect(s.clock(s.days[0].sunrise!) == "06:00")
-        #expect(s.clock(s.days[0].sunset!) == "18:30")
-        #expect(s.weekday(s.days[0].date) == "Qua")
+        #expect(s.clock(s.days[0].sunrise!) == "6:00\u{202F}AM")
+        #expect(s.clock(s.days[0].sunset!) == "6:30\u{202F}PM")
+        #expect(s.weekday(s.days[0].date) == "Wed")
     }
 
     @Test func depoisDaMeiaNoiteOntemSai() throws {
@@ -100,7 +100,7 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         #expect(TemperatureUnit.celsius.text(24.6) == "25°")
         #expect(TemperatureUnit.fahrenheit.text(24.6) == "76°")
         #expect(WeatherCondition(code: 0, isDay: false).symbol == "moon.stars.fill")
-        #expect(WeatherCondition(code: 95, isDay: true).title == "Trovoadas")
+        #expect(WeatherCondition(code: 95, isDay: true).title == "Thunderstorms")
         #expect([0, 50, 51, 150, 151, 301].map { AirQualityLevel(aqi: $0) }
                 == [.good, .good, .moderate, .sensitive, .unhealthy, .hazardous])
     }
@@ -254,6 +254,6 @@ private func makeDefaults() -> (UserDefaults, () -> Void) {
         let service = makeService(requests, temp, d) { city }
         service.use(.current)
         await service.refresh()
-        #expect(service.snapshot?.placeKey == "38.72,-9.13" && service.placeName == "Local atual")
+        #expect(service.snapshot?.placeKey == "38.72,-9.13" && service.placeName == "Current location")
     }
 }

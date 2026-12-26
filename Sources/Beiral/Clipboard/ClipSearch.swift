@@ -1,6 +1,7 @@
 import Foundation
 
-/// Busca com filtros: `app:safari tipo:imagem data:hoje "frase exata" palavra` (portado da Prancheta).
+/// Search with filters: `app:safari type:image date:today "exact phrase" word` (ported from Prancheta). Keys and values
+/// work in English and Portuguese whatever the interface language is.
 struct ClipSearch: Equatable {
     var apps: [String] = []
     var types: [String] = []
@@ -18,7 +19,7 @@ struct ClipSearch: Equatable {
             case .app: ["app"]
             case .type: ["tipo", "type"]
             case .date: ["data", "date", "quando"]
-            case .category: ["pinboard", "categoria"]
+            case .category: ["pinboard", "category", "categoria"]
             }
         }
     }
@@ -30,6 +31,8 @@ struct ClipSearch: Equatable {
         "imagem": "imagem", "imagens": "imagem", "image": "imagem", "img": "imagem", "print": "imagem", "foto": "imagem",
         "arquivo": "arquivo", "arquivos": "arquivo", "file": "arquivo",
         "sensivel": "sensivel", "sensiveis": "sensivel", "senha": "sensivel", "senhas": "sensivel",
+        "sensitive": "sensivel", "password": "sensivel", "passwords": "sensivel",
+        "colors": "cor", "images": "imagem", "files": "arquivo",
     ]
     private static let dateAliases = [
         "hoje": "hoje", "today": "hoje", "ontem": "ontem", "yesterday": "ontem",
@@ -70,7 +73,7 @@ struct ClipSearch: Equatable {
 
     private static func unquote(_ text: String) -> String { text.replacingOccurrences(of: "\"", with: "") }
 
-    init(_ input: String, now: Date = .now, calendar: Calendar = .current) {
+    init(_ input: String, now: Date = .now, calendar: Calendar = .current, locale: Locale = .current) {
         func term(_ token: String) {
             let text = Self.fold(Self.unquote(token))
             if !text.isEmpty { terms.append(Array(text.utf8)) }
@@ -85,13 +88,24 @@ struct ClipSearch: Equatable {
             case .type:
                 if let type = Self.typeAliases[Self.fold(value)] { types.append(type) } else { term(token) }
             case .date:
-                if let range = Self.range(value, now: now, calendar: calendar) { dates.append(range) } else { term(token) }
+                if let range = Self.range(value, now: now, calendar: calendar, locale: locale) {
+                    dates.append(range)
+                } else {
+                    term(token)
+                }
             }
         }
     }
 
-    /// `hoje`, `ontem`, `semana`, `mês`, dd/mm, dd/mm/aaaa ou aaaa-mm-dd.
-    private static func range(_ value: String, now: Date, calendar: Calendar) -> Range<Date>? {
+    /// Whether the Mac's region writes the month before the day.
+    static func monthComesFirst(_ locale: Locale) -> Bool {
+        let format = DateFormatter.dateFormat(fromTemplate: "Md", options: 0, locale: locale) ?? "M/d"
+        guard let month = format.firstIndex(of: "M"), let day = format.firstIndex(of: "d") else { return true }
+        return month < day
+    }
+
+    /// `today`, `yesterday`, `week`, `month` (or in Portuguese), a slash date in the region's order, or yyyy-mm-dd.
+    private static func range(_ value: String, now: Date, calendar: Calendar, locale: Locale) -> Range<Date>? {
         let today = calendar.startOfDay(for: now)
         func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today) ?? today }
         switch dateAliases[fold(value)] {
@@ -106,14 +120,17 @@ struct ClipSearch: Equatable {
         if value.contains("-"), numbers.count == 3 {
             (parts.year, parts.month, parts.day) = (numbers[0], numbers[1], numbers[2])
         } else if value.contains("/"), numbers.count == 2 || numbers.count == 3 {
-            parts.day = numbers[0]
-            parts.month = numbers[1]
+            let monthFirst = monthComesFirst(locale)
+            parts.day = numbers[monthFirst ? 1 : 0]
+            parts.month = numbers[monthFirst ? 0 : 1]
             let year = numbers.count == 3 ? numbers[2] : calendar.component(.year, from: now)
             parts.year = year < 100 ? year + 2000 : year
         } else {
             return nil
         }
+        // `Calendar` rolls 25/12 over into another month: both parts must come back as written.
         guard let start = calendar.date(from: parts), calendar.component(.day, from: start) == parts.day,
+              calendar.component(.month, from: start) == parts.month,
               let end = calendar.date(byAdding: .day, value: 1, to: start) else { return nil }
         return start..<end
     }
@@ -136,7 +153,7 @@ struct ClipSearch: Equatable {
             return false
         }
         if !apps.isEmpty {
-            let names = Self.fold([item.appName, item.app].compactMap { $0 }.joined(separator: "\n"))
+            let names = Self.fold([item.appName, item.sourceName, item.app].compactMap { $0 }.joined(separator: "\n"))
             if !apps.contains(where: { names.contains($0) }) { return false }
         }
         if !categories.isEmpty {
@@ -159,20 +176,25 @@ struct ClipSearch: Equatable {
         }
     }
 
-    /// Depois de `app:`, `tipo:` ou `data:`, os valores; antes, duas letras de uma chave sugerem a chave.
-    static func suggestions(for input: String, apps: [String]) -> Suggestions? {
+    /// After `app:`, `type:` or `date:`, the values; before that, two letters of a key suggest the key. Both come out
+    /// in the interface language.
+    static func suggestions(for input: String, apps: [String], language: AppLanguage = .current) -> Suggestions? {
+        let portuguese = language == .portuguese
         guard let last = tokenize(input).last, !input.hasSuffix(" ") else { return nil }
         guard let (key, typed) = split(last) else {
             let word = fold(last)
             guard word.count >= 2, word.allSatisfy(\.isLetter) else { return nil }
-            let options = ["app", "tipo", "data"].filter { $0.hasPrefix(word) }.map { $0 + ":" }
+            let keys = portuguese ? ["app", "tipo", "data"] : ["app", "type", "date"]
+            let options = keys.filter { $0.hasPrefix(word) }.map { $0 + ":" }
             return options.isEmpty ? nil : Suggestions(replacing: last, options: options)
         }
         let candidates: [String]
         switch key {
         case .app: candidates = apps
-        case .type: candidates = ["texto", "link", "cor", "imagem", "arquivo", "sensível"]
-        case .date: candidates = ["hoje", "ontem", "semana", "mês"]
+        case .type:
+            candidates = portuguese ? ["texto", "link", "cor", "imagem", "arquivo", "sensível"]
+                : ["text", "link", "color", "image", "file", "sensitive"]
+        case .date: candidates = portuguese ? ["hoje", "ontem", "semana", "mês"] : ["today", "yesterday", "week", "month"]
         case .category: return nil
         }
         let typedFolded = fold(typed)
@@ -215,7 +237,7 @@ final class ClipSearchIndex {
         // O texto escondido não entra na busca: acharia por adivinhação o que não se mostra.
         let hidden = item.sensitiveKind
         let source = Source(fields: [hidden == nil ? item.text : hidden?.label, item.paths.isEmpty ? nil : item.fileNames,
-                                     item.appName, item.kind.title, item.title, hidden == nil ? item.ocr : nil,
+                                     item.sourceName, item.kind.title, item.title, hidden == nil ? item.ocr : nil,
                                      hidden == nil ? item.linkTitle : nil])
         lock.lock()
         defer { lock.unlock() }

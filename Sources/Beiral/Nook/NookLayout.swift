@@ -12,8 +12,8 @@ enum NookItem: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .media: "Tocando agora"
-        case .tray: "Bandeja"
+        case .media: String(localized: "Now playing")
+        case .tray: String(localized: "Shelf")
         default: widget?.title ?? rawValue
         }
     }

@@ -16,7 +16,7 @@ enum VideoQuality: String, CaseIterable, Identifiable {
         case .p360: 360
         }
     }
-    var title: String { height.map { "\($0)p" + (converts ? " (converte)" : "") } ?? "Automática" }
+    var title: String { height.map { "\($0)p" + (converts ? String(localized: " (converts)") : "") } ?? String(localized: "automatic.feminine", defaultValue: "Automatic") }
     /// Acima de 1080p o YouTube só entrega VP9 e AV1: o `ffmpeg` converte para HEVC, que o Mac toca em qualquer app.
     var converts: Bool { (height ?? 0) > 1080 }
     /// Sem o `ffmpeg` as qualidades que convertem não são oferecidas.
@@ -37,7 +37,7 @@ enum VideoFolder {
     }
 
     static func name(of folder: URL) -> String {
-        folder.standardizedFileURL == downloads.standardizedFileURL ? "Downloads" : folder.lastPathComponent
+        folder.standardizedFileURL == downloads.standardizedFileURL ? String(localized: "Downloads") : folder.lastPathComponent
     }
 
     @MainActor static func choose(_ d: UserDefaults = .standard) {
@@ -46,7 +46,7 @@ enum VideoFolder {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.directoryURL = current(d)
-        panel.prompt = "Escolher"
+        panel.prompt = String(localized: "Choose")
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         d.set(url.path, forKey: Pref.videoFolder)
@@ -80,9 +80,13 @@ struct VideoRecord: Codable, Identifiable, Equatable {
 
     /// "youtube.com · 12,3 MB · hoje".
     var summary: String {
-        [site, size > 0 ? size.formatted(.byteCount(style: .file)) : nil,
-         date.formatted(.relative(presentation: .named).locale(Locale(identifier: "pt_BR")))]
+        [site, size > 0 ? size.formatted(.byteCount(style: .file)) : nil, Self.when(date)]
             .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "today", "yesterday", "2 days ago", in the interface language.
+    static func when(_ date: Date, language: AppLanguage = .current) -> String {
+        date.formatted(.relative(presentation: .named).locale(language.locale))
     }
 }
 

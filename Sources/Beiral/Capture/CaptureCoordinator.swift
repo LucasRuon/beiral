@@ -12,25 +12,25 @@ enum CaptureAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .area: "Área"
-        case .window: "Janela"
-        case .fullscreen: "Tela"
-        case .previous: "Área anterior"
-        case .timer: "Com timer"
-        case .allInOne: "Tudo em um"
-        case .scroll: "Rolagem"
-        case .text: "Copiar texto"
-        case .record: "Gravar"
-        case .recordGIF: "Gravar GIF"
-        case .restore: "Reabrir última"
-        case .clipboardImage: "Imagem copiada"
-        case .editor: "Abrir no editor…"
-        case .desktopIcons: "Ícones da mesa"
-        case .pinArea: "Fixar área na tela"
-        case .pinImage: "Fixar imagem…"
-        case .pinClipboard: "Fixar imagem copiada"
-        case .togglePins: "Mostrar ou esconder fixadas"
-        case .history: "Histórico de capturas…"
+        case .area: String(localized: "Area")
+        case .window: String(localized: "Window")
+        case .fullscreen: String(localized: "Screen")
+        case .previous: String(localized: "Previous Area")
+        case .timer: String(localized: "With Timer")
+        case .allInOne: String(localized: "All-in-One")
+        case .scroll: String(localized: "Scrolling")
+        case .text: String(localized: "Copy Text")
+        case .record: String(localized: "Record")
+        case .recordGIF: String(localized: "Record GIF")
+        case .restore: String(localized: "Reopen Last")
+        case .clipboardImage: String(localized: "Copied Image")
+        case .editor: String(localized: "Open in Editor…")
+        case .desktopIcons: String(localized: "Desktop Icons")
+        case .pinArea: String(localized: "Pin Area to Screen")
+        case .pinImage: String(localized: "Pin Image…")
+        case .pinClipboard: String(localized: "Pin Copied Image")
+        case .togglePins: String(localized: "Show or Hide Pinned")
+        case .history: String(localized: "Capture History…")
         }
     }
 
@@ -81,10 +81,10 @@ enum CapturePermission {
             return CGRequestScreenCaptureAccess()
         case .explain:
             let alert = NSAlert()
-            alert.messageText = "Falta a permissão de Gravação de Tela"
-            alert.informativeText = "Ligue o Beiral em Ajustes do Sistema > Privacidade e Segurança > Gravação de Tela e Áudio do Sistema. O macOS pode pedir para reabrir o app."
-            alert.addButton(withTitle: "Abrir Ajustes do Sistema")
-            alert.addButton(withTitle: "Agora não")
+            alert.messageText = String(localized: "The Screen Recording permission is missing")
+            alert.informativeText = String(localized: "Turn on Beiral in System Settings > Privacy & Security > Screen & System Audio Recording. macOS may ask you to relaunch the app.")
+            alert.addButton(withTitle: String(localized: "Open System Settings"))
+            alert.addButton(withTitle: String(localized: "Not Now"))
             NSApp.activate(ignoringOtherApps: true)
             if alert.runModal() == .alertFirstButtonReturn { NSWorkspace.shared.open(AppPermission.screenAudio.settingsURL) }
             return false
@@ -124,7 +124,7 @@ final class CaptureCoordinator: ObservableObject {
     /// Com o módulo desligado, avisa e não faz nada.
     private var isOff: Bool {
         guard !AppModule.capture.isOn() else { return false }
-        CaptureNotice.info("A Captura está desligada (Ajustes > Módulos).")
+        CaptureNotice.info(String(localized: "Capture is off (Settings > Modules)."))
         return true
     }
 
@@ -139,7 +139,7 @@ final class CaptureCoordinator: ObservableObject {
         if action == .desktopIcons {
             DesktopIcons.shared.toggle()
             revision += 1
-            CaptureNotice.info(DesktopIcons.shared.isHidden ? "Ícones da mesa escondidos" : "Ícones da mesa de volta")
+            CaptureNotice.info(DesktopIcons.shared.isHidden ? String(localized: "Desktop icons hidden") : String(localized: "Desktop icons are back"))
             return
         }
         AllInOneBar.close()
@@ -305,7 +305,7 @@ final class CaptureCoordinator: ObservableObject {
 
     private func capturePrevious() {
         guard let last = lastArea, let screen = NSScreen.with(displayID: last.displayID) else {
-            CaptureNotice.info("Ainda não há área anterior: escolha uma.")
+            CaptureNotice.info(String(localized: "There’s no previous area yet: choose one."))
             select()
             return
         }
@@ -338,7 +338,7 @@ final class CaptureCoordinator: ObservableObject {
         do {
             let result = try await TextRecognizer.recognize(image, language: language)
             let output = TextRecognizer.output(result, keepLineBreaks: d.bool(forKey: Pref.captureTextLineBreaks))
-            guard !output.isEmpty else { return CaptureNotice.info("Não achei texto na área.") }
+            guard !output.isEmpty else { return CaptureNotice.info(String(localized: "No text found in the area.")) }
             let sensitive = TextRecognizer.isSensitive(result, categories: SensitiveCategories.current(d))
             // Com a proteção de dados sensíveis desligada, o texto entra no histórico como qualquer cópia.
             let protect = d.object(forKey: Pref.clipboardSensitive) as? Bool ?? true
@@ -349,7 +349,7 @@ final class CaptureCoordinator: ObservableObject {
             }
             CaptureNotice.info(TextRecognizer.notice(for: output, isCode: !result.codes.isEmpty, sensitive: sensitive))
         } catch {
-            CaptureNotice.error("Não consegui ler o texto: \(error.localizedDescription)")
+            CaptureNotice.error(String(localized: "Couldn’t read the text: \(error.localizedDescription)"))
         }
     }
 
@@ -364,7 +364,7 @@ final class CaptureCoordinator: ObservableObject {
         if d.bool(forKey: Pref.captureSound) {
             (CaptureShutter(rawValue: d.string(forKey: Pref.captureShutter) ?? "") ?? .system).play()
         }
-        var name = CaptureOutput.baseName(pattern: d.string(forKey: Pref.captureNamePattern) ?? CaptureOutput.defaultPattern, app: sourceApp)
+        var name = CaptureOutput.baseName(pattern: d.string(forKey: Pref.captureNamePattern) ?? CaptureOutput.defaultPattern(), app: sourceApp)
         if after.save, d.bool(forKey: Pref.captureAskName) { name = askName(suggested: name) }
         let format = CaptureFormat(rawValue: d.string(forKey: Pref.captureFormat) ?? "") ?? .png
         let suffix = d.bool(forKey: Pref.captureRetinaSuffix)
@@ -387,7 +387,7 @@ final class CaptureCoordinator: ObservableObject {
                 saved = false
                 url = try CaptureOutput.write(image, scale: scale, format: format, name: name, retinaSuffix: suffix,
                                               in: CaptureFolders.temporary)
-                CaptureNotice.error("Não consegui salvar na pasta: \(error.localizedDescription)")
+                CaptureNotice.error(String(localized: "Couldn’t save to the folder: \(error.localizedDescription)"))
             }
             let item = CaptureItem(image: image, fileURL: url, scale: scale, isSaved: saved)
             lastItem = item
@@ -415,12 +415,12 @@ final class CaptureCoordinator: ObservableObject {
 
     private func askName(suggested: String) -> String {
         let alert = NSAlert()
-        alert.messageText = "Nome da captura"
+        alert.messageText = String(localized: "Capture name")
         let field = NSTextField(string: suggested)
         field.frame = CGRect(x: 0, y: 0, width: 320, height: 24)
         alert.accessoryView = field
-        alert.addButton(withTitle: "Salvar")
-        alert.addButton(withTitle: "Usar o nome padrão")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Use Default Name"))
         alert.window.initialFirstResponder = field
         NSApp.activate(ignoringOtherApps: true)
         let response = alert.runModal()
@@ -441,7 +441,7 @@ final class CaptureCoordinator: ObservableObject {
             let fps = max(1, d.integer(forKey: Pref.recordGIFFPS)), width = max(100, d.integer(forKey: Pref.recordGIFWidth))
             let length = await RecordingAssembly.duration(video)
             if GIFExporter.frameCount(duration: length, fps: fps) > GIFExporter.maxFrames {
-                CaptureNotice.error("Longa demais para GIF: ficou o vídeo.")
+                CaptureNotice.error(String(localized: "Too long for GIF: the video was kept."))
             } else {
                 do {
                     try await GIFExporter.export(video, to: gif, fps: fps, maxWidth: width)
@@ -449,7 +449,7 @@ final class CaptureCoordinator: ObservableObject {
                     url = gif
                 } catch {
                     try? FileManager.default.removeItem(at: gif)
-                    CaptureNotice.error("Não consegui criar o GIF: ficou o vídeo.")
+                    CaptureNotice.error(String(localized: "Couldn’t create the GIF: the video was kept."))
                 }
             }
         }
@@ -463,7 +463,7 @@ final class CaptureCoordinator: ObservableObject {
         if d.bool(forKey: Pref.captureQuickAccess) {
             QuickAccess.shared.show(item)
         } else {
-            CaptureNotice.info(item.kind == .gif ? "GIF salvo" : "Gravação salva")
+            CaptureNotice.info(item.kind == .gif ? String(localized: "GIF saved") : String(localized: "Recording saved"))
         }
     }
 
@@ -482,7 +482,7 @@ final class CaptureCoordinator: ObservableObject {
             if d.bool(forKey: Pref.captureQuickAccess) {
                 QuickAccess.shared.show(item)
             } else {
-                CaptureNotice.info(item.kind == .gif ? "GIF salvo" : "Vídeo salvo")
+                CaptureNotice.info(item.kind == .gif ? String(localized: "GIF saved") : String(localized: "Video saved"))
             }
         }
     }
@@ -495,7 +495,7 @@ final class CaptureCoordinator: ObservableObject {
         } else if let url = CaptureRecents.list(d).first {
             open(url, external: false)
         } else {
-            CaptureNotice.info("Nenhuma captura recente.")
+            CaptureNotice.info(String(localized: "No recent capture."))
         }
     }
 
@@ -523,7 +523,7 @@ final class CaptureCoordinator: ObservableObject {
 
     private func item(at url: URL, external: Bool) -> CaptureItem? {
         guard let (image, scale) = CaptureOutput.read(CGImageSourceCreateWithURL(url as CFURL, nil)) else {
-            CaptureNotice.error("Não consegui abrir \(url.lastPathComponent).")
+            CaptureNotice.error(String(localized: "Couldn’t open \(url.lastPathComponent)."))
             return nil
         }
         return CaptureItem(image: image, fileURL: url, scale: scale, isSaved: !CaptureFolders.isTemporary(url), isExternal: external)
@@ -556,9 +556,9 @@ final class CaptureCoordinator: ObservableObject {
         guard !ClipPasteboard.isHidden(pasteboard),
               let data = pasteboard.data(forType: .png) ?? pasteboard.data(forType: .tiff),
               let (image, scale) = CaptureOutput.read(CGImageSourceCreateWithData(data as CFData, nil)),
-              let url = try? CaptureOutput.write(image, scale: scale, format: .png, name: "Imagem copiada", retinaSuffix: false,
+              let url = try? CaptureOutput.write(image, scale: scale, format: .png, name: String(localized: "Copied Image"), retinaSuffix: false,
                                                  in: CaptureFolders.temporary) else {
-            CaptureNotice.info("Não há imagem na área de transferência.")
+            CaptureNotice.info(String(localized: "There’s no image on the clipboard."))
             return nil
         }
         return CaptureItem(image: image, fileURL: url, scale: scale, isSaved: false)
@@ -574,7 +574,7 @@ final class CaptureCoordinator: ObservableObject {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
         panel.allowsMultipleSelection = true
-        panel.prompt = "Fixar"
+        panel.prompt = String(localized: "Pin")
         NSApp.activate(ignoringOtherApps: true)
         if panel.runModal() == .OK { panel.urls.forEach { pin($0, external: true) } }
     }
@@ -589,7 +589,7 @@ final class CaptureCoordinator: ObservableObject {
         if let url = CaptureRecents.list(d).first(where: { CaptureItem.Kind($0) == .image }) {
             pin(url)
         } else {
-            CaptureNotice.info("Nenhuma captura recente.")
+            CaptureNotice.info(String(localized: "No recent capture."))
         }
     }
 }
@@ -599,7 +599,7 @@ final class CaptureCoordinator: ObservableObject {
 enum CaptureNotice {
     static func info(_ text: String) { post(text, symbol: "camera.viewfinder", tint: .white) }
     static func error(_ text: String) {
-        NSLog("Beiral Captura: \(text)")
+        NSLog("Beiral Capture: \(text)")
         // Durante a gravação (prioridade 100) o aviso passa na frente, para o texto ser lido.
         post(text, symbol: "exclamationmark.triangle.fill", tint: .orange,
              priority: RecordingController.shared.phase == .idle ? 60 : 101)
@@ -607,6 +607,6 @@ enum CaptureNotice {
 
     private static func post(_ text: String, symbol: String, tint: Color, priority: Int = 60) {
         LiveActivityService.shared.post(LiveActivity(id: "capture", kind: .capture, symbol: symbol, tint: tint,
-                                                     title: "Captura", detail: text, priority: priority), duration: 3)
+                                                     title: String(localized: "Capture"), detail: text, priority: priority), duration: 3)
     }
 }

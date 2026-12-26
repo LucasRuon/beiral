@@ -4,10 +4,10 @@ enum RecordingResolution: String, CaptureOption {
     case original, oneX, p1080, p720
     var title: String {
         switch self {
-        case .original: "Original"
-        case .oneX: "1x (sem Retina)"
-        case .p1080: "Até 1080p"
-        case .p720: "Até 720p"
+        case .original: String(localized: "Original")
+        case .oneX: String(localized: "1x (no Retina)")
+        case .p1080: String(localized: "Up to 1080p")
+        case .p720: String(localized: "Up to 720p")
         }
     }
 
@@ -29,9 +29,9 @@ enum KeystrokeMode: String, CaptureOption {
     case off, shortcuts, all
     var title: String {
         switch self {
-        case .off: "Nenhuma"
-        case .shortcuts: "Só atalhos"
-        case .all: "Todas"
+        case .off: String(localized: "none.feminine", defaultValue: "None")
+        case .shortcuts: String(localized: "Shortcuts only")
+        case .all: String(localized: "all.feminine", defaultValue: "All")
         }
     }
 }

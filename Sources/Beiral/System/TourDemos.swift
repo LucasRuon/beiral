@@ -47,7 +47,7 @@ struct TourDemo: View {
                     Divider().frame(height: 56)
                     VStack(spacing: 4) {
                         Text("13").font(.system(size: 30, weight: .bold))
-                        Text("junho").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text("June").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -64,8 +64,8 @@ struct TourDemo: View {
                     HStack(spacing: 14) {
                         TourArtwork(size: 64)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("Chuva no telhado").font(.system(size: 15, weight: .semibold))
-                            Text("Rádio tranquila").font(.system(size: 12)).foregroundStyle(.secondary)
+                            Text("Rain on the roof").font(.system(size: 15, weight: .semibold))
+                            Text("Quiet Radio").font(.system(size: 12)).foregroundStyle(.secondary)
                         }
                         Spacer()
                         TourEqualizer(t: t)
@@ -88,16 +88,16 @@ struct TourDemo: View {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
                         Circle().fill(asking ? Color.orange : .green).frame(width: 8, height: 8)
-                        Text("loja-exemplo").font(.system(size: 13, weight: .semibold))
+                        Text("sample-shop").font(.system(size: 13, weight: .semibold))
                         Spacer()
-                        Text(asking ? "pede permissão" : "trabalhando").font(.system(size: 11)).foregroundStyle(.secondary)
+                        Text(asking ? "asks for permission" : "working").font(.system(size: 11)).foregroundStyle(.secondary)
                     }
-                    Text(asking ? "$ swift test" : "Lendo Carrinho.swift")
+                    Text(asking ? "$ swift test" : "Reading Cart.swift")
                         .font(.system(size: 12, design: .monospaced))
                     if asking {
                         HStack(spacing: 10) {
-                            pill("Permitir", .green.opacity(t > 3.2 ? 0.9 : 0.45))
-                            pill("Negar", .white.opacity(0.16))
+                            pill(String(localized: "Allow"), .green.opacity(t > 3.2 ? 0.9 : 0.45))
+                            pill(String(localized: "Deny"), .white.opacity(0.16))
                         }
                     } else {
                         TourBar(value: t / 1.8, width: 350)
@@ -117,7 +117,7 @@ struct TourDemo: View {
     /// A prateleira sobe da borda de baixo e o segundo cartão é escolhido.
     private func clipboard(_ t: Double) -> some View {
         let up = TourTime.ease(t, from: 0.4, to: 1.0) - TourTime.ease(t, from: 4.2, to: 4.8)
-        let cards = [("link", "exemplo.com/pagina"), ("text.alignleft", "Pauta de segunda"), ("paintpalette", "#2F6FED"), ("photo", "Imagem 800 × 600")]
+        let cards = [("link", "exemplo.com/pagina"), ("text.alignleft", String(localized: "Monday agenda")), ("paintpalette", "#2F6FED"), ("photo", String(localized: "Image 800 × 600"))]
         return TourScreen {
             VStack {
                 Spacer()
@@ -152,15 +152,15 @@ struct TourDemo: View {
                         .overlay(Image(systemName: done >= 1 ? "checkmark" : "play.fill").font(.system(size: 18)))
                         .frame(width: 84, height: 54)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Aula de violão, parte 1").font(.system(size: 13, weight: .semibold))
+                        Text("Guitar lesson, part 1").font(.system(size: 13, weight: .semibold))
                         if t < 1.4 {
                             HStack(spacing: 10) {
-                                Text("Link de vídeo").font(.system(size: 11)).foregroundStyle(.secondary)
-                                pill("Baixar", Color.accentColor.opacity(t > 1.0 ? 1 : 0.6))
+                                Text("Video link").font(.system(size: 11)).foregroundStyle(.secondary)
+                                pill(String(localized: "Download"), Color.accentColor.opacity(t > 1.0 ? 1 : 0.6))
                             }
                         } else {
                             TourBar(value: done, width: 220)
-                            Text(done >= 1 ? "Em Downloads" : "Baixando \(Int(done * 100))%")
+                            Text(done >= 1 ? "In Downloads" : "Downloading \(Int(done * 100))%")
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                         }
                     }
@@ -187,7 +187,7 @@ struct TourDemo: View {
             ZStack(alignment: .topLeading) {
                 VStack(spacing: 6) {
                     Image(systemName: drop >= 1 ? "doc.richtext.fill" : "tray.and.arrow.down").font(.system(size: 24))
-                    Text(drop >= 1 ? "1 arquivo" : "Solte aqui").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text(drop >= 1 ? "1 file" : "Drop here").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
                 .frame(width: 112, height: 112)
                 .background(.black, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -239,8 +239,8 @@ struct TourDemo: View {
     }
 
     private func prompter(_ t: Double) -> some View {
-        let lines = ["Olá! Hoje eu mostro o projeto.", "Primeiro, o problema.", "Depois, como resolvemos.",
-                     "Em seguida, um exemplo.", "Por fim, o que vem agora.", "Obrigado por assistir."]
+        let lines = [String(localized: "Hi! Today I’ll show the project."), String(localized: "First, the problem."), String(localized: "Then, how we solved it."),
+                     String(localized: "Next, an example."), String(localized: "Finally, what comes now."), String(localized: "Thanks for watching.")]
         return TourScreen {
             TourNotch(open: 1, size: CGSize(width: 390, height: 150)) {
                 VStack(spacing: 10) {
@@ -357,7 +357,7 @@ struct TourMiniPlayer: View {
         HStack(spacing: 12) {
             TourArtwork(size: 52)
             VStack(alignment: .leading, spacing: 5) {
-                Text("Chuva no telhado").font(.system(size: 12, weight: .semibold))
+                Text("Rain on the roof").font(.system(size: 12, weight: .semibold))
                 HStack(spacing: 14) {
                     Image(systemName: "backward.fill"); Image(systemName: "pause.fill"); Image(systemName: "forward.fill")
                 }

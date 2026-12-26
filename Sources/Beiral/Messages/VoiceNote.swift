@@ -60,6 +60,7 @@ final class VoiceRecorder: ObservableObject {
             try? FileManager.default.removeItem(at: folder)
         }
     }
+    /// Stored: the sweep finds the notes by this name, so it does not follow the interface language.
     nonisolated private static let prefix = "Nota de voz "
 
     /// Gravações paradas de outras conversas, esperando cada uma na sua.
@@ -114,7 +115,7 @@ final class VoiceRecorder: ObservableObject {
         }
     }
 
-    private static let denied = "Sem acesso ao microfone: libere em Ajustes do Sistema > Privacidade e Segurança > Microfone."
+    private static let denied = String(localized: "No microphone access: allow it in System Settings > Privacy & Security > Microphone.")
 
     private func record() {
         let folder = Self.folder
@@ -128,7 +129,7 @@ final class VoiceRecorder: ObservableObject {
         let settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 44100,
                                        AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 64000]
         guard let r = try? AVAudioRecorder(url: url, settings: settings), r.record(forDuration: Self.limit) else {
-            state = .failed("Não foi possível gravar. Há um microfone ligado?")
+            state = .failed(String(localized: "Couldn’t record. Is a microphone connected?"))
             return
         }
         recorder = r

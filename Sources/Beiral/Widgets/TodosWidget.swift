@@ -11,25 +11,25 @@ struct TodosWidget: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "plus.circle.fill").foregroundStyle(.secondary)
-                TextField("Nova tarefa", text: $draft)
+                TextField("New to-do", text: $draft)
                     .textFieldStyle(.plain).font(.system(size: 13))
                     .focused($focused)
                     .onSubmit { store.add(draft); draft = ""; focused = true }
                 if shown.contains(where: \.done) {
-                    Button("Arquivar feitos") { store.archiveDone() }
+                    Button("Archive Done") { store.archiveDone() }
                         .buttonStyle(.plain).font(.system(size: 10)).foregroundStyle(.secondary)
                 }
                 Button { AppWindowController.showTodos() } label: {
                     Image(systemName: "macwindow").font(.system(size: 11, weight: .semibold))
                         .frame(width: 20, height: 20).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("Abrir a janela de To-dos")
+                .buttonStyle(.plain).foregroundStyle(.secondary).help("Open the To-dos window")
             }
             .padding(.horizontal, 12).frame(height: 32)
             .background(.white.opacity(0.09), in: Capsule())
 
             if shown.isEmpty {
-                Text("Nada a fazer. Digite acima e aperte Return.")
+                Text("Nothing to do. Type above and press Return.")
                     .font(.system(size: 12)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -62,7 +62,7 @@ private struct TodoRow: View {
                 Button { store.remove(item.id) } label: {
                     Image(systemName: "trash").font(.system(size: 11)).foregroundStyle(.secondary)
                 }
-                .buttonStyle(.plain).help("Apagar")
+                .buttonStyle(.plain).help(String(localized: "delete.apagar", defaultValue: "Delete"))
             } else if let due = item.due {
                 Text(TodoList.dueLabel(due, now: Date())).font(.system(size: 10))
                     .foregroundStyle(TodoList.isLate(item, now: Date()) ? Color.red : .secondary)
@@ -83,7 +83,7 @@ struct TodoCheck: View {
                 .foregroundStyle(item.done ? Color.green : .white.opacity(0.7))
         }
         .buttonStyle(.plain)
-        .help(item.done ? "Reabrir" : "Concluir")
+        .help(item.done ? "Reopen" : "Complete")
     }
 }
 
@@ -99,15 +99,15 @@ struct FocusTimerButton: View {
             Button { timers.cancel(running.id) } label: {
                 Image(systemName: "stop.circle.fill").font(.system(size: 13)).foregroundStyle(.orange)
             }
-            .buttonStyle(.plain).help("Cancelar o timer de foco")
+            .buttonStyle(.plain).help("Cancel the focus timer")
         } else {
             Menu {
-                ForEach([15, 25, 50], id: \.self) { m in Button("Foco de \(m) minutos") { timers.start(Double(m * 60), name: item.text, todo: item.id) } }
+                ForEach([15, 25, 50], id: \.self) { m in Button("\(m)-minute focus") { timers.start(Double(m * 60), name: item.text, todo: item.id) } }
             } label: {
                 Image(systemName: "timer").font(.system(size: 12))
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .foregroundStyle(.secondary).help("Timer de foco")
+            .foregroundStyle(.secondary).help("Focus timer")
         }
     }
 }

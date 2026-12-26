@@ -83,13 +83,13 @@ import Testing
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         // 1_800_000_000 = 15/01/2027 08:00 UTC.
-        #expect(limit(1, left: 7800).resetText(now: now, calendar: cal) == "às 10:10 (em 2 h 10 min)")
-        #expect(limit(1, left: 86_400).resetText(now: now, calendar: cal) == "amanhã às 08:00")
-        #expect(limit(1, left: 3 * 86_400).resetText(now: now, calendar: cal) == "18/01 às 08:00")
+        #expect(limit(1, left: 7800).resetText(now: now, calendar: cal) == "at 10:10 (in 2 h 10 min)")
+        #expect(limit(1, left: 86_400).resetText(now: now, calendar: cal) == "tomorrow at 08:00")
+        #expect(limit(1, left: 3 * 86_400).resetText(now: now, calendar: cal) == "01/18 at 08:00")
         #expect(UsageLimit.duration(3600) == "1 h")
-        #expect(UsageLimit.duration(3 * 86_400) == "3 dias")
-        #expect(limit(1, left: 1).name == "Sessão")
-        #expect(limit(1, left: 1, minutes: 10080).name == "Semana")
+        #expect(UsageLimit.duration(3 * 86_400) == "3 days")
+        #expect(limit(1, left: 1).name == "Session")
+        #expect(limit(1, left: 1, minutes: 10080).name == "Week")
     }
 
     @Test func limitesDoClaude() {

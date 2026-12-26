@@ -9,7 +9,7 @@ enum DragSkipKey: String, CaseIterable, Identifiable {
         switch self {
         case .function: "fn"
         case .shift: "⇧"
-        case .none: "Nenhuma"
+        case .none: String(localized: "none.feminine", defaultValue: "None")
         }
     }
     var flag: NSEvent.ModifierFlags? {

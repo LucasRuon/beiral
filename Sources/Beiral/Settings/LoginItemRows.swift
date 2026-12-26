@@ -10,16 +10,16 @@ struct LoginItemRows: View {
     nonisolated static func isOn(_ status: SMAppService.Status) -> Bool { status == .enabled || status == .requiresApproval }
 
     var body: some View {
-        Toggle("Abrir ao iniciar sessão", isOn: Binding(get: { Self.isOn(status) }, set: { apply($0) }))
+        Toggle("Launch at Login", isOn: Binding(get: { Self.isOn(status) }, set: { apply($0) }))
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 status = SMAppService.mainApp.status
             }
         if status == .requiresApproval {
             HStack {
-                Label("Falta aprovar o Beiral nos Itens de Início do macOS.", systemImage: "exclamationmark.triangle")
+                Label("Beiral still needs to be approved in the macOS Login Items.", systemImage: "exclamationmark.triangle")
                     .font(.callout).foregroundStyle(.orange)
                 Spacer()
-                Button("Abrir Itens de Início") { SMAppService.openSystemSettingsLoginItems() }
+                Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
             }
         }
     }

@@ -6,9 +6,9 @@ enum VideoResolution: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .original: "Original"
-        case .p1080: "Até 1080p"
-        case .p720: "Até 720p"
+        case .original: String(localized: "Original")
+        case .p1080: String(localized: "Up to 1080p")
+        case .p720: String(localized: "Up to 720p")
         }
     }
 
@@ -50,7 +50,7 @@ struct VideoRecipe {
 enum VideoExport {
     enum Failure: LocalizedError {
         case nothing
-        var errorDescription: String? { "Todos os trechos foram removidos: não há o que exportar." }
+        var errorDescription: String? { String(localized: "All segments were removed: there is nothing to export.") }
     }
 
     /// Os trechos que ficam, um atrás do outro, e a composição de vídeo quando há zoom ou mudança de tamanho.

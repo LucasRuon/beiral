@@ -61,15 +61,15 @@ struct NotchRootView: View {
             .onTapGesture { if !model.isOpen { model.openFromClosed() } }
             .contextMenu {
                 if !model.isFullscreen {
-                    Button("Editar espaço de trabalho…") { model.editNook() }
-                    Button(model.isLocked ? "Desbloquear o notch (⌘L)" : "Bloquear o notch aberto (⌘L)") { model.onToggleLock?() }
+                    Button("Edit Workspace…") { model.editNook() }
+                    Button(model.isLocked ? "Unlock the Notch (⌘L)" : "Keep the Notch Open (⌘L)") { model.onToggleLock?() }
                 }
                 if case .available(let version) = UpdateChecker.shared.state {
-                    Button("Versão \(version) disponível…") { SettingsWindowController.shared.show(page: .about) }
+                    Button("Version \(version) Available…") { SettingsWindowController.shared.show(page: .about) }
                 }
-                Button("Ajustes…") { SettingsWindowController.shared.show() }
+                Button("Settings…") { SettingsWindowController.shared.show() }
                 Divider()
-                Button("Sair do Beiral") { NSApp.terminate(nil) }
+                Button("Quit Beiral") { NSApp.terminate(nil) }
             }
             if model.showsFloatingMenu {
                 FloatingMenu()

@@ -83,9 +83,9 @@ enum TextRecognizer {
 
     /// A frase do aviso no notch. Dado sensível não aparece na tela.
     nonisolated static func notice(for output: String, isCode: Bool, sensitive: Bool) -> String {
-        let what = isCode ? "Código QR copiado" : "Texto copiado"
-        if sensitive { return "\(what) (\(output.count) caracteres)" }
-        if let host = link(in: output)?.host() { return "\(what) · link: \(host)" }
+        let what = isCode ? String(localized: "QR code copied") : String(localized: "Text copied")
+        if sensitive { return String(localized: "\(what) (\(output.count) characters)") }
+        if let host = link(in: output)?.host() { return String(localized: "\(what) · link: \(host)") }
         let line = output.replacingOccurrences(of: "\n", with: " ")
         return "\(what): \(line.count > 60 ? String(line.prefix(60)) + "…" : line)"
     }

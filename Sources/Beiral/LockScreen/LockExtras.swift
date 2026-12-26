@@ -189,7 +189,7 @@ struct LockEdgeSlider: View {
                 .padding(.vertical, 12).padding(.horizontal, 12)
                 .modifier(LockCardBackground(radius: 20))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(kind == .volume ? "Volume" : "Brilho")
+                .accessibilityLabel(kind == .volume ? "Volume" : "Brightness")
                 .accessibilityValue("\(Int((levels.value(kind) * 100).rounded()))%")
                 .accessibilityAdjustableAction { direction in
                     if interactive { levels.set(kind, to: levels.value(kind) + (direction == .increment ? 0.0625 : -0.0625)) }
@@ -218,7 +218,7 @@ struct LockNotch: View {
                         try? await Task.sleep(for: .seconds(0.35))
                         withAnimation { closed = true }
                     }
-                    .accessibilityLabel("Bloqueado")
+                    .accessibilityLabel("Locked")
             }
     }
 }

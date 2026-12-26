@@ -15,10 +15,10 @@ final class ClipArchive {
 
         var message: String {
             switch self {
-            case .keyMissing: "A chave do histórico salvo não está nas Chaves."
-            case .keyWrong: "A chave nas Chaves não é a que protegeu o histórico salvo."
-            case .keyUnavailable(let status): "O macOS não liberou a chave do histórico (erro \(status))."
-            case .writeFailed: "Não foi possível gravar o histórico cifrado. O antigo foi mantido."
+            case .keyMissing: String(localized: "The key for the saved history isn’t in the Keychain.")
+            case .keyWrong: String(localized: "The key in the Keychain isn’t the one that protected the saved history.")
+            case .keyUnavailable(let status): String(localized: "macOS didn’t release the history key (error \(status)).")
+            case .writeFailed: String(localized: "The encrypted history couldn’t be written. The old one was kept.")
             }
         }
     }
@@ -75,7 +75,7 @@ final class ClipArchive {
                 // Estragado: guarda uma cópia antes que o próximo save escreva por cima.
                 try? fm.removeItem(at: backup)
                 try? fm.copyItem(at: index, to: backup)
-                NSLog("Beiral: o histórico cifrado não pôde ser lido; cópia em %@", backup.lastPathComponent)
+                NSLog("Beiral: the encrypted history couldn’t be read; copy at %@", backup.lastPathComponent)
             }
         } else if fm.fileExists(atPath: index.path) {
             throw .writeFailed

@@ -99,12 +99,12 @@ final class RecordingController: ObservableObject {
         let root = RecordingFolder.root
         if let free = [DiskSpace.available(at: root), DiskSpace.available(at: CaptureFolders.save(d))].compactMap({ $0 }).min(),
            free < DiskSpace.minimumToStart {
-            return abandon("Pouco espaço no disco (\(DiskSpace.text(free)) livres). Libere espaço para gravar.")
+            return abandon(String(localized: "Low disk space (\(DiskSpace.text(free)) free). Free up space to record."))
         }
         let fake = CaptureSource.isFake
         if options.microphone, !fake, !(await AVCaptureDevice.requestAccess(for: .audio)) {
             options.microphone = false
-            CaptureNotice.error("Sem acesso ao microfone: gravando sem ele.")
+            CaptureNotice.error(String(localized: "No microphone access: recording without it."))
         }
 
         let area = rect ?? CGRect(origin: .zero, size: screen.frame.size)
@@ -135,7 +135,7 @@ final class RecordingController: ObservableObject {
                                       include: includedWindows())
             }
             session.onFailure = { [weak self] error in
-                CaptureNotice.error("A gravação parou: \(error.localizedDescription)")
+                CaptureNotice.error(String(localized: "The recording stopped: \(error.localizedDescription)"))
                 self?.stop()
             }
             self.session = session
@@ -150,14 +150,14 @@ final class RecordingController: ObservableObject {
         } catch {
             session?.folder.removeIfEmpty()
             session = nil
-            return abandon("Não consegui começar a gravar: \(error.localizedDescription)")
+            return abandon(String(localized: "Couldn’t start recording: \(error.localizedDescription)"))
         }
         phase = .recording
         elapsed = 0
         ticks = 0
         diskWarned = false
         awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled],
-                                                      reason: "Gravação de tela")
+                                                      reason: String(localized: "Screen recording"))
         let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -187,11 +187,11 @@ final class RecordingController: ObservableObject {
         guard phase == .recording, let free = DiskSpace.available(at: RecordingFolder.root) else { return }
         switch DiskSpace.level(free) {
         case .critical:
-            CaptureNotice.error("Disco quase cheio (\(DiskSpace.text(free))). Gravação parada e salva.")
+            CaptureNotice.error(String(localized: "Disk almost full (\(DiskSpace.text(free))). Recording stopped and saved."))
             stop()
         case .low where !diskWarned:
             diskWarned = true
-            CaptureNotice.error("Pouco espaço no disco: \(DiskSpace.text(free)) livres.")
+            CaptureNotice.error(String(localized: "Low disk space: \(DiskSpace.text(free)) free."))
         default: break
         }
     }
@@ -211,7 +211,7 @@ final class RecordingController: ObservableObject {
                 }
             } catch {
                 if self.session === session, isActive { phase = .paused }
-                CaptureNotice.error("Não consegui retomar: \(error.localizedDescription)")
+                CaptureNotice.error(String(localized: "Couldn’t resume: \(error.localizedDescription)"))
             }
             guard self.session === session, isActive else { return }
             elapsed = session.elapsed
@@ -231,10 +231,10 @@ final class RecordingController: ObservableObject {
                 guard self.session === session, isActive else { return }
                 studio?.reset()
                 elapsed = 0
-                CaptureNotice.info("Gravação reiniciada. O que havia foi para a Lixeira.")
+                CaptureNotice.info(String(localized: "Recording restarted. What there was went to the Trash."))
             } catch {
                 if self.session === session, isActive { phase = .paused }
-                CaptureNotice.error("Não consegui reiniciar: \(error.localizedDescription)")
+                CaptureNotice.error(String(localized: "Couldn’t restart: \(error.localizedDescription)"))
             }
             post()
         }
@@ -307,7 +307,7 @@ final class RecordingController: ObservableObject {
         }
         if let problem = result.problem { CaptureNotice.error(problem) }
         guard !result.files.isEmpty else {
-            if result.problem == nil { CaptureNotice.error("A gravação não gerou arquivo.") }
+            if result.problem == nil { CaptureNotice.error(String(localized: "The recording produced no file.")) }
             return
         }
         for file in result.files {
@@ -316,11 +316,12 @@ final class RecordingController: ObservableObject {
         }
     }
 
-    /// O padrão de nome das capturas, trocando "Captura" por "Gravação" quando é o de fábrica.
-    nonisolated static func baseName(pattern: String?, date: Date, app: String) -> String {
-        let pattern = pattern ?? CaptureOutput.defaultPattern
-        return CaptureOutput.baseName(pattern: pattern == CaptureOutput.defaultPattern ? "Gravação {data} às {hora}" : pattern,
-                                      date: date, app: app)
+    /// The capture name pattern, with the recording's factory name in place of the capture's (in either language).
+    nonisolated static func baseName(pattern: String?, date: Date, app: String,
+                                     language: AppLanguage = .current) -> String {
+        let factory = [CaptureOutput.defaultPattern(.english), CaptureOutput.defaultPattern(.portuguese)]
+        let chosen = pattern.flatMap { factory.contains($0) ? nil : $0 } ?? CaptureOutput.recordingPattern(language)
+        return CaptureOutput.baseName(pattern: chosen, date: date, app: app, language: language)
     }
 
     // MARK: Recuperação
@@ -347,18 +348,18 @@ final class RecordingController: ObservableObject {
             guard playable > 0 else {
                 // Nada abre: vai para a Lixeira, sem perguntar, mas avisando.
                 Self.trash(folder.url)
-                if !broken.isEmpty { CaptureNotice.error("Gravação interrompida sem recuperação: foi para a Lixeira.") }
+                if !broken.isEmpty { CaptureNotice.error(String(localized: "Recording interrupted with nothing to recover: it went to the Trash.")) }
                 continue
             }
             let alert = NSAlert()
-            alert.messageText = "Há uma gravação interrompida"
+            alert.messageText = String(localized: "There’s an interrupted recording")
             let when = folder.manifest.started.formatted(date: .abbreviated, time: .shortened)
-            var info = "Começou em \(when). Dá para recuperar \(Self.clock(seconds))."
-            if !broken.isEmpty { info += " O último trecho ficou incompleto e vai para a Lixeira." }
+            var info = String(localized: "It started on \(when). You can recover \(Self.clock(seconds)).")
+            if !broken.isEmpty { info += String(localized: " The last segment was left incomplete and goes to the Trash.") }
             alert.informativeText = info
-            alert.addButton(withTitle: "Recuperar")
-            alert.addButton(withTitle: "Descartar")
-            alert.addButton(withTitle: "Depois")
+            alert.addButton(withTitle: String(localized: "Recover"))
+            alert.addButton(withTitle: String(localized: "Discard"))
+            alert.addButton(withTitle: String(localized: "Later"))
             NSApp.activate(ignoringOtherApps: true)
             switch alert.runModal() {
             case .alertFirstButtonReturn:
@@ -381,7 +382,7 @@ final class RecordingController: ObservableObject {
 
     nonisolated static func activity(phase: Phase, elapsed: TimeInterval, gif: Bool) -> LiveActivity {
         let paused = phase == .paused, saving = phase == .saving
-        let title = saving ? (gif ? "Criando o GIF" : "Salvando") : paused ? "Pausada" : gif ? "Gravando GIF" : "Gravando"
+        let title = saving ? (gif ? String(localized: "Creating the GIF") : String(localized: "Saving")) : paused ? String(localized: "paused.feminine", defaultValue: "Paused") : gif ? String(localized: "Recording GIF") : String(localized: "recording.inProgress", defaultValue: "Recording")
         return LiveActivity(id: activityID, kind: .recording,
                             symbol: saving ? "hourglass" : paused ? "pause.circle.fill" : "record.circle.fill",
                             tint: saving ? .white : paused ? .orange : .red, title: title,
@@ -411,7 +412,7 @@ final class RecordingController: ObservableObject {
         let overlay = InputOverlayWindow(screen: screen, area: area)
         overlay.orderFrontRegardless()
         if !overlay.startListening(clicks: clicks, keys: fake ? .off : keys) {
-            CaptureNotice.error("Para mostrar as teclas, ligue o Beiral em Privacidade e Segurança > Monitoramento de Entrada.")
+            CaptureNotice.error(String(localized: "To show the keys, turn on Beiral in Privacy & Security > Input Monitoring."))
         }
         self.overlay = overlay
     }
@@ -419,13 +420,13 @@ final class RecordingController: ObservableObject {
     private func openCamera() async {
         let fake = CaptureSource.isFake
         if !fake, !(await AVCaptureDevice.requestAccess(for: .video)) {
-            CaptureNotice.error("Sem acesso à câmera: ligue o Beiral em Privacidade e Segurança > Câmera.")
+            CaptureNotice.error(String(localized: "No camera access: turn on Beiral in Privacy & Security > Camera."))
             return
         }
         // A permissão pode ter demorado: a gravação acabou, ou outro pedido já abriu a câmera.
         guard camera == nil, phase == .starting || isActive else { return }
         guard let camera = CameraWindow(near: cocoaRect, deviceID: d.string(forKey: Pref.recordCameraID) ?? "", fake: fake) else {
-            CaptureNotice.error("Não achei uma câmera.")
+            CaptureNotice.error(String(localized: "Couldn’t find a camera."))
             return
         }
         camera.orderFrontRegardless()
@@ -470,16 +471,16 @@ struct RecordingControlsRow: View {
             Image(systemName: recording.phase == .paused ? "pause.circle.fill" : "record.circle.fill")
                 .font(.system(size: 18))
                 .foregroundStyle(recording.phase == .paused ? .orange : .red)
-            Text(recording.phase == .saving ? "Salvando…" : RecordingController.clock(recording.elapsed))
+            Text(recording.phase == .saving ? String(localized: "Saving…") : RecordingController.clock(recording.elapsed))
                 .font(.system(size: 17, weight: .semibold, design: .rounded).monospacedDigit())
                 .fixedSize()
             Spacer(minLength: 8)
             if recording.isActive {
-                button(recording.phase == .paused ? "Retomar" : "Pausar",
+                button(recording.phase == .paused ? String(localized: "Resume") : String(localized: "Pause"),
                        recording.phase == .paused ? "play.fill" : "pause.fill") { recording.togglePause() }
-                button("Reiniciar", "arrow.counterclockwise") { recording.restart() }
-                button("Câmera", recording.cameraOn ? "video.fill" : "video.slash") { recording.toggleCamera() }
-                button("Parar", "stop.fill", tint: .red) { recording.stop() }
+                button(String(localized: "Restart"), "arrow.counterclockwise") { recording.restart() }
+                button(String(localized: "Camera"), recording.cameraOn ? "video.fill" : "video.slash") { recording.toggleCamera() }
+                button(String(localized: "Stop"), "stop.fill", tint: .red) { recording.stop() }
             }
         }
         .frame(height: 54)

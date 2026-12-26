@@ -170,11 +170,11 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(TextRecognizer.link(in: "veja https://exemplo.com/a agora")?.host() == "exemplo.com")
         // Um código QR não abre outro esquema.
         #expect(TextRecognizer.link(in: "file:///etc/hosts e mailto:a\u{40}b.com") == nil)
-        #expect(TextRecognizer.notice(for: "https://exemplo.com/a", isCode: true, sensitive: false) == "Código QR copiado · link: exemplo.com")
-        #expect(TextRecognizer.notice(for: "a\nb", isCode: false, sensitive: false) == "Texto copiado: a b")
+        #expect(TextRecognizer.notice(for: "https://exemplo.com/a", isCode: true, sensitive: false) == "QR code copied · link: exemplo.com")
+        #expect(TextRecognizer.notice(for: "a\nb", isCode: false, sensitive: false) == "Text copied: a b")
         let secret = "senha: abc12345"
         let notice = TextRecognizer.notice(for: secret, isCode: false, sensitive: true)
-        #expect(!notice.contains("abc") && notice == "Texto copiado (15 caracteres)")
+        #expect(!notice.contains("abc") && notice == "Text copied (15 characters)")
     }
 
     @Test func segredoNaoApareceNemVaiParaOHistorico() {

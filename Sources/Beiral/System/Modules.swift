@@ -21,11 +21,11 @@ enum AppModule: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .tray: "Bandeja"
-        case .clipboard: "Área de transferência"
-        case .capture: "Captura e gravação"
-        case .messages: "Mensagens"
-        case .agents: "Agentes de IA"
+        case .tray: String(localized: "Shelf")
+        case .clipboard: String(localized: "Clipboard")
+        case .capture: String(localized: "Capture and recording")
+        case .messages: String(localized: "Messages")
+        case .agents: String(localized: "AI Agents")
         }
     }
 
@@ -41,22 +41,22 @@ enum AppModule: String, CaseIterable, Identifiable {
 
     var summary: String {
         switch self {
-        case .tray: "Arquivos, textos e links guardados no notch, os Pockets e o download de vídeos."
-        case .clipboard: "Histórico do que você copia, prateleira, colar direto e Pilha."
-        case .capture: "Capturas, rolagem, editor de imagem e de vídeo, gravação de tela e imagens fixadas."
-        case .messages: "Conversas do app Mensagens e os avisos delas."
-        case .agents: "Claude Code, Codex e outros agentes no notch."
+        case .tray: String(localized: "Files, text and links kept in the notch, Baskets and video downloads.")
+        case .clipboard: String(localized: "History of what you copy, Clipboard panel, direct paste and Stack.")
+        case .capture: String(localized: "Captures, scrolling, image and video editor, screen recording and pinned images.")
+        case .messages: String(localized: "Messages app conversations and their notices.")
+        case .agents: String(localized: "Claude Code, Codex and other agents in the notch.")
         }
     }
 
     /// O que o macOS vai pedir, e quando. Ligar o módulo não pede nada.
     var permissions: String {
         switch self {
-        case .tray: "Não pede permissão."
-        case .clipboard: "Acessibilidade só para colar direto no app; sem ela, o item é apenas copiado."
-        case .capture: "Gravação de Tela na primeira captura; Microfone e Câmera só se você ligar na gravação."
-        case .messages: "Acesso total ao disco para ler as conversas; Automação na primeira resposta."
-        case .agents: "Nada até você instalar os hooks em Ajustes > Agentes."
+        case .tray: String(localized: "No permission needed.")
+        case .clipboard: String(localized: "Accessibility only to paste directly into the app; without it, the item is just copied.")
+        case .capture: String(localized: "Screen Recording on the first capture; Microphone and Camera only if you turn them on while recording.")
+        case .messages: String(localized: "Full Disk Access to read conversations; Automation on the first reply.")
+        case .agents: String(localized: "Nothing until you install the hooks in Settings > Agents.")
         }
     }
 }
@@ -94,10 +94,10 @@ enum Rival: String, CaseIterable, Identifiable {
 
     var warning: String {
         switch self {
-        case .prancheta: "A Prancheta está aberta: os dois guardam o que você copia."
-        case .printou: "O Printou está aberto: os atalhos de captura ficam com ele."
-        case .ledge: "O Ledge está aberto: ao arrastar um arquivo, as duas bandejas aparecem."
-        case .entalhe: "O Entalhe está aberto: os dois ocupam o notch."
+        case .prancheta: String(localized: "Prancheta is open: both keep what you copy.")
+        case .printou: String(localized: "Printou is open: the capture shortcuts stay with it.")
+        case .ledge: String(localized: "Ledge is open: when you drag a file, both shelves appear.")
+        case .entalhe: String(localized: "Entalhe is open: both occupy the notch.")
         }
     }
 
@@ -216,6 +216,11 @@ final class ModuleService {
     }
 
     /// Um aviso no notch, uma vez por abertura, para cada app antigo aberto com o módulo dele ligado.
+    /// "A, B, and C" / "A, B e C".
+    static func list(_ names: [String], language: AppLanguage = .current) -> String {
+        names.formatted(.list(type: .and).locale(language.locale))
+    }
+
     private func announceRivals() {
         let running = Rival.running
         announced.formIntersection(running)
@@ -223,14 +228,14 @@ final class ModuleService {
         guard !new.isEmpty else { return }
         announced.formUnion(new)
         Self.notice(new.count == 1 ? new[0].warning
-                    : "\(new.map(\.name).formatted(.list(type: .and).locale(Locale(identifier: "pt_BR")))) abertos (Ajustes > Módulos)")
+                    : String(localized: "\(Self.list(new.map(\.name))) are open (Settings > Modules)"))
     }
 
     /// Duas cópias do Beiral dobram tudo (dois notches, dois históricos gravando).
     private func announceDuplicate() {
         guard let id = Bundle.main.bundleIdentifier,
               NSRunningApplication.runningApplications(withBundleIdentifier: id).count > 1 else { return }
-        Self.notice("Há outra cópia do Beiral aberta. Feche uma delas.")
+        Self.notice(String(localized: "Another copy of Beiral is open. Close one of them."))
     }
 
     private static func notice(_ text: String) {

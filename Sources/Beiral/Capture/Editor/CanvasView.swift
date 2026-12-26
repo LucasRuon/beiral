@@ -373,7 +373,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     private func insertImages(from pasteboard: NSPasteboard) -> Bool {
         let images = EditorImages.read(pasteboard)
         for (image, scale) in images where !doc.insertImage(image, scale: scale) {
-            CaptureNotice.error("Imagem grande demais para juntar a esta.")
+            CaptureNotice.error(String(localized: "Image too large to add to this one."))
             break
         }
         return !images.isEmpty
@@ -412,7 +412,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         tf.focusRingType = .none
         tf.font = NSFont.systemFont(ofSize: fontSize * fitScale, weight: .bold)
         tf.textColor = NSColor(cgColor: color)
-        tf.placeholderString = "Digite aqui…"
+        tf.placeholderString = String(localized: "Type here…")
         tf.delegate = self
         tf.cell?.wraps = false
         tf.cell?.isScrollable = true

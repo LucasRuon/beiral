@@ -17,22 +17,22 @@ struct AgentRequestView: View {
             HStack(spacing: 6) {
                 Image(systemName: approval.kind.symbol).foregroundStyle(approval.kind.tint)
                 Text(approval.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text(approval.subagent.map { "\(approval.project) · subagente \($0)" } ?? approval.project)
+                Text(approval.subagent.map { String(localized: "\(approval.project) · subagent \($0)") } ?? approval.project)
                     .font(.system(size: 11)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
                 Spacer(minLength: 4)
                 if count > 1 {
-                    Button(action: next) { Text("\(position + 1) de \(count) ›").font(.system(size: 10.5, weight: .semibold)) }
-                        .buttonStyle(.plain).foregroundStyle(.orange).help("Próximo pedido")
+                    Button(action: next) { Text("\(position + 1) of \(count) ›").font(.system(size: 10.5, weight: .semibold)) }
+                        .buttonStyle(.plain).foregroundStyle(.orange).help("Next request")
                 }
-                Button("Sessões", action: showSessions).buttonStyle(.link).font(.system(size: 11))
+                Button("Sessions", action: showSessions).buttonStyle(.link).font(.system(size: 11))
             }
             if privacy, !revealed {
                 VStack(spacing: 8) {
                     Image(systemName: "eye.slash.fill").font(.system(size: 20)).foregroundStyle(.white.opacity(0.5))
-                    Text("Conteúdo oculto pelo modo privacidade.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.65))
+                    Text("Content hidden by privacy mode.").font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.65))
                     HStack(spacing: 6) {
-                        PillButton("Mostrar este pedido", .blue) { revealed = true }
-                        PillButton("Responder no terminal") { AgentStore.shared.leaveToTerminal(approval) }.modifier(Armed())
+                        PillButton(String(localized: "Show This Request"), .blue) { revealed = true }
+                        PillButton(String(localized: "Reply in Terminal")) { AgentStore.shared.leaveToTerminal(approval) }.modifier(Armed())
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -95,42 +95,42 @@ private struct PermissionBody: View {
         DetailScroll(lines: detail.lines, monospaced: !approval.isPlan) { seenEnd = true }
         if replying {
             HStack(spacing: 6) {
-                TextField(approval.isPlan ? "O que mudar no plano…" : "Diga ao agente o que fazer no lugar…", text: $reply)
+                TextField(approval.isPlan ? "What to change in the plan…" : "Tell the agent what to do instead…", text: $reply)
                     .textFieldStyle(.plain).font(.system(size: 11.5))
                     .padding(.horizontal, 8).padding(.vertical, 5)
                     .background(.white.opacity(0.1), in: Capsule())
                     .onSubmit(send)
-                PillButton("Enviar", .blue, action: send).disabled(reply.trimmingCharacters(in: .whitespaces).isEmpty)
-                PillButton("Voltar") { replying = false }
+                PillButton(String(localized: "Send"), .blue, action: send).disabled(reply.trimmingCharacters(in: .whitespaces).isEmpty)
+                PillButton(String(localized: "Back")) { replying = false }
             }
         } else {
             HStack(spacing: 6) {
-                PillButton(approval.isPlan ? "Pedir mudanças" : "Responder") { replying = true }
+                PillButton(approval.isPlan ? String(localized: "Ask for Changes") : String(localized: "Reply")) { replying = true }
                 if !approval.isPlan {
-                    PillButton(copied ? "Copiado" : detail.command != nil ? "Copiar comando" : "Copiar") {
+                    PillButton(copied ? String(localized: "Copied") : detail.command != nil ? String(localized: "Copy Command") : String(localized: "Copy")) {
                         AgentStore.shared.copy(detail.text)
                         copied = true
                     }
                 }
                 Spacer(minLength: 4)
                 if let rule = approval.always, !approval.unreadable, seenEnd {
-                    PillButton("Permitir sempre", .green.opacity(0.4)) { AgentStore.shared.allowAlways(approval) }
-                        .help("Passa a liberar \(rule.label)")
+                    PillButton(String(localized: "Always Allow"), .green.opacity(0.4)) { AgentStore.shared.allowAlways(approval) }
+                        .help("From now on allows \(rule.label)")
                 }
-                PillButton(approval.isPlan ? "Continuar planejando" : "Negar", .red.opacity(0.75)) { AgentStore.shared.deny(approval) }
+                PillButton(approval.isPlan ? String(localized: "Keep Planning") : String(localized: "Deny"), .red.opacity(0.75)) { AgentStore.shared.deny(approval) }
                 if approval.unreadable {
-                    Text(detail.complete ? "Não dá para mostrar este pedido: aprove no terminal." : "Pedido longo demais: aprove no terminal.")
+                    Text(detail.complete ? "This request can’t be shown: approve it in the terminal." : "Request too long: approve it in the terminal.")
                         .font(.system(size: 9.5)).foregroundStyle(.orange)
                 } else if !seenEnd {
-                    Text(approval.isPlan ? "Role até o fim para aprovar" : "Role até o fim para permitir").font(.system(size: 10)).foregroundStyle(.orange)
+                    Text(approval.isPlan ? "Scroll to the end to approve" : "Scroll to the end to allow").font(.system(size: 10)).foregroundStyle(.orange)
                 } else {
-                    PillButton(approval.isPlan ? "Aprovar plano" : "Permitir", .green.opacity(0.85)) { AgentStore.shared.allow(approval) }
+                    PillButton(approval.isPlan ? String(localized: "Approve Plan") : String(localized: "Allow"), .green.opacity(0.85)) { AgentStore.shared.allow(approval) }
                 }
             }
             .modifier(Armed())
             // O que "Permitir sempre" libera fica escrito, não só na dica do mouse.
             if let rule = approval.always, !approval.unreadable, seenEnd {
-                Text("Sempre: \(rule.label)").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
+                Text("Always: \(rule.label)").font(.system(size: 9.5, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
                     .frame(maxWidth: .infinity, alignment: .trailing).lineLimit(2)
             }
         }
@@ -139,7 +139,7 @@ private struct PermissionBody: View {
     private func send() {
         let t = reply.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        AgentStore.shared.deny(approval, message: "O usuário negou e respondeu: \(t)")
+        AgentStore.shared.deny(approval, message: String(localized: "The user denied and replied: \(t)"))
     }
 }
 
@@ -236,9 +236,9 @@ private struct QuestionForm: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         HStack(spacing: 6) {
-            PillButton("Responder no terminal") { AgentStore.shared.leaveToTerminal(approval) }
+            PillButton(String(localized: "Reply in Terminal")) { AgentStore.shared.leaveToTerminal(approval) }
             Spacer(minLength: 4)
-            PillButton(questions.count > 1 ? "Enviar respostas" : "Enviar resposta", answers == nil ? .blue.opacity(0.3) : .blue) {
+            PillButton(questions.count > 1 ? String(localized: "Send Answers") : String(localized: "Send Answer"), answers == nil ? .blue.opacity(0.3) : .blue) {
                 if let answers { AgentStore.shared.answerQuestions(approval, answers: answers) }
             }
             .disabled(answers == nil)
@@ -249,7 +249,7 @@ private struct QuestionForm: View {
     @ViewBuilder private func question(_ q: AgentQuestion) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(AgentText.flat(q.question)).font(.system(size: 12, weight: .semibold)).fixedSize(horizontal: false, vertical: true)
-            if q.multiSelect { Text("Pode marcar mais de uma.").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)) }
+            if q.multiSelect { Text("You can check more than one.").font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)) }
             // Em colunas: a área é larga e baixa.
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: 4, alignment: .top)], alignment: .leading, spacing: 4) {
             ForEach(q.options) { o in
@@ -274,7 +274,7 @@ private struct QuestionForm: View {
                 .buttonStyle(.plain)
             }
             }
-            TextField("Outra resposta…", text: Binding(
+            TextField("Another answer…", text: Binding(
                 get: { other[q.id] ?? "" },
                 set: {
                     other[q.id] = $0

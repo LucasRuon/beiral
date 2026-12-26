@@ -38,12 +38,12 @@ struct WeatherWidget: View {
     private var setup: some View {
         VStack(spacing: 6) {
             Image(systemName: "cloud.sun.fill").symbolRenderingMode(.multicolor).font(.system(size: 22))
-            Text("De onde é a previsão?").font(.system(size: 12, weight: .semibold))
+            Text("Where should the forecast be from?").font(.system(size: 12, weight: .semibold))
             HStack(spacing: 6) {
-                button("Onde estou") { LocationProvider.shared.requestAuthorization(); service.use(.current) }
-                button("Escolher cidade…") { SettingsWindowController.shared.show(page: .widgets) }
+                button(String(localized: "Where I Am")) { LocationProvider.shared.requestAuthorization(); service.use(.current) }
+                button(String(localized: "Choose City…")) { SettingsWindowController.shared.show(page: .widgets) }
             }
-            Text("A posição aproximada ou a cidade vai ao Open-Meteo.")
+            Text("The approximate position or the city is sent to Open-Meteo.")
                 .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.45)).multilineTextAlignment(.center)
         }
     }
@@ -52,20 +52,20 @@ struct WeatherWidget: View {
         VStack(spacing: 6) {
             switch service.status {
             case .locationDenied:
-                message("Sem acesso à localização.")
+                message(String(localized: "No access to location."))
                 HStack(spacing: 6) {
-                    button("Abrir Ajustes") { NSWorkspace.shared.open(AppPermission.location.settingsURL) }
-                    button("Escolher cidade…") { SettingsWindowController.shared.show(page: .widgets) }
+                    button(String(localized: "Open Settings")) { NSWorkspace.shared.open(AppPermission.location.settingsURL) }
+                    button(String(localized: "Choose City…")) { SettingsWindowController.shared.show(page: .widgets) }
                 }
             case .locationFailed:
-                message("Não deu para saber onde o Mac está.")
-                button("Tentar de novo") { Task { await service.refresh(force: true) } }
+                message(String(localized: "Couldn’t tell where the Mac is."))
+                button(String(localized: "Try Again")) { Task { await service.refresh(force: true) } }
             case .failed:
-                message("Sem resposta do serviço de previsão.")
-                button("Tentar de novo") { Task { await service.refresh(force: true) } }
+                message(String(localized: "No response from the forecast service."))
+                button(String(localized: "Try Again")) { Task { await service.refresh(force: true) } }
             case .idle, .loading:
                 ProgressView().controlSize(.small)
-                message("Buscando a previsão…")
+                message(String(localized: "Fetching the forecast…"))
             }
         }
     }
@@ -105,7 +105,7 @@ struct WeatherWidget: View {
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 1) {
                 if let today { Text("↑\(unit.text(today.high)) ↓\(unit.text(today.low))").font(.system(size: 11).monospacedDigit()) }
-                Text("Sensação \(unit.text(s.feelsLike))").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.55))
+                Text("Feels like \(unit.text(s.feelsLike))").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.55))
             }
             .lineLimit(1)
         }
@@ -114,10 +114,10 @@ struct WeatherWidget: View {
 
     private func details(_ s: WeatherSnapshot) -> String {
         var parts: [String] = []
-        if let h = s.humidity { parts.append("Umidade \(h)%") }
-        if let w = s.wind { parts.append(unit == .celsius ? "Vento \(Int(w.rounded())) km/h" : "Vento \(Int((w / 1.609344).rounded())) mph") }
-        if let r = s.days(from: .now).first?.rainChance { parts.append("Chance de chuva hoje \(r)%") }
-        parts.append("Atualizado às \(s.fetchedAt.formatted(date: .omitted, time: .shortened))")
+        if let h = s.humidity { parts.append(String(localized: "Humidity \(h)%")) }
+        if let w = s.wind { parts.append(unit == .celsius ? String(localized: "Wind \(Int(w.rounded())) km/h") : String(localized: "Wind \(Int((w / 1.609344).rounded())) mph")) }
+        if let r = s.days(from: .now).first?.rainChance { parts.append(String(localized: "Chance of rain today \(r)%")) }
+        parts.append(String(localized: "Updated at \(s.fetchedAt.formatted(date: .omitted, time: .shortened))"))
         return parts.joined(separator: " · ")
     }
 
@@ -142,24 +142,24 @@ struct WeatherWidget: View {
                 let level = AirQualityLevel(aqi: air.aqi)
                 HStack(spacing: 3) {
                     Circle().fill(color(level)).frame(width: 6, height: 6)
-                    Text(compact ? "Ar \(air.aqi)" : "Ar \(air.aqi) · \(level.title)")
+                    Text(compact ? "AQI \(air.aqi)" : "AQI \(air.aqi) · \(level.title)")
                 }
-                .help("Qualidade do ar (índice americano): \(level.title)")
+                .help("Air quality (US index): \(level.title)")
             }
             Spacer(minLength: 0)
             if service.status == .failed || service.status == .locationFailed {
                 // A previsão guardada continua à vista; o ícone avisa que ela não foi renovada.
                 Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
-                    .help("Sem atualizar desde \(s.fetchedAt.formatted(date: .omitted, time: .shortened))")
+                    .help("Not updated since \(s.fetchedAt.formatted(date: .omitted, time: .shortened))")
             }
-            if let sunrise = today?.sunrise { sun("sunrise.fill", s.clock(sunrise), "Nascer do sol") }
-            if let sunset = today?.sunset { sun("sunset.fill", s.clock(sunset), "Pôr do sol") }
+            if let sunrise = today?.sunrise { sun("sunrise.fill", s.clock(sunrise), String(localized: "Sunrise")) }
+            if let sunset = today?.sunset { sun("sunset.fill", s.clock(sunset), String(localized: "Sunset")) }
             Button { Task { await service.refresh(force: true) } } label: {
                 Image(systemName: "arrow.clockwise").font(.system(size: 9, weight: .bold))
                     .frame(width: 16, height: 16).contentShape(Rectangle())
             }
             .buttonStyle(.plain).foregroundStyle(.white.opacity(0.55))
-            .disabled(service.status == .loading).help("Atualizar agora")
+            .disabled(service.status == .loading).help("Update Now")
         }
         .font(.system(size: 10).monospacedDigit())
         .lineLimit(1)
@@ -185,7 +185,7 @@ struct WeatherWidget: View {
                     Text(unit.text(d.high)).frame(width: 28, alignment: .trailing)
                 }
                 .font(.system(size: 10.5).monospacedDigit())
-                .help(WeatherCondition(code: d.code, isDay: true).title + (d.rainChance.map { " · chuva \($0)%" } ?? ""))
+                .help(WeatherCondition(code: d.code, isDay: true).title + (d.rainChance.map { String(localized: " · rain \($0)%") } ?? ""))
             }
         }
     }

@@ -62,8 +62,8 @@ enum CaptureCountdown {
                 .animation(.snappy, value: model.value)
                 .contentShape(Circle())
                 .onTapGesture { CaptureCountdown.cancel() }
-                .help("Clique para cancelar")
-                .accessibilityLabel("Contagem: \(model.value). Clique para cancelar.")
+                .help("Click to cancel")
+                .accessibilityLabel("Countdown: \(model.value). Click to cancel.")
         }
     }
 }
@@ -83,13 +83,13 @@ enum AllInOneBar {
     }
 
     static let actions: [(title: String, symbol: String, choice: Choice)] = [
-        ("Capturar", "camera", .deliver(nil)),
-        ("Copiar", "doc.on.doc", .deliver(AfterCapture(copy: true))),
-        ("Salvar", "square.and.arrow.down", .deliver(AfterCapture(save: true))),
-        ("Bandeja", "tray.and.arrow.down", .deliver(AfterCapture(tray: true))),
-        ("Fixar", "pin", .deliver(AfterCapture(pin: true))),
-        ("Texto", "text.viewfinder", .text),
-        ("Rolagem", "arrow.up.and.down.text.horizontal", .scroll),
+        (String(localized: "capture.verb", defaultValue: "Capture"), "camera", .deliver(nil)),
+        (String(localized: "Copy"), "doc.on.doc", .deliver(AfterCapture(copy: true))),
+        (String(localized: "Save"), "square.and.arrow.down", .deliver(AfterCapture(save: true))),
+        (String(localized: "Shelf"), "tray.and.arrow.down", .deliver(AfterCapture(tray: true))),
+        (String(localized: "Pin"), "pin", .deliver(AfterCapture(pin: true))),
+        (String(localized: "Text"), "text.viewfinder", .text),
+        (String(localized: "Scroll"), "arrow.up.and.down.text.horizontal", .scroll),
     ]
 
     static func show(screen: NSScreen, rect: CGRect, frozen: CGImage?, returnTo: NSRunningApplication?, choose: @escaping (Choice) -> Void) {
@@ -223,8 +223,8 @@ enum AllInOneBar {
                 Divider().frame(height: 34)
                 Button(action: cancel) { Image(systemName: "xmark").frame(width: 34, height: 50).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
-                    .help("Cancelar (Esc)")
-                    .accessibilityLabel("Cancelar")
+                    .help("Cancel (Esc)")
+                    .accessibilityLabel("Cancel")
             }
             .padding(.horizontal, 10).padding(.vertical, 4)
             .glassEffect(.regular, in: .rect(cornerRadius: 22))

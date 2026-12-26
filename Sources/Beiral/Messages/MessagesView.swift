@@ -12,7 +12,7 @@ struct MessagesView: View {
 
     @ViewBuilder private var content: some View {
         if !enabled {
-            Placeholder(symbol: "message", title: "Mensagens desligadas", text: "Ligue em Ajustes > Mensagens.")
+            Placeholder(symbol: "message", title: String(localized: "Messages is off"), text: String(localized: "Turn it on in Settings > Messages."))
         } else {
             switch store.access {
             case .unknown:
@@ -49,13 +49,13 @@ private struct AccessCard: View {
     var body: some View {
         VStack(spacing: 8) {
             Image(systemName: "lock.shield").font(.system(size: 22)).foregroundStyle(.secondary)
-            Text("Acesso total ao disco necessário").font(.system(size: 13, weight: .semibold))
-            Text("Para ler suas conversas, o Beiral precisa de Acesso total ao disco. Depois de ligar, volte e toque em Verificar.")
+            Text("Full Disk Access required").font(.system(size: 13, weight: .semibold))
+            Text("To read your conversations, Beiral needs Full Disk Access. After turning it on, come back and click Check.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: 360)
             HStack {
-                Button("Abrir Ajustes do Sistema") { MessagesStore.openFullDiskAccess() }
-                Button("Verificar") { MessagesStore.shared.retryAccess() }
+                Button("Open System Settings") { MessagesStore.openFullDiskAccess() }
+                Button("Check") { MessagesStore.shared.retryAccess() }
             }
             .controlSize(.small)
         }
@@ -71,7 +71,7 @@ private struct ChatList: View {
             HStack(spacing: 6) {
                 HStack(spacing: 5) {
                     Image(systemName: "magnifyingglass").font(.system(size: 10)).foregroundStyle(.secondary)
-                    TextField("Buscar", text: $store.query)
+                    TextField("Search", text: $store.query)
                         .textFieldStyle(.plain).font(.system(size: 11))
                     if !store.query.isEmpty {
                         Button { store.query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 10)) }
@@ -87,7 +87,7 @@ private struct ChatList: View {
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("Nova conversa")
+                .help("New Conversation")
             }
             list
         }
@@ -99,9 +99,9 @@ private struct ChatList: View {
         let chats = store.listed
         if chats.isEmpty {
             if store.query.isEmpty {
-                Placeholder(symbol: "message", title: "Sem conversas", text: "As mensagens recentes aparecem aqui.")
+                Placeholder(symbol: "message", title: String(localized: "No conversations"), text: String(localized: "Recent messages show up here."))
             } else {
-                Placeholder(symbol: "magnifyingglass", title: "Nada encontrado", text: "A busca olha nome, número e a última mensagem.")
+                Placeholder(symbol: "magnifyingglass", title: String(localized: "Nothing found"), text: String(localized: "Search looks at name, number and the last message."))
             }
         } else {
             ScrollView {
@@ -124,7 +124,7 @@ private struct ChatRow: View {
     @ObservedObject private var contacts = ContactNames.shared
 
     var body: some View {
-        let name = store.displayName(for: chat) ?? "Conversa"
+        let name = store.displayName(for: chat) ?? String(localized: "Conversation")
         HStack(spacing: 8) {
             Avatar(name: name, group: chat.isGroup,
                    image: chat.isGroup ? nil : contacts.photo(for: chat.identifier))
@@ -135,7 +135,7 @@ private struct ChatRow: View {
                     Text(Self.time(chat.date)).font(.system(size: 9)).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 4) {
-                    Text((chat.fromMe ? "Você: " : "") + chat.snippet)
+                    Text((chat.fromMe ? String(localized: "You: ") : "") + chat.snippet)
                         .font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
                     Spacer(minLength: 0)
                     if chat.unread > 0 { Circle().fill(Color.blue).frame(width: 8, height: 8) }
@@ -150,7 +150,7 @@ private struct ChatRow: View {
     static func time(_ d: Date) -> String {
         let cal = Calendar.current
         if cal.isDateInToday(d) { return d.formatted(date: .omitted, time: .shortened) }
-        if cal.isDateInYesterday(d) { return "Ontem" }
+        if cal.isDateInYesterday(d) { return String(localized: "Yesterday") }
         if let days = cal.dateComponents([.day], from: d, to: Date()).day, days < 7 { return d.formatted(.dateTime.weekday(.abbreviated)).firstUpper }
         return d.formatted(.dateTime.day().month(.defaultDigits))
     }
@@ -185,7 +185,7 @@ private struct ThreadView: View {
         if let chat = store.selected {
             VStack(spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(store.displayName(for: chat) ?? "Conversa").font(.system(size: 12, weight: .semibold)).lineLimit(1)
+                    Text(store.displayName(for: chat) ?? String(localized: "Conversation")).font(.system(size: 12, weight: .semibold)).lineLimit(1)
                     Text(chat.service).font(.system(size: 9)).foregroundStyle(.secondary)
                     Spacer()
                 }
@@ -222,7 +222,7 @@ private struct ThreadView: View {
             // Saiu da conversa (outra área, notch fechado): a gravação e o áudio param.
             .onDisappear { VoiceRecorder.shared.abandon(); AudioPlayback.shared.stop() }
         } else {
-            Placeholder(symbol: "bubble.left.and.bubble.right", title: "Escolha uma conversa", text: "Leia e responda sem sair do que está fazendo.")
+            Placeholder(symbol: "bubble.left.and.bubble.right", title: String(localized: "Choose a conversation"), text: String(localized: "Read and reply without leaving what you’re doing."))
         }
     }
 
@@ -295,34 +295,34 @@ private struct ReplyBar: View {
                 field
             }
         case .asking:
-            recording { Text("Libere o microfone no aviso do macOS…") }
+            recording { Text("Allow the microphone in the macOS notice…") }
         case .recording(let seconds):
             recording {
                 Circle().fill(.red).frame(width: 7, height: 7)
-                Text("Gravando \(VoiceRecorder.clock(seconds))").monospacedDigit()
+                Text("Recording \(VoiceRecorder.clock(seconds))").monospacedDigit()
             }
         case .ready(let url, let seconds):
             recording {
                 Button { playback.toggle(url) } label: { Image(systemName: playback.playing == url ? "stop.fill" : "play.fill") }
                     .buttonStyle(.plain)
-                Text("Nota de voz \(VoiceRecorder.clock(seconds))").monospacedDigit()
+                Text("Voice note \(VoiceRecorder.clock(seconds))").monospacedDigit()
             }
         case .sending(_, let seconds):
-            recording { Text("Enviando nota de voz \(VoiceRecorder.clock(seconds))…").monospacedDigit() }
+            recording { Text("Sending voice note \(VoiceRecorder.clock(seconds))…").monospacedDigit() }
         }
     }
 
     private func recording<C: View>(@ViewBuilder _ content: () -> C) -> some View {
         HStack(spacing: 6) {
             if !store.sending {
-                RoundButton(symbol: "xmark", color: .white.opacity(0.18), help: "Descartar") { playback.stop(); voice.cancel() }
+                RoundButton(symbol: "xmark", color: .white.opacity(0.18), help: String(localized: "Discard")) { playback.stop(); voice.cancel() }
             }
             HStack(spacing: 6) { content(); Spacer(minLength: 0) }
                 .font(.system(size: 12))
                 .padding(.horizontal, 10).frame(height: 26)
                 .background(.white.opacity(0.1), in: Capsule())
             if voice.state != .asking {
-                RoundButton(symbol: store.sending ? "ellipsis" : "arrow.up", color: .blue, help: "Enviar nota de voz") { store.sendVoiceNote() }
+                RoundButton(symbol: store.sending ? "ellipsis" : "arrow.up", color: .blue, help: String(localized: "Send voice note")) { store.sendVoiceNote() }
                     .disabled(store.sending)
             }
         }
@@ -330,17 +330,17 @@ private struct ReplyBar: View {
 
     private var field: some View {
         HStack(spacing: 6) {
-            RoundButton(symbol: "paperclip", color: .white.opacity(0.18), help: "Anexar arquivo") { store.chooseFile(for: chat) }
-            TextField("Responder…", text: $draft)
+            RoundButton(symbol: "paperclip", color: .white.opacity(0.18), help: String(localized: "Attach file")) { store.chooseFile(for: chat) }
+            TextField("Reply…", text: $draft)
                 .textFieldStyle(.plain).font(.system(size: 12))
                 .focused(focused)
                 .padding(.horizontal, 10).frame(height: 26)
                 .background(.white.opacity(0.1), in: Capsule())
                 .onSubmit { if !store.sending { send() } }
             if empty && !store.sending {
-                RoundButton(symbol: "mic.fill", color: .white.opacity(0.18), help: "Gravar nota de voz") { voice.start(chat: chat) }
+                RoundButton(symbol: "mic.fill", color: .white.opacity(0.18), help: String(localized: "Record voice note")) { voice.start(chat: chat) }
             } else {
-                RoundButton(symbol: store.sending ? "ellipsis" : "arrow.up", color: .blue, help: "Enviar", action: send)
+                RoundButton(symbol: store.sending ? "ellipsis" : "arrow.up", color: .blue, help: String(localized: "Send"), action: send)
                     .disabled(empty || store.sending)
                     .opacity(empty ? 0.4 : 1)
             }
@@ -361,7 +361,7 @@ private struct AttachmentChip: View {
             Image(systemName: "paperclip").font(.system(size: 10))
             Text(file.lastPathComponent).font(.system(size: 11)).lineLimit(1).truncationMode(.middle)
             Button(action: remove) { Image(systemName: "xmark.circle.fill").font(.system(size: 11)) }
-                .buttonStyle(.plain).help("Tirar o anexo")
+                .buttonStyle(.plain).help("Remove attachment")
         }
         .padding(.horizontal, 10).padding(.vertical, 3)
         .background(.white.opacity(0.14), in: Capsule())

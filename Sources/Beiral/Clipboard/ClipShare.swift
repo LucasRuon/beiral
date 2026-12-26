@@ -12,7 +12,7 @@ enum ClipShare {
 
     /// Nome de arquivo de uma imagem: o do item, sem o que o Finder recusa.
     nonisolated static func imageName(_ item: ClipItem) -> String {
-        TrayDrop.fileName(item.title, fallback: "Imagem")
+        TrayDrop.fileName(item.title, fallback: String(localized: "Image"))
     }
 
     /// A imagem como arquivo PNG, para quem só aceita arquivo. Sai em 10 minutos.

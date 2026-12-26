@@ -7,10 +7,10 @@ enum MenuStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .compact: "Compacto"
-        case .icons: "Ícones"
-        case .notch: "No notch"
-        case .dots: "Pontos"
+        case .compact: String(localized: "Compact")
+        case .icons: String(localized: "Icons")
+        case .notch: String(localized: "In the notch")
+        case .dots: String(localized: "Dots")
         }
     }
     var floats: Bool { self != .notch }
@@ -24,9 +24,9 @@ enum AnimationSpeed: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .normal: "Padrão"
-        case .slow: "Mais lento"
-        case .slowest: "O mais lento"
+        case .normal: String(localized: "Default")
+        case .slow: String(localized: "Slower")
+        case .slowest: String(localized: "Slowest")
         }
     }
     var factor: Double {
@@ -44,9 +44,9 @@ enum EmptyNotch: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .handle: "Alça"
-        case .full: "Notch inteiro"
-        case .hidden: "Nada"
+        case .handle: String(localized: "Handle")
+        case .full: String(localized: "Full notch")
+        case .hidden: String(localized: "Nothing")
         }
     }
 }
@@ -57,16 +57,16 @@ enum FullscreenMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: "Todas as telas"
-        case .notch: "Telas com notch"
-        case .never: "Nunca"
+        case .all: String(localized: "All displays")
+        case .notch: String(localized: "Displays with a notch")
+        case .never: String(localized: "Never")
         }
     }
     var caption: String {
         switch self {
-        case .all: "O notch continua por cima dos apps em tela cheia."
-        case .notch: "Continua nas telas com recorte de câmera e some nas outras."
-        case .never: "Some quando um app está em tela cheia."
+        case .all: String(localized: "The notch stays over full-screen apps.")
+        case .notch: String(localized: "It stays on displays with a camera cutout and disappears on the others.")
+        case .never: String(localized: "It disappears when an app is in full screen.")
         }
     }
     /// `true` quando um app em tela cheia deve tirar o notch da frente nessa tela.

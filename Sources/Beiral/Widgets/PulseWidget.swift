@@ -21,13 +21,14 @@ struct ByteCounters {
         return (Double(down) / seconds, Double(up) / seconds)
     }
 
-    /// "0 KB/s", "340 KB/s", "12,4 MB/s".
-    static func speed(_ bytesPerSecond: Double) -> String {
+    /// "0 KB/s", "340 KB/s", "12.4 MB/s" ("12,4" in Portuguese).
+    static func speed(_ bytesPerSecond: Double, language: AppLanguage = .current) -> String {
+        let locale = language.locale
         let kb = bytesPerSecond / 1000
         if kb < 999.5 { return "\(Int(kb.rounded())) KB/s" }
         let mb = kb / 1000
-        let text = mb < 99.95 ? String(format: "%.1f", mb).replacingOccurrences(of: ".", with: ",") : "\(Int(mb.rounded()))"
-        return mb < 999.5 ? "\(text) MB/s" : String(format: "%.1f GB/s", mb / 1000).replacingOccurrences(of: ".", with: ",")
+        let text = mb < 99.95 ? String(format: "%.1f", locale: locale, mb) : "\(Int(mb.rounded()))"
+        return mb < 999.5 ? "\(text) MB/s" : String(format: "%.1f GB/s", locale: locale, mb / 1000)
     }
 }
 
@@ -98,10 +99,10 @@ enum PulseMetric: String, CaseIterable, Identifiable {
         switch self {
         case .cpu: "CPU"
         case .gpu: "GPU"
-        case .memory: "Memória"
-        case .network: "Rede"
-        case .disk: "Disco"
-        case .battery: "Bateria"
+        case .memory: String(localized: "Memory")
+        case .network: String(localized: "Network")
+        case .disk: String(localized: "Disk")
+        case .battery: String(localized: "Battery")
         }
     }
     var symbol: String {
@@ -129,9 +130,9 @@ enum PulseStyle: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .cards: "Cartões"
-        case .rings: "Anéis"
-        case .list: "Lista"
+        case .cards: String(localized: "Cards")
+        case .rings: String(localized: "Rings")
+        case .list: String(localized: "List")
         }
     }
 }
@@ -370,20 +371,20 @@ struct PulseWidget: View {
             return Reading(metric: m, value: percent(g), fraction: g, tint: tint(g), detail: "", history: s.gpu)
         case .memory:
             return Reading(metric: m, value: percent(s.memPressure), fraction: s.memPressure, tint: .blue,
-                           detail: "\(gb(s.memUsed)) de \(gb(s.memTotal)) · swap \(gb(s.swapUsed))")
+                           detail: String(localized: "\(gb(s.memUsed)) of \(gb(s.memTotal)) · swap \(gb(s.swapUsed))"))
         case .network:
             // A escala acompanha o maior pico da janela, com piso de 100 KB/s para o ruído não virar montanha.
             let top = max(s.netHistory.max() ?? 0, 100_000)
             return Reading(metric: m, value: "↓ \(ByteCounters.speed(s.netDown))", fraction: min((s.netHistory.last ?? 0) / top, 1),
-                           tint: .teal, detail: "↑ \(ByteCounters.speed(s.netUp)) de envio", history: s.netHistory.map { $0 / top })
+                           tint: .teal, detail: String(localized: "↑ \(ByteCounters.speed(s.netUp)) upload"), history: s.netHistory.map { $0 / top })
         case .disk:
             let used = s.diskTotal > 0 ? min(max(1 - s.diskFree / s.diskTotal, 0), 1) : 0
-            return Reading(metric: m, value: s.diskTotal > 0 ? "\(space(s.diskFree)) livres" : "…", fraction: used, tint: .purple,
-                           detail: "Leitura \(ByteCounters.speed(s.diskRead)) · gravação \(ByteCounters.speed(s.diskWrite))")
+            return Reading(metric: m, value: s.diskTotal > 0 ? String(localized: "\(space(s.diskFree)) free") : "…", fraction: used, tint: .purple,
+                           detail: String(localized: "Read \(ByteCounters.speed(s.diskRead)) · write \(ByteCounters.speed(s.diskWrite))"))
         case .battery:
             guard let b = s.battery else { return nil }
             return Reading(metric: m, value: percent(b.level), fraction: b.level, tint: b.level <= 0.2 && !b.charging ? .red : .green,
-                           detail: b.charging ? "Carregando" : "")
+                           detail: b.charging ? String(localized: "Charging") : "")
         }
     }
 
@@ -522,10 +523,10 @@ struct PulseWidget: View {
 
     private func tint(_ v: Double) -> Color { v > 0.8 ? .red : v > 0.5 ? .orange : .green }
     private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
-    private func gb(_ bytes: Double) -> String { String(format: "%.1f GB", bytes / 1_073_741_824).replacingOccurrences(of: ".", with: ",") }
+    private func gb(_ bytes: Double) -> String { String(format: "%.1f GB", locale: AppLanguage.current.locale, bytes / 1_073_741_824) }
     /// Espaço em disco na mesma base do Finder (1 GB = 1.000.000.000).
     private func space(_ bytes: Double) -> String {
-        bytes >= 1e12 ? String(format: "%.2f TB", bytes / 1e12).replacingOccurrences(of: ".", with: ",") : "\(Int((bytes / 1e9).rounded())) GB"
+        bytes >= 1e12 ? String(format: "%.2f TB", locale: AppLanguage.current.locale, bytes / 1e12) : "\(Int((bytes / 1e9).rounded())) GB"
     }
 
     private func detail(_ text: String) -> some View {

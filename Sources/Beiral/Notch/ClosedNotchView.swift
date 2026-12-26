@@ -56,9 +56,9 @@ struct ClosedNotchView: View {
         if style == .inline {
             InlineRow(notchWidth: model.geometry.notchSize.width) {
                 cover
-                MarqueeText(text: "Título da música", font: .system(size: 12, weight: .semibold), color: .white)
+                MarqueeText(text: String(localized: "Song title"), font: .system(size: 12, weight: .semibold), color: .white)
             } trailing: {
-                MarqueeText(text: "Artista", font: .system(size: 12), color: .white.opacity(0.7), alignment: .trailing)
+                MarqueeText(text: String(localized: "Artist"), font: .system(size: 12), color: .white.opacity(0.7), alignment: .trailing)
                 wave
             }
         } else {

@@ -36,7 +36,7 @@ enum FilePromises {
         for (index, promise) in promises.enumerated() {
             defer { batch.expect(promise.fileNames.count, from: index) }   // só conhecido depois do pedido
             promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { url, error in
-                if let error { NSLog("Beiral Tray: promessa de arquivo falhou: \(error.localizedDescription)") }
+                if let error { NSLog("Beiral Shelf: the file promise failed: \(error.localizedDescription)") }
                 let file = error == nil ? take(url, into: directory) : nil
                 DispatchQueue.main.async { MainActor.assumeIsolated {
                     if let file { each(file) }

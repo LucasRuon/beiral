@@ -8,7 +8,7 @@ struct ActivitiesOffNotice: View {
 
     var body: some View {
         if !activities {
-            SettingsText("As Live Activities estão desligadas: \(what). Ligue em Ajustes > Live Activities.")
+            SettingsText(String(localized: "Live Activities are off: \(what). Turn them on in Settings > Live Activities."))
                 .font(.callout).foregroundStyle(.orange)
         }
     }
@@ -23,10 +23,10 @@ struct BluetoothDeniedNotice: View {
         Group {
             if denied {
                 HStack {
-                    Label("O Bluetooth foi negado ao Beiral.", systemImage: "exclamationmark.triangle")
+                    Label("Bluetooth access was denied to Beiral.", systemImage: "exclamationmark.triangle")
                         .font(.callout).foregroundStyle(.orange)
                     Spacer()
-                    Button("Abrir Ajustes do Sistema") { NSWorkspace.shared.open(AppPermission.bluetooth.settingsURL) }
+                    Button("Open System Settings") { NSWorkspace.shared.open(AppPermission.bluetooth.settingsURL) }
                 }
             }
         }

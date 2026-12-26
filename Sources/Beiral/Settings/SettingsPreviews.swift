@@ -80,9 +80,9 @@ struct ClosedStylePreview: View {
                 ClosedShell(size: CGSize(width: notch.width + 2 * 120, height: notch.height)) {
                     InlineRow(notchWidth: notch.width) {
                         SampleArtwork(size: 20)
-                        Text("Aquarela").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                        Text("Watercolor").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
                     } trailing: {
-                        Text("Toquinho").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
+                        Text("Pencil stub").font(.system(size: 12)).foregroundStyle(.white.opacity(0.7)).lineLimit(1)
                         SampleBars()
                     }
                 }
@@ -129,8 +129,8 @@ struct OpenStylePreview: View {
                         HStack(spacing: 8) {
                             SampleArtwork(size: 48)
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Aquarela").font(.system(size: 11, weight: .semibold))
-                                Text("Toquinho").font(.system(size: 10)).foregroundStyle(.white.opacity(0.7))
+                                Text("Watercolor").font(.system(size: 11, weight: .semibold))
+                                Text("Pencil stub").font(.system(size: 10)).foregroundStyle(.white.opacity(0.7))
                                 HStack(spacing: 10) {
                                     Image(systemName: "backward.fill")
                                     Image(systemName: "pause.fill")
@@ -142,13 +142,13 @@ struct OpenStylePreview: View {
                     }
                     card(width: 62) {
                         VStack(spacing: 0) {
-                            Text("QUA").font(.system(size: 9, weight: .bold)).foregroundStyle(.red)
+                            Text("WED").font(.system(size: 9, weight: .bold)).foregroundStyle(.red)
                             Text("23").font(.system(size: 26, weight: .light))
                         }
                     }
                     card(width: 96) {
                         VStack(alignment: .leading, spacing: 5) {
-                            ForEach(["Regar", "Ligar"], id: \.self) { Label($0, systemImage: "circle") }
+                            ForEach([String(localized: "Water"), String(localized: "Call")], id: \.self) { Label($0, systemImage: "circle") }
                         }
                         .font(.system(size: 10))
                     }
@@ -223,7 +223,7 @@ struct ActivityPreview: View {
     }
 
     static var battery: LiveActivity {
-        LiveActivity(id: "preview", kind: .battery, symbol: "bolt.fill", tint: .green, title: "Carregando",
+        LiveActivity(id: "preview", kind: .battery, symbol: "bolt.fill", tint: .green, title: String(localized: "Charging"),
                      detail: "64%", progress: 0.64, priority: 0)
     }
 
@@ -234,7 +234,7 @@ struct ActivityPreview: View {
     }
 
     static func message(hidden: Bool, style: MessageStyle) -> LiveActivity {
-        var a = MessagesStore.activity(title: "Ana", text: "Chego em 5 min", hidden: hidden, style: style,
+        var a = MessagesStore.activity(title: String(localized: "Ana"), text: String(localized: "I’ll be there in 5 min"), hidden: hidden, style: style,
                                        notice: MessageNotice(chat: -1, handle: ""))
         a.priority = 0
         return a

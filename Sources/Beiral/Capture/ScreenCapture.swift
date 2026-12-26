@@ -48,10 +48,10 @@ enum CaptureError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .displayNotFound: "Não achei a tela para capturar."
-        case .windowNotFound: "A janela não está mais disponível."
-        case .cropFailed: "Não consegui recortar a imagem."
-        case .encodingFailed: "Não consegui gravar a imagem."
+        case .displayNotFound: String(localized: "Couldn’t find the display to capture.")
+        case .windowNotFound: String(localized: "The window is no longer available.")
+        case .cropFailed: String(localized: "Couldn’t crop the image.")
+        case .encodingFailed: String(localized: "Couldn’t write the image.")
         }
     }
 }

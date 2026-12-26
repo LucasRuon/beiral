@@ -201,7 +201,7 @@ final class MessagesStore: ObservableObject {
 
     /// Texto curto do aviso no notch (o mesmo da prévia dos Ajustes).
     nonisolated static func noticeDetail(text: String, count: Int, hidden: Bool) -> String {
-        count > 1 ? "\(count) mensagens" : hidden ? "Nova mensagem" : text
+        count > 1 ? String(localized: "\(count) messages") : hidden ? String(localized: "New message") : text
     }
 
     /// Com o app Mensagens na frente você já está vendo: o notch fica quieto (se a opção estiver ligada).
@@ -233,7 +233,7 @@ final class MessagesStore: ObservableObject {
         if style == .card {
             a.card = .message
             // O cartão mostra o último texto; quantas vieram junto aparece ao lado do nome.
-            a.detail = hidden ? "Nova mensagem" : text
+            a.detail = hidden ? String(localized: "New message") : text
         }
         return a
     }
@@ -250,7 +250,7 @@ final class MessagesStore: ObservableObject {
     }
 
     func displayName(handle: String) -> String {
-        if handle.isEmpty { return "Mensagem" }
+        if handle.isEmpty { return String(localized: "Message") }
         return ContactNames.shared.name(for: handle) ?? Self.formatted(handle)
     }
 
@@ -336,7 +336,7 @@ final class MessagesStore: ObservableObject {
     /// Guarda o arquivo na conversa; só sai quando você mandar.
     func attach(_ url: URL, to chat: Int64) {
         guard AttachmentStaging.isSendable(url) else {
-            sendError = (chat, "Só dá para anexar um arquivo (pastas e apps, compacte antes).")
+            sendError = (chat, String(localized: "You can only attach a file (compress folders and apps first)."))
             return
         }
         if sendError?.chat == chat { sendError = nil }
@@ -347,8 +347,8 @@ final class MessagesStore: ObservableObject {
         guard !choosingFile else { return }
         choosingFile = true
         let panel = NSOpenPanel()
-        panel.message = "Escolha o arquivo para anexar. Ele só é enviado quando você mandar."
-        panel.prompt = "Anexar"
+        panel.message = String(localized: "Choose the file to attach. It is only sent when you send it.")
+        panel.prompt = String(localized: "Attach")
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 4)

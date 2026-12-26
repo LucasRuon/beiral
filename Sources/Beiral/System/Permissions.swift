@@ -13,12 +13,12 @@ enum PermissionState: Equatable {
 
     var title: String {
         switch self {
-        case .granted: "Concedida"
-        case .denied: "Negada"
-        case .notAsked: "Não concedida"
-        case .on: "Recurso ligado"
-        case .off: "Recurso desligado"
-        case .unknown: "O macOS pergunta no primeiro uso"
+        case .granted: String(localized: "Granted")
+        case .denied: String(localized: "Denied")
+        case .notAsked: String(localized: "Not granted")
+        case .on: String(localized: "Feature on")
+        case .off: String(localized: "Feature off")
+        case .unknown: String(localized: "macOS asks on first use")
         }
     }
 }
@@ -37,19 +37,19 @@ enum AppPermission: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .accessibility: "Acessibilidade"
-        case .fullDisk: "Acesso total ao disco"
-        case .screenAudio: "Gravação de Tela e Áudio do Sistema"
-        case .calendar: "Calendário"
-        case .reminders: "Lembretes"
-        case .contacts: "Contatos"
-        case .bluetooth: "Bluetooth"
-        case .location: "Localização"
-        case .downloads: "Pasta Downloads"
-        case .camera: "Câmera"
-        case .microphone: "Microfone"
-        case .speech: "Reconhecimento de Fala"
-        case .automation: "Automação"
+        case .accessibility: String(localized: "Accessibility")
+        case .fullDisk: String(localized: "Full Disk Access")
+        case .screenAudio: String(localized: "Screen & System Audio Recording")
+        case .calendar: String(localized: "Calendar")
+        case .reminders: String(localized: "Reminders")
+        case .contacts: String(localized: "Contacts")
+        case .bluetooth: String(localized: "Bluetooth")
+        case .location: String(localized: "Location")
+        case .downloads: String(localized: "Downloads Folder")
+        case .camera: String(localized: "Camera")
+        case .microphone: String(localized: "Microphone")
+        case .speech: String(localized: "Speech Recognition")
+        case .automation: String(localized: "Automation")
         }
     }
 
@@ -73,26 +73,26 @@ enum AppPermission: String, CaseIterable, Identifiable {
 
     var why: String {
         switch self {
-        case .accessibility: "HUD: usar as teclas de volume e brilho sem o HUD do macOS. Área de transferência: colar direto no app."
-        case .fullDisk: "Mensagens: ler o banco do app Mensagens, somente leitura."
-        case .screenAudio: "Captura de tela e de janela. Música: barras que seguem o som de verdade, e o volume por app."
-        case .calendar: "Calendário: mostrar e criar eventos."
-        case .reminders: "Calendário: mostrar, criar e concluir lembretes."
-        case .contacts: "Mensagens: nomes no lugar de números."
-        case .bluetooth: "Live Activities: avisar quando fones e AirPods conectam."
-        case .location: "Clima: a previsão de onde você está, com posição aproximada."
-        case .downloads: "Live Activities: andamento dos downloads."
-        case .camera: "Mirror (espelho, sem gravar) e a câmera na gravação de tela."
-        case .microphone: "Prompter por voz, notas de voz e gravação de tela."
-        case .speech: "Prompter por voz, reconhecida no próprio Mac."
-        case .automation: "Controlar Music e Spotify e enviar pelo Mensagens."
+        case .accessibility: String(localized: "HUD: use the volume and brightness keys without the macOS HUD. Clipboard: paste directly into the app.")
+        case .fullDisk: String(localized: "Messages: read the Messages app database, read-only.")
+        case .screenAudio: String(localized: "Screen and window capture. Music: bars that follow the actual sound, and per-app volume.")
+        case .calendar: String(localized: "Calendar: show and create events.")
+        case .reminders: String(localized: "Calendar: show, create and complete reminders.")
+        case .contacts: String(localized: "Messages: names instead of numbers.")
+        case .bluetooth: String(localized: "Live Activities: tell you when headphones and AirPods connect.")
+        case .location: String(localized: "Weather: the forecast where you are, with an approximate position.")
+        case .downloads: String(localized: "Live Activities: download progress.")
+        case .camera: String(localized: "Mirror (without recording) and the camera in screen recordings.")
+        case .microphone: String(localized: "Voice Prompter, voice notes and screen recording.")
+        case .speech: String(localized: "Voice Prompter, recognized on your Mac.")
+        case .automation: String(localized: "Control Music and Spotify and send through Messages.")
         }
     }
 
     func title(for state: PermissionState) -> String {
         // Só fica sem resposta quando não existe banco do Mensagens para tentar abrir.
-        if self == .fullDisk && state == .unknown { return "Não foi possível verificar" }
-        if self == .screenAudio && state == .denied { return "Não concedida" }
+        if self == .fullDisk && state == .unknown { return String(localized: "Couldn’t check") }
+        if self == .screenAudio && state == .denied { return String(localized: "Not granted") }
         return state.title
     }
 
@@ -123,13 +123,13 @@ enum AppPermission: String, CaseIterable, Identifiable {
         case .denied: .openSettings
         case .unknown: .openSettings
         case .on: .openSettings
-        case .off: .request("Ligar")
+        case .off: .request(String(localized: "Turn On"))
         case .notAsked:
             switch self {
             // Estas duas o usuário concede na lista dos Ajustes do Sistema.
-            case .accessibility, .screenAudio: .request("Conceder")
+            case .accessibility, .screenAudio: .request(String(localized: "Grant"))
             case .fullDisk: .openSettings
-            default: .request("Permitir")
+            default: .request(String(localized: "Allow"))
             }
         }
     }

@@ -6,20 +6,20 @@ enum ClipKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .text: "Texto"
-        case .link: "Link"
-        case .color: "Cor"
-        case .image: "Imagem"
-        case .file: "Arquivo"
+        case .text: String(localized: "Text")
+        case .link: String(localized: "Link")
+        case .color: String(localized: "Color")
+        case .image: String(localized: "Image")
+        case .file: String(localized: "File")
         }
     }
     var plural: String {
         switch self {
-        case .text: "Textos"
-        case .link: "Links"
-        case .color: "Cores"
-        case .image: "Imagens"
-        case .file: "Arquivos"
+        case .text: String(localized: "Texts")
+        case .link: String(localized: "Links")
+        case .color: String(localized: "Colors")
+        case .image: String(localized: "Images")
+        case .file: String(localized: "Files")
         }
     }
     var symbol: String {
@@ -91,6 +91,8 @@ struct ClipItem: Codable, Identifiable, Equatable {
     var digest: String
     var app: String?
     var appName: String?
+    /// The source as shown. The name saved for the iPhone's clipboard never changes with the interface language.
+    var sourceName: String? { app == ClipPasteboard.remoteSource ? String(localized: "iPhone or iPad") : appName }
     var date = Date()
     var copies = 1
     var favorite = false
@@ -142,8 +144,8 @@ struct ClipPinboard: Codable, Identifiable, Equatable {
 
     /// As cores da Prancheta.
     static let palette: [(hex: String, name: String)] = [
-        ("#FF453A", "Vermelho"), ("#FF9F0A", "Laranja"), ("#FFD60A", "Amarelo"), ("#32D74B", "Verde"),
-        ("#64D2FF", "Azul-claro"), ("#0A84FF", "Azul"), ("#BF5AF2", "Roxo"), ("#FF375F", "Rosa"), ("#8E8E93", "Cinza"),
+        ("#FF453A", String(localized: "Red")), ("#FF9F0A", String(localized: "Orange")), ("#FFD60A", String(localized: "Yellow")), ("#32D74B", String(localized: "Green")),
+        ("#64D2FF", "Azul-claro"), ("#0A84FF", String(localized: "Blue")), ("#BF5AF2", String(localized: "Purple")), ("#FF375F", String(localized: "Pink")), ("#8E8E93", String(localized: "Gray")),
     ]
     var hex: String { color.flatMap { RGBA($0) == nil ? nil : $0 } ?? Self.palette[Int(id.uuid.0) % Self.palette.count].hex }
 }
@@ -154,10 +156,10 @@ enum ClipRetention: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .day: "1 dia"
-        case .week: "7 dias"
-        case .month: "30 dias"
-        case .forever: "Para sempre"
+        case .day: String(localized: "1 day")
+        case .week: String(localized: "7 days")
+        case .month: String(localized: "30 days")
+        case .forever: String(localized: "Forever")
         }
     }
     var maxAge: TimeInterval? {
@@ -177,9 +179,9 @@ enum SensitiveAction: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .mask: "Esconder"
-        case .expire: "Esconder e apagar depois"
-        case .skip: "Não salvar"
+        case .mask: String(localized: "hide.masked", defaultValue: "Hide")
+        case .expire: String(localized: "Hide and delete later")
+        case .skip: String(localized: "Don’t save")
         }
     }
 }

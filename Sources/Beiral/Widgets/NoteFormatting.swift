@@ -86,6 +86,6 @@ enum NoteFormatting {
             }
             if !l.isEmpty { return l }
         }
-        return "Nova nota"
+        return String(localized: "New Note")
     }
 }

@@ -23,15 +23,15 @@ enum IntentError: Error, CustomLocalizedStringResourceConvertible {
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
-        case .notReady: "O Beiral ainda está abrindo. Tente de novo."
-        case .historyOff: "O histórico da área de transferência está desligado."
-        case .notFound: "Esse item não está mais no histórico."
-        case .emptyText: "Não há texto para salvar."
-        case .notAnImage: "Esse item não é uma imagem."
-        case .nothingAdded: "Não há o que guardar na Bandeja."
-        case .unsupportedLink: "Só links da web (http ou https)."
-        case .nothingToRestore: "Não há nada para restaurar."
-        case .trayOff: "A Bandeja do Beiral está desligada."
+        case .notReady: "Beiral is still opening. Try again."
+        case .historyOff: "The clipboard history is off."
+        case .notFound: "That item is no longer in the history."
+        case .emptyText: "There’s no text to save."
+        case .notAnImage: "That item isn’t an image."
+        case .nothingAdded: "There’s nothing to keep in the Shelf."
+        case .unsupportedLink: "Only web links (http or https)."
+        case .nothingToRestore: "There’s nothing to restore."
+        case .trayOff: "The Beiral Shelf is off."
         }
     }
 }
@@ -41,9 +41,9 @@ enum IntentError: Error, CustomLocalizedStringResourceConvertible {
 enum ClipKindOption: String, AppEnum {
     case text, link, color, image, file
 
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tipo de item"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Item Type"
     static let caseDisplayRepresentations: [ClipKindOption: DisplayRepresentation] = [
-        .text: "Texto", .link: "Link", .color: "Cor", .image: "Imagem", .file: "Arquivo",
+        .text: "Text", .link: "Link", .color: "Color", .image: "Image", .file: "File",
     ]
 
     var kind: ClipKind { ClipKind(rawValue: rawValue) ?? .text }
@@ -51,18 +51,18 @@ enum ClipKindOption: String, AppEnum {
 
 /// Um item do histórico como o Atalhos o vê.
 struct ClipItemEntity: AppEntity, Transferable {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Item do Beiral"
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Beiral Item"
     static let defaultQuery = ClipItemQuery()
 
     let id: String
     var isImage = false
 
-    @Property(title: "Texto") var text: String
-    @Property(title: "Tipo") var kind: String
-    @Property(title: "Nome") var title: String?
-    @Property(title: "App de origem") var sourceApp: String?
-    @Property(title: "Copiado em") var createdAt: Date
-    @Property(title: "Nos favoritos") var isFavorite: Bool
+    @Property(title: "Text") var text: String
+    @Property(title: "Type") var kind: String
+    @Property(title: "Name") var title: String?
+    @Property(title: "Source App") var sourceApp: String?
+    @Property(title: "Copied On") var createdAt: Date
+    @Property(title: "In Favorites") var isFavorite: Bool
 
     var displayRepresentation: DisplayRepresentation {
         let line = text.split(whereSeparator: \.isNewline).first.map { String($0.prefix(60)) } ?? ""
@@ -77,7 +77,7 @@ struct ClipItemEntity: AppEntity, Transferable {
         kind = item.kind.title
         isImage = item.kind == .image
         title = item.title
-        sourceApp = item.appName
+        sourceApp = item.sourceName
         createdAt = item.date
         isFavorite = item.favorite
     }
@@ -150,14 +150,14 @@ enum ClipItemStore {
 }
 
 struct RecentClipsIntent: AppIntent {
-    static let title: LocalizedStringResource = "Obter itens recentes do Beiral"
-    static let description = IntentDescription("Os últimos itens copiados, do mais novo para o mais antigo.")
+    static let title: LocalizedStringResource = "Get Recent Beiral Items"
+    static let description = IntentDescription("The last copied items, newest first.")
 
-    @Parameter(title: "Quantidade", default: 5, inclusiveRange: (1, 50)) var count: Int
-    @Parameter(title: "Só do tipo") var kind: ClipKindOption?
+    @Parameter(title: "Count", default: 5, inclusiveRange: (1, 50)) var count: Int
+    @Parameter(title: "Only of type") var kind: ClipKindOption?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Obter \(\.$count) itens recentes do Beiral") { \.$kind }
+        Summary("Get \(\.$count) recent Beiral items") { \.$kind }
     }
 
     @MainActor
@@ -168,14 +168,14 @@ struct RecentClipsIntent: AppIntent {
 }
 
 struct SearchClipsIntent: AppIntent {
-    static let title: LocalizedStringResource = "Buscar no histórico do Beiral"
-    static let description = IntentDescription("Aceita os filtros da prateleira: app:, tipo:, data:, pinboard: e \"frase exata\".")
+    static let title: LocalizedStringResource = "Search Beiral History"
+    static let description = IntentDescription("Accepts the Clipboard panel filters: app:, type:, date:, pinboard: and \"exact phrase\".")
 
-    @Parameter(title: "Busca") var query: String
-    @Parameter(title: "Limite", default: 10, inclusiveRange: (1, 100)) var limit: Int
+    @Parameter(title: "Query") var query: String
+    @Parameter(title: "Limit", default: 10, inclusiveRange: (1, 100)) var limit: Int
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Buscar \(\.$query) no histórico do Beiral") { \.$limit }
+        Summary("Search Beiral history for \(\.$query)") { \.$limit }
     }
 
     @MainActor
@@ -186,14 +186,14 @@ struct SearchClipsIntent: AppIntent {
 }
 
 struct CopyClipIntent: AppIntent {
-    static let title: LocalizedStringResource = "Copiar item do Beiral"
-    static let description = IntentDescription("Põe um item do histórico na área de transferência.")
+    static let title: LocalizedStringResource = "Copy Beiral Item"
+    static let description = IntentDescription("Puts an item from the history on the clipboard.")
 
     @Parameter(title: "Item") var item: ClipItemEntity
-    @Parameter(title: "Sem formatação", default: false) var plainText: Bool
+    @Parameter(title: "Without formatting", default: false) var plainText: Bool
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Copiar \(\.$item) do Beiral") { \.$plainText }
+        Summary("Copy \(\.$item) from Beiral") { \.$plainText }
     }
 
     @MainActor
@@ -207,12 +207,12 @@ struct CopyClipIntent: AppIntent {
 }
 
 struct SaveTextIntent: AppIntent {
-    static let title: LocalizedStringResource = "Salvar texto no Beiral"
-    static let description = IntentDescription("Acrescenta um texto ao histórico sem tocar na área de transferência.")
+    static let title: LocalizedStringResource = "Save Text to Beiral"
+    static let description = IntentDescription("Adds a text to the history without touching the clipboard.")
 
-    @Parameter(title: "Texto", inputOptions: String.IntentInputOptions(multiline: true)) var text: String
+    @Parameter(title: "Text", inputOptions: String.IntentInputOptions(multiline: true)) var text: String
 
-    static var parameterSummary: some ParameterSummary { Summary("Salvar \(\.$text) no Beiral") }
+    static var parameterSummary: some ParameterSummary { Summary("Save \(\.$text) to Beiral") }
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<ClipItemEntity> {
@@ -223,8 +223,8 @@ struct SaveTextIntent: AppIntent {
 }
 
 struct OpenClipShelfIntent: AppIntent {
-    static let title: LocalizedStringResource = "Abrir o histórico do Beiral"
-    static let description = IntentDescription("Abre a prateleira, como o atalho do teclado.")
+    static let title: LocalizedStringResource = "Open Beiral History"
+    static let description = IntentDescription("Opens the Clipboard panel, like the keyboard shortcut.")
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -237,12 +237,12 @@ struct OpenClipShelfIntent: AppIntent {
 // MARK: - Bandeja
 
 struct AddFilesToTrayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Adicionar arquivos à Bandeja do Beiral"
-    static let description = IntentDescription("Guarda uma cópia dos arquivos. Vários entram juntos, numa pilha.")
+    static let title: LocalizedStringResource = "Add Files to Beiral Shelf"
+    static let description = IntentDescription("Keeps a copy of the files. Several go in together, as a stack.")
 
-    @Parameter(title: "Arquivos", supportedContentTypes: [.item]) var files: [IntentFile]
+    @Parameter(title: "Files", supportedContentTypes: [.item]) var files: [IntentFile]
 
-    static var parameterSummary: some ParameterSummary { Summary("Adicionar \(\.$files) à Bandeja") }
+    static var parameterSummary: some ParameterSummary { Summary("Add \(\.$files) to the Shelf") }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -256,7 +256,7 @@ struct AddFilesToTrayIntent: AppIntent {
             if let url = file.fileURL, FileManager.default.fileExists(atPath: url.path) {
                 urls.append(url)
             } else {
-                let data = file.data, name = TrayDrop.fileName(file.filename, fallback: "Arquivo")
+                let data = file.data, name = TrayDrop.fileName(file.filename, fallback: String(localized: "File"))
                 try FileManager.default.createDirectory(at: temp, withIntermediateDirectories: true)
                 let saved = TrayStore.freeURL(for: name, in: temp)
                 try await Task.detached { try data.write(to: saved) }.value
@@ -274,12 +274,12 @@ struct AddFilesToTrayIntent: AppIntent {
 }
 
 struct AddTextToTrayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Adicionar texto à Bandeja do Beiral"
-    static let description = IntentDescription("Guarda um texto. Um endereço da web vira link.")
+    static let title: LocalizedStringResource = "Add Text to Beiral Shelf"
+    static let description = IntentDescription("Keeps a text. A web address becomes a link.")
 
-    @Parameter(title: "Texto", inputOptions: String.IntentInputOptions(multiline: true)) var text: String
+    @Parameter(title: "Text", inputOptions: String.IntentInputOptions(multiline: true)) var text: String
 
-    static var parameterSummary: some ParameterSummary { Summary("Adicionar \(\.$text) à Bandeja") }
+    static var parameterSummary: some ParameterSummary { Summary("Add \(\.$text) to the Shelf") }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -292,12 +292,12 @@ struct AddTextToTrayIntent: AppIntent {
 }
 
 struct AddLinkToTrayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Adicionar link à Bandeja do Beiral"
-    static let description = IntentDescription("Guarda um link da web.")
+    static let title: LocalizedStringResource = "Add Link to Beiral Shelf"
+    static let description = IntentDescription("Keeps a web link.")
 
     @Parameter(title: "Link") var link: URL
 
-    static var parameterSummary: some ParameterSummary { Summary("Adicionar \(\.$link) à Bandeja") }
+    static var parameterSummary: some ParameterSummary { Summary("Add \(\.$link) to the Shelf") }
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -314,8 +314,8 @@ struct AddLinkToTrayIntent: AppIntent {
 }
 
 struct AddClipboardToTrayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Adicionar a área de transferência à Bandeja"
-    static let description = IntentDescription("Guarda na Bandeja o que está na área de transferência agora.")
+    static let title: LocalizedStringResource = "Add Clipboard to the Shelf"
+    static let description = IntentDescription("Keeps in the Shelf what is on the clipboard now.")
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -328,8 +328,8 @@ struct AddClipboardToTrayIntent: AppIntent {
 }
 
 struct RestoreTrayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Restaurar o que saiu da Bandeja"
-    static let description = IntentDescription("Traz de volta o que foi removido por último.")
+    static let title: LocalizedStringResource = "Restore What Left the Shelf"
+    static let description = IntentDescription("Brings back what was removed last.")
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -343,8 +343,8 @@ struct RestoreTrayIntent: AppIntent {
 }
 
 struct ShowTrayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Mostrar a Bandeja do Beiral"
-    static let description = IntentDescription("Abre o notch na Bandeja.")
+    static let title: LocalizedStringResource = "Show Beiral Shelf"
+    static let description = IntentDescription("Opens the notch on the Shelf.")
 
     @MainActor
     func perform() async throws -> some IntentResult {
@@ -360,21 +360,21 @@ struct BeiralShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenClipShelfIntent(),
                     phrases: ["Open the \(.applicationName) history"],
-                    shortTitle: "Abrir o histórico", systemImageName: "clipboard")
+                    shortTitle: "Open History", systemImageName: "clipboard")
         AppShortcut(intent: RecentClipsIntent(),
                     phrases: ["Recent \(.applicationName) items"],
-                    shortTitle: "Itens recentes", systemImageName: "clock")
+                    shortTitle: "Recent Items", systemImageName: "clock")
         AppShortcut(intent: SaveTextIntent(),
                     phrases: ["Save text to \(.applicationName)"],
-                    shortTitle: "Salvar texto", systemImageName: "square.and.arrow.down")
+                    shortTitle: "Save Text", systemImageName: "square.and.arrow.down")
         AppShortcut(intent: ShowTrayIntent(),
                     phrases: ["Show the \(.applicationName) Shelf"],
-                    shortTitle: "Mostrar a Bandeja", systemImageName: "tray")
+                    shortTitle: "Show Shelf", systemImageName: "tray")
         AppShortcut(intent: AddClipboardToTrayIntent(),
                     phrases: ["Add the clipboard to \(.applicationName)"],
-                    shortTitle: "Guardar na Bandeja", systemImageName: "tray.and.arrow.down")
+                    shortTitle: "Keep in Shelf", systemImageName: "tray.and.arrow.down")
         AppShortcut(intent: RestoreTrayIntent(),
                     phrases: ["Restore \(.applicationName) Shelf items"],
-                    shortTitle: "Restaurar", systemImageName: "arrow.uturn.backward")
+                    shortTitle: "Restore", systemImageName: "arrow.uturn.backward")
     }
 }

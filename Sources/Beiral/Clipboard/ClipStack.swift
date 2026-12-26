@@ -241,19 +241,19 @@ private struct ClipStackView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "square.stack.3d.up.fill").foregroundStyle(Color.accentColor)
-                Text("Pilha").font(.system(size: 13, weight: .semibold))
+                Text("Stack").font(.system(size: 13, weight: .semibold))
                 if !items.isEmpty { Text("\(items.count)").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary) }
                 Spacer()
                 if !items.isEmpty {
-                    button("forward.end.fill", "Pular para o próximo") { stack.advance() }
-                    button("trash", "Esvaziar a Pilha") { stack.clear() }
+                    button("forward.end.fill", String(localized: "Skip to the next")) { stack.advance() }
+                    button("trash", String(localized: "Empty the Stack")) { stack.clear() }
                 }
-                button("xmark.circle.fill", "Fechar a Pilha") { stack.deactivate() }
+                button("xmark.circle.fill", String(localized: "Close the Stack")) { stack.deactivate() }
             }
             .padding(.horizontal, 12).frame(height: 39)
             Divider()
             if items.isEmpty {
-                Text("Copie itens para empilhar.\nCada ⌘V cola o próximo.")
+                Text("Copy items to stack them.\nEach ⌘V pastes the next one.")
                     .font(.system(size: 12)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -268,24 +268,24 @@ private struct ClipStackView: View {
             }
             if !stack.history.recording {
                 HStack(spacing: 6) {
-                    Text("Captura pausada: o que você copiar não entra.").font(.system(size: 10)).foregroundStyle(.orange)
+                    Text("Capture paused: what you copy doesn’t go in.").font(.system(size: 10)).foregroundStyle(.orange)
                     Spacer(minLength: 0)
-                    Button("Retomar") { stack.history.unpause() }.font(.system(size: 10))
+                    Button("Resume") { stack.history.unpause() }.font(.system(size: 10))
                 }
                 .padding(.horizontal, 12).frame(height: 36)
             }
             if !stack.canWatchPaste {
                 HStack(spacing: 6) {
-                    Text("Sem Acessibilidade, a Pilha não vê o ⌘V: avance pelo botão ⏭.")
+                    Text("Without Accessibility, the Stack can’t see ⌘V: advance with the ⏭ button.")
                         .font(.system(size: 10)).foregroundStyle(.orange)
                     Spacer(minLength: 0)
-                    Button("Conceder") { HUDService.requestAccessibility() }.font(.system(size: 10))
-                    button("arrow.clockwise", "Conferir de novo") { stack.recheckPermission() }
+                    Button("Grant") { HUDService.requestAccessibility() }.font(.system(size: 10))
+                    button("arrow.clockwise", String(localized: "Check again")) { stack.recheckPermission() }
                 }
                 .padding(.horizontal, 12).frame(height: 50)
             }
             Divider()
-            Text(stack.canWatchPaste ? "⌘V cola o próximo" : "⌘V cola o primeiro")
+            Text(stack.canWatchPaste ? "⌘V pastes the next one" : "⌘V pastes the first one")
                 .font(.system(size: 10)).foregroundStyle(.secondary).frame(height: 27)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -303,7 +303,7 @@ private struct ClipStackView: View {
                 .background(position == 1 ? Color.accentColor : .white.opacity(0.12), in: Circle())
             Text(item.stackTitle).font(.system(size: 12)).lineLimit(1).foregroundStyle(position == 1 ? .white : .secondary)
             Spacer(minLength: 4)
-            button("minus.circle", "Tirar da Pilha") { stack.remove(item.id) }
+            button("minus.circle", String(localized: "Remove from the Stack")) { stack.remove(item.id) }
         }
         .padding(.horizontal, 12).frame(height: ClipStackController.rowHeight)
     }
@@ -318,7 +318,7 @@ extension ClipItem {
     /// Uma linha que descreve o item, sem mostrar o que está escondido.
     var stackTitle: String {
         switch kind {
-        case .image: "Imagem \(width)×\(height)"
+        case .image: String(localized: "Image \(width)×\(height)")
         case .file: fileNames
         case .text, .link, .color:
             String(shownText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120)).replacingOccurrences(of: "\n", with: " ⏎ ")

@@ -65,6 +65,8 @@ final class MessagesDB: @unchecked Sendable {
 
     private let path: String
     private var db: OpaquePointer?
+    /// Stands for a message whose only content is an attachment with nothing to show.
+    var attachmentPlaceholder = String(localized: "Attachment")
     /// Última mensagem já vista no notch, por conversa (o app Mensagens só marca como lida quando você lê nele).
     /// Só é usado na fila do `MessagesStore`.
     var seen: [Int64: Int64] = [:]
@@ -113,6 +115,8 @@ final class MessagesDB: @unchecked Sendable {
     /// A última mensagem é procurada conversa por conversa (pelo índice de `chat_message_join`), então um grupo
     /// movimentado não empurra as outras para fora da lista.
     func conversations(limit: Int = 100) throws -> [ChatSummary] {
+        // Conversations whose last item is just an attachment: their line is described from the message itself.
+        var attachmentOnly: Set<Int64> = []
         var result: [ChatSummary] = try query("""
             SELECT \(Self.chatColumns), m.ROWID, m.text, m.attributedBody, m.is_from_me, m.date, m.cache_has_attachments,
                    (SELECT MAX(j.message_id) FROM chat_message_join j WHERE j.chat_id = c.ROWID)
@@ -124,22 +128,24 @@ final class MessagesDB: @unchecked Sendable {
             ORDER BY m.date DESC, m.ROWID DESC LIMIT ?
             """, bind: { sqlite3_bind_int64($0, 1, Int64(limit)) }) { st in
             let text = Self.text(st, 7, 8)
+            let onlyAttachment = text.isEmpty && sqlite3_column_int(st, 11) != 0
+            if onlyAttachment { attachmentOnly.insert(sqlite3_column_int64(st, 0)) }
             return ChatSummary(
                 id: sqlite3_column_int64(st, 0), guid: Self.str(st, 1), identifier: Self.str(st, 2), displayName: Self.str(st, 3),
                 isGroup: sqlite3_column_int(st, 4) == 43, service: Self.str(st, 5), participants: [],
-                snippet: text.isEmpty && sqlite3_column_int(st, 11) != 0 ? "Anexo" : text,
+                snippet: onlyAttachment ? attachmentPlaceholder : text,
                 fromMe: sqlite3_column_int(st, 9) != 0, date: Self.date(sqlite3_column_int64(st, 10)),
                 unread: 0, lastRowID: sqlite3_column_int64(st, 12))
         }
         guard !result.isEmpty else { return [] }
         // Só anexo: diz o que é ("Foto", "Áudio").
-        for i in result.indices where result[i].snippet == "Anexo" {
-            if let last = try messages(chat: result[i].id, limit: 1).last { result[i].snippet = Self.summary(last.text, last.attachments) }
+        for i in result.indices where attachmentOnly.contains(result[i].id) {
+            if let last = try messages(chat: result[i].id, limit: 1).last { result[i].snippet = Self.summary(last.text, last.attachments, placeholder: attachmentPlaceholder) }
         }
         // Raro: o corpo rico da última mensagem não tem texto legível. Usa a anterior que tiver.
         for i in result.indices where result[i].snippet.isEmpty {
             guard let last = try messages(chat: result[i].id, limit: 20).last else { continue }
-            result[i].snippet = Self.summary(last.text, last.attachments); result[i].fromMe = last.fromMe; result[i].date = last.date
+            result[i].snippet = Self.summary(last.text, last.attachments, placeholder: attachmentPlaceholder); result[i].fromMe = last.fromMe; result[i].date = last.date
         }
         result.removeAll { $0.snippet.isEmpty }
         let index = Dictionary(uniqueKeysWithValues: result.enumerated().map { ($1.id, $0) })
@@ -202,7 +208,7 @@ final class MessagesDB: @unchecked Sendable {
             let id = rows[i].id
             rows[i].attachments = attached[id] ?? []
             // Só havia anexo escondido (prévia de link) ou ele sumiu do banco.
-            if rows[i].text.isEmpty, rows[i].attachments.isEmpty { rows[i] = rows[i].with(text: "Anexo") }
+            if rows[i].text.isEmpty, rows[i].attachments.isEmpty { rows[i] = rows[i].with(text: attachmentPlaceholder) }
             rows[i].reactions = reactions[rows[i].guid] ?? []
             if let origin = replies[id] { rows[i].replyTo = quotes[origin] }
         }
@@ -212,7 +218,7 @@ final class MessagesDB: @unchecked Sendable {
     /// Anexos visíveis das mensagens pedidas. Os escondidos e as prévias de link ficam de fora.
     private func attachments(of ids: Set<Int64>) throws -> [Int64: [MessageAttachment]] {
         guard !ids.isEmpty else { return [:] }
-        let base = self.base
+        let base = self.base, placeholder = attachmentPlaceholder
         let rows: [(Int64, MessageAttachment)] = try query("""
             SELECT j.message_id, a.ROWID, COALESCE(a.filename,''), COALESCE(a.transfer_name,''), COALESCE(a.mime_type,''),
                    COALESCE(a.uti,'')
@@ -226,7 +232,7 @@ final class MessagesDB: @unchecked Sendable {
             if name.hasSuffix(".pluginPayloadAttachment") { return nil }
             return (sqlite3_column_int64(st, 0),
                     MessageAttachment(id: sqlite3_column_int64(st, 1), url: MessageAttachment.resolve(filename, base: base),
-                                      name: name.isEmpty ? "Anexo" : name,
+                                      name: name.isEmpty ? placeholder : name,
                                       kind: MessageAttachment.kind(mime: Self.str(st, 4), uti: Self.str(st, 5), name: name)))
         }
         return rows.reduce(into: [:]) { $0[$1.0, default: []].append($1.1) }
@@ -265,15 +271,16 @@ final class MessagesDB: @unchecked Sendable {
         }
         let attached = try attachments(of: Set(files.keys))
         return Dictionary(rows.map { guid, id, q in
-            (guid, q.text.isEmpty ? ReplyQuote(text: Self.summary("", attached[id] ?? []), fromMe: q.fromMe, sender: q.sender) : q)
+            (guid, q.text.isEmpty ? ReplyQuote(text: Self.summary("", attached[id] ?? [], placeholder: attachmentPlaceholder), fromMe: q.fromMe, sender: q.sender) : q)
         }, uniquingKeysWith: { a, _ in a })
     }
 
     /// O que representa a mensagem numa linha só.
-    static func summary(_ text: String, _ attachments: [MessageAttachment]) -> String {
-        if !text.isEmpty, !(text == "Anexo" && !attachments.isEmpty) { return text }
-        guard let first = attachments.first else { return "Anexo" }
-        return attachments.count > 1 ? "\(attachments.count) anexos" : first.kind.label
+    static func summary(_ text: String, _ attachments: [MessageAttachment],
+                        placeholder: String = String(localized: "Attachment")) -> String {
+        if !text.isEmpty, !(text == placeholder && !attachments.isEmpty) { return text }
+        guard let first = attachments.first else { return placeholder }
+        return attachments.count > 1 ? String(localized: "\(attachments.count) attachments") : first.kind.label
     }
 
     /// O que identifica a conversa na lista de silenciadas do app Mensagens.
@@ -322,7 +329,7 @@ final class MessagesDB: @unchecked Sendable {
         let attached = try attachments(of: files)
         return rows.map { m in
             m.text.isEmpty ? IncomingMessage(rowID: m.rowID, chatGuid: m.chatGuid, chatID: m.chatID,
-                                             text: Self.summary("", attached[m.rowID] ?? []), sender: m.sender, date: m.date) : m
+                                             text: Self.summary("", attached[m.rowID] ?? [], placeholder: attachmentPlaceholder), sender: m.sender, date: m.date) : m
         }
     }
 

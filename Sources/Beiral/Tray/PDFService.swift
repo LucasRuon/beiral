@@ -24,7 +24,7 @@ struct PDFService {
     }
 
     struct Conflict: LocalizedError {
-        var errorDescription: String? { "Já há outra coisa chamada “Beiral” em PDF Services. Ela ficou como estava." }
+        var errorDescription: String? { String(localized: "Something else called “Beiral” is already in PDF Services. It was left as it was.") }
     }
 
     func install() throws {

@@ -101,8 +101,8 @@ struct KeychainKeyStore: ClipKeyStore {
 
     func add(_ key: SymmetricKey) -> OSStatus {
         var q = query
-        q[kSecAttrLabel as String] = "Beiral: chave do histórico"
-        q[kSecAttrDescription as String] = "Cifra o histórico da área de transferência. Sem ela, o histórico salvo não pode ser lido."
+        q[kSecAttrLabel as String] = String(localized: "Beiral: history key")
+        q[kSecAttrDescription as String] = String(localized: "Encrypts the clipboard history. Without it, the saved history can’t be read.")
         q[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
         return SecItemAdd(q as CFDictionary, nil)
     }

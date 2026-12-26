@@ -38,8 +38,8 @@ enum VideoTrimmer {
         case noFFmpeg, failed
         var errorDescription: String? {
             switch self {
-            case .noFFmpeg: "Instale o ffmpeg para cortar (brew install ffmpeg)."
-            case .failed: "O ffmpeg não conseguiu salvar o corte."
+            case .noFFmpeg: String(localized: "Install ffmpeg to trim (brew install ffmpeg).")
+            case .failed: String(localized: "ffmpeg couldn’t save the cut.")
             }
         }
     }
@@ -65,7 +65,7 @@ enum VideoTrimmer {
     }
 
     nonisolated static func name(for source: URL) -> String {
-        "\(source.deletingPathExtension().lastPathComponent) (corte).mp4"
+        String(localized: "\(source.deletingPathExtension().lastPathComponent) (trimmed).mp4")
     }
 
     /// Salva o trecho ao lado do original (ou em Downloads, se a pasta dele não aceitar arquivos).
@@ -151,7 +151,7 @@ final class VideoExporter: ObservableObject {
                 }
                 guard runID == run else { return }
                 let original = history.records.first { $0.path == source.path }
-                history.add(VideoRecord(file: file, title: original.map { "\($0.title) (corte)" }, site: original?.site))
+                history.add(VideoRecord(file: file, title: original.map { String(localized: "\($0.title) (trimmed)") }, site: original?.site))
                 if copy, pasteboard.changeCount == changes { VideoClipboard.copy(file, to: pasteboard) }
                 state = .done(request, file)
             } catch {

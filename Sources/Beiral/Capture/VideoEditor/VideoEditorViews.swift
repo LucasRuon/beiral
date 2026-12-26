@@ -22,28 +22,28 @@ struct VideoEditorTopBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Picker("Tamanho", selection: $model.resolution) {
+            Picker("Size", selection: $model.resolution) {
                 ForEach(VideoResolution.allCases) { Text($0.title).tag($0) }
             }
             .labelsHidden()
             .frame(width: 110)
-            if model.hasAudio { Toggle("Sem som", isOn: $model.muted).toggleStyle(.checkbox) }
+            if model.hasAudio { Toggle("No sound", isOn: $model.muted).toggleStyle(.checkbox) }
             Spacer(minLength: 8)
             if let busy = model.busy {
                 ProgressView().controlSize(.small)
                 Text(busy).font(.system(size: 12))
-                Button("Cancelar", action: actions.cancelExport)
+                Button("Cancel", action: actions.cancelExport)
             } else {
                 if let message = model.message {
                     Text(message).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Button("Quadro", systemImage: "photo", action: actions.saveFrame)
-                    .help("Salvar o quadro atual como imagem")
+                Button("Frame", systemImage: "photo", action: actions.saveFrame)
+                    .help("Save the current frame as an image")
                 Button("GIF", systemImage: "photo.stack", action: actions.saveGIF)
-                    .help("Exportar como GIF (⌘E)")
-                Button("Exportar MP4", systemImage: "square.and.arrow.down", action: actions.saveVideo)
+                    .help("Export as GIF (⌘E)")
+                Button("Export MP4", systemImage: "square.and.arrow.down", action: actions.saveVideo)
                     .buttonStyle(.borderedProminent)
-                    .help("Exportar um vídeo novo (⌘S). O original não muda.")
+                    .help("Export a new video (⌘S). The original doesn’t change.")
             }
         }
         .disabled(!model.loaded)
@@ -62,49 +62,49 @@ struct VideoEditorTimeline: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Button(action: actions.playPause) { Image(systemName: playing ? "pause.fill" : "play.fill").frame(width: 16) }
-                    .help("Tocar ou pausar (espaço)")
-                    .accessibilityLabel(playing ? "Pausar" : "Tocar")
+                    .help("Play or pause (Space)")
+                    .accessibilityLabel(playing ? "Pause" : "Play")
                 Text("\(clock(model.playhead)) / \(clock(model.duration))")
                     .font(.system(size: 12).monospacedDigit())
                 Divider().frame(height: 16)
-                Button("Início aqui") { model.trimStart(model.playhead) }.help("Aparar o começo no cursor (I)")
-                Button("Fim aqui") { model.trimEnd(model.playhead) }.help("Aparar o fim no cursor (O)")
-                Button("Dividir", systemImage: "scissors") { model.split() }.help("Dividir no cursor (S)")
-                Button(model.targetPiece?.removed == true ? "Devolver trecho" : "Remover trecho",
+                Button("Start Here") { model.trimStart(model.playhead) }.help("Trim the start at the playhead (I)")
+                Button("End Here") { model.trimEnd(model.playhead) }.help("Trim the end at the playhead (O)")
+                Button("Split", systemImage: "scissors") { model.split() }.help("Split at the playhead (S)")
+                Button(model.targetPiece?.removed == true ? "Restore Segment" : "Remove Segment",
                        systemImage: model.targetPiece?.removed == true ? "arrow.uturn.backward" : "trash") { model.toggleRemoved() }
                     .disabled(model.timeline.pieces.count < 2)
-                    .help("Remover ou devolver o trecho escolhido (⌫)")
-                if model.timeline.hasEdits { Button("Vídeo inteiro") { model.resetCuts() } }
+                    .help("Remove or restore the chosen segment (⌫)")
+                if model.timeline.hasEdits { Button("Whole video") { model.resetCuts() } }
                 Spacer(minLength: 4)
                 if model.timeline.hasEdits {
-                    Text("Sai com \(clock(model.timeline.finalDuration))")
+                    Text("Comes out at \(clock(model.timeline.finalDuration))")
                         .font(.system(size: 11).monospacedDigit()).foregroundStyle(.secondary)
                 }
                 Button { model.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                    .disabled(!model.canUndo).help("Desfazer (⌘Z)").accessibilityLabel("Desfazer")
+                    .disabled(!model.canUndo).help("Undo (⌘Z)").accessibilityLabel("Undo")
                 Button { model.redo() } label: { Image(systemName: "arrow.uturn.forward") }
-                    .disabled(!model.canRedo).help("Refazer (⇧⌘Z)").accessibilityLabel("Refazer")
+                    .disabled(!model.canRedo).help("Redo (⇧⌘Z)").accessibilityLabel("Redo")
             }
             CutTrack(model: model, seek: actions.seek).frame(height: 34)
             HStack(spacing: 8) {
                 Label("Zoom", systemImage: "plus.magnifyingglass").font(.system(size: 12, weight: .semibold))
-                Button("Automático", systemImage: "wand.and.stars") { model.autoZoom() }
+                Button("Automatic", systemImage: "wand.and.stars") { model.autoZoom() }
                     .disabled(model.events == nil)
-                    .help(model.events == nil ? "Só em vídeos gravados pelo Beiral" : "Aproximar nos cliques e na digitação")
-                Button("Aqui", systemImage: "plus") { model.addZoom() }.help("Acrescentar um zoom no cursor (Z)")
-                if !model.zoom.isEmpty { Button("Tirar todos") { model.removeAllZoom() } }
+                    .help(model.events == nil ? "Only for videos recorded by Beiral" : "Zoom into clicks and typing")
+                Button("Here", systemImage: "plus") { model.addZoom() }.help("Add a zoom at the playhead (Z)")
+                if !model.zoom.isEmpty { Button("Remove All") { model.removeAllZoom() } }
                 Spacer(minLength: 4)
                 if let zoom = model.selection {
                     Slider(value: Binding(get: { zoom.scale }, set: { v in model.updateZoom(zoom.id) { $0.scale = v } }),
                            in: 1.2...4) { editing in editing ? model.beginGesture() : model.endGesture() }
                         .frame(width: 130)
-                        .accessibilityLabel("Intensidade do zoom")
+                        .accessibilityLabel("Zoom strength")
                     Text(String(format: "%.1f×", zoom.scale)).font(.system(size: 11).monospacedDigit()).frame(width: 34)
-                    Toggle("Seguir o ponteiro", isOn: Binding(get: { zoom.followCursor },
+                    Toggle("Follow the pointer", isOn: Binding(get: { zoom.followCursor },
                                                               set: { v in model.updateZoom(zoom.id) { $0.followCursor = v } }))
                         .toggleStyle(.checkbox).disabled(model.events == nil)
                     Button(role: .destructive) { model.removeZoom() } label: { Image(systemName: "trash") }
-                        .help("Tirar este zoom (⌫)").accessibilityLabel("Tirar este zoom")
+                        .help("Remove this zoom (⌫)").accessibilityLabel("Remove this zoom")
                 }
             }
             ZoomTrack(model: model, seek: actions.seek).frame(height: 34)
@@ -152,14 +152,15 @@ private struct CutTrack: View {
                             seek(p.start + Double(location.x / pps))
                         }
                         .offset(x: CGFloat(p.start) * pps + 1)
-                        .accessibilityLabel("Trecho de \(clock(p.start)) a \(clock(p.end))\(p.removed ? ", removido" : "")")
+                        .accessibilityLabel(p.removed ? String(localized: "Clip from \(clock(p.start)) to \(clock(p.end)), removed")
+                            : String(localized: "Clip from \(clock(p.start)) to \(clock(p.end))"))
                 }
                 shade(width: CGFloat(model.timeline.trimStart) * pps, x: 0)
                 shade(width: CGFloat(model.duration - model.timeline.trimEnd) * pps,
                       x: CGFloat(model.timeline.trimEnd) * pps)
                 Playhead(x: CGFloat(model.playhead) * pps)
-                handle(x: CGFloat(model.timeline.trimStart) * pps, pps: pps, label: "Começo") { model.trimStart($0) }
-                handle(x: CGFloat(model.timeline.trimEnd) * pps - 8, pps: pps, label: "Fim") { model.trimEnd($0) }
+                handle(x: CGFloat(model.timeline.trimStart) * pps, pps: pps, label: String(localized: "start.noun", defaultValue: "Start")) { model.trimStart($0) }
+                handle(x: CGFloat(model.timeline.trimEnd) * pps - 8, pps: pps, label: String(localized: "end.noun", defaultValue: "End")) { model.trimEnd($0) }
             }
             .coordinateSpace(name: "cortes")
         }
@@ -182,7 +183,7 @@ private struct CutTrack: View {
                 }
                 .onEnded { _ in model.endGesture() })
             .offset(x: x)
-            .help("Arraste para aparar o \(label.lowercased())")
+            .help("Drag to trim the \(label.lowercased())")
             .accessibilityLabel(label)
     }
 }
@@ -220,7 +221,7 @@ private struct ZoomTrack: View {
                         }
                         .gesture(drag(segment, pps: pps, .whole))
                         .offset(x: CGFloat(segment.start) * pps)
-                        .accessibilityLabel("Zoom de \(clock(segment.start)) a \(clock(segment.end))")
+                        .accessibilityLabel("Zoom from \(clock(segment.start)) to \(clock(segment.end))")
                 }
                 Playhead(x: CGFloat(model.playhead) * pps)
             }

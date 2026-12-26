@@ -7,9 +7,9 @@ enum ClipCardSize: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .small: "Pequeno"
-        case .medium: "Médio"
-        case .large: "Grande"
+        case .small: String(localized: "Small")
+        case .medium: String(localized: "Medium")
+        case .large: String(localized: "Large")
         }
     }
     var card: CGSize {
@@ -34,8 +34,8 @@ struct ClipNaming: Equatable {
     var text = ""
 
     var placeholder: String {
-        if case .item = target { return "Nome do item (vazio tira)" }
-        return "Nome do pinboard"
+        if case .item = target { return String(localized: "Item name (empty removes it)") }
+        return String(localized: "Pinboard name")
     }
 }
 
@@ -64,7 +64,14 @@ final class ClipShelfState: ObservableObject {
     /// Itens que entram no pinboard que está sendo criado.
     var pendingPin: [ClipItem] = []
     @Published var shown = false
-    @Published var notice: String?
+    @Published var notice: String? { didSet { isCopiedNotice = false } }
+    /// The notice on screen is the plain "copied" success, not a warning.
+    private(set) var isCopiedNotice = false
+
+    func showCopied(_ label: String = String(localized: "Copied")) {
+        notice = label
+        isCopiedNotice = true
+    }
 
     var items: [ClipItem] {
         filter.apply(ClipboardHistory.shared.entries, pinboards: ClipboardHistory.shared.library.pinboards)
@@ -72,7 +79,7 @@ final class ClipShelfState: ObservableObject {
 
     /// Valores de `app:`, `tipo:` e `data:` enquanto se digita.
     var suggestions: ClipSearch.Suggestions? {
-        ClipSearch.suggestions(for: filter.query, apps: Array(Set(ClipboardHistory.shared.entries.compactMap(\.appName))).sorted())
+        ClipSearch.suggestions(for: filter.query, apps: Array(Set(ClipboardHistory.shared.entries.compactMap(\.sourceName))).sorted())
     }
 
     /// Posição do marcado; se ele saiu da lista, o vizinho que ficou no lugar.
@@ -127,9 +134,9 @@ final class ClipShelfState: ObservableObject {
         guard let draft, !draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let history = ClipboardHistory.shared
         if let id = draft.id, history.entries.contains(where: { $0.id == id }) {
-            guard history.edit(id, text: draft.text) else { notice = "Não foi possível salvar o texto"; return }
+            guard history.edit(id, text: draft.text) else { notice = String(localized: "The text couldn’t be saved"); return }
         } else {
-            guard let made = history.addText(draft.text) else { notice = "Não foi possível salvar o texto"; return }
+            guard let made = history.addText(draft.text) else { notice = String(localized: "The text couldn’t be saved"); return }
             filter = ClipFilter()
             selectedID = made.id
         }
@@ -305,7 +312,7 @@ final class ClipShelfController {
         guard let view = panel?.contentView else { return }
         sharing.chose = { [weak self] in self?.hide() }
         let objects = ClipShare.objects(items)
-        if objects.isEmpty { state.notice = "Não há o que compartilhar" }
+        if objects.isEmpty { state.notice = String(localized: "There’s nothing to share") }
         else { sharing.show(objects, in: view) }
     }
 
@@ -333,7 +340,7 @@ final class ClipShelfController {
     /// O texto lido de uma imagem.
     func copyText(_ text: String) {
         ClipboardHistory.shared.copyText(text)
-        flash("Texto copiado")
+        flash(String(localized: "Text copied"))
     }
 
     /// O diálogo ativa o app, o que fecharia a prateleira: ela sai antes.
@@ -341,10 +348,10 @@ final class ClipShelfController {
         hide()
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = "Limpar tudo?"
-        alert.informativeText = "Favoritos, categorias e itens fixados nelas também são apagados."
-        alert.addButton(withTitle: "Limpar tudo").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancelar")
+        alert.messageText = String(localized: "Clear everything?")
+        alert.informativeText = String(localized: "Favorites, categories and the items pinned in them are deleted too.")
+        alert.addButton(withTitle: String(localized: "Clear All")).hasDestructiveAction = true
+        alert.addButton(withTitle: String(localized: "Cancel"))
         alert.window.level = .popUpMenu
         if alert.runModal() == .alertFirstButtonReturn { ClipboardHistory.shared.clearAll() }
     }
@@ -359,7 +366,7 @@ final class ClipShelfController {
         guard put(items, plain: plain) else { return }
         if UserDefaults.standard.bool(forKey: Pref.clipboardHideAfterCopy) { return hide() }
         if let only = items.first, items.count == 1 { state.selectedID = only.id }
-        flash("Copiado")
+        flashCopied()
     }
 
     /// Copia e envia ⌘V ao app em que você estava. Sem saber qual é, ou sem Acessibilidade, só copia e explica.
@@ -371,7 +378,7 @@ final class ClipShelfController {
     func copyCleanLink(_ item: ClipItem, paste: Bool = false) {
         guard ClipboardHistory.shared.copyCleanLink(item) else { return }
         if paste { pasteCopied() }
-        else if UserDefaults.standard.bool(forKey: Pref.clipboardHideAfterCopy) { hide() } else { flash("Copiado") }
+        else if UserDefaults.standard.bool(forKey: Pref.clipboardHideAfterCopy) { hide() } else { flashCopied() }
     }
 
     private func put(_ items: [ClipItem], plain: Bool) -> Bool {
@@ -379,7 +386,7 @@ final class ClipShelfController {
         let history = ClipboardHistory.shared
         let plain = plain || UserDefaults.standard.bool(forKey: Pref.clipboardPlainText)
         let done = items.count == 1 ? history.copy(items[0], plain: plain) : history.copy(items)
-        if !done { state.notice = items.count == 1 && items[0].kind == .file ? "O arquivo não existe mais" : "Não foi possível copiar" }
+        if !done { state.notice = items.count == 1 && items[0].kind == .file ? String(localized: "The file no longer exists") : String(localized: "Couldn’t copy") }
         return done
     }
 
@@ -396,21 +403,32 @@ final class ClipShelfController {
             }
         case .needsPermission:
             state.needsPermission = true
-            state.notice = "Copiado. Para colar direto, permita a Acessibilidade; agora, Esc e ⌘V."
+            state.notice = String(localized: "Copied. To paste directly, allow Accessibility; for now, Esc and ⌘V.")
         case .noTarget:
-            state.notice = "Copiado. Não há um app para colar."
+            state.notice = String(localized: "Copied. There’s no app to paste into.")
         }
+    }
+
+    private func flashCopied() {
+        state.showCopied()
+        clearLater()
     }
 
     private func flash(_ text: String) {
         state.notice = text
+        clearLater()
+    }
+
+    /// Clears the notice on screen after a moment, unless another one replaced it.
+    private func clearLater() {
+        guard let text = state.notice else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [state] in if state.notice == text { state.notice = nil } }
     }
 
     /// Um só sai mesmo fixado, como sempre; em lote, favoritos e itens com categoria ficam.
     func delete(_ items: [ClipItem]) {
         if let only = items.first, items.count == 1 { ClipboardHistory.shared.remove(only) }
-        else if ClipboardHistory.shared.removeLoose(items) > 0 { flash("Favoritos e itens com categoria ficaram") }
+        else if ClipboardHistory.shared.removeLoose(items) > 0 { flash(String(localized: "Favorites and categorized items were kept")) }
         state.selection.clear()
     }
 
@@ -523,7 +541,7 @@ private struct ClipShelfView: View {
             if items.isEmpty {
                 VStack(spacing: 6) {
                     Image(systemName: "doc.on.clipboard").font(.system(size: 24))
-                    Text(history.entries.isEmpty ? "Copie algo e ele aparece aqui." : "Nenhum item encontrado.")
+                    Text(history.entries.isEmpty ? "Copy something and it shows up here." : "No items found.")
                         .font(.system(size: 12))
                 }
                 .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -572,7 +590,7 @@ private struct ClipShelfView: View {
         HStack(spacing: 6) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Buscar  (app: tipo: data:)", text: $state.filter.query)
+                TextField("Search  (app: type: date:)", text: $state.filter.query)
                     .textFieldStyle(.plain)
                     .focused($searching)
             }
@@ -583,17 +601,17 @@ private struct ClipShelfView: View {
             if let suggestions = state.suggestions {
                 ForEach(suggestions.options, id: \.self) { option in
                     chip(option.trimmingCharacters(in: .whitespaces), symbol: "text.magnifyingglass", on: option == suggestions.options.first,
-                         help: option == suggestions.options.first ? "Tab completa" : option) {
+                         help: option == suggestions.options.first ? String(localized: "Tab completes") : option) {
                         state.filter.query = suggestions.apply(option, to: state.filter.query)
                         state.searchRequest += 1
                     }
                 }
             }
             if showFilters, state.suggestions == nil {
-                chip("Todos", symbol: "square.grid.2x2", on: state.filter.kind == nil && !state.filter.favorites) {
+                chip(String(localized: "All"), symbol: "square.grid.2x2", on: state.filter.kind == nil && !state.filter.favorites) {
                     state.filter.kind = nil; state.filter.favorites = false
                 }
-                chip(nil, symbol: "star.fill", on: state.filter.favorites, help: "Favoritos") { state.filter.favorites.toggle() }
+                chip(nil, symbol: "star.fill", on: state.filter.favorites, help: String(localized: "Favorites")) { state.filter.favorites.toggle() }
                 ForEach(ClipKind.allCases) { k in
                     chip(nil, symbol: k.symbol, on: state.filter.kind == k, help: k.plural) {
                         state.filter.kind = state.filter.kind == k ? nil : k
@@ -602,7 +620,7 @@ private struct ClipShelfView: View {
             }
             if showCategories, state.suggestions == nil {
                 Divider().frame(height: 18).padding(.horizontal, 4)
-                chip("Histórico", symbol: "clock", on: state.filter.pinboard == nil) { state.filter.pinboard = nil }
+                chip(String(localized: "History"), symbol: "clock", on: state.filter.pinboard == nil) { state.filter.pinboard = nil }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(history.library.pinboards) { board in
@@ -610,15 +628,15 @@ private struct ClipShelfView: View {
                                 state.filter.pinboard = board.id
                             }
                             .contextMenu {
-                                Button("Renomear…") { state.naming = ClipNaming(target: .pinboard(board.id), text: board.name) }
-                                Menu("Cor") {
+                                Button("Rename…") { state.naming = ClipNaming(target: .pinboard(board.id), text: board.name) }
+                                Menu("Color") {
                                     ForEach(ClipPinboard.palette, id: \.hex) { color in
                                         Button { history.colorPinboard(board.id, color.hex) } label: {
                                             if board.hex == color.hex { Label(color.name, systemImage: "checkmark") } else { Text(color.name) }
                                         }
                                     }
                                 }
-                                Button("Excluir pinboard", role: .destructive) {
+                                Button("Delete Pinboard", role: .destructive) {
                                     if state.filter.pinboard == board.id { state.filter.pinboard = nil }
                                     history.removePinboard(board.id)
                                 }
@@ -628,7 +646,7 @@ private struct ClipShelfView: View {
                 }
                 .fixedSize(horizontal: history.library.pinboards.count < 6, vertical: true)
                 if state.naming == nil {
-                    chip(nil, symbol: "plus", on: false, help: "Novo pinboard") { state.newPinboard() }
+                    chip(nil, symbol: "plus", on: false, help: String(localized: "New pinboard")) { state.newPinboard() }
                 }
             }
             // Fora do bloco dos pinboards: renomear um item e "Novo pinboard…" do cartão valem com eles escondidos.
@@ -644,39 +662,39 @@ private struct ClipShelfView: View {
             }
             Spacer(minLength: 8)
             if state.selection.isActive {
-                Text("\(state.selection.ids.count) selecionados").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                chip("Colar", symbol: "arrow.down.doc", on: true, help: "Colar os selecionados (↩)") {
+                Text("\(state.selection.ids.count) selected").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                chip(String(localized: "Paste"), symbol: "arrow.down.doc", on: true, help: String(localized: "Paste the selected (↩)")) {
                     ClipShelfController.shared.paste(state.targets(in: state.items))
                 }
-                chip(nil, symbol: "square.and.arrow.up", on: false, help: "Compartilhar os selecionados") {
+                chip(nil, symbol: "square.and.arrow.up", on: false, help: String(localized: "Share the selected")) {
                     ClipShelfController.shared.share(state.targets(in: state.items))
                 }
-                chip(nil, symbol: "square.stack.3d.up", on: false, help: "Pôr na Pilha, na ordem escolhida") {
+                chip(nil, symbol: "square.stack.3d.up", on: false, help: String(localized: "Add to the Stack, in the chosen order")) {
                     ClipShelfController.shared.addToStack(state.targets(in: state.items))
                 }
             }
             if state.needsPermission {
-                chip("Permitir…", symbol: "accessibility", on: true, help: "Conceder a Acessibilidade ao Beiral", tint: .orange) {
+                chip(String(localized: "Allow…"), symbol: "accessibility", on: true, help: String(localized: "Grant Accessibility to Beiral"), tint: .orange) {
                     ClipShelfController.shared.hide()
                     HUDService.requestAccessibility()
                 }
             }
-            if let notice = state.notice ?? (history.locked != nil ? "Histórico salvo trancado: veja os Ajustes"
-                                             : history.saveFailed ? "Não foi possível salvar o histórico" : nil) {
-                Text(notice).font(.system(size: 11, weight: .semibold)).foregroundStyle(notice == "Copiado" ? .green : .orange)
+            if let notice = state.notice ?? (history.locked != nil ? String(localized: "Saved history is locked: see Settings")
+                                             : history.saveFailed ? String(localized: "The history couldn’t be saved") : nil) {
+                Text(notice).font(.system(size: 11, weight: .semibold)).foregroundStyle(state.isCopiedNotice ? .green : .orange)
             }
-            chip(nil, symbol: "square.and.pencil", on: false, help: "Novo texto (⌘N)") { ClipShelfController.shared.edit() }
+            chip(nil, symbol: "square.and.pencil", on: false, help: String(localized: "New text (⌘N)")) { ClipShelfController.shared.edit() }
             chip(nil, symbol: "square.stack.3d.up.fill", on: ClipStackController.shared.isActive,
-                 help: "Pilha: colar um item por vez (\(ShortcutAction.stack.label))") {
+                 help: String(localized: "Stack: paste one item at a time (\(ShortcutAction.stack.label))")) {
                 ClipShelfController.shared.hide()
                 ClipStackController.shared.toggle()
             }
             pauseControl
             Menu {
-                Button("Limpar histórico") { history.clearHistory() }
-                Button("Limpar tudo…", role: .destructive) { ClipShelfController.shared.confirmClearAll() }
+                Button("Clear History") { history.clearHistory() }
+                Button("Clear Everything…", role: .destructive) { ClipShelfController.shared.confirmClearAll() }
                 Divider()
-                Button("Ajustes…") {
+                Button("Settings…") {
                     ClipShelfController.shared.hide()
                     SettingsWindowController.shared.show(page: .clipboard)
                 }
@@ -692,19 +710,19 @@ private struct ClipShelfView: View {
     @ViewBuilder private var pauseControl: some View {
         let until = history.pausedUntil
         if !capture || until != nil {
-            chip(until.map { "Pausado até \($0.formatted(date: .omitted, time: .shortened))" } ?? "Pausado",
-                 symbol: "play.circle", on: true, help: "Retomar a captura") { history.unpause() }
+            chip(until.map { String(localized: "Paused until \($0.formatted(date: .omitted, time: .shortened))") } ?? String(localized: "Paused"),
+                 symbol: "play.circle", on: true, help: String(localized: "Resume capture")) { history.unpause() }
         } else {
             Menu {
-                Button("Por 5 minutos") { history.pause(for: 300) }
-                Button("Por 15 minutos") { history.pause(for: 900) }
-                Button("Por 1 hora") { history.pause(for: 3600) }
-                Button("Até eu retomar") { history.pause(for: nil) }
+                Button("For 5 Minutes") { history.pause(for: 300) }
+                Button("For 15 Minutes") { history.pause(for: 900) }
+                Button("For 1 Hour") { history.pause(for: 3600) }
+                Button("Until I Resume") { history.pause(for: nil) }
             } label: {
                 Image(systemName: "record.circle").foregroundStyle(.red)
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .help("Pausar a captura").accessibilityLabel("Pausar a captura")
+            .help("Pause capture").accessibilityLabel("Pause capture")
         }
     }
 
@@ -799,7 +817,7 @@ private struct ClipCard: View {
                     .overlay(Circle().strokeBorder(.white.opacity(0.7), lineWidth: 1)).help(board.name)
             }
             if showIcon, let icon = appIcon {
-                Image(nsImage: icon).resizable().frame(width: 26, height: 26).help(item.appName ?? "")
+                Image(nsImage: icon).resizable().frame(width: 26, height: 26).help(item.sourceName ?? "")
             }
         }
         .padding(.horizontal, 10).frame(height: 40)
@@ -860,18 +878,18 @@ private struct ClipCard: View {
         HStack(spacing: 5) {
             if let expiresAt = item.expiresAt {
                 Label { Text(expiresAt, style: .timer).monospacedDigit() } icon: { Image(systemName: "timer") }
-                    .foregroundStyle(.orange).help("Apaga sozinho")
+                    .foregroundStyle(.orange).help("Deletes itself")
             } else {
                 Text(detail).lineLimit(1)
             }
             Spacer(minLength: 4)
-            if item.ocr != nil { Image(systemName: "text.viewfinder").help("Tem texto na imagem: dá para buscar por ele") }
+            if item.ocr != nil { Image(systemName: "text.viewfinder").help("There’s text in the image: you can search for it") }
             if item.favorite { Image(systemName: "star.fill").foregroundStyle(.yellow) }
-            if item.copies > 1 { Label("\(item.copies)", systemImage: "doc.on.doc").labelStyle(.titleAndIcon).help("Copiado \(item.copies) vezes") }
+            if item.copies > 1 { Label("\(item.copies)", systemImage: "doc.on.doc").labelStyle(.titleAndIcon).help("Copied \(item.copies) times") }
             if hovering {
                 Button { ClipboardHistory.shared.toggleFavorite(item) } label: { Image(systemName: item.favorite ? "star.slash" : "star") }
-                    .help(item.favorite ? "Remover dos favoritos" : "Favoritar")
-                Button { ClipboardHistory.shared.remove(item) } label: { Image(systemName: "trash") }.help("Excluir")
+                    .help(item.favorite ? "Remove from Favorites" : "Add to Favorites")
+                Button { ClipboardHistory.shared.remove(item) } label: { Image(systemName: "trash") }.help("Delete")
             }
         }
         .buttonStyle(.plain)
@@ -880,12 +898,12 @@ private struct ClipCard: View {
     }
 
     private var detail: String {
-        if item.sensitive != nil { return "Escondido" }
+        if item.sensitive != nil { return String(localized: "hidden.item", defaultValue: "Hidden") }
         return switch item.kind {
-        case .text, .link: item.text.count == 1 ? "1 caractere" : "\(item.text.count) caracteres"
-        case .color: "Cor"
+        case .text, .link: item.text.count == 1 ? String(localized: "1 character") : String(localized: "\(item.text.count) characters")
+        case .color: String(localized: "Color")
         case .image: "\(item.width)×\(item.height)"
-        case .file: item.paths.count == 1 ? "1 arquivo" : "\(item.paths.count) arquivos"
+        case .file: item.paths.count == 1 ? String(localized: "1 file") : String(localized: "\(item.paths.count) files")
         }
     }
 
@@ -897,47 +915,47 @@ private struct ClipCard: View {
         // Botão direito num cartão da seleção age sobre ela toda.
         if number != nil {
             let all = state.targets(in: state.items)
-            Button("Colar \(all.count) itens") { ClipShelfController.shared.paste(all) }
-            Button("Copiar \(all.count) itens") { ClipShelfController.shared.copy(all) }
-            Button("Pôr na Pilha") { ClipShelfController.shared.addToStack(all) }
+            Button("Paste \(all.count) Items") { ClipShelfController.shared.paste(all) }
+            Button("Copy \(all.count) Items") { ClipShelfController.shared.copy(all) }
+            Button("Add to Stack") { ClipShelfController.shared.addToStack(all) }
             pinboardMenu(all)
-            Button("Compartilhar…") { ClipShelfController.shared.share(all) }
+            Button("Share…") { ClipShelfController.shared.share(all) }
             Divider()
-            Button("Excluir \(all.count) itens", role: .destructive) { ClipShelfController.shared.delete(all) }
+            Button("Delete \(all.count) Items", role: .destructive) { ClipShelfController.shared.delete(all) }
         } else {
             single
         }
     }
 
     @ViewBuilder private var single: some View {
-        Button("Visualizar (Espaço)") { ClipShelfController.shared.togglePreview(item) }
-        if let text = item.ocr { Button("Copiar o texto da imagem") { ClipShelfController.shared.copyText(text) } }
-        Button("Colar") { ClipShelfController.shared.paste([item]) }
+        Button("Preview (Space)") { ClipShelfController.shared.togglePreview(item) }
+        if let text = item.ocr { Button("Copy Text from Image") { ClipShelfController.shared.copyText(text) } }
+        Button("Paste") { ClipShelfController.shared.paste([item]) }
         if item.richFile != nil {
-            Button("Colar sem formatação") { ClipShelfController.shared.paste([item], plain: true) }
+            Button("Paste Without Formatting") { ClipShelfController.shared.paste([item], plain: true) }
         }
-        Button("Copiar") { ClipShelfController.shared.copy([item]) }
-        Button("Pôr na Pilha") { ClipShelfController.shared.addToStack([item]) }
-        Button(item.favorite ? "Remover dos favoritos" : "Favoritar") { ClipboardHistory.shared.toggleFavorite(item) }
+        Button("Copy") { ClipShelfController.shared.copy([item]) }
+        Button("Add to Stack") { ClipShelfController.shared.addToStack([item]) }
+        Button(item.favorite ? "Remove from Favorites" : "Add to Favorites") { ClipboardHistory.shared.toggleFavorite(item) }
         pinboardMenu([item])
-        Button("Renomear… (⌘R)") { ClipShelfController.shared.rename(item) }
-        if item.isEditable { Button("Editar texto… (⌘E)") { ClipShelfController.shared.edit(item) } }
-        Button("Compartilhar…") { ClipShelfController.shared.share([item]) }
+        Button("Rename… (⌘R)") { ClipShelfController.shared.rename(item) }
+        if item.isEditable { Button("Edit Text… (⌘E)") { ClipShelfController.shared.edit(item) } }
+        Button("Share…") { ClipShelfController.shared.share([item]) }
         if item.kind == .link, let url = URL(string: item.text.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            Button("Abrir link") { ClipShelfController.shared.hide(); NSWorkspace.shared.open(url) }
+            Button("Open Link") { ClipShelfController.shared.hide(); NSWorkspace.shared.open(url) }
         }
         if item.kind == .link, LinkCleaner.clean(item.text) != nil {
-            Button("Copiar link limpo") { ClipShelfController.shared.copyCleanLink(item) }
-            Button("Colar link limpo") { ClipShelfController.shared.copyCleanLink(item, paste: true) }
+            Button("Copy Clean Link") { ClipShelfController.shared.copyCleanLink(item) }
+            Button("Paste Clean Link") { ClipShelfController.shared.copyCleanLink(item, paste: true) }
         }
         if item.kind == .file {
-            Button("Mostrar no Finder") {
+            Button("Show in Finder") {
                 ClipShelfController.shared.hide()
                 NSWorkspace.shared.activateFileViewerSelecting(item.paths.map { URL(fileURLWithPath: $0) })
             }
         }
         Divider()
-        Button("Excluir", role: .destructive) { ClipboardHistory.shared.remove(item) }
+        Button("Delete", role: .destructive) { ClipboardHistory.shared.remove(item) }
     }
 
     /// Marcado: entra ou sai do pinboard. Em vários, só sai quando todos já estão.
@@ -950,7 +968,7 @@ private struct ClipCard: View {
                 }
             }
             if !pinboards.isEmpty { Divider() }
-            Button("Novo pinboard…") { state.newPinboard(with: items) }
+            Button("New Pinboard…") { state.newPinboard(with: items) }
         }
     }
 
@@ -1010,7 +1028,7 @@ private struct ClipEditor: View {
         ZStack {
             Color.black.opacity(0.55).contentShape(Rectangle())
             VStack(alignment: .leading, spacing: 8) {
-                Text(state.draft?.id == nil ? "Novo texto" : "Editar texto").font(.system(size: 13, weight: .semibold))
+                Text(state.draft?.id == nil ? "New Text" : "Edit Text").font(.system(size: 13, weight: .semibold))
                 TextEditor(text: Binding(get: { state.draft?.text ?? "" }, set: { state.draft?.text = $0 }))
                     .font(.system(size: 12))
                     .focused($focused)
@@ -1018,10 +1036,10 @@ private struct ClipEditor: View {
                     .padding(6)
                     .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
-                    Text("⌘↩ salva · Esc descarta").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text("⌘↩ saves · Esc discards").font(.system(size: 10)).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Cancelar") { state.draft = nil }
-                    Button("Salvar") { state.commitDraft() }
+                    Button("Cancel") { state.draft = nil }
+                    Button("Save") { state.commitDraft() }
                         .buttonStyle(.borderedProminent)
                         .disabled(state.draft?.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false)
                 }

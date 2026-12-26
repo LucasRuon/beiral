@@ -44,9 +44,9 @@ struct Phase66Tests {
     }
 
     @Test func ajustesNoTextoViramLinkParaAPagina() {
-        let text = SettingsText.linked("Ligue em Ajustes > Área de transferência ou Ajustes > Telas.")
+        let text = SettingsText.linked("Turn it on in Settings > Clipboard or Settings > Displays.")
         #expect(text.runs.compactMap(\.link).compactMap(SettingsText.page) == [.clipboard, .displays])
-        #expect(SettingsText.linked("Ajustes do Sistema > Som").runs.allSatisfy { $0.link == nil })
+        #expect(SettingsText.linked("System Settings > Sound").runs.allSatisfy { $0.link == nil })
         #expect(SettingsText.page(URL(string: "https://x.com")!) == nil)
     }
 

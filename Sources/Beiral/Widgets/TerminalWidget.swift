@@ -12,17 +12,17 @@ struct TerminalTheme: Identifiable, Equatable {
     let ansi: [UInt32]
 
     static let all: [TerminalTheme] = [
-        TerminalTheme(id: "dark", name: "Escuro", background: 0x0A0A0A, foreground: 0xEBEBEB, caret: 0x32D74B,
+        TerminalTheme(id: "dark", name: String(localized: "Dark"), background: 0x0A0A0A, foreground: 0xEBEBEB, caret: 0x32D74B,
                       ansi: [0x000000, 0xC23621, 0x25BC24, 0xADAD27, 0x492EE1, 0xD338D3, 0x33BBC8, 0xCBCCCD,
                              0x818383, 0xFC391F, 0x31E722, 0xEAEC23, 0x5833FF, 0xF935F8, 0x14F0F0, 0xE9EBEB]),
-        TerminalTheme(id: "midnight", name: "Meia-noite", background: 0x0F1526, foreground: 0xD6DEF0, caret: 0x7AA2F7,
+        TerminalTheme(id: "midnight", name: String(localized: "Midnight"), background: 0x0F1526, foreground: 0xD6DEF0, caret: 0x7AA2F7,
                       ansi: [0x1B2238, 0xF7768E, 0x9ECE6A, 0xE0AF68, 0x7AA2F7, 0xBB9AF7, 0x7DCFFF, 0xC0CAF5,
                              0x565F89, 0xFF9AAB, 0xB9E08A, 0xF2C988, 0x9AB8FF, 0xD0B5FF, 0xA4DDFF, 0xE6ECFF]),
-        TerminalTheme(id: "solarized-dark", name: "Solarized escuro", background: 0x002B36, foreground: 0x93A1A1, caret: 0x93A1A1,
+        TerminalTheme(id: "solarized-dark", name: String(localized: "Solarized Dark"), background: 0x002B36, foreground: 0x93A1A1, caret: 0x93A1A1,
                       ansi: solarized),
-        TerminalTheme(id: "solarized-light", name: "Solarized claro", background: 0xFDF6E3, foreground: 0x586E75, caret: 0x586E75,
+        TerminalTheme(id: "solarized-light", name: String(localized: "Solarized Light"), background: 0xFDF6E3, foreground: 0x586E75, caret: 0x586E75,
                       ansi: solarized),
-        TerminalTheme(id: "phosphor", name: "Fósforo", background: 0x020A02, foreground: 0x5CFF7A, caret: 0x5CFF7A,
+        TerminalTheme(id: "phosphor", name: String(localized: "Phosphor"), background: 0x020A02, foreground: 0x5CFF7A, caret: 0x5CFF7A,
                       ansi: [0x0B1F0B, 0xFF6B5B, 0x3FE05C, 0xC8F25A, 0x3FB58A, 0x8FE0A0, 0x6DFFC0, 0xB8FFC4,
                              0x2F6B38, 0xFF8F82, 0x74FF8C, 0xE2FF85, 0x66DDB0, 0xB6F5C2, 0x9CFFD8, 0xE6FFE9]),
     ]
@@ -55,9 +55,9 @@ enum TerminalCursor: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .block: "Bloco"
-        case .bar: "Barra"
-        case .underline: "Sublinhado"
+        case .block: String(localized: "Block")
+        case .bar: String(localized: "Bar")
+        case .underline: String(localized: "Underline")
         }
     }
     func style(blink: Bool) -> SwiftTerm.CursorStyle {
@@ -265,12 +265,12 @@ struct TerminalWidget: View {
                 Text(session.title).font(.system(size: 11, weight: .medium)).lineLimit(1)
                 Spacer()
                 if session.exited {
-                    Text("Sessão encerrada").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text("Session ended").font(.system(size: 10)).foregroundStyle(.secondary)
                 }
                 Button {
                     session.restart(); session.focus()
                 } label: {
-                    Label(session.exited ? "Nova sessão" : "Reiniciar", systemImage: "arrow.clockwise")
+                    Label(session.exited ? "New Session" : "Restart", systemImage: "arrow.clockwise")
                         .font(.system(size: 10))
                         .padding(.horizontal, 7).padding(.vertical, 3)
                         .background(.white.opacity(0.12), in: Capsule())

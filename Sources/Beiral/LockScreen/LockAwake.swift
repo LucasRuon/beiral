@@ -12,7 +12,7 @@ final class LockAwake {
         if on {
             isHeld = IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
                                                  IOPMAssertionLevel(kIOPMAssertionLevelOn),
-                                                 "Beiral: tela de bloqueio" as CFString, &assertion) == kIOReturnSuccess
+                                                 "Beiral: lock screen" as CFString, &assertion) == kIOReturnSuccess
         } else {
             IOPMAssertionRelease(assertion)
             isHeld = false

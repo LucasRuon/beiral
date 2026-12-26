@@ -55,7 +55,7 @@ struct OpenNotchView: View {
                 .background(Color.accentColor, in: Capsule())
         }
         .buttonStyle(.plain)
-        .help("Notch bloqueado aberto. Clique ou ⌘L para soltar.")
+        .help("Notch locked open. Click or ⌘L to release.")
     }
 
     private var settingsButton: some View {
@@ -66,7 +66,7 @@ struct OpenNotchView: View {
                 .background(.white.opacity(0.1), in: Capsule())
         }
         .buttonStyle(.plain)
-        .help("Ajustes")
+        .help("Settings")
     }
 
     @ViewBuilder private var content: some View {

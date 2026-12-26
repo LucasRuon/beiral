@@ -39,7 +39,7 @@ struct PrompterLibraryTests {
     @Test func titleComesFromNameOrFirstLine() {
         #expect(PrompterScript(name: " Abertura ", text: "x").title == "Abertura")
         #expect(PrompterScript(text: "\n  Olá a todos  \nresto").title == "Olá a todos")
-        #expect(PrompterScript().title == "Sem título")
+        #expect(PrompterScript().title == "Untitled")
         #expect(PrompterScript(text: String(repeating: "a", count: 60)).title.count == 41)
     }
 

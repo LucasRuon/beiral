@@ -66,16 +66,16 @@ enum URLCommand: Equatable {
     @MainActor private func confirmed() -> Bool {
         let title: String, button: String
         switch self {
-        case .clearTray: (title, button) = ("Esvaziar a Bandeja?", "Esvaziar")
-        case .restartRecording where RecordingController.shared.isActive: (title, button) = ("Recomeçar a gravação?", "Recomeçar")
+        case .clearTray: (title, button) = (String(localized: "Empty the Shelf?"), String(localized: "Empty"))
+        case .restartRecording where RecordingController.shared.isActive: (title, button) = (String(localized: "Restart the recording?"), String(localized: "Start Over"))
         default: return true
         }
         let alert = NSAlert()
         alert.messageText = title
-        alert.informativeText = "Um link beiral:// pediu isto. O que sair vai para a Lixeira."
+        alert.informativeText = String(localized: "A beiral:// link asked for this. What leaves goes to the Trash.")
         // Um ↩ de quem estava digitando não confirma.
         alert.addButton(withTitle: button).keyEquivalent = ""
-        alert.addButton(withTitle: "Cancelar").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         NSApp.activate(ignoringOtherApps: true)
         return alert.runModal() == .alertFirstButtonReturn
     }
@@ -112,7 +112,7 @@ enum URLCommand: Equatable {
 
     @MainActor func run() {
         if let module, !module.isOn() {
-            return CaptureNotice.info("\(module.title): módulo desligado (Ajustes > Módulos).")
+            return CaptureNotice.info(String(localized: "\(module.title): module off (Settings > Modules)."))
         }
         guard confirmed() else { return }
         switch self {
@@ -148,7 +148,7 @@ enum URLCommand: Equatable {
 
     @MainActor private func add(from pasteboard: NSPasteboard) {
         if !TrayIntake.add(from: pasteboard, completion: { if $0 { Self.showTray() } }) {
-            CaptureNotice.info("Não há o que guardar na Bandeja.")
+            CaptureNotice.info(String(localized: "There’s nothing to keep in the Shelf."))
         }
     }
 
@@ -162,9 +162,9 @@ enum URLCommand: Equatable {
         // extensão preparou.
         if let id = TrayShare.id(from: url) { return TrayShare.receive(id) }
         guard d.bool(forKey: Pref.urlAPI) else {
-            return CaptureNotice.info("A API por URL está desligada (Ajustes > Atalhos).")
+            return CaptureNotice.info(String(localized: "The URL API is off (Settings > Shortcuts)."))
         }
-        guard let command = URLCommand(url) else { return CaptureNotice.info("Link do Beiral desconhecido.") }
+        guard let command = URLCommand(url) else { return CaptureNotice.info(String(localized: "Unknown Beiral link.")) }
         command.run()
     }
 }

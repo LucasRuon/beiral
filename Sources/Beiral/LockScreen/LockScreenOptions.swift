@@ -5,7 +5,7 @@ import Foundation
 enum LockLayout: String, CaseIterable, Identifiable {
     case centered, coverLyrics
     var id: String { rawValue }
-    var title: String { self == .centered ? "Centralizado" : "Capa e letra lado a lado" }
+    var title: String { self == .centered ? String(localized: "Centered") : String(localized: "Artwork and lyrics side by side") }
 }
 
 enum LockLyricsSize: String, CaseIterable, Identifiable {
@@ -13,9 +13,9 @@ enum LockLyricsSize: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .small: "Pequeno"
-        case .medium: "Médio"
-        case .large: "Grande"
+        case .small: String(localized: "Small")
+        case .medium: String(localized: "Medium")
+        case .large: String(localized: "Large")
         }
     }
     var points: CGFloat {
@@ -33,9 +33,9 @@ enum LockAwakeMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .never: "Nunca"
-        case .playing: "Enquanto toca música"
-        case .locked: "Com o Mac bloqueado"
+        case .never: String(localized: "Never")
+        case .playing: String(localized: "While music plays")
+        case .locked: String(localized: "With the Mac locked")
         }
     }
 
@@ -55,14 +55,14 @@ enum LockStatus: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .event: "Próximo compromisso"
-        case .timer: "Timer"
-        case .aiUsage: "Uso de IA"
-        case .audioBattery: "Bateria dos fones"
-        case .macBattery: "Bateria do Mac"
-        case .weather: "Clima"
-        case .sun: "Nascer e pôr do sol"
-        case .air: "Qualidade do ar"
+        case .event: String(localized: "Next event")
+        case .timer: String(localized: "Timer")
+        case .aiUsage: String(localized: "AI usage")
+        case .audioBattery: String(localized: "Headphones battery")
+        case .macBattery: String(localized: "Mac battery")
+        case .weather: String(localized: "Weather")
+        case .sun: String(localized: "Sunrise and sunset")
+        case .air: String(localized: "Air quality")
         }
     }
     var key: String { "lockStatus." + rawValue }

@@ -16,7 +16,7 @@ final class PrompterWindowController: NSObject, NSWindowDelegate {
             let w = PrompterPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 380),
                                   styleMask: [.titled, .closable, .resizable, .nonactivatingPanel, .fullSizeContentView],
                                   backing: .buffered, defer: false)
-            w.title = "Prompter"
+            w.title = String(localized: "Prompter")
             w.titlebarAppearsTransparent = true
             w.appearance = NSAppearance(named: .darkAqua)
             w.backgroundColor = .black

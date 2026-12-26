@@ -178,7 +178,7 @@ import Testing
         range.setStart(1)
         range.setEnd(2.5)
         let cut = try await VideoTrimmer.export(source, range: range)
-        #expect(cut.lastPathComponent == "v [a] (corte).mp4")
+        #expect(cut.lastPathComponent == "v [a] (trimmed).mp4")
         let seconds = try await AVURLAsset(url: cut).load(.duration).seconds
         #expect(abs(seconds - 1.5) < 0.15)
         #expect(try Data(contentsOf: source) == before)

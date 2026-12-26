@@ -7,9 +7,9 @@ enum MusicVisual: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .bars: "Espectrograma"
-        case .waves: "Ondas"
-        case .circle: "Círculo vibrante"
+        case .bars: String(localized: "Spectrogram")
+        case .waves: String(localized: "Waves")
+        case .circle: String(localized: "Vibrant Circle")
         case .gif: "GIF"
         }
     }
@@ -71,8 +71,8 @@ enum CustomGIF {
         case notGIF, tooBig
         var errorDescription: String? {
             switch self {
-            case .notGIF: "O arquivo não é um GIF."
-            case .tooBig: "O GIF passa de 8 MB. Escolha um menor."
+            case .notGIF: String(localized: "The file isn’t a GIF.")
+            case .tooBig: String(localized: "The GIF is over 8 MB. Choose a smaller one.")
             }
         }
     }

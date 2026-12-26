@@ -4,13 +4,23 @@ import Charts
 // MARK: Uso
 
 enum UsageMetric: String, CaseIterable, Identifiable {
+    // Raw values are what is saved in `agentUsageMetric`: they never change.
     case cost = "Custo", tokens = "Tokens"
     var id: String { rawValue }
+    var title: String { self == .cost ? String(localized: "Cost") : String(localized: "Tokens") }
 }
 
 enum UsageStyle: String, CaseIterable, Identifiable {
+    // Raw values are what is saved in `agentUsageStyle`: they never change.
     case bars = "Barras", line = "Linha", area = "Área"
     var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .bars: String(localized: "Bars")
+        case .line: String(localized: "Line")
+        case .area: String(localized: "Area")
+        }
+    }
     var symbol: String {
         switch self {
         case .bars: "chart.bar.fill"
@@ -21,10 +31,12 @@ enum UsageStyle: String, CaseIterable, Identifiable {
 }
 
 enum UsageFormat {
-    static func money(_ v: Double) -> String { v < 10 ? String(format: "US$ %.2f", v) : String(format: "US$ %.0f", v) }
+    static func money(_ v: Double) -> String {
+        v < 10 ? String(format: String(localized: "$%.2f"), v) : String(format: String(localized: "$%.0f"), v)
+    }
     static func tokens(_ n: Int) -> String {
-        n >= 1_000_000_000 ? String(format: "%.1f bi", Double(n) / 1e9)
-            : n >= 1_000_000 ? String(format: "%.1f M", Double(n) / 1e6) : n >= 1000 ? String(format: "%.0f mil", Double(n) / 1e3) : "\(n)"
+        n >= 1_000_000_000 ? String(format: String(localized: "%.1fB"), Double(n) / 1e9)
+            : n >= 1_000_000 ? String(format: "%.1f M", Double(n) / 1e6) : n >= 1000 ? String(format: String(localized: "%.0fK"), Double(n) / 1e3) : "\(n)"
     }
     static func percent(_ v: Double) -> String { "\(Int(v.rounded()))%" }
 }
@@ -69,7 +81,7 @@ struct UsageView: View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(kinds) { k in summary(k) }
-                Text("Custo estimado por preço de tabela. Só o Claude Code e o Codex registram tokens no Mac.")
+                Text("Cost estimated from list prices. Only Claude Code and Codex record tokens on the Mac.")
                     .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.4))
                 Spacer(minLength: 0)
             }
@@ -91,9 +103,9 @@ struct UsageView: View {
                 Image(systemName: k.symbol).foregroundStyle(k.tint)
                 Text(k.title).font(.system(size: 11.5, weight: .semibold))
             }
-            Text("Hoje \(UsageFormat.money(today.cost)) · \(UsageFormat.tokens(today.tokens))")
+            Text("Today \(UsageFormat.money(today.cost)) · \(UsageFormat.tokens(today.tokens))")
                 .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.75))
-            Text("\(period) dias \(UsageFormat.money(all.cost)) · \(UsageFormat.tokens(all.tokens))")
+            Text("\(period) days \(UsageFormat.money(all.cost)) · \(UsageFormat.tokens(all.tokens))")
                 .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.55))
         }
     }
@@ -110,7 +122,7 @@ struct UsageView: View {
                      + (parts.count > 1 ? "  (\(detail))" : ""))
             } else {
                 let total = AgentUsage.sum(shown)
-                Text("Total \(value(total.cost, total.tokens)) · média \(value(total.cost / Double(period), total.tokens / period)) por dia")
+                Text("Total \(value(total.cost, total.tokens)) · average \(value(total.cost / Double(period), total.tokens / period)) per day")
             }
         }
         .font(.system(size: 10.5).monospacedDigit()).foregroundStyle(.white.opacity(0.75)).lineLimit(1)
@@ -121,36 +133,36 @@ struct UsageView: View {
     private var controls: some View {
         HStack(spacing: 8) {
             Picker("", selection: $period) { ForEach([7, 14, 30], id: \.self) { Text("\($0) d").tag($0) } }.frame(width: 100)
-            Picker("", selection: $metricRaw) { ForEach(UsageMetric.allCases) { Text($0.rawValue).tag($0.rawValue) } }.frame(width: 110)
-            Picker("", selection: $styleRaw) { ForEach(UsageStyle.allCases) { Image(systemName: $0.symbol).help($0.rawValue).tag($0.rawValue) } }.frame(width: 90)
+            Picker("", selection: $metricRaw) { ForEach(UsageMetric.allCases) { Text($0.title).tag($0.rawValue) } }.frame(width: 110)
+            Picker("", selection: $styleRaw) { ForEach(UsageStyle.allCases) { Image(systemName: $0.symbol).help($0.title).tag($0.rawValue) } }.frame(width: 90)
             Spacer(minLength: 0)
             Button { usage.refresh() } label: {
                 if usage.isLoading { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.clockwise") }
             }
-            .buttonStyle(.plain).help("Recalcular")
+            .buttonStyle(.plain).help("Recalculate")
         }
         .pickerStyle(.segmented).labelsHidden().controlSize(.small)
     }
 
     @ViewBuilder private var chart: some View {
         if shown.isEmpty {
-            VStack { if usage.isLoading { ProgressView().controlSize(.small); Text("Lendo registros…").font(.system(size: 11)) } else { Text("Sem uso nos últimos \(period) dias").font(.system(size: 11)) } }
+            VStack { if usage.isLoading { ProgressView().controlSize(.small); Text("Reading logs…").font(.system(size: 11)) } else { Text("No usage in the last \(period) days").font(.system(size: 11)) } }
                 .foregroundStyle(.white.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             Chart(style == .bars ? shown : filled) { d in
-                let x: PlottableValue = .value("Dia", d.day, unit: .day)
-                let y: PlottableValue = .value(metric.rawValue, metric == .cost ? d.cost : Double(d.tokens))
+                let x: PlottableValue = .value("Day", d.day, unit: .day)
+                let y: PlottableValue = .value(metric.title, metric == .cost ? d.cost : Double(d.tokens))
                 switch style {
                 case .bars:
                     BarMark(x: x, y: y)
-                        .foregroundStyle(by: .value("Agente", d.kind.title))
+                        .foregroundStyle(by: .value("Agent", d.kind.title))
                         .opacity(selectedDay == nil || selectedDay == d.day ? 1 : 0.35)
                         .cornerRadius(2)
                 case .line:
-                    LineMark(x: x, y: y).foregroundStyle(by: .value("Agente", d.kind.title))
+                    LineMark(x: x, y: y).foregroundStyle(by: .value("Agent", d.kind.title))
                         .interpolationMethod(.monotone)
                 case .area:
-                    AreaMark(x: x, y: y).foregroundStyle(by: .value("Agente", d.kind.title))
+                    AreaMark(x: x, y: y).foregroundStyle(by: .value("Agent", d.kind.title))
                         .interpolationMethod(.monotone).opacity(0.75)
                 }
                 if style != .bars, selectedDay == d.day {
@@ -256,7 +268,7 @@ struct LimitsView: View {
                 Text(kind.title).font(.system(size: 12, weight: .semibold))
                 Spacer(minLength: 4)
                 if kind == .claude, !limits.isEmpty, let date = usage.claudeUpdated {
-                    Text("lido \(date, style: .relative) atrás").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.4))
+                    Text("read \(date, style: .relative) ago").font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.4))
                 }
             }
             ForEach(Array(limits.enumerated()), id: \.offset) { _, l in row(l, tint: kind.tint) }
@@ -272,7 +284,7 @@ struct LimitsView: View {
             HStack {
                 Text("\(limit.name) (\(limit.windowTitle))").font(.system(size: 11, weight: .medium))
                 Spacer(minLength: 4)
-                Text("\(UsageFormat.percent(limit.usedPercent)) usado").font(.system(size: 11, weight: .semibold).monospacedDigit())
+                Text("\(UsageFormat.percent(limit.usedPercent)) used").font(.system(size: 11, weight: .semibold).monospacedDigit())
             }
             LimitBar(limit: limit, tint: tint)
             // Numa linha só quando cabe: as duas janelas precisam aparecer sem rolar.
@@ -285,7 +297,7 @@ struct LimitsView: View {
     }
 
     @ViewBuilder private func details(_ limit: UsageLimit) -> some View {
-        Text("Renova \(limit.resetText())").foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+        Text("Resets \(limit.resetText())").foregroundStyle(.white.opacity(0.55)).lineLimit(1)
         if let pace = limit.paceText() {
             Text("· \(pace)").foregroundStyle(isRisk(limit) ? .orange : .white.opacity(0.55)).lineLimit(1)
         }
@@ -301,14 +313,14 @@ struct LimitsView: View {
     @ViewBuilder private func empty(_ kind: AgentKind) -> some View {
         if kind == .claude {
             Text(hasStatusline
-                 ? "Esperando a primeira resposta de uma sessão do Claude Code (só planos Pro e Max informam limites)."
-                 : "O Claude Code só informa os limites à barra de status dele. Ligue em Ajustes > Agentes.")
+                 ? "Waiting for the first reply of a Claude Code session (only Pro and Max plans report limits)."
+                 : "Claude Code only reports limits to its status line. Turn it on in Settings > Agents.")
                 .font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
             if !hasStatusline {
-                Button("Abrir Ajustes") { SettingsWindowController.shared.show(page: .agents) }.buttonStyle(.link).font(.system(size: 11))
+                Button("Open Settings") { SettingsWindowController.shared.show(page: .agents) }.buttonStyle(.link).font(.system(size: 11))
             }
         } else {
-            Text(usage.isLoading ? "Lendo registros…" : "Nenhum limite nos registros recentes. Aparecem depois de uma conversa no Codex.")
+            Text(usage.isLoading ? "Reading logs…" : "No limit in recent logs. They appear after a conversation in Codex.")
                 .font(.system(size: 10)).foregroundStyle(.white.opacity(0.55)).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -318,15 +330,15 @@ struct LimitsView: View {
 
 struct OverviewView: View {
     @ObservedObject private var usage = AgentUsage.shared
-    private let periods = [("Hoje", 1), ("7 dias", 7), ("30 dias", 30), ("12 meses", 365)]
+    private let periods = [(String(localized: "Today"), 1), (String(localized: "7 days"), 7), (String(localized: "30 days"), 30), (String(localized: "12 months"), 365)]
     @AppStorage(Pref.agentPrimary) private var primary = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 9) {
                 GridRow {
-                    Text("Agente").gridColumnAlignment(.leading)
-                    Text("Limite restante").gridColumnAlignment(.leading)
+                    Text("Agent").gridColumnAlignment(.leading)
+                    Text("Limit remaining").gridColumnAlignment(.leading)
                     ForEach(periods, id: \.1) { Text($0.0) }
                 }
                 .font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.45))
@@ -344,7 +356,7 @@ struct OverviewView: View {
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text("Custo estimado por preço de tabela. O ano soma o que o Beiral já leu: o Claude Code apaga registros antigos.")
+            Text("Cost estimated from list prices. The year adds up what Beiral has already read: Claude Code deletes old logs.")
                 .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.4))
             Spacer(minLength: 0)
         }
@@ -392,15 +404,15 @@ struct StatsLine: View {
                 Text(UsageFormat.money(stats.cost))
             }
             if showSpeed, let speed = stats.speed {
-                Text("\(Int(speed.rounded())) tok/s").help("Velocidade da última resposta")
+                Text("\(Int(speed.rounded())) tok/s").help("Speed of the last reply")
             }
             if showDuration, duration >= 60 { Text(UsageLimit.duration(duration)) }
             if let f = stats.contextFraction {
                 HStack(spacing: 4) {
-                    Text("contexto \(Int((f * 100).rounded()))%")
+                    Text("context \(Int((f * 100).rounded()))%")
                     ProgressView(value: f).tint(f > 0.8 ? .orange : .white.opacity(0.6)).frame(width: 46).scaleEffect(y: 0.6)
                 }
-                .help("\(UsageFormat.tokens(stats.context)) de \(UsageFormat.tokens(stats.window))")
+                .help("\(UsageFormat.tokens(stats.context)) of \(UsageFormat.tokens(stats.window))")
             }
         }
         .font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
@@ -420,7 +432,7 @@ struct FinishedRow: View {
             Spacer(minLength: 4)
             Text(session.ended, format: .dateTime.day().month().hour().minute())
                 .font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.4))
-            PillButton("Arquivar", action: archive)
+            PillButton(String(localized: "Archive"), action: archive)
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
         .background(.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))

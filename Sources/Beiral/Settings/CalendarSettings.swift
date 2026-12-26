@@ -19,42 +19,42 @@ struct CalendarSettings: View {
     var body: some View {
         if service.access != .granted {
             Section {
-                LabeledContent(service.access == .unknown ? "Falta permitir o acesso ao Calendário." : "Sem acesso ao Calendário.") {
+                LabeledContent(service.access == .unknown ? "Calendar access still needs to be allowed." : "No access to Calendar.") {
                     if service.access == .unknown {
-                        Button("Permitir") { service.requestAccess() }
+                        Button("Allow") { service.requestAccess() }
                     } else {
-                        Button("Abrir Ajustes do Sistema") { CalendarWidget.openPrivacySettings("Calendars") }
+                        Button("Open System Settings") { CalendarWidget.openPrivacySettings("Calendars") }
                     }
                 }
             }
         }
         AreaSettings(area: .calendar, key: Pref.calendarArea,
-                     text: "O mês e a agenda do dia numa área do menu. Desligada, o widget volta à área Widgets se não estiver no Nook.")
-        Section("No notch") {
-            Toggle("Contagem até o próximo evento", isOn: $countdown)
+                     text: String(localized: "The month and the day’s agenda in a menu area. When off, the widget goes back to the Widgets area if it isn’t in Home."))
+        Section("In the notch") {
+            Toggle("Countdown to the Next Event", isOn: $countdown)
                 .onChange(of: countdown) { _, on in
                     if on && service.access == .unknown { service.requestAccess() }
                 }
-            Picker("Começar a contagem", selection: $lead) {
-                ForEach([1, 5, 10, 15, 30, 60], id: \.self) { Text("\($0) min antes").tag($0) }
+            Picker("Start the countdown", selection: $lead) {
+                ForEach([1, 5, 10, 15, 30, 60], id: \.self) { Text("\($0) min before").tag($0) }
             }
             .disabled(!countdown)
-            Toggle("Somente reuniões (com link de Meet, Zoom ou Teams)", isOn: $onlyMeetings).disabled(!countdown)
-            Toggle("Mostrar o tempo decorrido durante o evento", isOn: $elapsed).disabled(!countdown)
+            Toggle("Meetings only (with a Meet, Zoom or Teams link)", isOn: $onlyMeetings).disabled(!countdown)
+            Toggle("Show elapsed time during the event", isOn: $elapsed).disabled(!countdown)
             if !activities {
-                Text("As Live Activities estão desligadas: a contagem não aparece.").font(.callout).foregroundStyle(.orange)
+                Text("Live Activities are off: the countdown doesn’t appear.").font(.callout).foregroundStyle(.orange)
             }
-            Text("Passe o mouse para ver o título. Quando uma reunião começa, um cartão com Participar fica 5 minutos sob o notch.")
+            Text("Hover to see the title. When a meeting starts, a card with Join stays under the notch for 5 minutes.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("No widget") {
-            Picker("Dias anteriores ao escolhido", selection: $daysBack) { ForEach([0, 1, 3, 7], id: \.self) { Text(days($0)).tag($0) } }
-            Picker("Dias à frente", selection: $daysAhead) { ForEach([0, 1, 3, 7, 14], id: \.self) { Text(days($0)).tag($0) } }
-            Toggle("Eventos de dia inteiro", isOn: $allDay)
-            Toggle("Eventos de hoje que já passaram", isOn: $past)
-            Toggle("Eventos de vários dias", isOn: $multiDay)
+        Section("In the Widget") {
+            Picker("Days before the selected one", selection: $daysBack) { ForEach([0, 1, 3, 7], id: \.self) { Text(days($0)).tag($0) } }
+            Picker("Days ahead", selection: $daysAhead) { ForEach([0, 1, 3, 7, 14], id: \.self) { Text(days($0)).tag($0) } }
+            Toggle("All-day events", isOn: $allDay)
+            Toggle("Today’s past events", isOn: $past)
+            Toggle("Multi-day events", isOn: $multiDay)
         }
-        Section("Calendários a exibir") {
+        Section("Calendars to show") {
             ForEach(sources) { source in
                 Toggle(isOn: shown(source.id)) {
                     HStack(spacing: 6) {
@@ -65,21 +65,21 @@ struct CalendarSettings: View {
                 }
             }
             if sources.isEmpty {
-                Text(service.access == .granted ? "Nenhum calendário neste Mac." : "A lista aparece com o acesso permitido.")
+                Text(service.access == .granted ? "No calendars on this Mac." : "The list appears once access is allowed.")
                     .font(.callout).foregroundStyle(.secondary)
             }
             HStack {
-                Button("Contas de Internet…") {
+                Button("Internet Accounts…") {
                     NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension")!)
                 }
-                Button("Abrir o Calendário") { CalendarApp.open() }
+                Button("Open Calendar") { CalendarApp.open() }
             }
         }
         .onAppear { service.reload(); sources = service.sources() }
         .onChange(of: service.access) { _, _ in sources = service.sources() }
     }
 
-    private func days(_ n: Int) -> String { n == 0 ? "Nenhum" : n == 1 ? "1 dia" : "\(n) dias" }
+    private func days(_ n: Int) -> String { n == 0 ? String(localized: "None") : n == 1 ? String(localized: "1 day") : String(localized: "\(n) days") }
 
     private func shown(_ id: String) -> Binding<Bool> {
         Binding(get: { !hidden.contains(id) }, set: { on in

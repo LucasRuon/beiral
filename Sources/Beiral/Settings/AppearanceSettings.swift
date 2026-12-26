@@ -26,10 +26,10 @@ struct TunableSlider: View {
                 Text(title)
                 Spacer()
                 Text(text(value)).monospacedDigit().foregroundStyle(.secondary)
-                Button("Padrão") { value = tunable.standard }
+                Button("Default") { value = tunable.standard }
                     .controlSize(.small)
                     .disabled(abs(value - tunable.standard) < step / 2)
-                    .accessibilityLabel("\(title): padrão")
+                    .accessibilityLabel("\(title): default")
             }
             // Sem `step` no controle: as marcas cobririam a barra.
             Slider(value: Binding(get: { value }, set: { value = ($0 / step).rounded() * step }), in: tunable.range) { EmptyView() } onEditingChanged: { on in
@@ -70,14 +70,14 @@ private struct NookWidthSlider: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text("Largura do Nook")
+                Text("Home width")
                 Spacer()
-                Text(chosen == nil ? "Automática (\(Int(value.rounded())))" : "\(Int(value.rounded()))")
+                Text(chosen == nil ? "Automatic (\(Int(value.rounded())))" : "\(Int(value.rounded()))")
                     .monospacedDigit().foregroundStyle(.secondary)
-                Button("Automática") { chosen = nil }
+                Button(String(localized: "automatic.feminine", defaultValue: "Automatic")) { chosen = nil }
                     .controlSize(.small)
                     .disabled(chosen == nil)
-                    .accessibilityLabel("Largura do Nook: automática")
+                    .accessibilityLabel("Home width: automatic")
             }
             Slider(value: Binding(get: { value }, set: { chosen = min(max(($0 / Self.step).rounded() * Self.step, range.lowerBound), range.upperBound) }),
                    in: range) { EmptyView() } onEditingChanged: { on in
@@ -85,7 +85,7 @@ private struct NookWidthSlider: View {
                 show()
             }
                 .labelsHidden()
-                .accessibilityLabel("Largura do Nook")
+                .accessibilityLabel("Home width")
         }
         .onChange(of: chosen) { _, _ in show() }
         .onDisappear { if dragging { dragging = false; show() } }
@@ -119,75 +119,75 @@ struct AppearanceSettings: View {
     }
 
     var body: some View {
-        Section("Estilo do notch") {
+        Section("Notch Style") {
             OpenStylePreview(style: NotchStyle(rawValue: style) ?? .classic, glass: glass)
-            Picker("Notch aberto", selection: $style) {
+            Picker("Open notch", selection: $style) {
                 ForEach(NotchStyle.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
             .onChange(of: style) { _, _ in NotchManager.current?.preview(.open) }
-            TunableSlider("Nível do vidro", .glassLevel, step: 0.05, preview: .open) { "\(Int(($0 * 100).rounded()))%" }
+            TunableSlider(String(localized: "Glass level"), .glassLevel, step: 0.05, preview: .open) { "\(Int(($0 * 100).rounded()))%" }
                 .disabled(style != NotchStyle.glass.rawValue)
             ClosedStylePreview(style: ClosedStyle(rawValue: closedStyle) ?? .compact)
-            Picker("Notch fechado", selection: $closedStyle) {
+            Picker("Closed notch", selection: $closedStyle) {
                 ForEach(ClosedStyle.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
-            Text("Compacto mostra ícone e texto curto. Inline escreve o nome à esquerda da câmera e o valor à direita (música com título e artista), numa faixa mais larga que cobre parte da barra de menus.")
+            Text("Compact shows an icon and short text. Inline writes the name to the left of the camera and the value to the right (music with title and artist), in a wider band that covers part of the menu bar.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Animação") {
-            Picker("Velocidade de abrir e fechar", selection: $speed) {
+        Section("Animation") {
+            Picker("Open and close speed", selection: $speed) {
                 ForEach(AnimationSpeed.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
             .onChange(of: speed) { _, _ in NotchManager.current?.demo() }
         }
-        Section("Menu de áreas") {
-            Toggle("Mostrar o menu de áreas", isOn: $showMenu)
-            Picker("Estilo do menu", selection: $menuStyle) {
+        Section("Areas Menu") {
+            Toggle("Show the areas menu", isOn: $showMenu)
+            Picker("Menu style", selection: $menuStyle) {
                 ForEach(MenuStyle.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
             .disabled(!showMenu)
             .onChange(of: menuStyle) { _, _ in NotchManager.current?.demo() }
-            Toggle("Mostrar os nomes no menu", isOn: $names)
+            Toggle("Show names in the menu", isOn: $names)
                 .disabled(!showMenu || menuStyle == MenuStyle.icons.rawValue || menuStyle == MenuStyle.dots.rawValue)
-            Text("\"No notch\" fica no cabeçalho; os outros flutuam abaixo do notch aberto. Sem o menu, troque de área pelos atalhos do teclado.")
+            Text("“In the notch” sits in the header; the others float below the open notch. Without the menu, switch areas with keyboard shortcuts.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Tamanho do notch aberto") {
+        Section("Open Notch Size") {
             NookWidthSlider()
-            TunableSlider("Largura das outras áreas", .openWidth, step: 10, preview: .generalWidth)
-            TunableSlider("Altura", .openHeight, step: 4, preview: .open)
-            SettingsText("O notch abre para mostrar o tamanho enquanto você ajusta. Automática, a largura do Nook acompanha os widgets; menor do que eles pedem, eles encolhem juntos para caber. Música tem largura fixa, e a do Tray fica em Ajustes > Tray.")
+            TunableSlider(String(localized: "Width of other areas"), .openWidth, step: 10, preview: .generalWidth)
+            TunableSlider(String(localized: "Height"), .openHeight, step: 4, preview: .open)
+            SettingsText(String(localized: "The notch opens to show the size while you adjust it. Automatic, the Home width follows the widgets; smaller than they need, they shrink together to fit. Music has a fixed width, and the Shelf width is in Settings > Shelf."))
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Tamanho do notch fechado") {
+        Section("Closed Notch Size") {
             if closedStyle == ClosedStyle.inline.rawValue {
-                TunableSlider("Largura de cada lado", .closedInlineSide, step: 5, preview: .closedSides)
+                TunableSlider(String(localized: "Width of each side"), .closedInlineSide, step: 5, preview: .closedSides)
             } else {
-                TunableSlider("Largura de cada lado", .closedCompactExtra, step: 2, preview: .closedSides, text: signed)
+                TunableSlider(String(localized: "Width of each side"), .closedCompactExtra, step: 2, preview: .closedSides, text: signed)
             }
-            TunableSlider("Largura do centro", .notchWidth, preview: .closed, text: signed)
-            TunableSlider("Altura do notch fechado", .notchHeight, preview: .closed, text: signed)
-            Text("Os lados aparecem com música ou atividades; avisos com botões não ficam mais estreitos que o padrão. O centro e a altura partem do recorte da câmera, medido pelo sistema (0): menor que ele não se vê diferença.")
+            TunableSlider(String(localized: "Center width"), .notchWidth, preview: .closed, text: signed)
+            TunableSlider(String(localized: "Closed notch height"), .notchHeight, preview: .closed, text: signed)
+            Text("The sides appear with music or activities; notices with buttons don’t get narrower than the default. The center and height start from the camera cutout, measured by the system (0): smaller than it, no difference is visible.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Resolução") {
-            Toggle("Ajustar à resolução da tela", isOn: $matchResolution)
-            Text("Na tela do Mac em resoluções como \"Mais espaço\", o notch mantém o tamanho físico e fica proporcional ao recorte.")
+        Section("Resolution") {
+            Toggle("Fit to screen resolution", isOn: $matchResolution)
+            Text("On the Mac display in resolutions such as “More Space”, the notch keeps its physical size and stays proportional to the cutout.")
                 .font(.callout).foregroundStyle(.secondary)
             if let percent = Self.scaledPercent(matchResolution) {
-                Text("Sua tela usa uma resolução ajustada, então o notch é desenhado em \(percent)%.")
+                Text("Your display uses a scaled resolution, so the notch is drawn at \(percent)%.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
         Section("Interface") {
-            Toggle("Botões redondos no cabeçalho", isOn: $round)
-            TunableSlider("Margem do conteúdo", .contentMargin, preview: .open)
-            LabeledContent("Estilo, animação, menu, tamanhos e interface") {
-                Button("Restaurar padrões") { Self.keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+            Toggle("Round buttons in the header", isOn: $round)
+            TunableSlider(String(localized: "Content margin"), .contentMargin, preview: .open)
+            LabeledContent("Style, animation, menu, sizes and interface") {
+                Button("Restore Defaults") { Self.keys.forEach { UserDefaults.standard.removeObject(forKey: $0) } }
             }
         }
     }
@@ -201,16 +201,16 @@ struct NotchlessSettings: View {
 
     var body: some View {
         let mode = EmptyNotch(rawValue: empty) ?? .full
-        Section("Telas sem notch") {
-            Picker("Com o notch vazio, mostrar", selection: $empty) {
+        Section("Displays Without a Notch") {
+            Picker("With the notch empty, show", selection: $empty) {
                 ForEach(EmptyNotch.allCases) { Text($0.title).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
-            TunableSlider("Largura da alça", .handleWidth, step: 2).disabled(mode == .full)
-            TunableSlider("Altura da alça", .handleHeight).disabled(mode == .full)
-            Toggle("Alça transparente", isOn: $transparent).disabled(mode != .handle)
-            Toggle("Mostrar a alça só com o mouse em cima", isOn: $onHover).disabled(mode != .handle)
-            Text("Com música, atividade ou HUD o notch aparece inteiro. Com \"Nada\", a área da alça continua abrindo o notch. A alça vale onde há o Beiral (escolha as telas acima).")
+            TunableSlider(String(localized: "Handle width"), .handleWidth, step: 2).disabled(mode == .full)
+            TunableSlider(String(localized: "Handle height"), .handleHeight).disabled(mode == .full)
+            Toggle("Transparent handle", isOn: $transparent).disabled(mode != .handle)
+            Toggle("Show the handle only on hover", isOn: $onHover).disabled(mode != .handle)
+            Text("With music, activity or HUD the notch appears in full. With “Nothing”, the handle area still opens the notch. The handle applies where Beiral is present (choose the displays above).")
                 .font(.callout).foregroundStyle(.secondary)
         }
     }
@@ -230,52 +230,52 @@ struct ShortcutSettings: View {
 
     var body: some View {
         let _ = (musicArea, calendarArea, captureArea)
-        Section("Áreas do notch") {
-            Toggle("Atalhos das áreas", isOn: $areas)
+        Section("Notch Areas") {
+            Toggle("Area Shortcuts", isOn: $areas)
             // Na ordem do menu (as ações novas entram no fim da lista interna).
             ForEach(Workspace.allCases.compactMap { ShortcutAction(rawValue: $0.rawValue) }) { action in
                 ShortcutRow(action: action).disabled(!areas || action.workspace?.isAvailable == false)
             }
-            Text("O mesmo atalho fecha; aberto pelo teclado, o notch fica até o mouse passar por ele ou você clicar fora.")
+            Text("The same shortcut closes it; opened from the keyboard, the notch stays until the pointer passes over it or you click outside.")
                 .font(.callout).foregroundStyle(.secondary)
         }
-        Section("Captura") {
-            Toggle("Atalhos de captura", isOn: $shots)
+        Section("Capture") {
+            Toggle("Capture Shortcuts", isOn: $shots)
             ForEach(ShortcutAction.allCases.filter { $0.captureAction != nil }) { action in
                 ShortcutRow(action: action).disabled(!shots)
             }
             if Rival.printou.isRunning {
-                Text("O Printou está aberto e usa os mesmos atalhos: o Beiral só os registra quando ele estiver fechado.")
+                Text("Printou is open and uses the same shortcuts: Beiral only registers them when it is closed.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
-        Section("Atalhos de captura do macOS") {
-            LabeledContent("⇧⌘3, ⇧⌘4 e ⇧⌘5") {
-                Button(adopted ? "Devolver ao macOS" : "Usar no Beiral…", action: toggleSystemShortcuts)
+        Section("macOS Capture Shortcuts") {
+            LabeledContent("⇧⌘3, ⇧⌘4 and ⇧⌘5") {
+                Button(adopted ? "Give Back to macOS" : "Use in Beiral…", action: toggleSystemShortcuts)
                     .disabled(!adopted && !AppModule.capture.isOn())
             }
-            Text(!adopted ? "Hoje são do macOS. Nada muda sem o seu clique, e dá para devolver quando quiser."
-                 : shots ? "Agora eles são do Beiral: tela, área e Tudo em um. Os do macOS estão desligados."
-                 : "Estas teclas estão sem função: os do macOS estão desligados e os atalhos de captura daqui também. Ligue-os acima ou devolva ao macOS.")
+            Text(!adopted ? "They currently belong to macOS. Nothing changes without your click, and you can give them back whenever you want."
+                 : shots ? "They now belong to Beiral: screen, area and All-in-One. The macOS ones are off."
+                 : "These keys do nothing: the macOS ones are off and so are the capture shortcuts here. Turn them on above or give them back to macOS.")
                 .font(.callout).foregroundStyle(adopted && !shots ? Color.orange : .secondary)
         }
-        Section("API por URL") {
-            Toggle("Aceitar links beiral://", isOn: $urlAPI)
-            Text("Para Atalhos, scripts e lançadores: beiral://captureArea, beiral://recordScreen, beiral://openCaptureHistory, beiral://add?text=Oi. Com ela ligada, qualquer app pode abrir esses links.")
+        Section("URL API") {
+            Toggle("Accept beiral:// links", isOn: $urlAPI)
+            Text("For Shortcuts, scripts and launchers: beiral://captureArea, beiral://recordScreen, beiral://openCaptureHistory, beiral://add?text=Hi. With it on, any app can open these links.")
                 .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
         }
-        Section("Outros") {
-            Toggle("Atalho da área de transferência", isOn: $clipboard)
+        Section("Others") {
+            Toggle("Clipboard shortcut", isOn: $clipboard)
             ShortcutRow(action: .clipboard).disabled(!clipboard)
-            Toggle("Atalho da Pilha", isOn: $stack)
+            Toggle("Stack shortcut", isOn: $stack)
             ShortcutRow(action: .stack).disabled(!stack)
-            Toggle("Atalho do Pocket", isOn: $pocket)
+            Toggle("Basket shortcut", isOn: $pocket)
             ShortcutRow(action: .pocket).disabled(!pocket)
         }
         Section {
-            Text("Clique no atalho e digite a nova combinação. Esc desiste; ⌫ deixa sem atalho. Combinações do macOS e as que são só ⌘ + tecla são recusadas. ⌘L (bloquear o notch aberto) é fixo.")
+            Text("Click the shortcut and type the new combination. Esc cancels; ⌫ leaves it without a shortcut. macOS combinations and those that are only ⌘ + key are refused. ⌘L (lock the open notch) is fixed.")
                 .font(.callout).foregroundStyle(.secondary)
-            Button("Restaurar padrões") {
+            Button("Restore Defaults") {
                 // Sem devolver ao macOS, ⇧⌘3 a 5 ficariam sem dono.
                 if adopted { toggleSystemShortcuts() }
                 ShortcutAction.allCases.forEach { UserDefaults.standard.removeObject(forKey: $0.prefKey) }
@@ -313,19 +313,19 @@ private struct ShortcutRow: View {
         LabeledContent(action.title) {
             VStack(alignment: .trailing, spacing: 2) {
                 HStack {
-                    Button(recording ? "Digite o atalho…" : effective?.label ?? "Sem atalho") {
+                    Button(recording ? String(localized: "Type the shortcut…") : effective?.label ?? String(localized: "No shortcut")) {
                         recording ? stop() : record()
                     }
                     .monospacedDigit()
                     .onHover { hovering = $0 }
-                    .accessibilityLabel("Atalho de \(action.title)")
-                    Button("Padrão") { use(action.standard) }
+                    .accessibilityLabel("Shortcut for \(action.title)")
+                    Button("Default") { use(action.standard) }
                         .controlSize(.small)
                         .disabled(stored == action.standard.stored)
                 }
                 if let problem { Text(problem).font(.callout).foregroundStyle(.orange) }
                 else if WorkspaceHotKeys.shared.failed.contains(action) {
-                    Text("Outro app já usa este atalho.").font(.callout).foregroundStyle(.orange)
+                    Text("Another app already uses this shortcut.").font(.callout).foregroundStyle(.orange)
                 }
             }
         }

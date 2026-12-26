@@ -168,12 +168,12 @@ enum RecordingAssembly {
         for segment in recording.segments {
             if await isPlayable(segment) { parts.append(segment) } else { broken += 1 }
         }
-        var problem = broken > 0 ? "Um trecho ficou incompleto e não entrou." : nil
+        var problem = broken > 0 ? String(localized: "One segment was left incomplete and wasn’t included.") : nil
         guard !parts.isEmpty else { return Result(files: [], problem: problem) }
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         } catch {
-            return Result(files: parts, problem: "Não consegui usar a pasta de capturas: \(error.localizedDescription)")
+            return Result(files: parts, problem: String(localized: "Couldn’t use the captures folder: \(error.localizedDescription)"))
         }
         if parts.count > 1 {
             let dest = TrayStore.freeURL(for: "\(name).mp4", in: folder)
@@ -184,12 +184,12 @@ enum RecordingAssembly {
                 return Result(files: [dest], problem: problem)
             } catch {
                 try? FileManager.default.removeItem(at: dest) // o pedaço que sobrou da tentativa
-                problem = "Não consegui juntar os trechos (\(error.localizedDescription)): ficaram separados."
+                problem = String(localized: "Couldn’t join the segments (\(error.localizedDescription)): they were kept separate.")
             }
         }
         var files: [URL] = []
         for (i, part) in parts.enumerated() {
-            let title = parts.count > 1 ? "\(name) (parte \(i + 1))" : name
+            let title = parts.count > 1 ? String(localized: "\(name) (part \(i + 1))") : name
             let dest = TrayStore.freeURL(for: "\(title).mp4", in: folder)
             do {
                 // Para outro volume é uma cópia de vários GB: fora da thread principal.
@@ -197,7 +197,7 @@ enum RecordingAssembly {
                 files.append(dest)
             } catch {
                 files.append(part)
-                problem = "Não consegui levar para a pasta de capturas: \(error.localizedDescription)"
+                problem = String(localized: "Couldn’t move to the captures folder: \(error.localizedDescription)")
             }
         }
         return Result(files: files, problem: problem)
@@ -266,7 +266,7 @@ enum GIFExporter {
 
     enum Failure: LocalizedError {
         case tooLong
-        var errorDescription: String? { "Longo demais para GIF: apare o vídeo ou exporte em MP4." }
+        var errorDescription: String? { String(localized: "Too long for GIF: trim the video or export as MP4.") }
     }
 }
 

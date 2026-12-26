@@ -153,7 +153,7 @@ private func tempDir() -> URL {
         list[0].pause(now: now)
         // O pausado continua no cartão (fase 38), para dar para continuar dali.
         let rows = LockRow.timers(list, now: now)
-        #expect(rows.map(\.title) == ["T1", "T2", "T3", "Mais timers"])
+        #expect(rows.map(\.title) == ["T1", "T2", "T3", "More timers"])
         #expect(rows.first?.isPaused == true)
         #expect(rows.last?.value == "+2")
     }

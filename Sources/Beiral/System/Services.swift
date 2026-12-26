@@ -52,8 +52,8 @@ final class ServicesProvider: NSObject {
         MainActor.assumeIsolated {
             guard !ClipPasteboard.isHidden(pasteboard), let text = pasteboard.string(forType: .string),
                   ClipboardHistory.shared.addText(text) != nil else {
-                error.pointee = (ClipboardHistory.shared.enabled ? "Não há texto para salvar."
-                                 : "O histórico da área de transferência do Beiral está desligado.") as NSString
+                error.pointee = (ClipboardHistory.shared.enabled ? String(localized: "There’s no text to save.")
+                                 : String(localized: "The Beiral clipboard history is off.")) as NSString
                 return
             }
         }
@@ -63,12 +63,12 @@ final class ServicesProvider: NSObject {
                          error: AutoreleasingUnsafeMutablePointer<NSString?>) {
         MainActor.assumeIsolated {
             guard AppModule.tray.isOn() else {
-                error.pointee = "A Bandeja do Beiral está desligada." as NSString
+                error.pointee = String(localized: "The Beiral Shelf is off.") as NSString
                 return
             }
             let shown: (Bool) -> Void = { if $0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) } }
             if !TrayIntake.add(from: pasteboard, completion: shown) {
-                error.pointee = "Não há o que guardar na Bandeja." as NSString
+                error.pointee = String(localized: "There’s nothing to keep in the Shelf.") as NSString
             }
         }
     }

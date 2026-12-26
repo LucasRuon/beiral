@@ -191,7 +191,7 @@ struct Rename {
                 ? #"case "$1:$3" in cursor:*|antigravity:*|codex:Stop|codex:SubagentStop) echo '{}' ;; esac"# : ""
             let script = """
             #!/bin/sh
-            # O MeuNotch virou Beiral: repassa ao script novo.
+            # MeuNotch became Beiral: pass it on to the new script.
             new="\(new.path)"
             [ -x "$new" ] && exec "$new" "$@"
             cat >/dev/null
@@ -231,10 +231,10 @@ struct Rename {
                     break
                 } catch {
                     let alert = NSAlert()
-                    alert.messageText = "Não consegui copiar os dados do MeuNotch"
-                    alert.informativeText = "\(error.localizedDescription)\n\nNada foi apagado. Sem copiar, o Beiral não abre, para não começar com dados pela metade."
-                    alert.addButton(withTitle: "Tentar de novo")
-                    alert.addButton(withTitle: "Sair")
+                    alert.messageText = String(localized: "Couldn’t copy the \(Rename.oldName) data")
+                    alert.informativeText = String(localized: "\(error.localizedDescription)\n\nNothing was deleted. Without copying, Beiral doesn’t open, so it doesn’t start with half the data.")
+                    alert.addButton(withTitle: String(localized: "Try Again"))
+                    alert.addButton(withTitle: String(localized: "Quit"))
                     NSApp.activate(ignoringOtherApps: true)
                     if alert.runModal() != .alertFirstButtonReturn { exit(0) }
                 }
@@ -253,11 +253,11 @@ struct Rename {
     @MainActor private static func closeOldApp(copying: Bool) -> Bool {
         guard !oldApps.isEmpty else { return true }
         let alert = NSAlert()
-        alert.messageText = "O MeuNotch está aberto"
-        alert.informativeText = "O MeuNotch agora se chama Beiral. Feche o antigo para continuar: "
-            + (copying ? "o que é dele é copiado, nada é apagado." : "os dois juntos são dois notches.")
-        alert.addButton(withTitle: "Fechar o MeuNotch")
-        alert.addButton(withTitle: "Sair do Beiral")
+        alert.messageText = String(localized: "\(Rename.oldName) is open")
+        alert.informativeText = String(localized: "\(Rename.oldName) is now called Beiral. Close the old one to continue: ")
+            + (copying ? String(localized: "what belongs to it is copied, nothing is deleted.") : String(localized: "the two together make two notches."))
+        alert.addButton(withTitle: String(localized: "Close \(Rename.oldName)"))
+        alert.addButton(withTitle: String(localized: "Quit Beiral"))
         NSApp.activate(ignoringOtherApps: true)
         while alert.runModal() == .alertFirstButtonReturn {
             oldApps.forEach { $0.terminate() }
@@ -267,8 +267,8 @@ struct Rename {
             }
             if oldApps.allSatisfy(\.isTerminated) { return true }
             // Ele pode estar perguntando se salva uma edição: espera a resposta em vez de sumir.
-            alert.messageText = "O MeuNotch ainda está aberto"
-            alert.informativeText = "Responda ao que ele perguntar (salvar uma edição, por exemplo) e tente de novo."
+            alert.messageText = String(localized: "\(Rename.oldName) is still open")
+            alert.informativeText = String(localized: "Answer what it asks (saving an edit, for example) and try again.")
         }
         return false
     }
@@ -298,33 +298,33 @@ struct RenameNoticeView: View {
             HStack(spacing: 12) {
                 Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("O MeuNotch agora é Beiral").font(.title2.weight(.semibold))
-                    Text("Ajustes, notas, Bandeja, histórico e capturas foram copiados. Os antigos continuam nas pastas do MeuNotch até você apagar.")
+                    Text("\(Rename.oldName) Is Now Beiral").font(.title2.weight(.semibold))
+                    Text("Settings, notes, Shelf, history and captures were copied. The old ones stay in the \(Rename.oldName) folders until you delete them.")
                         .foregroundStyle(.secondary)
                 }
             }
-            row("lock.shield", "O macOS vai pedir as permissões de novo",
-                "Para ele é outro app: Gravação de Tela, Acessibilidade, Acesso total ao disco, Microfone, Câmera, Calendários, Contatos e as demais que você usava.")
-            row("key", "Chave do histórico",
-                "Se o macOS perguntar se o Beiral pode ler a chave do MeuNotch nas Chaves, escolha Permitir Sempre.")
-            row("power", "Abrir no login e Compartilhar",
-                "Ligue de novo em Ajustes > Geral e nos Ajustes do Sistema > Compartilhamento. Ações no app Atalhos precisam ser adicionadas outra vez.")
-            row("sparkles", "Agentes de IA",
-                "Os hooks instalados continuam funcionando. Use Atualizar em Ajustes > Agentes para apontarem para o Beiral.")
+            row("lock.shield", String(localized: "macOS will ask for the permissions again"),
+                String(localized: "To macOS it is another app: Screen Recording, Accessibility, Full Disk Access, Microphone, Camera, Calendars, Contacts and the others you used."))
+            row("key", String(localized: "History key"),
+                String(localized: "If macOS asks whether Beiral can read the \(Rename.oldName) key in the Keychain, choose Always Allow."))
+            row("power", String(localized: "Open at login and Share"),
+                String(localized: "Turn them on again in Settings > General and in System Settings > Sharing. Actions in the Shortcuts app need to be added again."))
+            row("sparkles", String(localized: "AI agents"),
+                String(localized: "The installed hooks keep working. Use Update in Settings > Agents to point them to Beiral."))
             if hasOldApp {
-                row("trash", "Apague o app antigo", "Aberto junto, ele duplicaria o notch, e links meunotch:// podem abrir o antigo.")
+                row("trash", String(localized: "Delete the old app"), String(localized: "Open alongside, it would duplicate the notch, and \(Rename.oldName.lowercased()):// links may open the old one."))
             }
             HStack {
                 if hasOldApp {
-                    Button("Mover o MeuNotch.app para a Lixeira") {
+                    Button("Move \(Rename.oldName).app to the Trash") {
                         NSWorkspace.shared.recycle([Self.oldAppURL]) { _, error in
                             DispatchQueue.main.async { if error == nil { hasOldApp = false } }
                         }
                     }
                 }
                 Spacer()
-                Button("Ver as permissões") { SettingsWindowController.shared.show(page: .permissions) }
-                Button("Entendi") { AppWindowController.rename.close() }.keyboardShortcut(.defaultAction)
+                Button("View Permissions") { SettingsWindowController.shared.show(page: .permissions) }
+                Button("Got It") { AppWindowController.rename.close() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(24)

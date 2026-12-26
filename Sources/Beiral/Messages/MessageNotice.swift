@@ -4,7 +4,7 @@ import Foundation
 enum MessageStyle: String, CaseIterable, Identifiable {
     case card, compact
     var id: String { rawValue }
-    var title: String { self == .card ? "Cartão" : "Compacto" }
+    var title: String { self == .card ? String(localized: "Card") : String(localized: "Compact") }
 
     static let durations = [5, 10, 15]
 

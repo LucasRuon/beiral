@@ -44,7 +44,7 @@ struct LockScreenView: View {
                 if !rows.isEmpty { card { LockWidgetList(rows: rows) } }
                 if !items.isEmpty { LockStatusRow(items: items) }
                 if isPreview && track == nil && rows.isEmpty && sessions.isEmpty && items.isEmpty {
-                    card { Text("Nada para mostrar agora").font(.system(size: 13)).foregroundStyle(.secondary) }
+                    card { Text("Nothing to show right now").font(.system(size: 13)).foregroundStyle(.secondary) }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -117,7 +117,7 @@ struct LockScreenView: View {
             let open = todos.items.filter { !$0.done && !$0.isArchived }
             if let first = open.first {
                 rows.append(LockRow(id: "todos", symbol: "checklist", title: first.text,
-                                    value: open.count == 1 ? "1 pendente" : "\(open.count) pendentes"))
+                                    value: open.count == 1 ? String(localized: "1 to-do") : String(localized: "\(open.count) to-dos")))
             }
         }
         if showTimers {
@@ -129,7 +129,7 @@ struct LockScreenView: View {
         }
         if showBattery, !inRow(.macBattery), let b = BatteryMonitor.read() {
             rows.append(LockRow(id: "battery", symbol: b.charging ? "battery.100percent.bolt" : BatteryMonitor.batterySymbol(b.percent),
-                                title: b.charging ? "Carregando" : "Bateria", value: "\(b.percent)%"))
+                                title: b.charging ? String(localized: "Charging") : String(localized: "Battery"), value: "\(b.percent)%"))
         }
         return rows
     }
@@ -171,7 +171,7 @@ struct LockRow: Identifiable, Equatable {
                     value: $0.clock(at: now), timer: $0.id, isPaused: !$0.isRunning)
         }
         if alive.count > timerLimit {
-            rows.append(LockRow(id: "more-timers", symbol: "ellipsis", title: "Mais timers", value: "+\(alive.count - timerLimit)"))
+            rows.append(LockRow(id: "more-timers", symbol: "ellipsis", title: String(localized: "More timers"), value: "+\(alive.count - timerLimit)"))
         }
         return rows
     }
@@ -188,10 +188,10 @@ private struct LockWidgetList: View {
                     Spacer(minLength: 6)
                     Text(r.value).monospacedDigit().foregroundStyle(r.isPaused ? .tertiary : .secondary).fixedSize()
                     if let id = r.timer {
-                        button(r.isPaused ? "play.fill" : "pause.fill", r.isPaused ? "Continuar" : "Pausar") {
+                        button(r.isPaused ? "play.fill" : "pause.fill", r.isPaused ? String(localized: "Continue") : String(localized: "Pause")) {
                             TimerService.shared.toggle(id)
                         }
-                        button("xmark", "Cancelar") { TimerService.shared.cancel(id) }
+                        button("xmark", String(localized: "Cancel")) { TimerService.shared.cancel(id) }
                     }
                 }
                 .font(.system(size: 12, weight: .medium))
@@ -262,7 +262,7 @@ final class NextEventModel: ObservableObject {
             let predicate = store.predicateForEvents(withStart: now, end: now.addingTimeInterval(24 * 3600), calendars: nil)
             let found = store.events(matching: predicate)
                 .filter { !hidden.contains($0.calendar?.calendarIdentifier ?? "") }.enumerated().map { i, e in
-                DayEvent(id: i, title: e.title ?? "Sem título", start: e.startDate, end: e.endDate, isAllDay: e.isAllDay, color: nil)
+                DayEvent(id: i, title: e.title ?? String(localized: "Untitled"), start: e.startDate, end: e.endDate, isAllDay: e.isAllDay, color: nil)
             }
             DispatchQueue.main.async { MainActor.assumeIsolated { self.events = found } }
         }
@@ -282,8 +282,8 @@ enum NextEvent {
     }
 
     static func when(start: Date, now: Date, calendar: Calendar = .current) -> String {
-        if start <= now { return "Agora" }
+        if start <= now { return String(localized: "Now") }
         let time = start.formatted(date: .omitted, time: .shortened)
-        return calendar.isDate(start, inSameDayAs: now) ? time : "Amanhã \(time)"
+        return calendar.isDate(start, inSameDayAs: now) ? time : String(localized: "Tomorrow \(time)")
     }
 }

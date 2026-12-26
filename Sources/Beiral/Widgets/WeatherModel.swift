@@ -8,7 +8,7 @@ enum WeatherSource: String {
 enum TemperatureUnit: String, CaseIterable, Identifiable {
     case celsius, fahrenheit
     var id: String { rawValue }
-    var title: String { self == .celsius ? "Celsius (°C)" : "Fahrenheit (°F)" }
+    var title: String { self == .celsius ? String(localized: "Celsius (°C)") : String(localized: "Fahrenheit (°F)") }
     /// As temperaturas são guardadas em Celsius e convertidas só na tela.
     func text(_ celsius: Double) -> String {
         "\(Int((self == .celsius ? celsius : celsius * 9 / 5 + 32).rounded()))°"
@@ -35,23 +35,23 @@ struct WeatherCondition: Equatable {
     init(code: Int, isDay: Bool) {
         func pick(_ day: String, _ night: String) -> String { isDay ? day : night }
         (title, symbol) = switch code {
-        case 0: (pick("Ensolarado", "Céu limpo"), pick("sun.max.fill", "moon.stars.fill"))
-        case 1: (pick("Quase limpo", "Quase limpo"), pick("sun.max.fill", "moon.stars.fill"))
-        case 2: ("Parcialmente nublado", pick("cloud.sun.fill", "cloud.moon.fill"))
-        case 3: ("Nublado", "cloud.fill")
-        case 45, 48: ("Neblina", "cloud.fog.fill")
-        case 51, 53, 55: ("Garoa", "cloud.drizzle.fill")
-        case 56, 57: ("Garoa congelante", "cloud.sleet.fill")
-        case 61: ("Chuva fraca", "cloud.rain.fill")
-        case 63: ("Chuva", "cloud.rain.fill")
-        case 65: ("Chuva forte", "cloud.heavyrain.fill")
-        case 66, 67: ("Chuva congelante", "cloud.sleet.fill")
-        case 71, 73, 75, 77: ("Neve", "cloud.snow.fill")
-        case 80, 81: ("Pancadas de chuva", pick("cloud.sun.rain.fill", "cloud.moon.rain.fill"))
-        case 82: ("Temporal", "cloud.heavyrain.fill")
-        case 85, 86: ("Pancadas de neve", "cloud.snow.fill")
-        case 95, 96, 99: ("Trovoadas", "cloud.bolt.rain.fill")
-        default: ("Sem descrição", "cloud.fill")
+        case 0: (pick(String(localized: "Sunny"), String(localized: "Clear sky")), pick("sun.max.fill", "moon.stars.fill"))
+        case 1: (pick(String(localized: "Mostly clear"), String(localized: "Mostly clear")), pick("sun.max.fill", "moon.stars.fill"))
+        case 2: (String(localized: "Partly cloudy"), pick("cloud.sun.fill", "cloud.moon.fill"))
+        case 3: (String(localized: "Cloudy"), "cloud.fill")
+        case 45, 48: (String(localized: "Fog"), "cloud.fog.fill")
+        case 51, 53, 55: (String(localized: "Drizzle"), "cloud.drizzle.fill")
+        case 56, 57: (String(localized: "Freezing drizzle"), "cloud.sleet.fill")
+        case 61: (String(localized: "Light rain"), "cloud.rain.fill")
+        case 63: (String(localized: "Rain"), "cloud.rain.fill")
+        case 65: (String(localized: "Heavy rain"), "cloud.heavyrain.fill")
+        case 66, 67: (String(localized: "Freezing rain"), "cloud.sleet.fill")
+        case 71, 73, 75, 77: (String(localized: "Snow"), "cloud.snow.fill")
+        case 80, 81: (String(localized: "Rain showers"), pick("cloud.sun.rain.fill", "cloud.moon.rain.fill"))
+        case 82: (String(localized: "Storm"), "cloud.heavyrain.fill")
+        case 85, 86: (String(localized: "Snow showers"), "cloud.snow.fill")
+        case 95, 96, 99: (String(localized: "Thunderstorms"), "cloud.bolt.rain.fill")
+        default: (String(localized: "No description"), "cloud.fill")
         }
     }
 }
@@ -72,12 +72,12 @@ enum AirQualityLevel: Int, CaseIterable {
     }
     var title: String {
         switch self {
-        case .good: "Boa"
-        case .moderate: "Moderada"
-        case .sensitive: "Ruim p/ sensíveis"
-        case .unhealthy: "Ruim"
-        case .veryUnhealthy: "Muito ruim"
-        case .hazardous: "Perigosa"
+        case .good: String(localized: "Good")
+        case .moderate: String(localized: "Moderate")
+        case .sensitive: String(localized: "Unhealthy (sensitive)")
+        case .unhealthy: String(localized: "Unhealthy")
+        case .veryUnhealthy: String(localized: "Very unhealthy")
+        case .hazardous: String(localized: "Hazardous")
         }
     }
 }
@@ -133,10 +133,13 @@ struct WeatherSnapshot: Codable, Equatable {
             .map { (isSunrise: $0.0, date: $0.1) }
     }
 
-    func clock(_ date: Date) -> String {
+    func clock(_ date: Date, language: AppLanguage = .current) -> String {
         var style = Date.FormatStyle(timeZone: timeZone)
-        style.locale = Locale(identifier: "pt_BR")
-        return date.formatted(style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        style.locale = language.locale
+        // A 12-hour clock without "AM"/"PM" would not say which half of the day it is.
+        let hour: Date.FormatStyle.Symbol.Hour = language == .portuguese ? .twoDigits(amPM: .omitted)
+            : .defaultDigits(amPM: .abbreviated)
+        return date.formatted(style.hour(hour).minute(.twoDigits))
     }
 
     func hourLabel(_ date: Date) -> String {
@@ -147,7 +150,7 @@ struct WeatherSnapshot: Codable, Equatable {
 
     func weekday(_ date: Date) -> String {
         var style = Date.FormatStyle(timeZone: timeZone)
-        style.locale = Locale(identifier: "pt_BR")
+        style.locale = AppLanguage.current.locale
         return date.formatted(style.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "").firstUpper
     }
 }

@@ -93,7 +93,7 @@ final class VideoEditorModel: ObservableObject {
     func split() {
         var id: UUID?
         change { id = $0.timeline.split(at: playhead) }
-        guard let id else { return say("Leve o cursor para dentro de um trecho para dividir.") }
+        guard let id else { return say(String(localized: "Move the playhead inside a segment to split it.")) }
         selectedPiece = id
         selectedZoom = nil
     }
@@ -106,7 +106,7 @@ final class VideoEditorModel: ObservableObject {
         if !piece.removed {
             var test = timeline
             test.toggleRemoved(id: piece.id)
-            guard !test.keptRanges.isEmpty else { return say("Não dá para remover tudo.") }
+            guard !test.keptRanges.isEmpty else { return say(String(localized: "You can’t remove everything.")) }
         }
         change { $0.timeline.toggleRemoved(id: piece.id) }
         selectedPiece = piece.id
@@ -118,7 +118,7 @@ final class VideoEditorModel: ObservableObject {
     private func trim(_ body: (inout EditTimeline) -> Void) {
         var next = timeline
         body(&next)
-        guard !next.keptRanges.isEmpty else { return say("Não sobraria vídeo.") }
+        guard !next.keptRanges.isEmpty else { return say(String(localized: "There would be no video left.")) }
         change { $0.timeline = next }
     }
 
@@ -133,12 +133,12 @@ final class VideoEditorModel: ObservableObject {
     var selection: ZoomSegment? { zoomIndex.map { zoom[$0] } }
 
     func autoZoom() {
-        guard let events else { return say("Este vídeo não tem cliques anotados.") }
+        guard let events else { return say(String(localized: "This video has no noted clicks.")) }
         let found = SmartZoom.segments(for: events, duration: duration)
-        guard !found.isEmpty else { return say("Não houve cliques nem digitação para aproximar.") }
+        guard !found.isEmpty else { return say(String(localized: "There were no clicks or typing to zoom into.")) }
         change { $0.zoom = found }
         selectedZoom = nil
-        say(found.count == 1 ? "1 zoom criado." : "\(found.count) zooms criados.")
+        say(found.count == 1 ? String(localized: "1 zoom created.") : String(localized: "\(found.count) zooms created."))
     }
 
     func addZoom() {

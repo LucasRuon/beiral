@@ -125,7 +125,7 @@ final class FakeDB {
         f.message(3, nil, ago: 5, body: Data([1, 2, 3]))
         let chats = try f.open().conversations()
         #expect(chats.map(\.id) == [1, 2])
-        #expect(chats.map(\.snippet) == ["Anexo", "legível"])
+        #expect(chats.map(\.snippet) == ["Attachment", "legível"])
     }
 
     @Test func anexosReacoesRespostasEFalha() throws {
@@ -155,10 +155,10 @@ final class FakeDB {
         #expect(m[0].attachments[0].url?.path == f.dir.path("Attachments/foto.jpg"))
         #expect(m[0].reactions == [Reaction(emoji: "❤️", count: 1, mine: false)])
         #expect(m[1].attachments.isEmpty)
-        #expect(m[2].replyTo == ReplyQuote(text: "Foto", fromMe: false, sender: nil))
+        #expect(m[2].replyTo == ReplyQuote(text: "Photo", fromMe: false, sender: nil))
         #expect(m[3].failed && !m[2].failed)
-        #expect(try db.conversations().map(\.snippet) == ["Áudio", "não foi"])
-        #expect(try db.incoming(after: 0).first?.text == "Foto")
+        #expect(try db.conversations().map(\.snippet) == ["Audio", "não foi"])
+        #expect(try db.incoming(after: 0).first?.text == "Photo")
     }
 
     @Test func recebidasDepoisDeUmaLinha() throws {

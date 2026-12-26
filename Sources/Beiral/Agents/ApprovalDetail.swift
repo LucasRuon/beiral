@@ -48,7 +48,7 @@ struct ApprovalDetail: Equatable, Sendable {
                 size += piece.utf8.count
                 if size > Self.maxCharacters || lines.count >= Self.maxLines {
                     complete = false
-                    lines.append(DetailLine(id: lines.count, kind: .header, text: "… o pedido continua: confira no terminal."))
+                    lines.append(DetailLine(id: lines.count, kind: .header, text: String(localized: "… the request goes on: check the terminal.")))
                     return
                 }
                 lines.append(DetailLine(id: lines.count, kind: kind, text: String(piece)))
@@ -82,7 +82,7 @@ struct ApprovalDetail: Equatable, Sendable {
         switch tool {
         case "Bash", "bash", "shell", "local_shell", "exec_command":
             if flag("dangerouslyDisableSandbox") {
-                d.add(.header, "SEM SANDBOX: o comando roda fora da área protegida.")
+                d.add(.header, String(localized: "NO SANDBOX: the command runs outside the protected area."))
                 d.fitsSummary = false
             }
             if let c = take("command", "cmd") {
@@ -92,19 +92,19 @@ struct ApprovalDetail: Equatable, Sendable {
                 d.command = parts.joined(separator: " ")
             }
             if let c = d.command { d.add(.plain, c) }
-            if let why = take("description"), !why.isEmpty { d.add(.header, "Descrição: \(why)") }
+            if let why = take("description"), !why.isEmpty { d.add(.header, String(localized: "Description: \(why)")) }
             if rest.keys.contains(where: { !["timeout", "run_in_background"].contains($0) }) { d.fitsSummary = false }
             if rest["run_in_background"] as? Bool == false { rest["run_in_background"] = nil }
 
         case "Write", "create":
             d.fitsSummary = false
-            d.add(.header, "Grava o arquivo inteiro: \(path())")
+            d.add(.header, String(localized: "Writes the whole file: \(path())"))
             if let c = take("content", "file_text") { for l in split(c) { d.add(.add, l) } }
 
         case "Edit", "edit", "str_replace":
             d.fitsSummary = false
             let file = path()
-            d.add(.header, flag("replace_all") ? "\(file) (todas as ocorrências)" : file)
+            d.add(.header, flag("replace_all") ? String(localized: "\(file) (all occurrences)") : file)
             let old = take("old_string", "old_str"), new = take("new_string", "new_str")
             if old != nil || new != nil { d.diff(old ?? "", new ?? "") }
             if rest["replace_all"] as? Bool == false { rest["replace_all"] = nil }
@@ -115,8 +115,8 @@ struct ApprovalDetail: Equatable, Sendable {
             if let edits = rest["edits"] as? [[String: Any]] {
                 rest["edits"] = nil
                 for (i, e) in edits.enumerated() {
-                    let all = e["replace_all"] as? Bool == true ? " (todas as ocorrências)" : ""
-                    d.add(.header, "\(file): trecho \(i + 1) de \(edits.count)\(all)")
+                    let all = e["replace_all"] as? Bool == true ? String(localized: " (all occurrences)") : ""
+                    d.add(.header, String(localized: "\(file): part \(i + 1) of \(edits.count)\(all)"))
                     d.diff(e["old_string"] as? String ?? "", e["new_string"] as? String ?? "")
                     let extra = e.filter { !["old_string", "new_string", "replace_all"].contains($0.key) }
                     d.fields(extra)

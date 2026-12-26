@@ -56,15 +56,15 @@ struct NookEditTile: ViewModifier {
                             .symbolRenderingMode(.palette).foregroundStyle(.white, .red)
                             .frame(width: 26, height: 26).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).help("Tirar do Nook")
-                    .accessibilityLabel("Tirar \(item.title) do Nook")
+                    .buttonStyle(.plain).help("Remove from Home")
+                    .accessibilityLabel("Remove \(item.title) from Home")
                 }
             }
             .contentShape(Rectangle())
             .contextMenu {
-                Button("Mover para a esquerda") { NookStore.shared.move(item, to: index - 1) }.disabled(index == 0)
-                Button("Mover para a direita") { NookStore.shared.move(item, to: index + 1) }.disabled(index == count - 1)
-                Button("Tirar do Nook") { NookStore.shared.remove(item) }
+                Button("Move Left") { NookStore.shared.move(item, to: index - 1) }.disabled(index == 0)
+                Button("Move Right") { NookStore.shared.move(item, to: index + 1) }.disabled(index == count - 1)
+                Button("Remove from Home") { NookStore.shared.remove(item) }
             }
     }
 }
@@ -100,8 +100,8 @@ struct NookEditing: ViewModifier {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("Concluir (Esc)")
-        .accessibilityLabel("Concluir a edição")
+        .help("Done (Esc)")
+        .accessibilityLabel("Finish editing")
         .padding(.top, max(model.geometry.notchSize.height, 30) + 14)
         .padding(.trailing, 24)
     }
@@ -112,7 +112,7 @@ struct NookEditing: ViewModifier {
             NookPreviewCard(item: d.item)
                 .overlay(alignment: .top) {
                     if out && d.fromRow {
-                        Label("Soltar tira do Nook", systemImage: "minus.circle.fill")
+                        Label("Dropping removes it from Home", systemImage: "minus.circle.fill")
                             .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
                             .padding(.horizontal, 9).frame(height: 22)
                             .background(.red, in: Capsule())
@@ -178,14 +178,14 @@ struct NookGallery: View {
     var body: some View {
         VStack(spacing: 18) {
             VStack(spacing: 8) {
-                Label("Editar espaço de trabalho", systemImage: "square.and.pencil")
+                Label("Edit Workspace", systemImage: "square.and.pencil")
                     .font(.system(size: 34, weight: .thin))
-                Text("Arraste widgets para o Nook para adicioná-los ou reordená-los. Arraste-os para fora para removê-los.")
+                Text("Drag widgets to Home to add or reorder them. Drag them out to remove.")
                     .font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 HStack(spacing: 8) {
-                    capsule("Divisórias", symbol: store.dividers ? "checkmark" : nil) { store.dividers.toggle() }
-                    capsule("Restaurar padrão", symbol: nil) {
+                    capsule(String(localized: "Dividers"), symbol: store.dividers ? "checkmark" : nil) { store.dividers.toggle() }
+                    capsule(String(localized: "Restore Default"), symbol: nil) {
                         withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { store.restoreDefaults() }
                     }
                 }
@@ -222,7 +222,7 @@ struct NookGallery: View {
                     .font(.system(size: 12, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 4)
                 if used {
-                    Label("Em uso", systemImage: "checkmark.circle.fill")
+                    Label("In use", systemImage: "checkmark.circle.fill")
                         .font(.system(size: 11, weight: .semibold)).fixedSize()
                         .padding(.horizontal, 8).frame(height: 20)
                         .background(Color.accentColor.opacity(0.35), in: Capsule())
@@ -236,9 +236,9 @@ struct NookGallery: View {
         .contentShape(Rectangle())
         // Sem arrastar: um clique põe no fim da fileira.
         .onTapGesture { add(item) }
-        .help(used ? "Já está no Nook" : "Arraste para o Nook, ou clique para pôr no fim")
+        .help(used ? "Already in Home" : "Drag to Home, or click to put it at the end")
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(used ? "\(item.title), em uso" : "Adicionar \(item.title)")
+        .accessibilityLabel(used ? "\(item.title), in use" : "Add \(item.title)")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { add(item) }
     }

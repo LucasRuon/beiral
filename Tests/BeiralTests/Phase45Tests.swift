@@ -9,12 +9,12 @@ import UniformTypeIdentifiers
     let dir = TempDir()
 
     @Test func oTextoDizOQueHaNoPocket() {
-        #expect(PocketText.label(for: ["/a/x.png"]) == "1 imagem")
-        #expect(PocketText.label(for: ["/a/x.png", "/a/y.jpg"]) == "2 imagens")
+        #expect(PocketText.label(for: ["/a/x.png"]) == "1 image")
+        #expect(PocketText.label(for: ["/a/x.png", "/a/y.jpg"]) == "2 images")
         #expect(PocketText.label(for: ["/a/x.webloc"]) == "1 link")
-        #expect(PocketText.label(for: ["/a/x.mp4", "/a/y.mov"]) == "2 vídeos")
-        #expect(PocketText.label(for: ["/a/x.zip", "/a/y.txt"]) == "2 arquivos")
-        #expect(PocketText.label(for: ["/a/x.png", "/a/y.zip"]) == "2 itens")
+        #expect(PocketText.label(for: ["/a/x.mp4", "/a/y.mov"]) == "2 videos")
+        #expect(PocketText.label(for: ["/a/x.zip", "/a/y.txt"]) == "2 files")
+        #expect(PocketText.label(for: ["/a/x.png", "/a/y.zip"]) == "2 items")
     }
 
     @Test func oTamanhoEntraNasPastas() {
