@@ -22,6 +22,31 @@
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 9h8M12 9v7"/></symbol>
   <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-previous" viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-1 4M4 5v5h5M8 9v6h6"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><path d="M12 6a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 14V9M9 2h6"/></symbol>
+  <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></symbol>
+  <symbol id="i-gif" viewBox="0 0 24 24"><path d="M7 3h10M5 6h14M3 9h18v12H3z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M6 9v11h12V9"/></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><path d="M4 5h16l2 9v6H2v-6zM2 14h6l2 3h4l2-3h6"/></symbol>
+  <symbol id="i-capture" viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M7 9h2l1-1h4l1 1h2v7H7zM12 11v2"/></symbol>
+  <symbol id="i-widgets" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol>
+  <symbol id="i-airdrop" viewBox="0 0 24 24"><path d="M7 15a7 7 0 1 1 10 0M9.500 13a3.500 3.500 0 1 1 5 0M12 14v7"/></symbol>
+  <symbol id="i-convert" viewBox="0 0 24 24"><path d="M20 9a8 8 0 0 0-14-2M6 3v4h4M4 15a8 8 0 0 0 14 2M18 21v-4h-4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM8 5v14M16 5v14M4 12h16"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-1 4M4 5v5h5M12 8v5l3 2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 7 3 3H7l3-3zM12 13v8"/></symbol>
+  <symbol id="i-editor" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></symbol>
+  <symbol id="i-eye-slash" viewBox="0 0 24 24"><path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6zM4 20L20 4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 5L4 10l5 5M4 10h10a6 6 0 0 1 0 12"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M7 5H5v16h14V5h-2M8 3h8v4H8z"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l2-2a4 4 0 0 1 6 6l-2 2M15 16l-2 2a4 4 0 0 1-6-6l2-2"/></symbol>
+  <symbol id="i-lines" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol>
+  <symbol id="i-restart" viewBox="0 0 24 24"><path d="M5 9a8 8 0 1 1-1 4M4 5v5h5"/></symbol>
+  <symbol id="i-xmark" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 </svg>
 
 <header class="hero">
@@ -40,7 +65,7 @@
   </div>
 
   <div id="stage">
-    <div id="notch" data-state="open" data-area="shelf">
+    <div id="notch" data-state="open">
       <div class="notch-body">
         <div class="closed-content" aria-hidden="true">
           <span class="art"></span>
@@ -48,12 +73,15 @@
         </div>
         <button type="button" class="opener js-only" data-opens-notch aria-label="Open the notch" data-pt-aria-label="Abrir o notch"></button>
         <div class="open-content">
-          <div class="tabs" role="tablist" aria-label="Areas of the notch" data-pt-aria-label="Áreas do notch">
-            <span class="tab-mark js-only" aria-hidden="true"></span>
-            <button type="button" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="false" tabindex="-1" data-pt="Início">Home</button>
-            <button type="button" role="tab" id="tab-shelf" aria-controls="panel-shelf" aria-selected="true" tabindex="0" data-pt="Bandeja">Shelf</button>
-            <button type="button" role="tab" id="tab-clipboard" aria-controls="panel-clipboard" aria-selected="false" tabindex="-1" translate="no">Clipboard</button>
-            <button type="button" role="tab" id="tab-capture" aria-controls="panel-capture" aria-selected="false" tabindex="-1" data-pt="Captura">Capture</button>
+          <div class="notch-header">
+            <div class="tabs" role="tablist" aria-label="Areas of the notch" data-pt-aria-label="Áreas do notch">
+              <span class="tab-mark js-only" aria-hidden="true"></span>
+              <button type="button" role="tab" id="tab-home" aria-controls="panel-home" aria-selected="false" tabindex="-1"><svg class="glyph" aria-hidden="true"><use href="#i-home"/></svg><span data-pt="Início">Home</span></button>
+              <button type="button" role="tab" id="tab-shelf" aria-controls="panel-shelf" aria-selected="true" tabindex="0" data-count="4"><svg class="glyph" aria-hidden="true"><use href="#i-tray"/></svg><span data-pt="Bandeja">Shelf</span></button>
+              <button type="button" role="tab" id="tab-capture" aria-controls="panel-capture" aria-selected="false" tabindex="-1"><svg class="glyph" aria-hidden="true"><use href="#i-capture"/></svg><span data-pt="Captura">Capture</span></button>
+              <button type="button" role="tab" id="tab-widgets" aria-controls="panel-widgets" aria-selected="false" tabindex="-1"><svg class="glyph" aria-hidden="true"><use href="#i-widgets"/></svg><span translate="no">Widgets</span></button>
+            </div>
+            <span class="gear" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-gear"/></svg></span>
           </div>
 
           <div class="panels">
@@ -63,13 +91,13 @@
                 <span class="track" translate="no"><b>Rain on the Roof</b><span>The Gutters</span></span>
                 <button type="button" class="play js-only" aria-pressed="true" aria-label="Pause" data-pt-aria-label="Pausar"></button>
               </div>
-              <div class="widget">
-                <b translate="no">Pomodoro</b>
+              <div class="widget pomodoro">
+                <span class="phases"><b data-pt="Foco">Focus</b><span data-pt="Pausa">Break</span><span data-pt="Longa">Long</span></span>
                 <span class="clock" translate="no">25:00</span>
-                <span data-pt="Foco">Focus</span>
+                <span class="pill start" data-pt="Iniciar timer">Start timer</span>
               </div>
               <div class="widget todos">
-                <b data-pt="Tarefas">To-dos</b>
+                <span class="pill" data-pt="Nova tarefa">New to-do</span>
                 <label><input type="checkbox"><span data-pt="Regar as plantas">Water the plants</span></label>
                 <label><input type="checkbox"><span data-pt="Enviar o contrato">Send the lease</span></label>
               </div>
@@ -77,7 +105,7 @@
 
             <div class="panel shelf selected" role="tabpanel" id="panel-shelf" aria-labelledby="tab-shelf">
               <div class="zone">
-                <ul id="shelf">
+                <ul id="shelf" tabindex="0" aria-label="Files in the Shelf" data-pt-aria-label="Arquivos na Bandeja">
                   <li><svg class="file paper" aria-hidden="true"><use href="#i-doc"/></svg><span data-pt="Contrato.pdf">Lease.pdf</span></li>
                   <li><svg class="file sea" aria-hidden="true"><use href="#i-photo"/></svg><span data-pt="Praia.jpg">Beach.jpg</span></li>
                   <li><svg class="file leaf" aria-hidden="true"><use href="#i-sheet"/></svg><span data-pt="Contas.xlsx">Budget.xlsx</span></li>
@@ -85,27 +113,62 @@
                 </ul>
                 <p class="empty" data-pt="Solte arquivos aqui">Drop files here</p>
               </div>
-              <button type="button" class="clear js-only" data-pt="Esvaziar">Empty</button>
-            </div>
-
-            <div class="panel clipboard" role="tabpanel" id="panel-clipboard" aria-labelledby="tab-clipboard">
-              <ul>
-                <li><span class="clip" translate="no">https://example.com/pancakes</span><span class="source" translate="no">Safari</span></li>
-                <li><span class="clip" data-pt="Às 3, não às 4.">Meet at 3, not 4.</span><span class="source" data-pt="Notas">Notes</span></li>
-                <li><span class="clip"><i class="swatch" aria-hidden="true"></i><span translate="no">#C4553A</span></span><span class="source" data-pt="Editor de imagem">Image editor</span></li>
-              </ul>
+              <div class="actions">
+                <span class="action"><svg class="glyph" aria-hidden="true"><use href="#i-airdrop"/></svg><span translate="no">AirDrop</span></span>
+                <span class="action"><svg class="glyph" aria-hidden="true"><use href="#i-convert"/></svg><span data-pt="Converter">Convert</span></span>
+                <button type="button" class="action clear js-only"><svg class="glyph" aria-hidden="true"><use href="#i-trash"/></svg><span data-pt="Esvaziar">Empty</span></button>
+                <span class="action"><svg class="glyph" aria-hidden="true"><use href="#i-film"/></svg><span data-pt="Vídeos">Videos</span></span>
+              </div>
             </div>
 
             <div class="panel capture" role="tabpanel" id="panel-capture" aria-labelledby="tab-capture">
               <ul class="shots">
-                <li><svg aria-hidden="true"><use href="#i-area"/></svg><span data-pt="Área">Area</span></li>
-                <li><svg aria-hidden="true"><use href="#i-window"/></svg><span data-pt="Janela">Window</span></li>
-                <li><svg aria-hidden="true"><use href="#i-screen"/></svg><span data-pt="Tela">Screen</span></li>
-                <li><svg aria-hidden="true"><use href="#i-scroll"/></svg><span data-pt="Rolagem">Scrolling</span></li>
-                <li><svg aria-hidden="true"><use href="#i-text"/></svg><span data-pt="Copiar texto">Copy Text</span></li>
-                <li><svg aria-hidden="true"><use href="#i-record"/></svg><span data-pt="Gravar">Record</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-area"/></svg><span data-pt="Área">Area</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-window"/></svg><span data-pt="Janela">Window</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-screen"/></svg><span data-pt="Tela">Screen</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-previous"/></svg><span data-pt="Área anterior">Previous Area</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-timer"/></svg><span data-pt="Com timer">With Timer</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-all"/></svg><span data-pt="Tudo em um">All-in-One</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-scroll"/></svg><span data-pt="Rolagem">Scrolling</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-text"/></svg><span data-pt="Copiar texto">Copy Text</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-record"/></svg><span data-pt="Gravar">Record</span></li>
+                <li><svg class="glyph" aria-hidden="true"><use href="#i-gif"/></svg><span data-pt="Gravar GIF">Record GIF</span></li>
               </ul>
-              <p data-pt="As capturas aparecem aqui.">Captures show up here.</p>
+              <div class="recents">
+                <p data-pt="As capturas aparecem aqui.">Captures show up here.</p>
+                <ul class="chips">
+                  <li><svg class="glyph" role="img" aria-label="Capture History…" data-pt-aria-label="Histórico de capturas…"><use href="#i-history"/></svg></li>
+                  <li><svg class="glyph" role="img" aria-label="Pin to Screen" data-pt-aria-label="Fixar na tela"><use href="#i-pin"/></svg></li>
+                  <li><svg class="glyph" role="img" aria-label="Open in Editor…" data-pt-aria-label="Abrir no editor…"><use href="#i-editor"/></svg></li>
+                  <li><svg class="glyph" role="img" aria-label="Desktop Icons" data-pt-aria-label="Ícones da mesa"><use href="#i-eye-slash"/></svg></li>
+                  <li><svg class="glyph" aria-hidden="true"><use href="#i-undo"/></svg><span data-pt="Reabrir última">Reopen Last</span></li>
+                  <li><svg class="glyph" aria-hidden="true"><use href="#i-clipboard"/></svg><span data-pt="Imagem copiada">Copied Image</span></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="panel widgets" role="tabpanel" id="panel-widgets" aria-labelledby="tab-widgets">
+              <div class="rail js-only" translate="no">
+                <button type="button" aria-pressed="false" aria-label="Timers" value="timers"><svg class="glyph" aria-hidden="true"><use href="#i-timer"/></svg></button>
+                <button type="button" aria-pressed="true" aria-label="Clipboard" value="clipboard"><svg class="glyph" aria-hidden="true"><use href="#i-clipboard"/></svg></button>
+              </div>
+              <div class="views">
+                <div class="timers" data-widget="timers" hidden>
+                  <div class="head"><b translate="no">Timers</b><span class="round" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-plus"/></svg></span></div>
+                  <ul>
+                    <li><span class="name"><span data-pt="Chá">Tea</span><b translate="no">3:00</b></span><span class="round start" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg></span><span class="round" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-restart"/></svg></span><span class="round" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-xmark"/></svg></span></li>
+                    <li><span class="name"><span data-pt="Roupa">Laundry</span><b translate="no">45:00</b></span><span class="round start" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-play"/></svg></span><span class="round" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-restart"/></svg></span><span class="round" aria-hidden="true"><svg class="glyph" aria-hidden="true"><use href="#i-xmark"/></svg></span></li>
+                  </ul>
+                </div>
+                <div class="clipboard" data-widget="clipboard">
+                  <div class="head"><span data-pt="3 item(ns) · clique para copiar">3 item(s) · click to copy</span><span class="links"><span data-pt="Prateleira">Clipboard Panel</span><span data-pt="Limpar">Clear</span></span></div>
+                  <ul>
+                    <li><svg class="glyph" aria-hidden="true"><use href="#i-link"/></svg><span class="clip" translate="no">https://example.com/pancakes</span><span class="source" translate="no">Safari</span></li>
+                    <li><svg class="glyph" aria-hidden="true"><use href="#i-lines"/></svg><span class="clip" data-pt="Às 3, não às 4.">Meet at 3, not 4.</span><span class="source" data-pt="Notas">Notes</span></li>
+                    <li><i class="swatch" aria-hidden="true"></i><span class="clip" translate="no">#C4553A</span><span class="source" data-pt="Pré-Visualização">Preview</span></li>
+                  </ul>
+                </div>
+              </div>
             </div>
           </div>
         </div>

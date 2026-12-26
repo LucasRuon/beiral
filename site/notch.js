@@ -5,8 +5,8 @@
   const TIMING = {
     open: {response: 0.42, damping: 0.78},                    // Notch/NotchModel.swift:342
     close: {response: 0.38, damping: 0.95},                   // Notch/NotchModel.swift:345
-    // A width change between areas uses `open` too.          // Notch/NotchRootView.swift:58
     area: {response: 0.3, damping: 0.8},                      // Notch/OpenNotchView.swift:140
+    widget: {response: 0.3, damping: 0.8},                    // Widgets/WidgetsView.swift:77
     drop: {response: 0.35, damping: 0.8},                     // Tray/TrayStore.swift:224
     contentIn: {ms: 220, delay: 60, ease: "ease-out", scale: 0.92}, // Notch/NotchRootView.swift:41-42
     contentOut: {ms: 100, ease: "ease-in"},                   // Notch/NotchRootView.swift:43
@@ -21,10 +21,9 @@
   // Sizes live in style.css: open height 232 (Settings/Appearance.swift:99), closed 190 wide on a screen without a
   // notch (Notch/NotchGeometry.swift:66) plus a 44 tab on each side (Notch/NotchModel.swift:272), radii from
   // Notch/NotchRootView.swift:30-31.
-  // Open width of each area, in the app's points: Shelf is 10 cells of 54 plus 44 of margins
-  // (Settings/Appearance.swift:98, Nook/NookLayout.swift:41-44); the others use 640 (Settings/Appearance.swift:96).
-  const WIDTH = {home: 640, shelf: 584, clipboard: 640, capture: 640};
-  const SHELF_LIMIT = 8;
+  // Every area has one width: with the menu "In the notch", no area is narrower than the menu needs
+  // (Nook/NookLayout.swift:106-108), and four names need more than any of these areas asks for.
+  const SHELF_LIMIT = 8; // a choice of the page: the app keeps every file
 
   const root = document.documentElement;
   const notch = document.querySelector("#notch");
@@ -50,7 +49,8 @@
     return {ms: Math.round(seconds * 1000), ease: CSS.supports("animation-timing-function", easing) ? easing : "ease-out"};
   }
 
-  const springs = {open: spring(TIMING.open), close: spring(TIMING.close), area: spring(TIMING.area), drop: spring(TIMING.drop)};
+  const springs = {open: spring(TIMING.open), close: spring(TIMING.close), area: spring(TIMING.area),
+    widget: spring(TIMING.widget), drop: spring(TIMING.drop)};
   const variables = {
     "open-ms": `${springs.open.ms}ms`, "open-ease": springs.open.ease,
     "close-ms": `${springs.close.ms}ms`, "close-ease": springs.close.ease,
@@ -71,7 +71,6 @@
   // opened some other way and the pointer has not reached it yet (`held`).
   let held = true;
   let blocked = false;       // closed under the pointer: wait for it to leave before opening again
-  let grace = null;          // the notch before it got narrower
   let openTimer = 0;
   let closeTimer = 0;
   let pointer = {x: -1, y: -1};
@@ -97,23 +96,18 @@
     if (!isOpen()) return;
     const focused = notch.contains(document.activeElement);
     blocked = over(pointer.x, pointer.y);
-    grace = null;
     notch.dataset.state = "closed";
     if (focused) opener.focus({preventScroll: true});
   }
 
   function select(tab) {
     if (tab === selected()) return;
-    const area = tab.id.slice("tab-".length);
-    grace = notch.getBoundingClientRect();
     const from = mark.getBoundingClientRect();
     for (const other of tabs) {
       other.setAttribute("aria-selected", other === tab);
       other.tabIndex = other === tab ? 0 : -1;
       document.getElementById(other.getAttribute("aria-controls")).classList.toggle("selected", other === tab);
     }
-    notch.dataset.area = area;
-    notch.style.setProperty("--area-width", `${WIDTH[area]}px`);
     tab.prepend(mark);
     const to = mark.getBoundingClientRect();
     if (!reduced.matches && from.width && to.width) {
@@ -123,6 +117,19 @@
   }
 
   const shelfTab = document.querySelector("#tab-shelf");
+  // The number beside "Shelf" in the menu (Notch/OpenNotchView.swift).
+  const count = () => { shelfTab.dataset.count = shelf.children.length; };
+
+  // The Widgets area shows one widget at a time, chosen on its rail.
+  const rail = [...notch.querySelectorAll(".rail button")];
+  function show(choice) {
+    if (choice.getAttribute("aria-pressed") === "true") return;
+    for (const button of rail) button.setAttribute("aria-pressed", button === choice);
+    for (const view of notch.querySelectorAll("[data-widget]")) {
+      view.hidden = view.dataset.widget !== choice.value;
+      if (!view.hidden) view.animate([{opacity: 0}, {opacity: 1}], {duration: springs.widget.ms, easing: springs.widget.ease});
+    }
+  }
 
   // Add a copy of the demo file to the Shelf, newest first, with the next free name as the app gives it.
   function receive() {
@@ -140,6 +147,8 @@
     if (shelf.children.length >= SHELF_LIMIT) shelf.lastElementChild.remove();
     const before = [...shelf.children].map(child => [child, child.getBoundingClientRect()]);
     shelf.prepend(item);
+    shelf.scrollLeft = 0;
+    count();
     const timing = {duration: springs.drop.ms, easing: springs.drop.ease};
     item.animate([{opacity: 0}, {opacity: 1}], timing);
     if (reduced.matches) return;
@@ -174,10 +183,8 @@
       return;
     }
     const inside = over(x, y);
-    const forgiven = grace && contains(grace, x, y, 12, 14);
-    if (inside || !forgiven) grace = null;
     if (inside) held = false;
-    if (inside || forgiven || held) {
+    if (inside || held) {
       clearTimeout(closeTimer);
       closeTimer = 0;
     } else if (!closeTimer) {
@@ -271,7 +278,11 @@
     });
   }
   document.querySelector("#drop-button").addEventListener("click", drop);
-  notch.querySelector(".clear").addEventListener("click", () => shelf.replaceChildren());
+  notch.querySelector(".clear").addEventListener("click", () => {
+    shelf.replaceChildren();
+    count();
+  });
+  for (const button of rail) button.addEventListener("click", () => show(button));
   notch.querySelector(".play").addEventListener("click", event => {
     const button = event.currentTarget;
     button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") !== "true");

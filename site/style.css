@@ -55,8 +55,9 @@ h3 { font-size: 1.4rem; line-height: 1.2; margin: 32px 0 8px; }
 #install .command :focus-visible { outline-color: var(--amber); }
 html:not(.js) .js-only { display: none !important; }
 .sprite { position: absolute; width: 0; height: 0; }
-.line, .shots svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.line { width: 24px; height: 24px; flex: none; }
+.line, .glyph { flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.line { width: 24px; height: 24px; }
+.glyph { width: 14px; height: 14px; }
 
 /* First viewport ------------------------------------------------------------------------------------------------- */
 
@@ -93,7 +94,7 @@ html:not(.js) .js-only { display: none !important; }
 
 #stage { position: relative; order: 1; z-index: 3; width: min(640px, calc(100% - 32px)); height: 240px; margin: 0 auto; }
 
-#notch { --ear: 14px; --round: 32px; position: relative; width: min(var(--area-width, 584px), 100%); height: 232px; margin: 0 auto; }
+#notch { --ear: 14px; --round: 32px; position: relative; width: min(640px, 100%); height: 232px; margin: 0 auto; }
 #notch[data-state="closed"] { --ear: 6px; --round: 12px; width: min(278px, 100%); height: 32px; }
 #notch::before, #notch::after { content: ""; position: absolute; top: 0; width: var(--ear); height: var(--ear); }
 #notch::before { right: 100%; background: radial-gradient(circle at 0 100%, transparent calc(var(--ear) - 0.5px), var(--notch) var(--ear)); }
@@ -151,7 +152,7 @@ html:not(.js) .js-only { display: none !important; }
   inset: 0;
   display: flex;
   flex-direction: column;
-  padding: 14px 22px 16px;
+  padding: 6px 22px 16px;
   color: #fff;
   transform-origin: top center;
 }
@@ -163,15 +164,21 @@ html:not(.js) .js-only { display: none !important; }
   transition: opacity var(--in-ms) var(--in-ease) var(--in-delay), transform var(--in-ms) var(--in-ease) var(--in-delay);
 }
 
-.tabs { display: flex; justify-content: space-between; align-items: center; width: min(500px, 100%); height: 32px; margin: 0 auto; }
-.tabs button { position: relative; z-index: 0; padding: 5px 14px; border-radius: 99px; color: var(--muted); font-weight: 700; font-size: 0.875rem; line-height: 1.4; }
+/* The app's "In the notch" menu: the areas with their names in the header, on the left, and Settings on the right. */
+.notch-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 34px; }
+.tabs { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 99px; background: rgb(255 255 255 / 0.08); }
+.tabs button { position: relative; z-index: 0; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 99px; color: var(--muted); font-weight: 700; font-size: 0.8125rem; line-height: 1.4; }
+/* How many files the Shelf holds; the number is not part of the area's name. */
+#tab-shelf::after { content: attr(data-count) / ""; min-width: 16px; padding: 0 4px; border-radius: 99px; background: #0a5fcc; color: #fff; font-size: 0.625rem; line-height: 16px; }
+#tab-shelf[data-count="0"]::after { content: none; }
+.gear { display: flex; flex: none; justify-content: center; align-items: center; width: 28px; height: 24px; border-radius: 99px; background: rgb(255 255 255 / 0.1); }
 .tabs button:hover { color: #fff; }
 .tabs button[aria-selected="true"] { color: var(--notch); }
-.tabs button span:not(.tab-mark) { position: relative; }
+.tabs button svg, .tabs button span:not(.tab-mark) { position: relative; }
 html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: var(--amber); }
 .tab-mark { position: absolute; inset: 0; z-index: -1; border-radius: 99px; transform-origin: left; }
 
-.panels { position: relative; flex: 1; margin-top: 8px; font-size: 0.8125rem; line-height: 1.3; }
+.panels { position: relative; flex: 1; margin-top: 6px; font-size: 0.8125rem; line-height: 1.3; }
 .panel { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
 .panel.selected { opacity: 1; visibility: inherit; }
 .js .panel { transition: opacity var(--area-ms) var(--area-ease), visibility 0s linear var(--area-ms); }
@@ -183,14 +190,18 @@ html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: var(--
   flex-direction: column;
   justify-content: center;
   height: 100%;
-  padding: 6px 8px 24px;
+  min-width: 0;
+  padding: 6px 8px;
   border: 1.5px dashed rgb(255 255 255 / 0.18);
   border-radius: 16px;
   background: rgb(255 255 255 / 0.07);
 }
 .zone.targeted { border: 1.5px solid rgb(255 255 255 / 0.6); background: rgb(255 255 255 / 0.16); }
 .js .zone { transition: background-color var(--target-ms) var(--target-ease), border-color var(--target-ms) var(--target-ease); }
-#shelf { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; }
+.shelf { display: flex; gap: 14px; }
+.zone { flex: 1; }
+/* One row that scrolls sideways, newest first, as in the app. */
+#shelf { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 18px) / 4); gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 #shelf li { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; color: #d9d6e2; overflow-wrap: anywhere; }
 .file { flex: none; width: 36px; height: 40px; }
 .paper { color: #e9e6df; }
@@ -199,9 +210,10 @@ html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: var(--
 .lilac { color: #d9d2f0; }
 .empty { display: none; text-align: center; font-weight: 700; color: #d9d6e2; }
 #shelf:empty + .empty { display: block; }
-.clear { position: absolute; right: 6px; bottom: 6px; padding: 2px 12px; border-radius: 99px; background: rgb(255 255 255 / 0.12); font-size: 0.75rem; font-weight: 700; }
+.actions { display: flex; flex: none; flex-direction: column; justify-content: center; gap: 8px; width: 168px; }
+.action { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; border-radius: 10px; background: rgb(255 255 255 / 0.1); font-weight: 700; text-align: left; }
 
-.home { display: grid; grid-template-columns: 1.4fr 0.8fr 1.2fr; gap: 8px; }
+.home { display: grid; grid-template-columns: 1.3fr 1fr 1.1fr; gap: 8px; }
 .home > div { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; padding: 8px 10px; border-radius: 14px; background: rgb(255 255 255 / 0.08); overflow-wrap: anywhere; }
 .home .player { flex-direction: row; flex-wrap: wrap; align-content: center; align-items: center; gap: 8px; }
 .player .art { width: 56px; height: 56px; border-radius: 10px; }
@@ -210,21 +222,46 @@ html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: var(--
 .play { width: 32px; height: 32px; margin: 0 auto; border-radius: 50%; background: rgb(255 255 255 / 0.14); }
 .play::before { content: ""; display: inline-block; width: 10px; height: 12px; margin-left: 2px; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .play[aria-pressed="true"]::before { margin: 0; clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
+.phases { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.6875rem; }
+.phases b, .phases span { padding: 2px 7px; border-radius: 99px; background: rgb(255 255 255 / 0.08); color: var(--muted); font-weight: 700; }
+.phases b { background: rgb(255 197 107 / 0.2); color: var(--amber); }
+.pill { padding: 4px 10px; border-radius: 99px; background: rgb(255 255 255 / 0.12); font-size: 0.75rem; font-weight: 700; }
+.pomodoro .start { align-self: flex-start; }
+.todos .pill { color: var(--muted); }
 .clock { font: 800 1.75rem/1 "Bricolage Grotesque", system-ui, sans-serif; color: var(--amber); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .todos label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-.todos input { flex: none; accent-color: var(--amber); width: 14px; height: 14px; }
+.todos input { flex: none; appearance: none; width: 15px; height: 15px; border: 1.5px solid #ffffffb3; border-radius: 50%; cursor: pointer; }
+.todos input:checked { border-color: #6fd58a; background: #6fd58a radial-gradient(circle, var(--notch) 2px, transparent 2.5px); }
 .todos input:checked + span { text-decoration: line-through; color: var(--muted); }
 
-.clipboard ul { display: flex; flex-direction: column; gap: 5px; }
-.clipboard li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 4px 10px; border-radius: 9px; background: rgb(255 255 255 / 0.07); }
-.clip { min-width: 0; overflow-wrap: anywhere; }
+/* Widgets: the rail of icons on the left, the chosen widget in the rest. */
+.widgets { display: flex; gap: 12px; }
+.rail { display: flex; flex: none; align-items: flex-start; gap: 2px; padding: 3px; border-radius: 12px; background: rgb(255 255 255 / 0.07); }
+.rail button { display: flex; justify-content: center; align-items: center; width: 28px; height: 28px; border-radius: 8px; }
+.rail button[aria-pressed="true"] { background: rgb(255 255 255 / 0.2); }
+.views { flex: 1; min-width: 0; }
+.head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 10px; margin-bottom: 6px; color: var(--muted); font-size: 0.75rem; }
+.links { display: flex; gap: 10px; }
+.views ul { display: flex; flex-direction: column; gap: 4px; }
+.views li { display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 10px; border-radius: 9px; background: rgb(255 255 255 / 0.07); }
+.clip { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .source { flex: none; color: var(--muted); font-size: 0.75rem; }
-.swatch { display: inline-block; width: 14px; height: 14px; margin-right: 8px; border-radius: 4px; background: #c4553a; vertical-align: -2px; }
+.swatch { flex: none; width: 14px; height: 14px; border-radius: 4px; background: #c4553a; }
+.timers { max-width: 300px; margin: 0 auto; }
+.timers .head b { color: #fff; }
+.timers .name { display: flex; flex: 1; flex-direction: column; min-width: 0; color: var(--muted); font-size: 0.6875rem; }
+.timers .name b { color: #d9d6e2; font: 800 1.125rem/1.15 "Bricolage Grotesque", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.round { display: flex; flex: none; justify-content: center; align-items: center; width: 24px; height: 24px; border-radius: 50%; background: rgb(255 255 255 / 0.14); }
+.round.start { background: var(--amber); color: var(--notch); }
+.round .glyph { width: 11px; height: 11px; }
 
-.shots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
-.shots li { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 58px; padding: 4px; border-radius: 12px; background: rgb(255 255 255 / 0.08); text-align: center; font-size: 0.75rem; }
-.shots svg { width: 18px; height: 18px; }
-.capture p { margin-top: 12px; color: var(--muted); }
+.shots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.shots li { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 48px; padding: 4px 2px; border-radius: 12px; background: rgb(255 255 255 / 0.08); text-align: center; font-size: 0.6875rem; line-height: 1.2; }
+.shots .glyph { width: 18px; height: 18px; }
+.recents { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.recents p { color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.chips li { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 30px; height: 26px; padding: 0 8px; border-radius: 99px; background: rgb(255 255 255 / 0.1); font-size: 0.6875rem; font-weight: 700; }
 
 .hint {
   position: absolute;
@@ -346,19 +383,38 @@ footer .links { display: flex; justify-content: center; gap: 24px; margin-top: 3
 footer .download { background: var(--notch); }
 
 @media (max-width: 560px) {
-  .tabs button { padding: 5px 8px; font-size: 0.8125rem; }
-  .open-content { padding: 14px 10px 12px; }
+  .notch-header { gap: 4px; }
+  .tabs button { gap: 3px; padding: 0 5px; font-size: 0.6875rem; }
+  .tabs .glyph { width: 11px; height: 11px; }
+  #tab-shelf::after { min-width: 14px; padding: 0 3px; line-height: 14px; }
+  .gear { width: 24px; }
+  .open-content { padding: 6px 10px 12px; }
   .panels { font-size: 0.75rem; }
-  .shots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .shots li { min-height: 50px; }
-  .capture p { margin-top: 8px; }
-  .home { gap: 6px; }
+  .shots { gap: 4px; }
+  .shots li { min-height: 46px; font-size: 0.625rem; }
+  .shots .glyph { width: 15px; height: 15px; }
+  .recents { gap: 4px 6px; margin-top: 6px; }
+  .chips { justify-content: flex-start; gap: 4px; }
+  .chips li { min-width: 24px; height: 22px; padding: 0 6px; font-size: 0.625rem; }
+  .shelf { gap: 6px; }
+  .zone { padding: 6px 2px; }
+  #shelf { grid-auto-columns: calc((100% - 6px) / 4); gap: 2px; }
+  .actions { gap: 6px; width: 72px; }
+  .action { justify-content: center; padding: 0 4px; font-size: 0.6875rem; }
+  .action .glyph { display: none; }
+  .widgets { gap: 6px; }
+  .rail { flex-direction: column; }
+  .views li { gap: 5px; padding: 3px 6px; }
+  .phases { gap: 2px; font-size: 0.625rem; }
+  .phases b, .phases span { padding: 1px 4px; }
+  .pill { padding: 3px 6px; font-size: 0.625rem; white-space: nowrap; }
+  .home { grid-template-columns: 1.15fr 1fr 1.1fr; gap: 6px; }
   .home > div { padding: 6px; }
   .player .art { width: 40px; height: 40px; }
   .brand { font-size: 1.75rem; }
   .bar nav { gap: 12px; }
   .clock { font-size: 1.25rem; }
-  #shelf { gap: 4px 2px; font-size: 0.6875rem; }
+  #shelf { font-size: 0.625rem; letter-spacing: -0.03em; }
   /* The download stays in the first viewport of a phone. */
   h1 { margin-top: 24px; }
   .pitch { gap: 20px; padding-top: 20px; }
