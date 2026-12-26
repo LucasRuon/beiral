@@ -216,6 +216,17 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         result = subprocess.run(["bash", str(work / "install.sh")], env=published, text=True, capture_output=True)
         assert result.returncode == 0 and not lock.is_symlink(), result.stderr
         assert plistlib.loads(plist_path.read_bytes())["CFBundleShortVersionString"] == version
+        # Of several that find a dead installation at once, one installs.
+        for _ in range(3):
+            plist_path.write_bytes(before)
+            sign(installed)
+            lock.symlink_to("99999999")
+            racing = [subprocess.Popen(["bash", "scripts/install.sh"], env=env | {"BEIRAL_NO_OPEN": "1"}, text=True,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(8)]
+            errors = [process.communicate()[1] for process in racing]
+            assert sorted(process.returncode for process in racing) == [0] + [1] * 7, errors
+            assert sum("Another installation" in error for error in errors) == 7, errors
+            assert not list(work.glob("com.lucasruon.Beiral.install*"))
         # The release step reads the same line.
         pattern = re.search(r"sed -n '(.*)' scripts/install\.sh", (ROOT / ".github/workflows/release.yml").read_text())[1]
         assert run("sed", "-n", pattern, str(work / "install.sh")).stdout.strip() == signer
