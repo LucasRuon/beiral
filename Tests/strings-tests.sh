@@ -28,17 +28,19 @@ probe="Sources/Beiral/System/Defect.swift"
 tree
 printf 'import SwiftUI\n\nlet defect = Text("Nobody translated this")\n' >"$work/tree/$probe"
 rejected "^$probe:3: text without translation"
-# 1, in the list the Settings search reads.
+# 1, in the list the Settings search reads and in the prompt of its field.
+for key in "Main agent: agent order" "Search Settings"; do
 tree
-python3 - "$work/tree/Resources" <<'PY'
+python3 - "$work/tree/Resources" "$key" <<'PY'
 import pathlib, re, sys
 for language in ("en", "pt"):
     path = pathlib.Path(sys.argv[1]) / f"{language}.lproj/Localizable.strings"
-    text, count = re.subn(r'(?m)^"Main agent: agent order" = .*\n', "", path.read_text())
+    text, count = re.subn(r'(?m)^"' + re.escape(sys.argv[2]) + r'" = .*\n', "", path.read_text())
     assert count == 1
     path.write_text(text)
 PY
-rejected '^Sources/Beiral/Settings/SettingsSearch\.swift:[0-9]+: text without translation: "Main agent: agent order"'
+rejected "^Sources/Beiral/Settings/Settings(Search|Window)\.swift:[0-9]+: text without translation: \"$key\""
+done
 # 2. A translation nobody uses.
 tree
 for language in en pt; do

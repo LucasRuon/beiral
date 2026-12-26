@@ -143,6 +143,7 @@ CONTEXTS = [re.compile(pattern + r"$") for pattern in (
     r":\s*(?:LocalizedStringResource|LocalizedStringKey)\s*=\s*",
     r"(?:\bshortTitle:|\bParameter\s*\(\s*title:|DisplayRepresentation\s*\(\s*title:|\bphrases:\s*\[)\s*",
     CALLS,
+    r"\.searchable\s*\([^{}\n]*\bprompt:\s*",
     CALLS + r'[^"(){}\n]*(?:\([^"()\n]*\))?[^"(){}\n]*\?\s*',
     CALLS + r'[^"{}\n]*\?\s*' + STRING + r"\s*:\s*",
 )]

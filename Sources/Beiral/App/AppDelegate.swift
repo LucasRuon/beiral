@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pocketWatch: AnyCancellable?
     /// Encerrado por sinal (o build.sh): sem perguntas.
     private var terminatedBySignal = false
-    private(set) static var editsDiscarded = false
+    static var editsDiscarded = false
     /// A saída não aconteceu: o "Sair sem salvar" não vale para a próxima.
     static func keepEdits() { editsDiscarded = false }
 
