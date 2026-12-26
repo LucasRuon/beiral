@@ -1,5 +1,6 @@
-"""C14: every Portuguese text of the tables is one that 0.66 showed. The baseline is the first commit of this
-repository; the areas renamed by the plan (Início, Bandeja, Cesta) are compared without their names."""
+"""C14: every Portuguese text of the tables is the one 0.66 showed for that key. `portuguese-0.66.json` holds key -> text
+of 0.66, paired with the root commit of this repository (0.66) literal by literal, in order; every text in it is checked
+to exist there. The areas renamed by the plan (Início, Bandeja, Cesta) are compared by area, not by name."""
 import json
 import plistlib
 import re
@@ -10,25 +11,44 @@ from pathlib import Path
 sys.path.insert(0, "Tests")
 from swift_literals import SPECIFIER, literals, parts
 
-# Portuguese that 0.66 did not show, and why.
-NEW = {
-    # The language setting did not exist in 0.66.
-    **dict.fromkeys(("Reabra o Beiral para usar o novo idioma.", "Reabrir agora"), "language setting"),
-    # 0.66 built these from the name of the kind ("\(count) imagem"/"imagens"); each plural is now a whole text.
-    **dict.fromkeys(("1 link", "1 imagem", "1 vídeo", "1 PDF", "%lld links", "%lld imagens", "%lld vídeos",
-                     "%lld PDFs"), "plural written out"),
-    # 0.66 composed these sentences from two pieces; each variant is now a whole text.
-    **dict.fromkeys(("Arraste daqui para levar os selecionados", "Arraste daqui para levar todos",
-                     "Saindo agora, as anotações se perdem.",
-                     "Saindo agora, as anotações se perdem, e a edição de vídeo também.",
-                     "Sem acesso aos Lembretes.", "Trecho de %@ a %@", "Trecho de %@ a %@, removido",
-                     "Ajustes > %@", "%@ (junto).pdf"), "composed sentence"),
-    # The renamed areas change the gender of the words around them (um Pocket, uma Cesta).
-    **dict.fromkeys((
-        "%lld Cesta(s) minimizada(s)", "Permitir várias Cestas ao mesmo tempo", "Várias Cestas",
-        "Copiar para a Bandeja o que entrar numa Cesta",
-        "A largura da Bandeja não depende dos widgets do Início. Com o menu de áreas \"No notch\", ela não fica "
-        "mais estreita do que o menu pede."), "renamed area"),
+
+def changed(reason, texts):
+    return {key: (value, reason) for key, value in texts.items()}
+
+
+# Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
+CHANGED = {
+    **changed("the language setting did not exist in 0.66", {
+        "Relaunch Beiral to use the new language.": "Reabra o Beiral para usar o novo idioma.",
+        "Relaunch Now": "Reabrir agora"}),
+    **changed("0.66 built these from the name of the kind; each plural is now a whole text", {
+        "1 link": "1 link", "1 image": "1 imagem", "1 video": "1 vídeo", "1 PDF": "1 PDF", "%lld links": "%lld links",
+        "%lld images": "%lld imagens", "%lld videos": "%lld vídeos", "%lld PDFs": "%lld PDFs"}),
+    **changed("0.66 composed these sentences from two pieces; each variant is now a whole text", {
+        "Drag from here to take the selected ones": "Arraste daqui para levar os selecionados",
+        "Drag from here to take them all": "Arraste daqui para levar todos",
+        "If you quit now, the annotations are lost.": "Saindo agora, as anotações se perdem.",
+        "If you quit now, the annotations are lost, and so is the video edit.":
+            "Saindo agora, as anotações se perdem, e a edição de vídeo também.",
+        "No access to Reminders.": "Sem acesso aos Lembretes.",
+        "Clip from %@ to %@": "Trecho de %@ a %@",
+        "Clip from %@ to %@, removed": "Trecho de %@ a %@, removido",
+        "Settings > %@": "Ajustes > %@",
+        "%@ (merged).pdf": "%@ (junto).pdf"}),
+    **changed("the renamed areas change the gender of the words around them (um Pocket, uma Cesta)", {
+        "%lld minimized Basket(s)": "%lld Cesta(s) minimizada(s)",
+        "Allow several Baskets at once": "Permitir várias Cestas ao mesmo tempo",
+        "Several Baskets": "Várias Cestas",
+        "Copy into the Shelf what goes into a Basket": "Copiar para a Bandeja o que entrar numa Cesta",
+        "The Shelf width doesn’t depend on the Home widgets. With the areas menu set to “In the notch”, it never gets "
+        "narrower than the menu needs.":
+            "A largura da Bandeja não depende dos widgets do Início. Com o menu de áreas \"No notch\", ela não fica "
+            "mais estreita do que o menu pede."}),
+    **changed("the search reads the date in the region's order, so the help names it, and yyyy-mm-dd", {
+        "Search accepts app:, type: (text, link, color, image, file, sensitive) and date: (today, yesterday, week, "
+        "month, %@ or yyyy-mm-dd). Space opens the large preview.":
+            "Na busca valem app:, tipo: (texto, link, cor, imagem, arquivo, sensível) e data: (hoje, ontem, semana, "
+            "mês, %@ ou aaaa-mm-dd). Espaço abre a prévia grande."}),
 }
 
 
@@ -36,8 +56,9 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
-AREA = re.compile(r"(?:\b(?:o|a|os|as|um|uma|no|na|do|da|ao|à|pelo|pela|seu|sua)\s+)?"
-                  r"\b(?:nook|tray|pockets?|início|bandejas?|cestas?)\b", re.I)
+# Old and new name of each area, with the article before it (its gender changed with the name).
+AREAS = [(name, re.compile(rf"(?:\b(?:o|a|os|as|um|uma|no|na|do|da|ao|à|pelo|pela|seu|sua)\s+)?\b(?:{words})\b", re.I))
+         for name, words in (("<home>", "nook|início"), ("<shelf>", "tray|bandejas?"), ("<basket>", "pockets?|cestas?"))]
 
 
 def normalized(text):
@@ -46,7 +67,9 @@ def normalized(text):
         text = text.replace(old, "{}")
     text = re.sub(r"\$\{\w+\}", "{}", text)
     text = re.sub("(?:" + SPECIFIER + ")", "{}", text).replace("%%", "%")
-    return AREA.sub("<area>", text)
+    for name, pattern in AREAS:
+        text = pattern.sub(name, text)
+    return text
 
 
 def base_texts():
@@ -98,11 +121,25 @@ def base_texts():
 
 
 texts = base_texts()
-missing = []
+baseline = json.loads(Path("Tests/portuguese-0.66.json").read_text())
+problems, seen = [], set()
 for path in sorted(Path("Resources").rglob("pt.lproj/*.strings")):
     values = json.loads(subprocess.check_output(["plutil", "-convert", "json", "-o", "-", str(path)]))
+    name = str(path)
+    expected = baseline.get(name, {})
     for key, value in sorted(values.items()):
-        if normalized(value) not in texts and value not in NEW:
-            missing.append(f"{path}: {key!r} = {value!r}")
-if missing:
-    sys.exit("\n".join(missing))
+        if key in CHANGED:
+            seen.add(key)
+            if value != CHANGED[key][0]:
+                problems.append(f"{path}: {key!r} = {value!r}, expected {CHANGED[key][0]!r} ({CHANGED[key][1]})")
+        elif key not in expected:
+            problems.append(f"{path}: {key!r} has no 0.66 text in Tests/portuguese-0.66.json")
+        elif normalized(value) != normalized(expected[key]):
+            problems.append(f"{path}: {key!r} = {value!r}, 0.66 showed {expected[key]!r}")
+    problems += [f"Tests/portuguese-0.66.json: {name} {key!r} is not in {path}" for key in sorted(set(expected) - set(values))]
+for name, entries in sorted(baseline.items()):
+    problems += [f"Tests/portuguese-0.66.json: {name} {key!r}: {text!r} is not a text of 0.66"
+                 for key, text in sorted(entries.items()) if normalized(text) not in texts]
+problems += [f"Tests/portuguese-baseline.py: changed key {key!r} is in no table" for key in sorted(set(CHANGED) - seen)]
+if problems:
+    sys.exit("\n".join(problems))
