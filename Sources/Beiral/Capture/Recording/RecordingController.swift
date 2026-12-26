@@ -36,6 +36,8 @@ final class RecordingController: ObservableObject {
     private var hidIcons = false
     /// Pediram para sair enquanto a gravação ainda começava.
     private var quitRequested = false
+    /// Whether the last recording became a file.
+    private var delivered = true
     /// Quem estava na frente quando a barra de opções abriu.
     private var previousApp: NSRunningApplication?
 
@@ -285,14 +287,17 @@ final class RecordingController: ObservableObject {
     }
 
     /// Antes de sair: o que está sendo gravado é salvo.
-    func finishBeforeQuit() async {
+    /// `false` when a recording in progress produced no file.
+    @discardableResult func finishBeforeQuit() async -> Bool {
         closePrep()
         quitRequested = true
         CaptureCountdown.cancel()
         // Sem sessão ainda não há nada gravado: não espera um pedido de permissão que pode estar na tela.
         while phase == .starting, session != nil { try? await Task.sleep(for: .milliseconds(100)) }
+        let recording = isActive || phase == .saving
         await finish()
         while phase == .saving { try? await Task.sleep(for: .milliseconds(100)) }
+        return !recording || delivered
     }
 
     private func deliver(_ folder: RecordingFolder) async {
@@ -306,6 +311,7 @@ final class RecordingController: ObservableObject {
             StudioEventStore.save(events, for: result.files[0])
         }
         if let problem = result.problem { CaptureNotice.error(problem) }
+        delivered = !result.files.isEmpty
         guard !result.files.isEmpty else {
             if result.problem == nil { CaptureNotice.error(String(localized: "The recording produced no file.")) }
             return

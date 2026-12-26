@@ -118,7 +118,10 @@ struct ClipSearch: Equatable {
         case "mes": return day(-29)..<day(1)
         default: break
         }
-        let numbers = value.split(whereSeparator: { $0 == "/" || $0 == "-" }).compactMap { Int($0) }
+        let pieces = value.split(separator: value.contains("/") ? "/" : "-", omittingEmptySubsequences: false)
+        let numbers = pieces.compactMap { Int($0) }
+        // An empty or non-numeric part means it is not a date.
+        guard numbers.count == pieces.count else { return nil }
         var parts = DateComponents()
         if value.contains("-"), numbers.count == 3 {
             (parts.year, parts.month, parts.day) = (numbers[0], numbers[1], numbers[2])
@@ -206,9 +209,13 @@ struct ClipSearch: Equatable {
         // De duas letras em diante, também quem contém ("chr" acha "Google Chrome").
         let containing = typedFolded.count >= 2
             ? open.filter { !fold($0).hasPrefix(typedFolded) && fold($0).contains(typedFolded) } : []
-        let written = last[..<(last.firstIndex(of: ":") ?? last.endIndex)]
+        let name = switch key {
+        case .type: portuguese ? "tipo" : "type"
+        case .date: portuguese ? "data" : "date"
+        case .app, .category: "app"
+        }
         let options = (starting + containing).prefix(5).map { value in
-            "\(written):" + (value.contains(" ") ? "\"\(value)\"" : value) + " "
+            "\(name):" + (value.contains(" ") ? "\"\(value)\"" : value) + " "
         }
         return options.isEmpty ? nil : Suggestions(replacing: last, options: Array(options))
     }
