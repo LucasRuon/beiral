@@ -1,0 +1,1698 @@
+[
+ {
+  "en": "Beiral: the Mac notch that keeps your things",
+  "pt": "Beiral: o notch do Mac que guarda suas coisas",
+  "readme": {
+   "en": [
+    "Beiral is an open-source Mac app that turns the notch, or the top of a screen without one, into a place for your music, files, clipboard history, screen captures and small widgets."
+   ],
+   "pt": [
+    "O Beiral é um app de código aberto para Mac que transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets."
+   ]
+  }
+ },
+ {
+  "en": "Beiral turns the Mac notch into a place for music, files, clipboard history, screen captures and small widgets. Open source.",
+  "pt": "O Beiral transforma o notch do Mac em um lugar para música, arquivos, histórico do que você copiou, capturas de tela e pequenos widgets. Código aberto.",
+  "readme": {
+   "en": [
+    "Beiral is an open-source Mac app that turns the notch, or the top of a screen without one, into a place for your music, files, clipboard history, screen captures and small widgets."
+   ],
+   "pt": [
+    "O Beiral é um app de código aberto para Mac que transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets."
+   ]
+  }
+ },
+ {
+  "en": "Drop files here",
+  "pt": "Solte arquivos aqui"
+ },
+ {
+  "en": "Captures show up here.",
+  "pt": "As capturas aparecem aqui."
+ },
+ {
+  "en": "Hover, tap or press Enter to open",
+  "pt": "Passe o mouse, toque ou tecle Enter para abrir"
+ },
+ {
+  "en": "Drag it up to the notch",
+  "pt": "Arraste até o notch"
+ },
+ {
+  "en": "Demo with made-up data",
+  "pt": "Demonstração com dados inventados"
+ },
+ {
+  "en": "Keep it in the notch.",
+  "pt": "Guarde no beiral."
+ },
+ {
+  "en": "Beiral turns the notch, or the top of a screen without one, into a place for your music, files, clipboard history, screen captures and small widgets. An open source app for the Mac.",
+  "pt": "O Beiral transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets. É um app de código aberto para Mac.",
+  "readme": {
+   "en": [
+    "Beiral is an open-source Mac app that turns the notch, or the top of a screen without one, into a place for your music, files, clipboard history, screen captures and small widgets."
+   ],
+   "pt": [
+    "O Beiral é um app de código aberto para Mac que transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets."
+   ]
+  }
+ },
+ {
+  "en": "Install",
+  "pt": "Instalar"
+ },
+ {
+  "en": "With Terminal. Run the same command to install or update.",
+  "pt": "Pelo Terminal. Use o mesmo comando para instalar ou atualizar.",
+  "readme": {
+   "en": [
+    "Run the same command to install or update. The script downloads the latest release, checks the SHA-256 of the disk image and that the app is signed with the certificate of the Beiral releases, copies it to `/Applications` (or updates the copy in `~/Applications`), removes the quarantine flag and opens it. If the installed version is newer, or is the same and signed with that certificate, nothing is changed; a copy of the same version that is not the release one is replaced. To install a specific version, replace `| bash` with `| BEIRAL_VERSION=1.0.0 bash`."
+   ],
+   "pt": [
+    "Rode o mesmo comando para instalar ou atualizar. O script baixa a última versão, confere o SHA-256 da imagem de disco e se o app está assinado com o certificado das releases do Beiral, copia o app para `/Applications` (ou atualiza a cópia em `~/Applications`), remove a marca de quarentena e abre. Se a versão instalada for mais nova, ou for a mesma e estiver assinada com esse certificado, nada muda; uma cópia da mesma versão que não seja a da release é substituída. Para instalar uma versão específica, troque `| bash` por `| BEIRAL_VERSION=1.0.0 bash`."
+   ]
+  }
+ },
+ {
+  "en": "curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash",
+  "pt": "curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash",
+  "readme": {
+   "en": [
+    "```bash curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash"
+   ],
+   "pt": [
+    "```bash curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash"
+   ]
+  }
+ },
+ {
+  "en": "Copy",
+  "pt": "Copiar"
+ },
+ {
+  "en": "The script checks the SHA-256 and the signature, installs into Applications, removes the quarantine flag and opens the app.",
+  "pt": "O script confere o SHA-256 e a assinatura, instala em Aplicativos, remove a marca de quarentena e abre o app.",
+  "readme": {
+   "en": [
+    "Run the same command to install or update. The script downloads the latest release, checks the SHA-256 of the disk image and that the app is signed with the certificate of the Beiral releases, copies it to `/Applications` (or updates the copy in `~/Applications`), removes the quarantine flag and opens it. If the installed version is newer, or is the same and signed with that certificate, nothing is changed; a copy of the same version that is not the release one is replaced. To install a specific version, replace `| bash` with `| BEIRAL_VERSION=1.0.0 bash`."
+   ],
+   "pt": [
+    "Rode o mesmo comando para instalar ou atualizar. O script baixa a última versão, confere o SHA-256 da imagem de disco e se o app está assinado com o certificado das releases do Beiral, copia o app para `/Applications` (ou atualiza a cópia em `~/Applications`), remove a marca de quarentena e abre. Se a versão instalada for mais nova, ou for a mesma e estiver assinada com esse certificado, nada muda; uma cópia da mesma versão que não seja a da release é substituída. Para instalar uma versão específica, troque `| bash` por `| BEIRAL_VERSION=1.0.0 bash`."
+   ]
+  }
+ },
+ {
+  "en": "Or download the DMG and drag Beiral to Applications",
+  "pt": "Ou baixe o DMG e arraste o Beiral para Aplicativos",
+  "readme": {
+   "en": [
+    "Download `Beiral-<version>.dmg` from the [latest release](https://github.com/LucasRuon/beiral/releases/latest), open it and drag Beiral to **Applications**. The release also has a `.sha256` file: `shasum -a 256 -c Beiral-<version>.dmg.sha256`."
+   ],
+   "pt": [
+    "Baixe `Beiral-<versão>.dmg` na [última versão](https://github.com/LucasRuon/beiral/releases/latest), abra e arraste o Beiral para **Aplicativos**. A versão também traz um arquivo `.sha256`: `shasum -a 256 -c Beiral-<versão>.dmg.sha256`."
+   ]
+  }
+ },
+ {
+  "en": "First launch",
+  "pt": "Primeira abertura"
+ },
+ {
+  "en": "The app is not notarized by Apple, so macOS may block a copy downloaded with a browser. Check that it came from this repository, then choose one:",
+  "pt": "O app não é notarizado pela Apple, então o macOS pode bloquear uma cópia baixada pelo navegador. Confira que ela veio deste repositório e escolha um caminho:",
+  "readme": {
+   "en": [
+    "The app is **not notarized by Apple**, so macOS may block a copy downloaded with a browser. After checking that it came from this repository, choose one of these:"
+   ],
+   "pt": [
+    "O app **não é notarizado pela Apple**, então o macOS pode bloquear uma cópia baixada pelo navegador. Depois de conferir que ela veio deste repositório, escolha um caminho:"
+   ]
+  }
+ },
+ {
+  "en": "System Settings › Privacy & Security › Open Anyway",
+  "pt": "Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim",
+  "readme": {
+   "en": [
+    "- Open **System Settings › Privacy & Security**, find the message about Beiral and click **Open Anyway**."
+   ],
+   "pt": [
+    "- Abra **Ajustes do Sistema › Privacidade e Segurança**, procure o aviso sobre o Beiral e clique em **Abrir Mesmo Assim**."
+   ]
+  }
+ },
+ {
+  "en": "In Terminal: xattr -dr com.apple.quarantine /Applications/Beiral.app",
+  "pt": "No Terminal: xattr -dr com.apple.quarantine /Applications/Beiral.app",
+  "readme": {
+   "en": [
+    "- Or run `xattr -dr com.apple.quarantine /Applications/Beiral.app` in Terminal."
+   ],
+   "pt": [
+    "- Ou rode `xattr -dr com.apple.quarantine /Applications/Beiral.app` no Terminal."
+   ]
+  }
+ },
+ {
+  "en": "Each permission is requested only when you use the feature that needs it.",
+  "pt": "Cada permissão só é solicitada quando você usa o recurso que precisa dela.",
+  "readme": {
+   "en": [
+    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
+   ],
+   "pt": [
+    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
+   ]
+  }
+ },
+ {
+  "en": "Requirements",
+  "pt": "Requisitos"
+ },
+ {
+  "en": "macOS 26 (Tahoe) or later on a Mac with Apple Silicon. Intel Macs are not supported.",
+  "pt": "macOS 26 (Tahoe) ou posterior, em um Mac com Apple Silicon. Macs com Intel não são suportados.",
+  "readme": {
+   "en": [
+    "- macOS 26 (Tahoe) or later.",
+    "- Apple Silicon (arm64). Intel Macs are not supported."
+   ],
+   "pt": [
+    "- macOS 26 (Tahoe) ou posterior.",
+    "- Apple Silicon (arm64). Macs com Intel não são suportados."
+   ]
+  }
+ },
+ {
+  "en": "Optional, and not installed by Beiral: yt-dlp to download videos, ffmpeg to trim and convert them, cwebp and gif2webp for WebP.",
+  "pt": "Opcionais, que o Beiral não instala: yt-dlp para baixar vídeos, ffmpeg para cortar e converter vídeos, cwebp e gif2webp para WebP.",
+  "readme": {
+   "en": [
+    "- Optional: `yt-dlp` to download videos; `ffmpeg` to trim videos, to download above 1080p and to convert a video to GIF; `cwebp` and `gif2webp` to convert images and GIFs to WebP. Beiral does not install them."
+   ],
+   "pt": [
+    "- Opcionais: `yt-dlp` para baixar vídeos; `ffmpeg` para cortar vídeos, para baixar acima de 1080p e para converter um vídeo em GIF; `cwebp` e `gif2webp` para converter imagens e GIFs em WebP. O Beiral não os instala."
+   ]
+  }
+ },
+ {
+  "en": "What fits up there",
+  "pt": "O que cabe lá em cima"
+ },
+ {
+  "en": "Home",
+  "pt": "Início"
+ },
+ {
+  "en": "What is playing on the Mac, with artwork and controls, next to the widgets you choose.",
+  "pt": "O que está tocando no Mac, com capa e controles, ao lado dos widgets que você escolher.",
+  "readme": {
+   "en": [
+    "- **Home** shows what is playing on the Mac, with artwork and controls, next to the widgets you choose."
+   ],
+   "pt": [
+    "- **Início** mostra o que está tocando no Mac, com capa e controles, ao lado dos widgets que você escolher."
+   ]
+  }
+ },
+ {
+  "en": "Shelf",
+  "pt": "Bandeja"
+ },
+ {
+  "en": "Files, links and text kept in the notch. What you drop is copied and the original stays put. Send by AirDrop, convert or compress.",
+  "pt": "Arquivos, links e texto guardados no notch. O que você solta é copiado e o original fica onde está. Envie por AirDrop, converta ou compacte.",
+  "readme": {
+   "en": [
+    "- **Shelf** keeps files, links and text in the notch. Files dropped there are copied, and the originals stay where they are. Send them by AirDrop, convert or compress them."
+   ],
+   "pt": [
+    "- **Bandeja** guarda arquivos, links e texto no notch. O que você solta ali é copiado, e os originais ficam onde estão. Envie por AirDrop, converta ou compacte."
+   ]
+  }
+ },
+ {
+  "en": "Basket",
+  "pt": "Cesta"
+ },
+ {
+  "en": "Shake what you are dragging and a holding area opens near the pointer.",
+  "pt": "Balance o que está arrastando e uma área de apoio abre perto do cursor.",
+  "readme": {
+   "en": [
+    "- **Basket**: shake what you are dragging and a holding area opens near the pointer."
+   ],
+   "pt": [
+    "- **Cesta**: balance o que está arrastando e uma área de apoio abre perto do cursor."
+   ]
+  }
+ },
+ {
+  "en": "Clipboard panel",
+  "pt": "Prateleira"
+ },
+ {
+  "en": "Press ⌃⌘6 to search what you copied, filter it, keep favorites and pinboards, and paste into the app you were in.",
+  "pt": "Tecle ⌃⌘6 para buscar o que copiou, filtrar, guardar favoritos e pinboards e colar no app em que estava.",
+  "readme": {
+   "en": [
+    "- **Clipboard panel**: press ⌃⌘6 to search what you copied, filter it, keep favorites and pinboards and paste into the app you were in."
+   ],
+   "pt": [
+    "- **Prateleira** do histórico: tecle ⌃⌘6 para buscar o que você copiou, filtrar, guardar favoritos e pinboards e colar no app em que estava."
+   ]
+  }
+ },
+ {
+  "en": "Capture and recording",
+  "pt": "Captura e gravação"
+ },
+ {
+  "en": "Area, window, full screen and scrolling screenshots, text and QR codes read from the screen, an image editor, pinned images, recording as MP4 or GIF and a video editor.",
+  "pt": "Área, janela, tela inteira e com rolagem, texto e QR code lidos da tela, editor de imagem, imagens fixadas, gravação em MP4 ou GIF e editor de vídeo.",
+  "readme": {
+   "en": [
+    "- **Capture and recording**: area, window, full screen and scrolling screenshots, text and QR codes read from the screen, an image editor, pinned images, screen recording as MP4 or GIF and a video editor. The Capture area also repeats the last area (Previous Area), captures the whole screen after a countdown (With Timer), lets you select an area and then choose what to do with it (All-in-One), brings back the last capture (Reopen Last), opens an image you copied (Copied Image), searches your captures (Capture History) and hides the desktop icons."
+   ],
+   "pt": [
+    "- **Captura e gravação**: capturas de área, janela, tela inteira e com rolagem, texto e QR code lidos da tela, editor de imagem, imagens fixadas, gravação da tela em MP4 ou GIF e editor de vídeo. A área Captura também repete a última área (Área anterior), captura a tela inteira depois de uma contagem (Com timer), deixa selecionar uma área e só então escolher o que fazer com ela (Tudo em um), traz de volta a última captura (Reabrir última), abre uma imagem que você copiou (Imagem copiada), busca nas suas capturas (Histórico de capturas) e esconde os ícones da mesa."
+   ]
+  }
+ },
+ {
+  "en": "Messages",
+  "pt": "Mensagens"
+ },
+ {
+  "en": "Read and reply to the conversations of the Messages app.",
+  "pt": "Leia e responda as conversas do app Mensagens.",
+  "readme": {
+   "en": [
+    "- **Messages**: read and reply to the conversations of the Messages app."
+   ],
+   "pt": [
+    "- **Mensagens**: leia e responda as conversas do app Mensagens."
+   ]
+  }
+ },
+ {
+  "en": "AI agents",
+  "pt": "Agentes de IA"
+ },
+ {
+  "en": "Follow Claude Code, Codex, Cursor, Copilot CLI, Antigravity and Grok. Where the agent allows it, approve requests from the notch.",
+  "pt": "Acompanhe Claude Code, Codex, Cursor, Copilot CLI, Antigravity e Grok. Onde o agente permite, aprove pedidos pelo notch.",
+  "readme": {
+   "en": [
+    "- **AI agents**: follow Claude Code, Codex, Cursor, Copilot CLI, Antigravity and Grok. Where the agent allows it, approve requests from the notch."
+   ],
+   "pt": [
+    "- **Agentes de IA**: acompanhe Claude Code, Codex, Cursor, Copilot CLI, Antigravity e Grok. Onde o agente permite, aprove pedidos pelo notch."
+   ]
+  }
+ },
+ {
+  "en": "Widgets",
+  "pt": "Widgets"
+ },
+ {
+  "en": "Calendar, Notes, To-dos, Pomodoro, Timers, Clipboard, Mirror, Pulse, Shortcuts, Terminal, Prompter, Volume, AI Usage and Weather.",
+  "pt": "Calendário, Notas, To-dos, Pomodoro, Timers, Clipboard, Mirror, Pulse, Atalhos, Terminal, Prompter, Volume, Uso de IA e Clima.",
+  "readme": {
+   "en": [
+    "- **Widgets**: Calendar, Notes, To-dos, Pomodoro, Timers, Clipboard, Mirror, Pulse, Shortcuts, Terminal, Prompter, Volume, AI Usage and Weather."
+   ],
+   "pt": [
+    "- **Widgets**: Calendário, Notas, To-dos, Pomodoro, Timers, Clipboard, Mirror, Pulse, Atalhos, Terminal, Prompter, Volume, Uso de IA e Clima."
+   ]
+  }
+ },
+ {
+  "en": "Notices",
+  "pt": "Avisos"
+ },
+ {
+  "en": "Volume, brightness and Caps Lock, battery and charger, timers, headphones and downloads.",
+  "pt": "Volume, brilho e Caps Lock, bateria e carregador, timers, fones e downloads.",
+  "readme": {
+   "en": [
+    "- **Notices**: volume, brightness and Caps Lock, battery and charger, timers, headphones and downloads."
+   ],
+   "pt": [
+    "- **Avisos**: volume, brilho e Caps Lock, bateria e carregador, timers, fones e downloads."
+   ]
+  }
+ },
+ {
+  "en": "Lock screen",
+  "pt": "Tela de bloqueio"
+ },
+ {
+  "en": "Music and widgets while the Mac is locked. Off by default.",
+  "pt": "Música e widgets com o Mac bloqueado. Vem desligada.",
+  "readme": {
+   "en": [
+    "- **Lock screen** (off by default): music and widgets while the Mac is locked."
+   ],
+   "pt": [
+    "- **Tela de bloqueio** (desligada de fábrica): música e widgets com o Mac bloqueado."
+   ]
+  }
+ },
+ {
+  "en": "And also",
+  "pt": "E também"
+ },
+ {
+  "en": "Video download from a copied link, through your own yt-dlp. Actions for the Shortcuts app, a Share extension, Services menu items and, if you turn them on, beiral:// links.",
+  "pt": "Download de vídeo de um link copiado, pelo seu yt-dlp. Ações para o app Atalhos, extensão Compartilhar, itens no menu Serviços e, se você ligar, links beiral://.",
+  "readme": {
+   "en": [
+    "- Video download from a copied link, through the `yt-dlp` you have installed.",
+    "- Actions for the Shortcuts app, a Share extension, Services menu items and, if you turn it on, `beiral://` links."
+   ],
+   "pt": [
+    "- Download de vídeo a partir de um link copiado, pelo `yt-dlp` que você tiver instalado.",
+    "- Ações para o app Atalhos, extensão Compartilhar, itens no menu Serviços e, se você ligar, links `beiral://`."
+   ]
+  }
+ },
+ {
+  "en": "Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings.",
+  "pt": "As áreas do menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes.",
+  "readme": {
+   "en": [
+    "Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings."
+   ],
+   "pt": [
+    "As áreas que aparecem no menu do notch aberto, e se o menu mostra os nomes delas, você escolhe nos Ajustes."
+   ]
+  }
+ },
+ {
+  "en": "What it asks, uses and sends",
+  "pt": "O que ele pede, usa e envia"
+ },
+ {
+  "en": "Beiral collects no usage data, has no account and no server of its own, and uses the internet only for what is in this table. Every permission is optional.",
+  "pt": "O Beiral não coleta dados de uso, não tem conta nem servidor próprio, e só usa a internet para o que está nesta tabela. Toda permissão é opcional.",
+  "readme": {
+   "en": [
+    "Beiral collects no usage data, has no account and has no server of its own. The app uses the internet only for the items in the table above. What your shortcuts, scripts and Terminal sessions do is up to you.",
+    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
+   ],
+   "pt": [
+    "O Beiral não coleta dados de uso, não tem conta nem servidor próprio. O app usa a internet só para os itens da tabela acima. O que os seus atalhos, scripts e sessões do Terminal fazem é com você.",
+    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
+   ]
+  }
+ },
+ {
+  "en": "A private macOS API is an interface Apple does not document, which a macOS update can change or remove.",
+  "pt": "API privada do macOS é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover.",
+  "readme": {
+   "en": [
+    "\"On by default\" is the factory setting. Every permission is optional and unlocks only the feature described. Each permission is requested only when you use the feature that needs it. \"Private macOS API\" means an interface Apple does not document, which a macOS update can change or remove."
+   ],
+   "pt": [
+    "\"Vem ligado\" é o ajuste de fábrica. Toda permissão é opcional e libera só o recurso descrito. Cada permissão só é solicitada quando você usa o recurso que precisa dela. \"API privada do macOS\" é uma interface que a Apple não documenta e que uma atualização do macOS pode mudar ou remover."
+   ]
+  }
+ },
+ {
+  "en": "Feature",
+  "pt": "Recurso"
+ },
+ {
+  "en": "Permission asked",
+  "pt": "Permissão pedida"
+ },
+ {
+  "en": "Internet",
+  "pt": "Usa a internet (para onde)"
+ },
+ {
+  "en": "Private macOS API",
+  "pt": "API privada do macOS"
+ },
+ {
+  "en": "On by default",
+  "pt": "Vem ligado"
+ },
+ {
+  "en": "Music",
+  "pt": "Música",
+  "readme": {
+   "en": [
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+   ],
+   "pt": [
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "None to read what plays. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum",
+  "pt": "Nenhuma para ler o que toca. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional",
+  "readme": {
+   "en": [
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+   ],
+   "pt": [
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Only Spotify artwork, when Spotify is read directly",
+  "pt": "Só a capa do Spotify, quando ele é lido diretamente",
+  "readme": {
+   "en": [
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+   ],
+   "pt": [
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes: MediaRemote",
+  "pt": "Sim: MediaRemote",
+  "readme": {
+   "en": [
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+   ],
+   "pt": [
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (spectrum off)",
+  "pt": "Sim (espectro desligado)",
+  "readme": {
+   "en": [
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+   ],
+   "pt": [
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Lock screen",
+  "pt": "Tela de bloqueio",
+  "readme": {
+   "en": [
+    "| Lock screen | Calendar, only for the appointment widget | Shows music, battery, timers and what you add (next event, to-dos, agents) while the Mac is locked; controls work without the password | Only what Weather and Lyrics fetch, if you turn them on | Yes: SkyLight | No (the padlock animation and the lock sounds are on) |"
+   ],
+   "pt": [
+    "| Tela de bloqueio | Calendário, só para o widget de compromisso | Mostra música, bateria, timers e o que você acrescentar (próximo evento, tarefas, agentes) com o Mac bloqueado; os controles funcionam sem a senha | Só o que o Clima e as Letras buscam, se você os ligar | Sim: SkyLight | Não (a animação do cadeado e os sons de bloqueio vêm ligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Calendar, only for the appointment widget",
+  "pt": "Calendário, só para o widget de compromisso",
+  "readme": {
+   "en": [
+    "| Lock screen | Calendar, only for the appointment widget | Shows music, battery, timers and what you add (next event, to-dos, agents) while the Mac is locked; controls work without the password | Only what Weather and Lyrics fetch, if you turn them on | Yes: SkyLight | No (the padlock animation and the lock sounds are on) |"
+   ],
+   "pt": [
+    "| Tela de bloqueio | Calendário, só para o widget de compromisso | Mostra música, bateria, timers e o que você acrescentar (próximo evento, tarefas, agentes) com o Mac bloqueado; os controles funcionam sem a senha | Só o que o Clima e as Letras buscam, se você os ligar | Sim: SkyLight | Não (a animação do cadeado e os sons de bloqueio vêm ligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Only what Weather and Lyrics fetch, if on",
+  "pt": "Só o que Clima e Letras buscam, se ligados",
+  "readme": {
+   "en": [
+    "| Lock screen | Calendar, only for the appointment widget | Shows music, battery, timers and what you add (next event, to-dos, agents) while the Mac is locked; controls work without the password | Only what Weather and Lyrics fetch, if you turn them on | Yes: SkyLight | No (the padlock animation and the lock sounds are on) |"
+   ],
+   "pt": [
+    "| Tela de bloqueio | Calendário, só para o widget de compromisso | Mostra música, bateria, timers e o que você acrescentar (próximo evento, tarefas, agentes) com o Mac bloqueado; os controles funcionam sem a senha | Só o que o Clima e as Letras buscam, se você os ligar | Sim: SkyLight | Não (a animação do cadeado e os sons de bloqueio vêm ligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes: SkyLight",
+  "pt": "Sim: SkyLight",
+  "readme": {
+   "en": [
+    "| Lock screen | Calendar, only for the appointment widget | Shows music, battery, timers and what you add (next event, to-dos, agents) while the Mac is locked; controls work without the password | Only what Weather and Lyrics fetch, if you turn them on | Yes: SkyLight | No (the padlock animation and the lock sounds are on) |"
+   ],
+   "pt": [
+    "| Tela de bloqueio | Calendário, só para o widget de compromisso | Mostra música, bateria, timers e o que você acrescentar (próximo evento, tarefas, agentes) com o Mac bloqueado; os controles funcionam sem a senha | Só o que o Clima e as Letras buscam, se você os ligar | Sim: SkyLight | Não (a animação do cadeado e os sons de bloqueio vêm ligados) |"
+   ]
+  }
+ },
+ {
+  "en": "No (padlock animation and lock sounds are on)",
+  "pt": "Não (animação do cadeado e sons vêm ligados)",
+  "readme": {
+   "en": [
+    "| Lock screen | Calendar, only for the appointment widget | Shows music, battery, timers and what you add (next event, to-dos, agents) while the Mac is locked; controls work without the password | Only what Weather and Lyrics fetch, if you turn them on | Yes: SkyLight | No (the padlock animation and the lock sounds are on) |"
+   ],
+   "pt": [
+    "| Tela de bloqueio | Calendário, só para o widget de compromisso | Mostra música, bateria, timers e o que você acrescentar (próximo evento, tarefas, agentes) com o Mac bloqueado; os controles funcionam sem a senha | Só o que o Clima e as Letras buscam, se você os ligar | Sim: SkyLight | Não (a animação do cadeado e os sons de bloqueio vêm ligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Messages",
+  "pt": "Mensagens",
+  "readme": {
+   "en": [
+    "| Messages | Full Disk Access; Automation on the first reply; Contacts for names and Microphone for voice notes, both optional | Reads the Messages database, read-only; voice notes and attachment copies go to `~/Pictures/Beiral` and are deleted after a day | None of its own; the Messages app sends what you write | No | Yes (reads only with Full Disk Access) |"
+   ],
+   "pt": [
+    "| Mensagens | Acesso Total ao Disco; Automação na primeira resposta; Contatos para os nomes e Microfone para áudios, ambos opcionais | Lê o banco do app Mensagens, somente leitura; áudios e cópias de anexos vão para `~/Pictures/Beiral` e são apagados depois de um dia | Nenhum próprio; o app Mensagens envia o que você escreve | Não | Sim (só lê com o Acesso Total ao Disco) |"
+   ]
+  }
+ },
+ {
+  "en": "Full Disk Access; Automation to reply. Contacts and Microphone are optional",
+  "pt": "Acesso Total ao Disco; Automação para responder. Contatos e Microfone são opcionais",
+  "readme": {
+   "en": [
+    "| Messages | Full Disk Access; Automation on the first reply; Contacts for names and Microphone for voice notes, both optional | Reads the Messages database, read-only; voice notes and attachment copies go to `~/Pictures/Beiral` and are deleted after a day | None of its own; the Messages app sends what you write | No | Yes (reads only with Full Disk Access) |"
+   ],
+   "pt": [
+    "| Mensagens | Acesso Total ao Disco; Automação na primeira resposta; Contatos para os nomes e Microfone para áudios, ambos opcionais | Lê o banco do app Mensagens, somente leitura; áudios e cópias de anexos vão para `~/Pictures/Beiral` e são apagados depois de um dia | Nenhum próprio; o app Mensagens envia o que você escreve | Não | Sim (só lê com o Acesso Total ao Disco) |"
+   ]
+  }
+ },
+ {
+  "en": "None of its own; Messages sends what you write",
+  "pt": "Nenhum próprio; o app Mensagens envia o que você escreve",
+  "readme": {
+   "en": [
+    "| Messages | Full Disk Access; Automation on the first reply; Contacts for names and Microphone for voice notes, both optional | Reads the Messages database, read-only; voice notes and attachment copies go to `~/Pictures/Beiral` and are deleted after a day | None of its own; the Messages app sends what you write | No | Yes (reads only with Full Disk Access) |"
+   ],
+   "pt": [
+    "| Mensagens | Acesso Total ao Disco; Automação na primeira resposta; Contatos para os nomes e Microfone para áudios, ambos opcionais | Lê o banco do app Mensagens, somente leitura; áudios e cópias de anexos vão para `~/Pictures/Beiral` e são apagados depois de um dia | Nenhum próprio; o app Mensagens envia o que você escreve | Não | Sim (só lê com o Acesso Total ao Disco) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Messages | Full Disk Access; Automation on the first reply; Contacts for names and Microphone for voice notes, both optional | Reads the Messages database, read-only; voice notes and attachment copies go to `~/Pictures/Beiral` and are deleted after a day | None of its own; the Messages app sends what you write | No | Yes (reads only with Full Disk Access) |"
+   ],
+   "pt": [
+    "| Mensagens | Acesso Total ao Disco; Automação na primeira resposta; Contatos para os nomes e Microfone para áudios, ambos opcionais | Lê o banco do app Mensagens, somente leitura; áudios e cópias de anexos vão para `~/Pictures/Beiral` e são apagados depois de um dia | Nenhum próprio; o app Mensagens envia o que você escreve | Não | Sim (só lê com o Acesso Total ao Disco) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (reads only with Full Disk Access)",
+  "pt": "Sim (só lê com o Acesso Total ao Disco)",
+  "readme": {
+   "en": [
+    "| Messages | Full Disk Access; Automation on the first reply; Contacts for names and Microphone for voice notes, both optional | Reads the Messages database, read-only; voice notes and attachment copies go to `~/Pictures/Beiral` and are deleted after a day | None of its own; the Messages app sends what you write | No | Yes (reads only with Full Disk Access) |"
+   ],
+   "pt": [
+    "| Mensagens | Acesso Total ao Disco; Automação na primeira resposta; Contatos para os nomes e Microfone para áudios, ambos opcionais | Lê o banco do app Mensagens, somente leitura; áudios e cópias de anexos vão para `~/Pictures/Beiral` e são apagados depois de um dia | Nenhum próprio; o app Mensagens envia o que você escreve | Não | Sim (só lê com o Acesso Total ao Disco) |"
+   ]
+  }
+ },
+ {
+  "en": "AI agents",
+  "pt": "Agentes de IA",
+  "readme": {
+   "en": [
+    "| AI agents | Automation to type into a session's terminal | Events from the hooks you install, which edit the agent's configuration file and keep a copy of the original; local session logs in `~/.claude/projects` and `~/.codex/sessions` for usage and estimated cost | None | No | Yes (hooks only when you click Install) |"
+   ],
+   "pt": [
+    "| Agentes de IA | Automação para digitar no terminal de uma sessão | Eventos dos hooks que você instalar, que alteram o arquivo de configuração do agente e guardam uma cópia do original; registros locais das sessões em `~/.claude/projects` e `~/.codex/sessions`, para uso e custo estimado | Nenhum | Não | Sim (hooks só quando você clica em Instalar) |"
+   ]
+  }
+ },
+ {
+  "en": "Automation, to type into a session’s terminal",
+  "pt": "Automação, para digitar no terminal de uma sessão",
+  "readme": {
+   "en": [
+    "| AI agents | Automation to type into a session's terminal | Events from the hooks you install, which edit the agent's configuration file and keep a copy of the original; local session logs in `~/.claude/projects` and `~/.codex/sessions` for usage and estimated cost | None | No | Yes (hooks only when you click Install) |"
+   ],
+   "pt": [
+    "| Agentes de IA | Automação para digitar no terminal de uma sessão | Eventos dos hooks que você instalar, que alteram o arquivo de configuração do agente e guardam uma cópia do original; registros locais das sessões em `~/.claude/projects` e `~/.codex/sessions`, para uso e custo estimado | Nenhum | Não | Sim (hooks só quando você clica em Instalar) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| AI agents | Automation to type into a session's terminal | Events from the hooks you install, which edit the agent's configuration file and keep a copy of the original; local session logs in `~/.claude/projects` and `~/.codex/sessions` for usage and estimated cost | None | No | Yes (hooks only when you click Install) |"
+   ],
+   "pt": [
+    "| Agentes de IA | Automação para digitar no terminal de uma sessão | Eventos dos hooks que você instalar, que alteram o arquivo de configuração do agente e guardam uma cópia do original; registros locais das sessões em `~/.claude/projects` e `~/.codex/sessions`, para uso e custo estimado | Nenhum | Não | Sim (hooks só quando você clica em Instalar) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| AI agents | Automation to type into a session's terminal | Events from the hooks you install, which edit the agent's configuration file and keep a copy of the original; local session logs in `~/.claude/projects` and `~/.codex/sessions` for usage and estimated cost | None | No | Yes (hooks only when you click Install) |"
+   ],
+   "pt": [
+    "| Agentes de IA | Automação para digitar no terminal de uma sessão | Eventos dos hooks que você instalar, que alteram o arquivo de configuração do agente e guardam uma cópia do original; registros locais das sessões em `~/.claude/projects` e `~/.codex/sessions`, para uso e custo estimado | Nenhum | Não | Sim (hooks só quando você clica em Instalar) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (hooks only when you click Install)",
+  "pt": "Sim (hooks só quando você clica em Instalar)",
+  "readme": {
+   "en": [
+    "| AI agents | Automation to type into a session's terminal | Events from the hooks you install, which edit the agent's configuration file and keep a copy of the original; local session logs in `~/.claude/projects` and `~/.codex/sessions` for usage and estimated cost | None | No | Yes (hooks only when you click Install) |"
+   ],
+   "pt": [
+    "| Agentes de IA | Automação para digitar no terminal de uma sessão | Eventos dos hooks que você instalar, que alteram o arquivo de configuração do agente e guardam uma cópia do original; registros locais das sessões em `~/.claude/projects` e `~/.codex/sessions`, para uso e custo estimado | Nenhum | Não | Sim (hooks só quando você clica em Instalar) |"
+   ]
+  }
+ },
+ {
+  "en": "Video download (yt-dlp)",
+  "pt": "Download de vídeo (yt-dlp)",
+  "readme": {
+   "en": [
+    "| Video download (yt-dlp) | Downloads folder | Watches the clipboard for video links when `yt-dlp` is installed; saves the video to Downloads or the folder you choose | The video's site, through your `yt-dlp`, only when you ask for the download | No | Yes (needs `yt-dlp`) |"
+   ],
+   "pt": [
+    "| Download de vídeo (yt-dlp) | Pasta Downloads | Observa a área de transferência em busca de links de vídeo quando o `yt-dlp` está instalado; salva o vídeo em Downloads ou na pasta que você escolher | O site do vídeo, pelo seu `yt-dlp`, só quando você pede o download | Não | Sim (precisa do `yt-dlp`) |"
+   ]
+  }
+ },
+ {
+  "en": "Downloads folder",
+  "pt": "Pasta Downloads",
+  "readme": {
+   "en": [
+    "| Video download (yt-dlp) | Downloads folder | Watches the clipboard for video links when `yt-dlp` is installed; saves the video to Downloads or the folder you choose | The video's site, through your `yt-dlp`, only when you ask for the download | No | Yes (needs `yt-dlp`) |"
+   ],
+   "pt": [
+    "| Download de vídeo (yt-dlp) | Pasta Downloads | Observa a área de transferência em busca de links de vídeo quando o `yt-dlp` está instalado; salva o vídeo em Downloads ou na pasta que você escolher | O site do vídeo, pelo seu `yt-dlp`, só quando você pede o download | Não | Sim (precisa do `yt-dlp`) |"
+   ]
+  }
+ },
+ {
+  "en": "The video’s site, only when you ask",
+  "pt": "O site do vídeo, só quando você pede",
+  "readme": {
+   "en": [
+    "| Video download (yt-dlp) | Downloads folder | Watches the clipboard for video links when `yt-dlp` is installed; saves the video to Downloads or the folder you choose | The video's site, through your `yt-dlp`, only when you ask for the download | No | Yes (needs `yt-dlp`) |"
+   ],
+   "pt": [
+    "| Download de vídeo (yt-dlp) | Pasta Downloads | Observa a área de transferência em busca de links de vídeo quando o `yt-dlp` está instalado; salva o vídeo em Downloads ou na pasta que você escolher | O site do vídeo, pelo seu `yt-dlp`, só quando você pede o download | Não | Sim (precisa do `yt-dlp`) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Video download (yt-dlp) | Downloads folder | Watches the clipboard for video links when `yt-dlp` is installed; saves the video to Downloads or the folder you choose | The video's site, through your `yt-dlp`, only when you ask for the download | No | Yes (needs `yt-dlp`) |"
+   ],
+   "pt": [
+    "| Download de vídeo (yt-dlp) | Pasta Downloads | Observa a área de transferência em busca de links de vídeo quando o `yt-dlp` está instalado; salva o vídeo em Downloads ou na pasta que você escolher | O site do vídeo, pelo seu `yt-dlp`, só quando você pede o download | Não | Sim (precisa do `yt-dlp`) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (needs yt-dlp)",
+  "pt": "Sim (precisa do yt-dlp)",
+  "readme": {
+   "en": [
+    "| Video download (yt-dlp) | Downloads folder | Watches the clipboard for video links when `yt-dlp` is installed; saves the video to Downloads or the folder you choose | The video's site, through your `yt-dlp`, only when you ask for the download | No | Yes (needs `yt-dlp`) |"
+   ],
+   "pt": [
+    "| Download de vídeo (yt-dlp) | Pasta Downloads | Observa a área de transferência em busca de links de vídeo quando o `yt-dlp` está instalado; salva o vídeo em Downloads ou na pasta que você escolher | O site do vídeo, pelo seu `yt-dlp`, só quando você pede o download | Não | Sim (precisa do `yt-dlp`) |"
+   ]
+  }
+ },
+ {
+  "en": "Weather (Open-Meteo)",
+  "pt": "Clima (Open-Meteo)",
+  "readme": {
+   "en": [
+    "| Weather (Open-Meteo) | Location, only if you choose \"where the Mac is\" | Rounded coordinates or the city you type; keeps the last forecast on the Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` and `geocoding-api.open-meteo.com` | No | No |"
+   ],
+   "pt": [
+    "| Clima (Open-Meteo) | Localização, só se você escolher \"onde o Mac está\" | Coordenadas arredondadas ou a cidade digitada; guarda a última previsão no Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` e `geocoding-api.open-meteo.com` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Location, only if you choose “where the Mac is”",
+  "pt": "Localização, só se você escolher “onde o Mac está”",
+  "readme": {
+   "en": [
+    "| Weather (Open-Meteo) | Location, only if you choose \"where the Mac is\" | Rounded coordinates or the city you type; keeps the last forecast on the Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` and `geocoding-api.open-meteo.com` | No | No |"
+   ],
+   "pt": [
+    "| Clima (Open-Meteo) | Localização, só se você escolher \"onde o Mac está\" | Coordenadas arredondadas ou a cidade digitada; guarda a última previsão no Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` e `geocoding-api.open-meteo.com` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Open-Meteo servers",
+  "pt": "Servidores do Open-Meteo",
+  "readme": {
+   "en": [
+    "| Weather (Open-Meteo) | Location, only if you choose \"where the Mac is\" | Rounded coordinates or the city you type; keeps the last forecast on the Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` and `geocoding-api.open-meteo.com` | No | No |"
+   ],
+   "pt": [
+    "| Clima (Open-Meteo) | Localização, só se você escolher \"onde o Mac está\" | Coordenadas arredondadas ou a cidade digitada; guarda a última previsão no Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` e `geocoding-api.open-meteo.com` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Weather (Open-Meteo) | Location, only if you choose \"where the Mac is\" | Rounded coordinates or the city you type; keeps the last forecast on the Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` and `geocoding-api.open-meteo.com` | No | No |"
+   ],
+   "pt": [
+    "| Clima (Open-Meteo) | Localização, só se você escolher \"onde o Mac está\" | Coordenadas arredondadas ou a cidade digitada; guarda a última previsão no Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` e `geocoding-api.open-meteo.com` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Weather (Open-Meteo) | Location, only if you choose \"where the Mac is\" | Rounded coordinates or the city you type; keeps the last forecast on the Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` and `geocoding-api.open-meteo.com` | No | No |"
+   ],
+   "pt": [
+    "| Clima (Open-Meteo) | Localização, só se você escolher \"onde o Mac está\" | Coordenadas arredondadas ou a cidade digitada; guarda a última previsão no Mac | `api.open-meteo.com`, `air-quality-api.open-meteo.com` e `geocoding-api.open-meteo.com` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Lyrics (LRCLIB)",
+  "pt": "Letras (LRCLIB)",
+  "readme": {
+   "en": [
+    "| Lyrics (LRCLIB) | None | Sends the title, artist, album and duration of the song | `lrclib.net` | No | No |"
+   ],
+   "pt": [
+    "| Letras (LRCLIB) | Nenhuma | Envia título, artista, álbum e duração da música | `lrclib.net` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhuma",
+  "readme": {
+   "en": [
+    "| Lyrics (LRCLIB) | None | Sends the title, artist, album and duration of the song | `lrclib.net` | No | No |"
+   ],
+   "pt": [
+    "| Letras (LRCLIB) | Nenhuma | Envia título, artista, álbum e duração da música | `lrclib.net` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "lrclib.net gets the title, artist, album and duration",
+  "pt": "lrclib.net recebe título, artista, álbum e duração",
+  "readme": {
+   "en": [
+    "| Lyrics (LRCLIB) | None | Sends the title, artist, album and duration of the song | `lrclib.net` | No | No |"
+   ],
+   "pt": [
+    "| Letras (LRCLIB) | Nenhuma | Envia título, artista, álbum e duração da música | `lrclib.net` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Lyrics (LRCLIB) | None | Sends the title, artist, album and duration of the song | `lrclib.net` | No | No |"
+   ],
+   "pt": [
+    "| Letras (LRCLIB) | Nenhuma | Envia título, artista, álbum e duração da música | `lrclib.net` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Lyrics (LRCLIB) | None | Sends the title, artist, album and duration of the song | `lrclib.net` | No | No |"
+   ],
+   "pt": [
+    "| Letras (LRCLIB) | Nenhuma | Envia título, artista, álbum e duração da música | `lrclib.net` | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Link previews",
+  "pt": "Prévia de links",
+  "readme": {
+   "en": [
+    "| Link previews | None | The links you copy, without known tracking parameters; sensitive and local network links are left out | The page of the link and the third parties it loads from, which see your IP address; the interactive preview asks once, and the answer counts for the next links | No | No |"
+   ],
+   "pt": [
+    "| Prévia de links | Nenhuma | Os links que você copia, sem os parâmetros de rastreio conhecidos; links sensíveis e da rede local ficam de fora | A página do link e os terceiros que ela carrega, que veem o seu endereço IP; a prévia interativa pergunta uma vez, e a resposta vale para os próximos links | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhuma",
+  "readme": {
+   "en": [
+    "| Link previews | None | The links you copy, without known tracking parameters; sensitive and local network links are left out | The page of the link and the third parties it loads from, which see your IP address; the interactive preview asks once, and the answer counts for the next links | No | No |"
+   ],
+   "pt": [
+    "| Prévia de links | Nenhuma | Os links que você copia, sem os parâmetros de rastreio conhecidos; links sensíveis e da rede local ficam de fora | A página do link e os terceiros que ela carrega, que veem o seu endereço IP; a prévia interativa pergunta uma vez, e a resposta vale para os próximos links | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "The linked page and its third parties, which see your IP address",
+  "pt": "A página do link e os terceiros dela, que veem seu IP",
+  "readme": {
+   "en": [
+    "| Link previews | None | The links you copy, without known tracking parameters; sensitive and local network links are left out | The page of the link and the third parties it loads from, which see your IP address; the interactive preview asks once, and the answer counts for the next links | No | No |"
+   ],
+   "pt": [
+    "| Prévia de links | Nenhuma | Os links que você copia, sem os parâmetros de rastreio conhecidos; links sensíveis e da rede local ficam de fora | A página do link e os terceiros que ela carrega, que veem o seu endereço IP; a prévia interativa pergunta uma vez, e a resposta vale para os próximos links | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Link previews | None | The links you copy, without known tracking parameters; sensitive and local network links are left out | The page of the link and the third parties it loads from, which see your IP address; the interactive preview asks once, and the answer counts for the next links | No | No |"
+   ],
+   "pt": [
+    "| Prévia de links | Nenhuma | Os links que você copia, sem os parâmetros de rastreio conhecidos; links sensíveis e da rede local ficam de fora | A página do link e os terceiros que ela carrega, que veem o seu endereço IP; a prévia interativa pergunta uma vez, e a resposta vale para os próximos links | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Link previews | None | The links you copy, without known tracking parameters; sensitive and local network links are left out | The page of the link and the third parties it loads from, which see your IP address; the interactive preview asks once, and the answer counts for the next links | No | No |"
+   ],
+   "pt": [
+    "| Prévia de links | Nenhuma | Os links que você copia, sem os parâmetros de rastreio conhecidos; links sensíveis e da rede local ficam de fora | A página do link e os terceiros que ela carrega, que veem o seu endereço IP; a prévia interativa pergunta uma vez, e a resposta vale para os próximos links | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "New version notice",
+  "pt": "Aviso de versão nova",
+  "readme": {
+   "en": [
+    "| New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |"
+   ],
+   "pt": [
+    "| Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhuma",
+  "readme": {
+   "en": [
+    "| New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |"
+   ],
+   "pt": [
+    "| Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "api.github.com, at most once a day and when you check",
+  "pt": "api.github.com, no máximo uma vez por dia e quando você verifica",
+  "readme": {
+   "en": [
+    "| New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |"
+   ],
+   "pt": [
+    "| Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |"
+   ],
+   "pt": [
+    "| Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "Yes",
+  "pt": "Sim",
+  "readme": {
+   "en": [
+    "| New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |"
+   ],
+   "pt": [
+    "| Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "Clipboard history",
+  "pt": "Histórico da área de transferência",
+  "readme": {
+   "en": [
+    "| Clipboard history | Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |"
+   ],
+   "pt": [
+    "| Histórico da área de transferência | Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps",
+  "pt": "Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps",
+  "readme": {
+   "en": [
+    "| Clipboard history | Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |"
+   ],
+   "pt": [
+    "| Histórico da área de transferência | Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Clipboard history | Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |"
+   ],
+   "pt": [
+    "| Histórico da área de transferência | Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Clipboard history | Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |"
+   ],
+   "pt": [
+    "| Histórico da área de transferência | Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (saving to disk off)",
+  "pt": "Sim (salvar no disco desligado)",
+  "readme": {
+   "en": [
+    "| Clipboard history | Accessibility, to paste directly into the app and for Stack to see the ⌘V you press in other apps | What you copy, kept in memory; if you turn on saving, encrypted on disk with the key in the Keychain. Reads the text in images on this Mac | None | No | Yes (saving to disk off) |"
+   ],
+   "pt": [
+    "| Histórico da área de transferência | Acessibilidade, para colar direto no app e para a Pilha ver o ⌘V que você tecla em outros apps | O que você copia, guardado na memória; se você ligar o salvamento, cifrado no disco com a chave nas Chaves. Lê o texto das imagens neste Mac | Nenhum | Não | Sim (salvar no disco desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Capture and recording",
+  "pt": "Captura e gravação",
+  "readme": {
+   "en": [
+    "| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas`, and those older than 3 days are deleted when the app opens or at a later capture. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring or Accessibility is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |"
+   ],
+   "pt": [
+    "| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher; capturas não salvas ficam em `~/Library/Caches/Beiral/Capturas`, e as de mais de 3 dias são apagadas quando o app abre ou numa captura seguinte. O estúdio de gravação, ligado de fábrica, também anota o cursor e os cliques para o zoom automático e, se o Monitoramento de Entrada ou a Acessibilidade já estiver liberado, o instante de cada tecla (não qual foi) | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes",
+  "pt": "Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas",
+  "readme": {
+   "en": [
+    "| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas`, and those older than 3 days are deleted when the app opens or at a later capture. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring or Accessibility is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |"
+   ],
+   "pt": [
+    "| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher; capturas não salvas ficam em `~/Library/Caches/Beiral/Capturas`, e as de mais de 3 dias são apagadas quando o app abre ou numa captura seguinte. O estúdio de gravação, ligado de fábrica, também anota o cursor e os cliques para o zoom automático e, se o Monitoramento de Entrada ou a Acessibilidade já estiver liberado, o instante de cada tecla (não qual foi) | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas`, and those older than 3 days are deleted when the app opens or at a later capture. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring or Accessibility is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |"
+   ],
+   "pt": [
+    "| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher; capturas não salvas ficam em `~/Library/Caches/Beiral/Capturas`, e as de mais de 3 dias são apagadas quando o app abre ou numa captura seguinte. O estúdio de gravação, ligado de fábrica, também anota o cursor e os cliques para o zoom automático e, se o Monitoramento de Entrada ou a Acessibilidade já estiver liberado, o instante de cada tecla (não qual foi) | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |"
+   ]
+  }
+ },
+ {
+  "en": "No, unless you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5",
+  "pt": "Não, a menos que você passe ⇧⌘3, ⇧⌘4 e ⇧⌘5 para ele",
+  "readme": {
+   "en": [
+    "| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas`, and those older than 3 days are deleted when the app opens or at a later capture. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring or Accessibility is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |"
+   ],
+   "pt": [
+    "| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher; capturas não salvas ficam em `~/Library/Caches/Beiral/Capturas`, e as de mais de 3 dias são apagadas quando o app abre ou numa captura seguinte. O estúdio de gravação, ligado de fábrica, também anota o cursor e os cliques para o zoom automático e, se o Monitoramento de Entrada ou a Acessibilidade já estiver liberado, o instante de cada tecla (não qual foi) | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (microphone, camera and keystrokes off)",
+  "pt": "Sim (microfone, câmera e teclas desligados)",
+  "readme": {
+   "en": [
+    "| Capture and recording | Screen Recording; Accessibility for automatic scrolling; Microphone, Camera and Input Monitoring only if you turn on sound, camera or keystrokes | Saves captures and recordings to `~/Pictures/Beiral` or the folder you choose; captures you do not save stay in `~/Library/Caches/Beiral/Capturas`, and those older than 3 days are deleted when the app opens or at a later capture. The recording studio, on from the factory, also notes the pointer and clicks for automatic zoom and, if Input Monitoring or Accessibility is already granted, the instant of each keystroke (not which key) | None | No. Only if you hand it ⇧⌘3, ⇧⌘4 and ⇧⌘5, it runs a helper from a private framework to apply the change | Yes (microphone, camera and keystrokes off) |"
+   ],
+   "pt": [
+    "| Captura e gravação | Gravação de Tela; Acessibilidade para a rolagem automática; Microfone, Câmera e Monitoramento de Entrada só se você ligar som, câmera ou teclas | Salva capturas e gravações em `~/Pictures/Beiral` ou na pasta que você escolher; capturas não salvas ficam em `~/Library/Caches/Beiral/Capturas`, e as de mais de 3 dias são apagadas quando o app abre ou numa captura seguinte. O estúdio de gravação, ligado de fábrica, também anota o cursor e os cliques para o zoom automático e, se o Monitoramento de Entrada ou a Acessibilidade já estiver liberado, o instante de cada tecla (não qual foi) | Nenhum | Não. Só se você passar ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, ele roda um auxiliar de um framework privado para aplicar a troca | Sim (microfone, câmera e teclas desligados) |"
+   ]
+  }
+ },
+ {
+  "en": "Volume and brightness notices",
+  "pt": "Avisos de volume e brilho",
+  "readme": {
+   "en": [
+    "| Volume and brightness notices | Accessibility, only to replace the macOS notice | Volume, brightness, Caps Lock and, with the permission, the media keys | None | Yes: DisplayServices, for brightness | Yes (replacing the macOS notice off) |"
+   ],
+   "pt": [
+    "| Avisos de volume e brilho | Acessibilidade, só para substituir o aviso do macOS | Volume, brilho, Caps Lock e, com a permissão, as teclas de mídia | Nenhum | Sim: DisplayServices, para o brilho | Sim (substituir o aviso do macOS desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Accessibility, only to replace the macOS notice",
+  "pt": "Acessibilidade, só para substituir o aviso do macOS",
+  "readme": {
+   "en": [
+    "| Volume and brightness notices | Accessibility, only to replace the macOS notice | Volume, brightness, Caps Lock and, with the permission, the media keys | None | Yes: DisplayServices, for brightness | Yes (replacing the macOS notice off) |"
+   ],
+   "pt": [
+    "| Avisos de volume e brilho | Acessibilidade, só para substituir o aviso do macOS | Volume, brilho, Caps Lock e, com a permissão, as teclas de mídia | Nenhum | Sim: DisplayServices, para o brilho | Sim (substituir o aviso do macOS desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Volume and brightness notices | Accessibility, only to replace the macOS notice | Volume, brightness, Caps Lock and, with the permission, the media keys | None | Yes: DisplayServices, for brightness | Yes (replacing the macOS notice off) |"
+   ],
+   "pt": [
+    "| Avisos de volume e brilho | Acessibilidade, só para substituir o aviso do macOS | Volume, brilho, Caps Lock e, com a permissão, as teclas de mídia | Nenhum | Sim: DisplayServices, para o brilho | Sim (substituir o aviso do macOS desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes: DisplayServices",
+  "pt": "Sim: DisplayServices",
+  "readme": {
+   "en": [
+    "| Volume and brightness notices | Accessibility, only to replace the macOS notice | Volume, brightness, Caps Lock and, with the permission, the media keys | None | Yes: DisplayServices, for brightness | Yes (replacing the macOS notice off) |"
+   ],
+   "pt": [
+    "| Avisos de volume e brilho | Acessibilidade, só para substituir o aviso do macOS | Volume, brilho, Caps Lock e, com a permissão, as teclas de mídia | Nenhum | Sim: DisplayServices, para o brilho | Sim (substituir o aviso do macOS desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (replacing the macOS notice off)",
+  "pt": "Sim (substituir o aviso do macOS desligado)",
+  "readme": {
+   "en": [
+    "| Volume and brightness notices | Accessibility, only to replace the macOS notice | Volume, brightness, Caps Lock and, with the permission, the media keys | None | Yes: DisplayServices, for brightness | Yes (replacing the macOS notice off) |"
+   ],
+   "pt": [
+    "| Avisos de volume e brilho | Acessibilidade, só para substituir o aviso do macOS | Volume, brilho, Caps Lock e, com a permissão, as teclas de mídia | Nenhum | Sim: DisplayServices, para o brilho | Sim (substituir o aviso do macOS desligado) |"
+   ]
+  }
+ },
+ {
+  "en": "Per-app volume",
+  "pt": "Volume por app",
+  "readme": {
+   "en": [
+    "| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check and request the permission, and `responsibility_get_pid_responsible_for_pid`, to find which app each sound comes from | Yes (acts only below 100%) |"
+   ],
+   "pt": [
+    "| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar e pedir a permissão, e `responsibility_get_pid_responsible_for_pid`, para saber de qual app vem cada som | Sim (só age abaixo de 100%) |"
+   ]
+  }
+ },
+ {
+  "en": "System Audio Recording, on the first adjustment",
+  "pt": "Gravação de Áudio do Sistema, no primeiro ajuste",
+  "readme": {
+   "en": [
+    "| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check and request the permission, and `responsibility_get_pid_responsible_for_pid`, to find which app each sound comes from | Yes (acts only below 100%) |"
+   ],
+   "pt": [
+    "| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar e pedir a permissão, e `responsibility_get_pid_responsible_for_pid`, para saber de qual app vem cada som | Sim (só age abaixo de 100%) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check and request the permission, and `responsibility_get_pid_responsible_for_pid`, to find which app each sound comes from | Yes (acts only below 100%) |"
+   ],
+   "pt": [
+    "| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar e pedir a permissão, e `responsibility_get_pid_responsible_for_pid`, para saber de qual app vem cada som | Sim (só age abaixo de 100%) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes: TCC and a process lookup",
+  "pt": "Sim: TCC e uma consulta de processo",
+  "readme": {
+   "en": [
+    "| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check and request the permission, and `responsibility_get_pid_responsible_for_pid`, to find which app each sound comes from | Yes (acts only below 100%) |"
+   ],
+   "pt": [
+    "| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar e pedir a permissão, e `responsibility_get_pid_responsible_for_pid`, para saber de qual app vem cada som | Sim (só age abaixo de 100%) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (acts only below 100%)",
+  "pt": "Sim (só age abaixo de 100%)",
+  "readme": {
+   "en": [
+    "| Per-app volume | System Audio Recording, on the first adjustment | The sound of the app you turned down, to change its volume; nothing is recorded | None | Yes: TCC, to check and request the permission, and `responsibility_get_pid_responsible_for_pid`, to find which app each sound comes from | Yes (acts only below 100%) |"
+   ],
+   "pt": [
+    "| Volume por app | Gravação de Áudio do Sistema, no primeiro ajuste | O som do app que você abaixou, para mudar o volume dele; nada é gravado | Nenhum | Sim: TCC, para consultar e pedir a permissão, e `responsibility_get_pid_responsible_for_pid`, para saber de qual app vem cada som | Sim (só age abaixo de 100%) |"
+   ]
+  }
+ },
+ {
+  "en": "Headphones and Bluetooth notice",
+  "pt": "Aviso de fones e Bluetooth",
+  "readme": {
+   "en": [
+    "| Headphones and Bluetooth notice | Bluetooth | Accessory name and battery level | None | Yes: an undocumented IOKit function for accessory batteries | No |"
+   ],
+   "pt": [
+    "| Aviso de fones e Bluetooth | Bluetooth | Nome e bateria do acessório | Nenhum | Sim: uma função não documentada do IOKit para a bateria dos acessórios | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Bluetooth",
+  "pt": "Bluetooth",
+  "readme": {
+   "en": [
+    "| Headphones and Bluetooth notice | Bluetooth | Accessory name and battery level | None | Yes: an undocumented IOKit function for accessory batteries | No |"
+   ],
+   "pt": [
+    "| Aviso de fones e Bluetooth | Bluetooth | Nome e bateria do acessório | Nenhum | Sim: uma função não documentada do IOKit para a bateria dos acessórios | Não |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Headphones and Bluetooth notice | Bluetooth | Accessory name and battery level | None | Yes: an undocumented IOKit function for accessory batteries | No |"
+   ],
+   "pt": [
+    "| Aviso de fones e Bluetooth | Bluetooth | Nome e bateria do acessório | Nenhum | Sim: uma função não documentada do IOKit para a bateria dos acessórios | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Yes: an IOKit battery function",
+  "pt": "Sim: uma função de bateria do IOKit",
+  "readme": {
+   "en": [
+    "| Headphones and Bluetooth notice | Bluetooth | Accessory name and battery level | None | Yes: an undocumented IOKit function for accessory batteries | No |"
+   ],
+   "pt": [
+    "| Aviso de fones e Bluetooth | Bluetooth | Nome e bateria do acessório | Nenhum | Sim: uma função não documentada do IOKit para a bateria dos acessórios | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Headphones and Bluetooth notice | Bluetooth | Accessory name and battery level | None | Yes: an undocumented IOKit function for accessory batteries | No |"
+   ],
+   "pt": [
+    "| Aviso de fones e Bluetooth | Bluetooth | Nome e bateria do acessório | Nenhum | Sim: uma função não documentada do IOKit para a bateria dos acessórios | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Download progress",
+  "pt": "Progresso de downloads",
+  "readme": {
+   "en": [
+    "| Download progress | Downloads folder | Names and sizes of the temporary files of downloads in progress | None | No | No |"
+   ],
+   "pt": [
+    "| Progresso de downloads | Pasta Downloads | Nomes e tamanhos dos arquivos temporários dos downloads em andamento | Nenhum | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Downloads folder",
+  "pt": "Pasta Downloads",
+  "readme": {
+   "en": [
+    "| Download progress | Downloads folder | Names and sizes of the temporary files of downloads in progress | None | No | No |"
+   ],
+   "pt": [
+    "| Progresso de downloads | Pasta Downloads | Nomes e tamanhos dos arquivos temporários dos downloads em andamento | Nenhum | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Download progress | Downloads folder | Names and sizes of the temporary files of downloads in progress | None | No | No |"
+   ],
+   "pt": [
+    "| Progresso de downloads | Pasta Downloads | Nomes e tamanhos dos arquivos temporários dos downloads em andamento | Nenhum | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Download progress | Downloads folder | Names and sizes of the temporary files of downloads in progress | None | No | No |"
+   ],
+   "pt": [
+    "| Progresso de downloads | Pasta Downloads | Nomes e tamanhos dos arquivos temporários dos downloads em andamento | Nenhum | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Download progress | Downloads folder | Names and sizes of the temporary files of downloads in progress | None | No | No |"
+   ],
+   "pt": [
+    "| Progresso de downloads | Pasta Downloads | Nomes e tamanhos dos arquivos temporários dos downloads em andamento | Nenhum | Não | Não |"
+   ]
+  }
+ },
+ {
+  "en": "Calendar and reminders",
+  "pt": "Calendário e lembretes",
+  "readme": {
+   "en": [
+    "| Calendar and reminders | Calendar and Reminders, when you click to allow | Shows, creates and deletes events; shows, creates and completes reminders | None of its own; macOS syncs your accounts | No | Yes |"
+   ],
+   "pt": [
+    "| Calendário e lembretes | Calendário e Lembretes, quando você clica para permitir | Mostra, cria e apaga eventos; mostra, cria e conclui lembretes | Nenhum próprio; o macOS sincroniza as suas contas | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "Calendar and Reminders",
+  "pt": "Calendário e Lembretes",
+  "readme": {
+   "en": [
+    "| Calendar and reminders | Calendar and Reminders, when you click to allow | Shows, creates and deletes events; shows, creates and completes reminders | None of its own; macOS syncs your accounts | No | Yes |"
+   ],
+   "pt": [
+    "| Calendário e lembretes | Calendário e Lembretes, quando você clica para permitir | Mostra, cria e apaga eventos; mostra, cria e conclui lembretes | Nenhum próprio; o macOS sincroniza as suas contas | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "None of its own; macOS syncs your accounts",
+  "pt": "Nenhum próprio; o macOS sincroniza suas contas",
+  "readme": {
+   "en": [
+    "| Calendar and reminders | Calendar and Reminders, when you click to allow | Shows, creates and deletes events; shows, creates and completes reminders | None of its own; macOS syncs your accounts | No | Yes |"
+   ],
+   "pt": [
+    "| Calendário e lembretes | Calendário e Lembretes, quando você clica para permitir | Mostra, cria e apaga eventos; mostra, cria e conclui lembretes | Nenhum próprio; o macOS sincroniza as suas contas | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Calendar and reminders | Calendar and Reminders, when you click to allow | Shows, creates and deletes events; shows, creates and completes reminders | None of its own; macOS syncs your accounts | No | Yes |"
+   ],
+   "pt": [
+    "| Calendário e lembretes | Calendário e Lembretes, quando você clica para permitir | Mostra, cria e apaga eventos; mostra, cria e conclui lembretes | Nenhum próprio; o macOS sincroniza as suas contas | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "Yes",
+  "pt": "Sim",
+  "readme": {
+   "en": [
+    "| Calendar and reminders | Calendar and Reminders, when you click to allow | Shows, creates and deletes events; shows, creates and completes reminders | None of its own; macOS syncs your accounts | No | Yes |"
+   ],
+   "pt": [
+    "| Calendário e lembretes | Calendário e Lembretes, quando você clica para permitir | Mostra, cria e apaga eventos; mostra, cria e conclui lembretes | Nenhum próprio; o macOS sincroniza as suas contas | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "Mirror",
+  "pt": "Espelho (Mirror)",
+  "readme": {
+   "en": [
+    "| Mirror | Camera, when you first turn it on | Shows the camera; records nothing | None | No | Yes (camera off until you turn it on) |"
+   ],
+   "pt": [
+    "| Espelho (Mirror) | Câmera, na primeira vez que você o liga | Mostra a câmera; não grava nada | Nenhum | Não | Sim (câmera desligada até você ligar) |"
+   ]
+  }
+ },
+ {
+  "en": "Camera",
+  "pt": "Câmera",
+  "readme": {
+   "en": [
+    "| Mirror | Camera, when you first turn it on | Shows the camera; records nothing | None | No | Yes (camera off until you turn it on) |"
+   ],
+   "pt": [
+    "| Espelho (Mirror) | Câmera, na primeira vez que você o liga | Mostra a câmera; não grava nada | Nenhum | Não | Sim (câmera desligada até você ligar) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Mirror | Camera, when you first turn it on | Shows the camera; records nothing | None | No | Yes (camera off until you turn it on) |"
+   ],
+   "pt": [
+    "| Espelho (Mirror) | Câmera, na primeira vez que você o liga | Mostra a câmera; não grava nada | Nenhum | Não | Sim (câmera desligada até você ligar) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Mirror | Camera, when you first turn it on | Shows the camera; records nothing | None | No | Yes (camera off until you turn it on) |"
+   ],
+   "pt": [
+    "| Espelho (Mirror) | Câmera, na primeira vez que você o liga | Mostra a câmera; não grava nada | Nenhum | Não | Sim (câmera desligada até você ligar) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (camera off until you turn it on)",
+  "pt": "Sim (câmera desligada até você ligar)",
+  "readme": {
+   "en": [
+    "| Mirror | Camera, when you first turn it on | Shows the camera; records nothing | None | No | Yes (camera off until you turn it on) |"
+   ],
+   "pt": [
+    "| Espelho (Mirror) | Câmera, na primeira vez que você o liga | Mostra a câmera; não grava nada | Nenhum | Não | Sim (câmera desligada até você ligar) |"
+   ]
+  }
+ },
+ {
+  "en": "Prompter",
+  "pt": "Prompter",
+  "readme": {
+   "en": [
+    "| Prompter | Microphone and Speech Recognition, only to follow your voice | Your scripts; speech is recognized on the Mac | None | No | Yes (scrolls by speed until you choose voice) |"
+   ],
+   "pt": [
+    "| Prompter | Microfone e Reconhecimento de Fala, só para seguir a sua voz | Os seus roteiros; a fala é reconhecida no Mac | Nenhum | Não | Sim (rola por velocidade até você escolher a voz) |"
+   ]
+  }
+ },
+ {
+  "en": "Microphone and Speech Recognition, only to follow your voice",
+  "pt": "Microfone e Reconhecimento de Fala, só para seguir sua voz",
+  "readme": {
+   "en": [
+    "| Prompter | Microphone and Speech Recognition, only to follow your voice | Your scripts; speech is recognized on the Mac | None | No | Yes (scrolls by speed until you choose voice) |"
+   ],
+   "pt": [
+    "| Prompter | Microfone e Reconhecimento de Fala, só para seguir a sua voz | Os seus roteiros; a fala é reconhecida no Mac | Nenhum | Não | Sim (rola por velocidade até você escolher a voz) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Prompter | Microphone and Speech Recognition, only to follow your voice | Your scripts; speech is recognized on the Mac | None | No | Yes (scrolls by speed until you choose voice) |"
+   ],
+   "pt": [
+    "| Prompter | Microfone e Reconhecimento de Fala, só para seguir a sua voz | Os seus roteiros; a fala é reconhecida no Mac | Nenhum | Não | Sim (rola por velocidade até você escolher a voz) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Prompter | Microphone and Speech Recognition, only to follow your voice | Your scripts; speech is recognized on the Mac | None | No | Yes (scrolls by speed until you choose voice) |"
+   ],
+   "pt": [
+    "| Prompter | Microfone e Reconhecimento de Fala, só para seguir a sua voz | Os seus roteiros; a fala é reconhecida no Mac | Nenhum | Não | Sim (rola por velocidade até você escolher a voz) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (voice off)",
+  "pt": "Sim (voz desligada)",
+  "readme": {
+   "en": [
+    "| Prompter | Microphone and Speech Recognition, only to follow your voice | Your scripts; speech is recognized on the Mac | None | No | Yes (scrolls by speed until you choose voice) |"
+   ],
+   "pt": [
+    "| Prompter | Microfone e Reconhecimento de Fala, só para seguir a sua voz | Os seus roteiros; a fala é reconhecida no Mac | Nenhum | Não | Sim (rola por velocidade até você escolher a voz) |"
+   ]
+  }
+ },
+ {
+  "en": "Send a note to Apple Notes",
+  "pt": "Enviar nota para o app Notas",
+  "readme": {
+   "en": [
+    "| Send a note to Apple Notes | Automation (Notes) | Creates the note in the Notes app | None | No | Yes (only when you ask) |"
+   ],
+   "pt": [
+    "| Enviar nota para o app Notas | Automação (Notas) | Cria a nota no app Notas | Nenhum | Não | Sim (só quando você pede) |"
+   ]
+  }
+ },
+ {
+  "en": "Automation (Notes)",
+  "pt": "Automação (Notas)",
+  "readme": {
+   "en": [
+    "| Send a note to Apple Notes | Automation (Notes) | Creates the note in the Notes app | None | No | Yes (only when you ask) |"
+   ],
+   "pt": [
+    "| Enviar nota para o app Notas | Automação (Notas) | Cria a nota no app Notas | Nenhum | Não | Sim (só quando você pede) |"
+   ]
+  }
+ },
+ {
+  "en": "None",
+  "pt": "Nenhum",
+  "readme": {
+   "en": [
+    "| Send a note to Apple Notes | Automation (Notes) | Creates the note in the Notes app | None | No | Yes (only when you ask) |"
+   ],
+   "pt": [
+    "| Enviar nota para o app Notas | Automação (Notas) | Cria a nota no app Notas | Nenhum | Não | Sim (só quando você pede) |"
+   ]
+  }
+ },
+ {
+  "en": "No",
+  "pt": "Não",
+  "readme": {
+   "en": [
+    "| Send a note to Apple Notes | Automation (Notes) | Creates the note in the Notes app | None | No | Yes (only when you ask) |"
+   ],
+   "pt": [
+    "| Enviar nota para o app Notas | Automação (Notas) | Cria a nota no app Notas | Nenhum | Não | Sim (só quando você pede) |"
+   ]
+  }
+ },
+ {
+  "en": "Yes (only when you ask)",
+  "pt": "Sim (só quando você pede)",
+  "readme": {
+   "en": [
+    "| Send a note to Apple Notes | Automation (Notes) | Creates the note in the Notes app | None | No | Yes (only when you ask) |"
+   ],
+   "pt": [
+    "| Enviar nota para o app Notas | Automação (Notas) | Cria a nota no app Notas | Nenhum | Não | Sim (só quando você pede) |"
+   ]
+  }
+ },
+ {
+  "en": "Full table in the README, with what each feature reads and writes",
+  "pt": "Tabela completa no README, com o que cada recurso lê e grava"
+ },
+ {
+  "en": "Common questions",
+  "pt": "Perguntas frequentes"
+ },
+ {
+  "en": "Does my Mac need a notch?",
+  "pt": "Meu Mac precisa ter notch?"
+ },
+ {
+  "en": "No. On a screen without one, Beiral uses the top of the screen.",
+  "pt": "Não. Em uma tela sem notch, o Beiral usa o topo da tela.",
+  "readme": {
+   "en": [
+    "Beiral is an open-source Mac app that turns the notch, or the top of a screen without one, into a place for your music, files, clipboard history, screen captures and small widgets."
+   ],
+   "pt": [
+    "O Beiral é um app de código aberto para Mac que transforma o notch, ou o topo de uma tela sem ele, em um lugar para a música, os arquivos, o histórico do que você copiou, as capturas de tela e pequenos widgets."
+   ]
+  }
+ },
+ {
+  "en": "Why does macOS warn me on first launch?",
+  "pt": "Por que o macOS avisa na primeira abertura?"
+ },
+ {
+  "en": "Because the app is not notarized by Apple. Both ways to open it are under First launch.",
+  "pt": "Porque o app não é notarizado pela Apple. Os dois caminhos para abrir estão em Primeira abertura.",
+  "readme": {
+   "en": [
+    "The app is **not notarized by Apple**, so macOS may block a copy downloaded with a browser. After checking that it came from this repository, choose one of these:"
+   ],
+   "pt": [
+    "O app **não é notarizado pela Apple**, então o macOS pode bloquear uma cópia baixada pelo navegador. Depois de conferir que ela veio deste repositório, escolha um caminho:"
+   ]
+  }
+ },
+ {
+  "en": "Does Beiral collect data?",
+  "pt": "O Beiral coleta dados?"
+ },
+ {
+  "en": "It collects no usage data. What your shortcuts, scripts and Terminal sessions do is up to you.",
+  "pt": "Não coleta dados de uso. O que seus atalhos, scripts e sessões do Terminal fazem é com você.",
+  "readme": {
+   "en": [
+    "Beiral collects no usage data, has no account and has no server of its own. The app uses the internet only for the items in the table above. What your shortcuts, scripts and Terminal sessions do is up to you."
+   ],
+   "pt": [
+    "O Beiral não coleta dados de uso, não tem conta nem servidor próprio. O app usa a internet só para os itens da tabela acima. O que os seus atalhos, scripts e sessões do Terminal fazem é com você."
+   ]
+  }
+ },
+ {
+  "en": "Which languages does it speak?",
+  "pt": "Em que idiomas ele está?"
+ },
+ {
+  "en": "English and Brazilian Portuguese. It follows the first of the two in your Mac’s language list, and uses English if neither is there. To change it, open Settings › General › Language and relaunch the app.",
+  "pt": "Inglês e português do Brasil. Ele segue o primeiro dos dois na lista de idiomas do Mac e usa inglês se nenhum estiver lá. Para trocar, abra Ajustes › Geral › Idioma e reabra o app.",
+  "readme": {
+   "en": [
+    "The interface is in English and Brazilian Portuguese. Beiral follows the first of the two in your Mac's language list, and uses English if neither is there. To choose one, open **Settings › General › Language** and relaunch the app."
+   ],
+   "pt": [
+    "A interface existe em inglês e em português do Brasil. O Beiral segue o primeiro dos dois na lista de idiomas do Mac e usa inglês se nenhum estiver lá. Para escolher, abra **Ajustes › Geral › Idioma** e reabra o app."
+   ]
+  }
+ },
+ {
+  "en": "How do I update?",
+  "pt": "Como atualizo?"
+ },
+ {
+  "en": "Run the same install command. The new version notice is on by default.",
+  "pt": "Rode o mesmo comando de instalação. O aviso de versão nova vem ligado.",
+  "readme": {
+   "en": [
+    "Run the same command to install or update. The script downloads the latest release, checks the SHA-256 of the disk image and that the app is signed with the certificate of the Beiral releases, copies it to `/Applications` (or updates the copy in `~/Applications`), removes the quarantine flag and opens it. If the installed version is newer, or is the same and signed with that certificate, nothing is changed; a copy of the same version that is not the release one is replaced. To install a specific version, replace `| bash` with `| BEIRAL_VERSION=1.0.0 bash`.",
+    "| New version notice | None | The number of the latest release | `api.github.com`, at most once a day and when you click Check Now | No | Yes |"
+   ],
+   "pt": [
+    "Rode o mesmo comando para instalar ou atualizar. O script baixa a última versão, confere o SHA-256 da imagem de disco e se o app está assinado com o certificado das releases do Beiral, copia o app para `/Applications` (ou atualiza a cópia em `~/Applications`), remove a marca de quarentena e abre. Se a versão instalada for mais nova, ou for a mesma e estiver assinada com esse certificado, nada muda; uma cópia da mesma versão que não seja a da release é substituída. Para instalar uma versão específica, troque `| bash` por `| BEIRAL_VERSION=1.0.0 bash`.",
+    "| Aviso de versão nova | Nenhuma | O número da última versão publicada | `api.github.com`, no máximo uma vez por dia e quando você clica em Verificar agora | Não | Sim |"
+   ]
+  }
+ },
+ {
+  "en": "Is the code open?",
+  "pt": "O código é aberto?"
+ },
+ {
+  "en": "Yes, under the MIT License. See the repository",
+  "pt": "Sim, com licença MIT. Veja o repositório",
+  "readme": {
+   "en": [
+    "[MIT](LICENSE). Licenses of the code from other projects are in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)."
+   ],
+   "pt": [
+    "[MIT](LICENSE). As licenças do código de outros projetos estão em [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)."
+   ]
+  }
+ },
+ {
+  "en": "Beiral",
+  "pt": "Beiral"
+ },
+ {
+  "en": "GitHub MIT License",
+  "pt": "GitHub Licença MIT"
+ }
+]

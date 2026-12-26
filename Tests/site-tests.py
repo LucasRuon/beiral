@@ -1,12 +1,43 @@
 #!/usr/bin/env python3
 """Proofs of the site (checks C54 to C59): one "ok - ..." line each, exit 1 when any of them fails.
 
-Run from anywhere with Python, Playwright (Chromium) and PyYAML. axe-core is read from a local file, never a CDN:
+Run from anywhere with Python, Playwright (Chromium), PyYAML, Pillow and NumPy. axe-core is read from a local file,
+never a CDN:
 
     npm install --prefix ~/.cache/beiral-site-tests axe-core@4
     python3 Tests/site-tests.py                      # AXE_JS=/path/to/axe.min.js points at another copy
 
-C54 also needs the recording of the real app (.reanimate/beiral/, not versioned), Bun and the /reanimate scripts.
+C54 also needs Bun, the /reanimate scripts and, per movement (open, switch, drop), a recording of the real app under
+.reanimate/beiral/<movement>/ref/ (not versioned):
+
+    <the video>          anywhere outside a capture folder, for example ref/source.mov
+    ref/frames/          bun frames.ts --in <the video> --out ref/frames --fps 60 [--start, --end, --crop, --width]
+    ref/source.json      {"app": "Beiral", "version": "1.0.0", "commit": "<of the recorded build>",
+                          "date": "YYYY-MM-DD", "sha256": "<of the video>"}
+
+Record with sample data only, over a plain light background, cropped like the page's `#stage` (640 by 240, the notch
+centred at the top, the open notch as wide as the crop).
+
+C54 refuses a reference whose video is missing or is not the one in source.json, whose frames are not the ones
+extracted from that video, which has a capture.json (what /reanimate writes when it captures a page) beside the frames
+or the video, or whose frames are the same as the page's own capture. That ties the frames to one file and stops the
+page from being compared with itself. It does NOT prove the video shows the app: a recording of another version, of a
+mock-up or of a re-encoded and resized capture of the page, with a manifest written to match, passes. Whoever records
+is answering for what source.json says.
+
+The motion is compared twice, after both sets of frames are cut to start at their own movement (a recording has no
+trigger time). /reanimate compare.ts: start, end and duration within 80 ms. Then, read from the pixels
+of both: which edges of the notch move (open) or which way the change travels (switch, drop), the average moment of
+each stage (the shape and the content; the header and the body), their order and spacing, and the kind of easing (the
+normalised curve, and whether it goes past the end). Stages closer than 20 ms in the recording have no order, a spacing
+may differ by 35 ms, and easing is told apart only by kind: two springs with close parameters look the same. Both
+comparisons read pixels: a recording whose colours have much more or less contrast than the page can fail on timing
+with the same motion, and then the crop or the recording has to be looked at, not the limits.
+
+C57 compares the title, the description and every heading, paragraph, list item and table cell of the page (not the
+labels of the demonstration's buttons) with Tests/site-claims.json, where each claim is written in both languages beside
+the README paragraph, bullet or table row that supports it. A change on either side fails until someone reads the claim
+against the README again and updates that file by hand. Entries without "readme" are headings and labels.
 
 What the proofs expect from the page, besides what a visitor reads: the notch is `#notch` with `data-state` open or
 closed, inside `#stage`; the closed notch has a button to open it (`data-opens-notch`); the areas are tabs (`#tab-home`,
@@ -16,6 +47,7 @@ and the "Drop a file" button `#drop-button`; in `#panel-widgets` each widget has
 
 The names of the areas and of the widgets are read from the app's sources and from its Portuguese strings.
 """
+import hashlib
 import json
 import os
 import re
@@ -23,12 +55,16 @@ import shutil
 import subprocess
 import sys
 from contextlib import contextmanager
+from datetime import datetime, timedelta
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
+import numpy as np
+from PIL import Image
 from playwright.sync_api import sync_playwright
 import yaml
 
@@ -73,6 +109,11 @@ OPEN = {"en": "Open the notch", "pt": "Abrir o notch"}
 DROP = {"en": "Drop a file", "pt": "Soltar um arquivo"}
 COPY = {"en": "Copy", "pt": "Copiar"}
 DOWNLOAD = {"en": "Download for Mac", "pt": "Baixar para Mac"}
+# What the player's button is called while the music plays and while it is paused (the app's own strings).
+PLAYER = {"en": ("Pause", "Play"), "pt": ("Pausar", "Tocar")}
+# How long the notch waits to close after the pointer leaves, in ms, as the app sets it.
+CLOSE_DELAY = round(1000 * float(re.search(r"defaultCloseDelay = ([\d.]+)",
+                                           (ROOT / "Sources/Beiral/Settings/Preferences.swift").read_text())[1]))
 
 # What the page has to say in each language (criterion 51; first launch is criterion 31).
 CONTENT = {
@@ -105,7 +146,7 @@ class Site:
         self.browser, self.url = browser, url
 
     @contextmanager
-    def page(self, lang="en", width=1440, height=900, **options):
+    def page(self, lang="en", width=1440, height=900, clock=False, **options):
         context = self.browser.new_context(viewport={"width": width, "height": height},
                                            **{"locale": "en-US", **options})
         # Never touch the real clipboard: keep what the page writes.
@@ -120,9 +161,12 @@ class Site:
         # Generous limits: they only matter on a busy machine, and no proof depends on how long a load takes.
         context.set_default_timeout(90_000)
         page = context.new_page()
+        if clock:
+            page.clock.install()  # the page's timers only run ahead when the proof says so
         page.errors, page.requests = [], []
         page.on("pageerror", lambda error: page.errors.append(str(error)))
         page.on("request", lambda request: page.requests.append(request.url))
+        page.on("websocket", lambda socket: page.requests.append(socket.url))
         page.on("response", lambda response: response.status >= 400 and page.errors.append(
             f"{response.status} {response.url}"))
         try:
@@ -224,6 +268,113 @@ def check_areas(page, lang, activate):
 
 # C55: criterion 48 -------------------------------------------------------------------------------------------------
 
+def check_player(page, lang):
+    """The play button is named after what a press does, has no pressed state, and keeps both through a switch."""
+    tab(page, lang, 0).click()
+    settle(page)
+    panel = page.locator("#panel-home")
+    other = "pt" if lang == "en" else "en"
+    button = panel.locator("button.play")
+    for playing, then in ((0, 1), (1, 0)):
+        if state(page) == "closed":  # a click on the language switch is a click outside the notch
+            page.get_by_role("button", name=OPEN[lang], exact=True).click()
+            settle(page)
+        named = panel.get_by_role("button", name=PLAYER[lang][playing], exact=True)
+        assert named.count() == 1, f"{lang}: no button named {PLAYER[lang][playing]!r}"
+        assert button.get_attribute("aria-pressed") is None, "a name that changes and a pressed state contradict"
+        named.click()
+        assert button.get_attribute("aria-label") == PLAYER[lang][then]
+        for code, shown in ((other, other), (lang, lang)):
+            page.get_by_role("button", name=code.upper(), exact=True).dispatch_event("click")
+            assert button.get_attribute("aria-label") == PLAYER[shown][then], (code, button.get_attribute("aria-label"))
+    page.get_by_role("button", name=OPEN[lang], exact=True).click()
+    settle(page)
+
+
+def drop_file(page, lang, activate):
+    """From another area, "Drop a file" shows the Shelf and leaves one more file there."""
+    before = files_in_shelf(page)
+    activate(tab(page, lang, 2))
+    settle(page)
+    assert shown_area(page) == AREAS[lang][2]
+    activate(page.get_by_role("button", name=DROP[lang], exact=True))
+    settle(page)
+    assert files_in_shelf(page) == before + 1, (before, files_in_shelf(page))
+    assert shown_area(page) == AREAS[lang][1] and state(page) == "open"
+
+
+def files_in_shelf(page):
+    return page.locator("#shelf li").count()
+
+
+def close_delay(site):
+    """Once the pointer leaves, the notch is still open just before the app's delay and closed just after it."""
+    with site.page(clock=True) as page:
+        settle(page)
+        # From here on the page's timers run only as far as the proof says.
+        page.clock.pause_at(datetime.now() + timedelta(seconds=1))
+        page.mouse.move(*center(page.locator("#notch")), steps=4)
+        page.mouse.move(8, 880)
+        page.clock.run_for(CLOSE_DELAY - 30)
+        assert state(page) == "open", f"closed before {CLOSE_DELAY - 30} ms"
+        page.clock.run_for(60)
+        assert state(page) == "closed", f"still open after {CLOSE_DELAY + 30} ms"
+
+
+def drag_edges(site):
+    """One drag at a time; a cancelled pointer or a lost capture leaves no copy and no file behind."""
+    with site.page(width=390, height=844, has_touch=True, is_mobile=True) as page:
+        settle(page)
+        demo = page.locator("#demo-file")
+        demo.scroll_into_view_if_needed()
+        x, y = center(demo)
+        notch = center(page.locator("#notch"))
+        cdp = page.context.new_cdp_session(page)
+
+        def send(kind, *fingers):
+            cdp.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": [
+                {"id": number, "x": point[0], "y": point[1]} for number, point in fingers]})
+            page.wait_for_timeout(50)
+
+        ghosts = page.locator(".ghost")
+        first, second = (1, (x - 20, y)), (2, (x + 20, y))
+        count = files_in_shelf(page)
+        send("touchStart", first)
+        send("touchStart", first, second)
+        assert ghosts.count() == 1, f"{ghosts.count()} copies with two fingers"
+        send("touchMove", (1, notch), (2, (x + 20, y + 60)))
+        send("touchEnd")
+        settle(page)
+        assert ghosts.count() == 0, "a copy was left on the page"
+        assert files_in_shelf(page) == count + 1, files(page)
+
+        send("touchStart", first)
+        send("touchMove", (1, notch))
+        assert ghosts.count() == 1
+        send("touchCancel")
+        settle(page)
+        assert ghosts.count() == 0, "a cancelled pointer left its copy"
+        assert files_in_shelf(page) == count + 1, files(page)
+
+    with site.page() as page:
+        settle(page)
+        page.evaluate("""() => document.querySelector("#demo-file")
+            .addEventListener("pointerdown", event => { window.dragger = event.pointerId; })""")
+        count = files_in_shelf(page)
+        notch = center(page.locator("#notch"))
+        page.mouse.move(*center(page.locator("#demo-file")))
+        page.mouse.down()
+        page.mouse.move(*notch, steps=8)
+        assert page.locator(".ghost").count() == 1
+        page.evaluate("document.querySelector('#demo-file').releasePointerCapture(window.dragger)")
+        page.mouse.move(notch[0] + 3, notch[1])
+        settle(page)
+        assert page.locator(".ghost").count() == 0, "a lost capture left the copy"
+        page.mouse.up()
+        settle(page)
+        assert files_in_shelf(page) == count, files(page)
+
+
 def pointer(site):
     for lang in LANG:
         with site.page(lang) as page:
@@ -234,12 +385,8 @@ def pointer(site):
             expect_state(page, "open")
             settle(page)
             check_areas(page, lang, lambda target: target.click())
-
-            before = files(page)
-            page.get_by_role("button", name=DROP[lang], exact=True).click()
-            settle(page)
-            assert len(files(page)) == len(before) + 1, (before, files(page))
-            assert shown_area(page) == AREAS[lang][1] and state(page) == "open"
+            drop_file(page, lang, lambda target: target.click())
+            check_player(page, lang)
 
             # The pointer leaving closes it, as in the app.
             page.mouse.move(*center(page.locator("#notch")), steps=4)
@@ -289,10 +436,7 @@ def touch(site):
             expect_state(page, "open")
             settle(page)
             check_areas(page, lang, lambda target: target.tap())
-            before = files(page)
-            page.get_by_role("button", name=DROP[lang], exact=True).tap()
-            settle(page)
-            assert len(files(page)) == len(before) + 1, (before, files(page))
+            drop_file(page, lang, lambda target: target.tap())
 
         with site.page(lang, width=390, height=844, has_touch=True, is_mobile=True) as page:
             settle(page)
@@ -345,6 +489,11 @@ def keyboard(site):
             page.keyboard.press("ArrowLeft")
             settle(page)
             assert shown_area(page) == names[(start - 1) % 4]
+            for key, index in (("End", 3), ("Home", 0), ("End", 3)):
+                page.keyboard.press(key)
+                settle(page)
+                assert shown_area(page) == names[index], f"{key} leaves {shown_area(page)} selected"
+                assert page.evaluate(focused), f"{key} must keep the focus on the selected tab"
             check_menu(page, lang)
 
             def press(target):
@@ -396,6 +545,8 @@ def visitor_files(site):
 
 def check_interaction(site):
     pointer(site)
+    close_delay(site)
+    drag_edges(site)
     touch(site)
     keyboard(site)
     visitor_files(site)
@@ -404,14 +555,16 @@ def check_interaction(site):
 # C56: criterion 50 -------------------------------------------------------------------------------------------------
 
 SAMPLE = """async ({selector, ms}) => {
-    const stage = [document.querySelector("#notch"), ...document.querySelectorAll("#notch *, #demo-file")];
-    const seen = stage.map(() => new Set());
+    const notch = document.querySelector("#notch");
+    const seen = new Map();
     let scaled = false;
-    const read = () => stage.forEach((element, index) => {
+    // Asked again at every frame, so what the movement itself creates is followed from its first frame.
+    const read = () => [notch, ...notch.querySelectorAll("*"), ...document.querySelectorAll("#demo-file")].forEach(element => {
         const box = element.getBoundingClientRect();
         const style = getComputedStyle(element);
         if (!box.width || style.visibility === "hidden") return;
-        seen[index].add([box.x, box.y, box.width, box.height].map(Math.round).join(","));
+        if (!seen.has(element)) seen.set(element, new Set());
+        seen.get(element).add([box.x, box.y, box.width, box.height].map(Math.round).join(","));
         // Lengths of the two axes of the matrix: a fixed tilt is not a scale.
         const matrix = style.transform.match(/^matrix\\(([^,]+),([^,]+),([^,]+),([^,]+)/);
         if (matrix && [Math.hypot(matrix[1], matrix[2]), Math.hypot(matrix[3], matrix[4])]
@@ -424,19 +577,20 @@ SAMPLE = """async ({selector, ms}) => {
         const frame = () => { read(); performance.now() < end ? requestAnimationFrame(frame) : done(); };
         requestAnimationFrame(frame);
     });
-    return {steps: Math.max(...seen.map(set => set.size)), scaled};
+    return {steps: Math.max(...[...seen.values()].map(set => set.size)), scaled};
 }"""
 
 
 def movements(page):
-    """Open, change area and drop a file, sampling every frame; returns what moved and where it ended."""
+    """Open, change area, drop a file and close, sampling every frame; returns what moved and where it ended."""
     settle(page)
     close_notch(page)
     measured, states = {}, []
-    for name, selector in (("open", "[data-opens-notch]"), ("switch", "#tab-capture"), ("drop", "#drop-button")):
+    for name, selector in (("open", "[data-opens-notch]"), ("switch", "#tab-capture"), ("drop", "#drop-button"),
+                           ("close", "h1")):
         measured[name] = page.evaluate(SAMPLE, {"selector": selector, "ms": 900})
         settle(page)
-        states.append((state(page), shown_area(page), files(page),
+        states.append((state(page), shown_area(page) if state(page) == "open" else None, files(page),
                        page.locator("#notch").bounding_box()))
     return measured, states
 
@@ -497,6 +651,63 @@ def check_table(page, lang):
         assert row[columns["internet"]].startswith(none) == silent, (row[0], row[columns["internet"]])
 
 
+# Every block of text a visitor reads outside the demonstration's own buttons, in the order of the page.
+BLOCKS = """() => {
+    const clean = text => text.replace(/\\s+/g, " ").trim();
+    const nodes = [...document.querySelectorAll(
+        "h1, header p, main :is(h2, h3, p, li, dt, dd, th, td), main .command > *, footer p")];
+    const nested = nodes.filter(node => nodes.some(other => other !== node && other.contains(node)));
+    const squeeze = text => text.replace(/\\s+/g, "");
+    const main = document.querySelector("main");
+    return {
+        blocks: [document.title, document.querySelector('meta[name="description"]').content,
+                 ...nodes.map(node => clean(node.textContent))],
+        stray: squeeze(main.textContent) !== squeeze(nodes.filter(n => main.contains(n)).map(n => n.textContent).join("")),
+        nested: nested.map(node => clean(node.textContent))
+    };
+}"""
+
+
+def readme_blocks(lang):
+    """The paragraphs, bullets, table rows and headings of a README, each on one line."""
+    blocks, current = set(), []
+
+    def end():
+        if current:
+            blocks.add(" ".join(current))
+        current.clear()
+
+    for line in (ROOT / README[lang][0]).read_text().splitlines():
+        if not line.strip() or line.startswith(("- ", "|", "#", "```", "![")):
+            end()
+        if line.strip():
+            current.extend(line.split())
+        if line.startswith(("|", "#")):
+            end()
+    end()
+    return blocks
+
+
+def check_claims(page, lang):
+    review = "read it against the README again, then update Tests/site-claims.json"
+    claims = json.loads((ROOT / "Tests" / "site-claims.json").read_text())
+    found = page.evaluate(BLOCKS)
+    assert not found["nested"], found["nested"]
+    assert not found["stray"], f"{lang}: text in <main> outside the blocks that are reviewed"
+    wanted = [claim[lang] for claim in claims]
+    new = [text for text in found["blocks"] if text not in wanted]
+    gone = [text for text in wanted if text not in found["blocks"]]
+    assert not new and not gone, f"{lang}: the page changed; {review}. New: {new[:3]} Gone: {gone[:3]}"
+    assert found["blocks"] == wanted, f"{lang}: the texts of the page changed places or repeat; {review}"
+    readme = readme_blocks(lang)
+    for claim in claims:
+        if "readme" in claim:
+            assert claim["readme"][lang], (claim[lang], "a claim without a source")
+            for source in claim["readme"][lang]:
+                assert source in readme, (f"{lang}: the README no longer says what supports {claim[lang]!r}; {review}. "
+                                          f"It was: {source!r}")
+
+
 def check_content(site):
     for lang in LANG:
         with site.page(lang) as page:
@@ -519,6 +730,7 @@ def check_content(site):
             assert page.request.get(site.url + icon).status == 200
             assert page.locator("#faq h3").count() >= 3
             check_table(page, lang)
+            check_claims(page, lang)
 
             page.get_by_role("button", name=COPY[lang], exact=True).click()
             page.wait_for_function("window.copied.length === 1")
@@ -613,6 +825,26 @@ def check_language(site):
                     untouched = [a for a, b in zip(english, portuguese) if a == b]
                     assert not untouched, f"not translated: {untouched}"
 
+    # The link to the top of the page keeps the language in use.
+    blocked = "Object.defineProperty(window, 'localStorage', {get() { throw new Error('blocked'); }})"
+    for query, saved, press, storage in (("?lang=pt", None, None, True), ("?lang=en", "pt", None, True),
+                                         ("?lang=pt", None, "EN", True), ("?lang=en", None, "PT", False),
+                                         ("?lang=pt", None, None, False), ("", None, "PT", False)):
+        with site.page(None) as page:
+            languages(page, ["en-US"])
+            if not storage:
+                page.context.add_init_script(blocked)
+            if saved:
+                page.goto(site.url)
+                page.get_by_role("button", name=saved.upper(), exact=True).click()
+            page.goto(site.url + query)
+            if press:
+                page.get_by_role("button", name=press, exact=True).click()
+            wanted = html_lang(page)
+            with page.expect_navigation():
+                page.locator("a.brand").click()
+            assert html_lang(page) == wanted, (query, saved, press, storage, html_lang(page), wanted)
+
     # Private windows may block storage: the switch still works for the visit.
     with site.page(None) as page:
         page.context.add_init_script(
@@ -627,6 +859,30 @@ def check_language(site):
 def external(site, page):
     origin = site.url.split("/beiral/")[0] + "/"
     return [url for url in page.requests if not url.startswith((origin, "data:"))]
+
+
+# The sections and questions a visitor reads, without the controls that only work with JavaScript.
+VISIBLE = """() => {
+    const nodes = [...document.querySelectorAll("h1, header p, main :is(h2, h3, p, li, dt, dd, th, td), footer p, a[href]")]
+        .filter(node => !node.closest(".js-only, #stage"));
+    return {all: nodes.length, shown: nodes
+        .filter(node => node.checkVisibility({visibilityProperty: true, opacityProperty: true})
+                        && node.getBoundingClientRect().height > 0)
+        .map(node => node.tagName + " " + node.innerText.replace(/\\s+/g, " ").trim())};
+}"""
+
+
+def no_script_shows_everything(site):
+    for width in (375, 1440):
+        with site.page("en", width=width) as page:
+            settle(page)
+            expected = page.evaluate(VISIBLE)
+        with site.page("en", width=width, java_script_enabled=False) as page:
+            found = page.evaluate(VISIBLE)
+        missing = [text for text in expected["shown"] if text not in found["shown"]]
+        assert found["shown"] == expected["shown"], (width, "without JavaScript, missing", missing[:5])
+        # A wide window shows the table's header too: nothing at all may be hidden.
+        assert width < 860 or len(found["shown"]) == found["all"], (width, found["all"] - len(found["shown"]), "hidden")
 
 
 def no_script(site):
@@ -646,9 +902,38 @@ def no_script(site):
         assert not external(site, page), external(site, page)
 
 
+def use_everything(page, lang):
+    """Every control of the page that stays on the page."""
+    for index in (0, 3, 2, 1):
+        tab(page, lang, index).click()
+        settle(page)
+    tab(page, lang, 3).click()
+    for button in widget_buttons(page).all():
+        button.click()
+        settle(page)
+    tab(page, lang, 0).click()
+    page.locator("#panel-home button.play").click()
+    page.locator("#panel-home input[type=checkbox]").first.click()
+    tab(page, lang, 1).click()
+    page.get_by_role("button", name=DROP[lang], exact=True).click()
+    settle(page)
+    page.locator("#notch .clear").click()
+    page.mouse.move(*center(page.locator("#demo-file")))
+    page.mouse.down()
+    page.mouse.move(*center(page.locator("#notch")), steps=6)
+    page.mouse.up()
+    settle(page)
+    close_notch(page)
+    page.locator("#notch .opener").click()
+    settle(page)
+    page.get_by_role("button", name=COPY[lang], exact=True).click()
+    for code in ("PT", "EN"):
+        page.get_by_role("button", name=code, exact=True).click()
+
+
 def no_requests_outside(site):
     for lang in LANG:
-        with site.page(lang) as page:
+        with site.page(lang, clock=True) as page:
             settle(page)
             page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
             page.evaluate("document.fonts.ready")
@@ -656,6 +941,21 @@ def no_requests_outside(site):
             assert not external(site, page), external(site, page)
             fonts = [url for url in page.requests if url.endswith(".woff2")]
             assert any("bricolage" in url for url in fonts) and any("figtree" in url for url in fonts), fonts
+
+            page.evaluate("window.scrollTo(0, 0)")
+            use_everything(page, lang)
+            # A minute of the page's own timers, then time for whatever they started to leave.
+            page.clock.run_for(60_000)
+            page.wait_for_timeout(500)
+            assert not external(site, page), ("after using the page", external(site, page))
+
+            # An early connection or a later load is declared in the markup even when nothing is requested yet.
+            declared = page.evaluate("""() => [...document.querySelectorAll(
+                "link[href], script[src], img[src], img[srcset], source, iframe, object, embed, video, audio")]
+                .map(e => e.href || e.src || e.srcset || e.data || e.tagName)""")
+            origin = site.url.split("/beiral/")[0] + "/"
+            assert declared and all(address.startswith((origin, "data:")) for address in declared), declared
+            assert page.locator('meta[http-equiv="refresh" i]').count() == 0
     for family in ("BricolageGrotesque", "Figtree"):
         assert "SIL Open Font License" in (ROOT / "site" / "fonts" / f"OFL-{family}.txt").read_text()
 
@@ -699,6 +999,70 @@ def no_overflow(site):
                 assert not page.evaluate(OVERFLOW), (lang, width, "closed", page.evaluate(OVERFLOW))
 
 
+# Where the text of each element is, what colour it has and how large it is.
+TEXTS = """selectors => selectors.map(selector => {
+    const element = document.querySelector(selector);
+    const style = getComputedStyle(element);
+    let opacity = 1;
+    for (let node = element; node; node = node.parentElement) opacity *= +getComputedStyle(node).opacity;
+    const texts = [];
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) if (walker.currentNode.textContent.trim()) texts.push(walker.currentNode);
+    const rects = texts.flatMap(text => {
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return [...range.getClientRects()].filter(box => box.width > 1)
+            .map(box => [box.x + scrollX, box.y + scrollY, box.width, box.height]);
+    });
+    const shown = element.checkVisibility({visibilityProperty: true, opacityProperty: true});
+    return {selector, rects, opacity: shown ? opacity : 0, color: style.color.match(/[\\d.]+/g).map(Number),
+            size: parseFloat(style.fontSize), weight: +style.fontWeight};
+})"""
+# Takes the letters and line icons away and leaves what is behind them.
+UNPAINTED = """*, *::before, *::after { color: transparent !important; -webkit-text-fill-color: transparent !important;
+    text-shadow: none !important; text-decoration-color: transparent !important; transition: none !important; }"""
+
+
+def luminance(colors):
+    """WCAG relative luminance of an array of sRGB colours."""
+    part = np.asarray(colors, dtype=float) / 255
+    linear = np.where(part <= 0.03928, part / 12.92, ((part + 0.055) / 1.055) ** 2.4)
+    return linear @ np.array([0.2126, 0.7152, 0.0722])
+
+
+def low_contrast(page, selectors):
+    """Of these elements, those whose text is below 4.5:1, or 3:1 when large, against the pixels really behind it."""
+    texts = page.evaluate(TEXTS, selectors)
+    if not texts:
+        return []
+    position = page.evaluate("scrollY")
+    style = page.add_style_tag(content=UNPAINTED)
+    behind = np.asarray(Image.open(BytesIO(page.screenshot(full_page=True))).convert("RGB"), dtype=float)
+    style.evaluate("style => style.remove()")
+    page.evaluate("y => window.scrollTo({top: y, behavior: 'instant'})", position)
+    bad = []
+    for text in texts:
+        if not text["opacity"]:
+            continue
+        worst = None
+        alpha = text["opacity"] * (text["color"][3] if len(text["color"]) > 3 else 1)
+        for x, y, width, height in text["rects"]:
+            area = behind[max(int(y + height * 0.2), 0):int(y + height * 0.8) + 1:2,
+                          max(int(x), 0):int(x + width) + 1:2]
+            if not area.size:
+                continue
+            ink = area + (np.array(text["color"][:3]) - area) * alpha
+            a, b = luminance(ink), luminance(area)
+            ratio = float(((np.maximum(a, b) + 0.05) / (np.minimum(a, b) + 0.05)).min())
+            worst = ratio if worst is None else min(worst, ratio)
+        large = text["size"] >= 24 or (text["size"] >= 18.66 and text["weight"] >= 700)
+        if worst is None:
+            bad.append(f"{text['selector']}: its text could not be measured")
+        elif worst < (3 if large else 4.5):
+            bad.append(f"{text['selector']}: {worst:.2f}:1")
+    return bad
+
+
 def accessible(site):
     assert AXE.is_file(), f"axe-core not found at {AXE}: see the top of Tests/site-tests.py"
     for lang in LANG:
@@ -718,26 +1082,42 @@ def accessible(site):
                         if widget:
                             page.locator("#panel-widgets").get_by_role("button", name=widget, exact=True).click()
                     settle(page)
-                    serious = page.evaluate("""async () => (await axe.run(document)).violations
-                        .filter(v => v.impact === "serious" || v.impact === "critical")
-                        .map(v => v.id + ": " + v.nodes.map(n => n.target.join(" ")).join(", "))""")
-                    assert not serious, (lang, width, label, serious)
+                    result = page.evaluate("""async () => {
+                        const report = await axe.run(document);
+                        return {serious: report.violations
+                                    .filter(v => v.impact === "serious" || v.impact === "critical")
+                                    .map(v => v.id + ": " + v.nodes.map(n => n.target.join(" ")).join(", ")),
+                                unsure: report.incomplete.filter(v => v.id === "color-contrast")
+                                    .flatMap(v => v.nodes.map(n => n.target.join(" ")))};
+                    }""")
+                    assert not result["serious"], (lang, width, label, result["serious"])
+                    # What axe cannot decide is measured on the pixels.
+                    faint = low_contrast(page, result["unsure"])
+                    assert not faint, (lang, width, label, faint[:8])
 
 
 def pages_workflow():
     workflow = yaml.load((ROOT / ".github" / "workflows" / "pages.yml").read_text(), Loader=yaml.BaseLoader)
-    assert workflow["on"]["push"]["branches"] == ["main"]
-    assert "site/**" in workflow["on"]["push"]["paths"]
-    assert workflow["permissions"]["pages"] == workflow["permissions"]["id-token"] == "write"
+    # An allow list: anything else in the workflow fails until it is reviewed and added here.
+    assert set(workflow) == {"name", "on", "permissions", "concurrency", "jobs"}, sorted(workflow)
+    assert workflow["on"] == {"push": {"branches": ["main"], "paths": ["site/**", ".github/workflows/pages.yml"]},
+                              "workflow_dispatch": ""}, workflow["on"]
+    assert workflow["permissions"] == {"contents": "read", "pages": "write", "id-token": "write"}
+    assert list(workflow["jobs"]) == ["deploy"]
     job = workflow["jobs"]["deploy"]
+    assert set(job) == {"if", "runs-on", "timeout-minutes", "environment", "steps"}, sorted(job)
     assert job["if"] == "github.ref == 'refs/heads/main'"
-    upload = [s for s in job["steps"] if s.get("uses", "").startswith("actions/upload-pages-artifact@")]
-    assert len(upload) == 1 and upload[0]["with"]["path"] == "site"
-    assert any(s.get("uses", "").startswith("actions/deploy-pages@") for s in job["steps"])
+    assert job["runs-on"] == "ubuntu-latest"
+    assert job["environment"] == {"name": "github-pages", "url": "${{ steps.pages.outputs.page_url }}"}
+    steps = [{key: value for key, value in step.items() if key != "name"} for step in job["steps"]]
+    assert steps == [{"uses": "actions/checkout@v4"},
+                     {"uses": "actions/upload-pages-artifact@v3", "with": {"path": "site"}},
+                     {"id": "pages", "uses": "actions/deploy-pages@v4"}], steps
 
 
 def check_robustness(site):
     no_script(site)
+    no_script_shows_everything(site)
     no_requests_outside(site)
     no_overflow(site)
     accessible(site)
@@ -755,29 +1135,240 @@ CAPTURES = {
 }
 
 
+def bun_script(bun, script, *arguments):
+    subprocess.run([bun, str(REANIMATE / script), *arguments], check=True, capture_output=True, text=True)
+
+
+def load_frames(folder):
+    return [np.asarray(Image.open(path).convert("RGB").resize((640, 240)), dtype=np.float32)
+            for path in sorted(folder.glob("*.png"))]
+
+
+def recorded_reference(name, bun):
+    """The frames of one movement, refused unless they come from the recording that the manifest beside them names."""
+    folder = REFERENCE / name / "ref"
+    frames = folder / "frames"
+    about = json.loads((frames / "frames.json").read_text())
+    video = Path(about.get("input", ""))
+    assert video.is_absolute() and video.is_file(), f"{name}: frames.json names no existing video: {str(video)!r}"
+    for place in (folder, frames, video.parent):
+        assert not (place / "capture.json").exists(), \
+            f"{name}: {place} holds a capture of a page (capture.json), not a recording of the app"
+    manifest = folder / "source.json"
+    assert manifest.is_file(), f"{name}: {manifest} is missing (see the top of this file)"
+    source = json.loads(manifest.read_text())
+    assert source.get("app") == "Beiral", f"{name}: source.json is not about the app"
+    for key, pattern in (("version", r"\d+\.\d+(\.\d+)?"), ("commit", r"[0-9a-f]{7,40}"),
+                         ("date", r"\d{4}-\d{2}-\d{2}"), ("sha256", r"[0-9a-f]{64}")):
+        assert re.fullmatch(pattern, str(source.get(key, ""))), f"{name}: source.json: {key} is {source.get(key)!r}"
+    known = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", source["commit"] + "^{commit}"],
+                           capture_output=True)
+    assert known.returncode == 0, f"{name}: source.json: no commit {source['commit']} in this repository"
+    assert hashlib.sha256(video.read_bytes()).hexdigest() == source["sha256"], \
+        f"{name}: {video} is not the video of source.json"
+
+    # The frames must be the ones of that video: extract them again, the same way, and compare.
+    with TemporaryDirectory() as again:
+        arguments = ["--in", str(video), "--out", again, "--fps", str(about["fps"]), "--start", str(about["start"])]
+        if about.get("end") is not None:
+            arguments += ["--end", str(about["end"])]
+        if about.get("crop"):
+            arguments += ["--crop", ",".join(str(about["crop"][key]) for key in ("x", "y", "width", "height"))]
+        if about.get("outWidth"):
+            arguments += ["--width", str(about["outWidth"])]
+        bun_script(bun, "frames.ts", *arguments)
+        kept, extracted = sorted(frames.glob("*.png")), sorted(Path(again).glob("*.png"))
+        assert [p.name for p in kept] == [p.name for p in extracted] and all(
+            np.array_equal(np.asarray(Image.open(a)), np.asarray(Image.open(b))) for a, b in zip(kept, extracted)), \
+            f"{name}: the frames are not the ones of the video"
+    return frames, about
+
+
+def same_picture(a, b):
+    """Two frames that differ by no more than a video codec does."""
+    return (np.abs(a - b).max(axis=2) > 32).mean() < 0.002
+
+
+# Stages of a movement, read from the pixels: the same reading for the recording and for the clone.
+
+def notch_box(frame):
+    """(left, top, right, bottom) of the largest near-black region: the notch."""
+    dark = (frame.max(axis=2) < 48)[::4, ::4]
+    seen = np.zeros_like(dark)
+    best, box = 0, (0, 0, 0, 0)
+    for start in zip(*np.nonzero(dark)):
+        if seen[start]:
+            continue
+        seen[start] = True
+        cells, stack = [], [start]
+        while stack:
+            y, x = stack.pop()
+            cells.append((y, x))
+            for cell in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= cell[0] < dark.shape[0] and 0 <= cell[1] < dark.shape[1] and dark[cell] and not seen[cell]:
+                    seen[cell] = True
+                    stack.append(cell)
+        if len(cells) > best:
+            ys, xs = zip(*cells)
+            best, box = len(cells), tuple(int(v) for v in (min(xs) * 4, min(ys) * 4, max(xs) * 4 + 4, max(ys) * 4 + 4))
+    return box
+
+
+def crossing(curve, level):
+    """The first frame at which the curve reaches the level, between frames."""
+    for i, value in enumerate(curve):
+        if value >= level:
+            return float(i) if i == 0 else i - 1 + (level - curve[i - 1]) / (value - curve[i - 1])
+    raise AssertionError(f"a stage of the movement never reaches {level:.0%}")
+
+
+def onset(frames):
+    """The last frame before the movement: the change from the first frame is still under 2% of its largest."""
+    changed = [int((np.abs(frame - frames[0]).max(axis=2) > 24).sum()) for frame in frames]
+    assert max(changed) > 200, "nothing moves in these frames"
+    return next(i for i, count in enumerate(changed) if count > 0.02 * max(changed)) - 1
+
+
+def aligned(folder, sources):
+    """Copies of two sets of frames that both start four frames before the movement and have the same length."""
+    starts = {name: onset(load_frames(source)) for name, source in sources.items()}
+    lead = min(4, *starts.values())
+    files = {name: sorted(source.glob("*.png"))[starts[name] - lead:] for name, source in sources.items()}
+    size = min(len(found) for found in files.values())
+    for name, found in files.items():
+        shutil.rmtree(folder / name, ignore_errors=True)
+        (folder / name).mkdir(parents=True)
+        for number, path in enumerate(found[:size], 1):
+            shutil.copy(path, folder / name / f"{number:04d}.png")
+    return folder / "ref", folder / "clone"
+
+
+def mean_time(curve, start):
+    """The average moment, in frames after the start, at which a stage happens: the area above its curve."""
+    return float(sum(1 - min(max(value, 0), 1) for value in curve[start:]))
+
+
+def easing_shape(curve):
+    """The curve from its start to 98%, on 21 points of its own duration, so that only its shape is left."""
+    half = int(crossing(curve, 0.5))
+    start = max((i for i, value in enumerate(curve[:half + 1]) if value <= 0.02), default=0)
+    part = curve[start:]
+    end = crossing(part, 0.98)
+    return np.interp(np.linspace(0, end, 21), np.arange(len(part)), part)
+
+
+def sign(value, threshold):
+    return 0 if abs(value) < threshold else (1 if value > 0 else -1)
+
+
+def projection(frames, rows):
+    """How far each frame has gone from the first picture to the last one, in a band of rows."""
+    first = frames[0][rows]
+    change = frames[-1][rows] - first
+    total = float((change * change).sum())
+    assert total > 0, "nothing changes between the first and the last frame of the movement"
+    return [float(((frame[rows] - first) * change).sum()) / total for frame in frames]
+
+
+def read_movement(name, frames):
+    """({stage: curve from 0 to 1}, direction, the stage whose easing is compared)."""
+    if name == "open":
+        boxes = [notch_box(frame) for frame in frames]
+        first, last = boxes[0], boxes[-1]
+        grown = (last[3] - last[1]) - (first[3] - first[1])
+        assert grown > 40, "the notch does not open in these frames"
+
+        def brightness(frame, box):
+            # The open content below the closed notch's height, inside the shape as it is at that moment.
+            part = frame[34:max(box[3] - 6, 34), box[0] + 12:max(box[2] - 12, 0)]
+            return float(np.clip(part.mean(axis=2) - 14, 0, None).mean()) if part.size else 0.0
+
+        full = brightness(frames[-1], last)
+        assert full > 0, "no content shows in the open notch"
+        stages = {"shape": [((box[3] - box[1]) - (first[3] - first[1])) / grown for box in boxes],
+                  "content": [brightness(frame, box) / full for frame, box in zip(frames, boxes)]}
+        direction = {edge: sign(last[i] - first[i], 8) for i, edge in enumerate(("left", "top", "right", "bottom"))}
+        return stages, direction, "shape"
+    stages = {"header": projection(frames, slice(0, 40)), "body": projection(frames, slice(40, 240))}
+    # Pixels that are neither as at the start nor as at the end: where they are, over time, says which way it goes.
+    centres = []
+    for frame in frames:
+        moving = (np.abs(frame - frames[0]).max(axis=2) > 24) & (np.abs(frame - frames[-1]).max(axis=2) > 24)
+        if moving.sum() > 30:
+            centres.append(float(np.nonzero(moving)[1].mean()) / 640)
+    half = len(centres) // 2
+    trend = float(np.mean(centres[half:]) - np.mean(centres[:half])) if half else 0.0
+    return stages, {"across": sign(trend, 0.03)}, "body"
+
+
+def compare_stages(name, reference, clone, fps):
+    """What is different between the two movements, as sentences; nothing when they agree."""
+    (stages, direction, main), (other, other_direction, _) = read_movement(name, reference), read_movement(name, clone)
+    wrong = [f"direction of {key}: {other_direction[key]} instead of {value}"
+             for key, value in direction.items() if value and other_direction[key] != value]
+
+    def moments(curves, frames):
+        start = onset(frames)
+        return {stage: mean_time(curve, start) * 1000 / fps for stage, curve in curves.items()}
+
+    wanted, found = moments(stages, reference), moments(other, clone)
+    wrong += [f"{stage} happens at {found[stage]:.0f} ms instead of {wanted[stage]:.0f} ms"
+              for stage in wanted if abs(found[stage] - wanted[stage]) > 80]
+    names = list(wanted)
+    for i, first in enumerate(names):
+        for second in names[i + 1:]:
+            lag, lag_found = wanted[second] - wanted[first], found[second] - found[first]
+            if abs(lag) > 20 and lag * lag_found <= 0:
+                wrong.append(f"order: {first} and {second} swap")
+            elif abs(lag - lag_found) > 35:
+                wrong.append(f"{second} follows {first} by {lag_found:.0f} ms instead of {lag:.0f} ms")
+    curve, curve_found = stages[main], other[main]
+    if (max(curve) > 1.012) != (max(curve_found) > 1.012):
+        wrong.append(f"easing of the {main}: it goes past the end in one of the two only")
+    distance = float(np.abs(easing_shape(curve) - easing_shape(curve_found)).max())
+    if distance > 0.15:
+        wrong.append(f"easing of the {main}: another kind of curve (they differ by {distance:.0%} of the way)")
+    return wrong
+
+
 def check_motion(site):
     missing = [name for name in CAPTURES if not list((REFERENCE / name / "ref" / "frames").glob("*.png"))]
     assert not missing, (
-        "the reference recording of the real app does not exist yet. Record it with sample data only and extract its "
-        "frames with /reanimate (frames.ts --out <folder>) into: "
-        + ", ".join(str(REFERENCE.relative_to(ROOT) / name / "ref" / "frames") for name in missing))
+        "the reference recording of the real app does not exist yet. Record it with sample data only and prepare it as "
+        "the top of this file says, in: "
+        + ", ".join(str(REFERENCE.relative_to(ROOT) / name / "ref") for name in missing))
     bun = shutil.which("bun")
     assert bun, "Bun is needed to run the /reanimate scripts"
     assert (REANIMATE / "compare.ts").is_file(), f"/reanimate scripts not found at {REANIMATE}"
+    problems = []
     for name, (prepare, trigger, target) in CAPTURES.items():
         folder = REFERENCE / name
-        reference = folder / "ref" / "frames"
-        frames = json.loads((reference / "frames.json").read_text())
-        duration = round(len(list(reference.glob("*.png"))) / frames["fps"] * 1000)
-        subprocess.run([bun, str(REANIMATE / "capture.ts"), "--url", site.url + "?lang=en", "--out",
-                        str(folder / "clone"), "--selector", "#stage", "--trigger", trigger, "--target", target,
-                        "--pre-js", prepare, "--duration", str(duration), "--fps", str(frames["fps"]), "--clock",
-                        "virtual"], check=True, capture_output=True, text=True)
-        subprocess.run([bun, str(REANIMATE / "compare.ts"), "--ref", str(reference), "--clone",
-                        str(folder / "clone" / "frames"), "--out", str(folder / "compare"), "--motion-threshold",
-                        "0.08"], check=True, capture_output=True, text=True)
+        reference, about = recorded_reference(name, bun)
+        duration = round(len(list(reference.glob("*.png"))) / about["fps"] * 1000)
+        bun_script(bun, "capture.ts", "--url", site.url + "?lang=en", "--out", str(folder / "clone"), "--selector",
+                   "#stage", "--trigger", trigger, "--target", target, "--pre-js", prepare, "--duration",
+                   str(duration), "--fps", str(about["fps"]), "--clock", "virtual")
+        # The reference went through a video codec, so the clone is read from its video too.
+        shutil.rmtree(folder / "clone-video", ignore_errors=True)
+        bun_script(bun, "frames.ts", "--in", str(folder / "clone" / "video.mp4"), "--out", str(folder / "clone-video"),
+                   "--fps", str(about["fps"]))
+        # Against both forms of the capture: a copy of the page may have been kept as pictures or as video.
+        captured = load_frames(folder / "clone" / "frames") + load_frames(folder / "clone-video")
+        recorded = load_frames(reference)
+        twins = sum(any(same_picture(frame, other) for other in captured) for frame in recorded)
+        assert twins < 0.9 * len(recorded), \
+            f"{name}: {twins} of {len(recorded)} reference frames are the page's own: the page cannot be its reference"
+
+        # Both start at their own movement: what compare.ts would otherwise measure is the codec's noise before it.
+        ref, clone = aligned(folder / "aligned", {"ref": reference, "clone": folder / "clone-video"})
+        bun_script(bun, "compare.ts", "--ref", str(ref), "--clone", str(clone), "--out", str(folder / "compare"),
+                   "--fps", str(about["fps"]), "--offset", "0", "--motion-threshold", "0.08")
         report = json.loads((folder / "compare" / "report.json").read_text())
-        assert report["pass"]["timing"], f"{name}: {report['motion']['timingError']} (see {folder / 'compare'})"
+        if not report["pass"]["timing"]:
+            problems.append(f"{name}: timing {report['motion']['timingError']}")
+        problems += [f"{name}: {sentence}"
+                     for sentence in compare_stages(name, load_frames(ref), load_frames(clone), about["fps"])]
+    assert not problems, f"{problems} (see {REFERENCE})"
 
 
 PROOFS = [
