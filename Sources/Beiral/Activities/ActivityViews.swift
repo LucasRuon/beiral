@@ -73,13 +73,13 @@ struct ActivityView: View {
                 Text(activity.inlineDetail ?? activity.detail)
                     .font(.system(size: 12.5, weight: .semibold, design: .rounded).monospacedDigit())
                     .foregroundStyle(.white).contentTransition(.numericText()).fixedSize()
-                    .modifier(OpensTray(enabled: true, label: "Tray, \(activity.detail)"))
+                    .modifier(OpensTray(enabled: true, label: String(localized: "Shelf, \(activity.detail)")))
             } else {
                 TrayShortcutStrip(height: notchSize.height * 0.6)
             }
         }
         // Só o ícone e o número levam ao Tray: o resto do notch abre a área de sempre.
-        let mark = icon.modifier(OpensTray(enabled: counting, label: "Abrir o Tray"))
+        let mark = icon.modifier(OpensTray(enabled: counting, label: String(localized: "Open the Shelf")))
         if style == .inline {
             InlineRow(notchWidth: notchSize.width) {
                 mark
@@ -122,7 +122,7 @@ struct ActivityView: View {
                 Text(activity.detail).font(.system(size: 11)).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
             }
             Spacer(minLength: 0)
-            cardButton("Mostrar no Tray", tint: .blue) {
+            cardButton(String(localized: "Show in Shelf"), tint: .blue) {
                 withAnimation(NotchModel.openAnimation) { notchModel?.open(showing: .tray) }
                 LiveActivityService.shared.remove(activity.id)
             }
@@ -173,9 +173,9 @@ struct ActivityView: View {
             // Salvando, não há mais o que pausar.
             if activity.symbol != "hourglass" {
                 let paused = activity.symbol == "pause.circle.fill"
-                roundControl(paused ? "play.fill" : "pause.fill", paused ? "Retomar a gravação" : "Pausar a gravação",
+                roundControl(paused ? "play.fill" : "pause.fill", paused ? String(localized: "Resume the Recording") : String(localized: "Pause the Recording"),
                              .white.opacity(0.18)) { controller.togglePause() }
-                roundControl("stop.fill", "Parar a gravação", .red) { controller.stop() }
+                roundControl("stop.fill", String(localized: "Stop the Recording"), .red) { controller.stop() }
             }
         }
         if style == .inline {
@@ -198,10 +198,10 @@ struct ActivityView: View {
 
     private func timerControls(running: Bool) -> some View {
         HStack(spacing: 6) {
-            roundControl(running ? "pause.fill" : "play.fill", running ? "Pausar" : "Retomar", activity.tint) {
+            roundControl(running ? "pause.fill" : "play.fill", running ? String(localized: "Pause") : String(localized: "Resume"), activity.tint) {
                 ActivityControls.toggle(activity)
             }
-            roundControl("xmark", "Cancelar", .white.opacity(0.18)) { ActivityControls.cancel(activity) }
+            roundControl("xmark", String(localized: "Cancel"), .white.opacity(0.18)) { ActivityControls.cancel(activity) }
         }
     }
 
@@ -218,7 +218,7 @@ struct ActivityView: View {
     }
 
     private var closeButton: some View {
-        roundControl("xmark", "Fechar", .white.opacity(0.18)) { LiveActivityService.shared.remove(activity.id) }
+        roundControl("xmark", String(localized: "Close"), .white.opacity(0.18)) { LiveActivityService.shared.remove(activity.id) }
     }
 
     private func messageCard(_ notice: MessageNotice) -> some View {
@@ -232,14 +232,14 @@ struct ActivityView: View {
                             .padding(.horizontal, 6).padding(.vertical, 1).background(.white.opacity(0.2), in: Capsule())
                     }
                     Spacer(minLength: 0)
-                    Text(notice.date.timeIntervalSinceNow > -60 ? "agora" : notice.date.formatted(date: .omitted, time: .shortened))
+                    Text(notice.date.timeIntervalSinceNow > -60 ? String(localized: "now") : notice.date.formatted(date: .omitted, time: .shortened))
                         .font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).fixedSize()
                 }
                 Text(activity.detail).font(.system(size: 11.5)).foregroundStyle(.white.opacity(0.8))
                     .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
             }
             Button { notchModel?.reply(to: notice.chat) } label: {
-                Text("Responder").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white).fixedSize()
+                Text("Reply").font(.system(size: 11, weight: .semibold)).foregroundStyle(.white).fixedSize()
                     .padding(.horizontal, 10).padding(.vertical, 5).background(Color.blue, in: Capsule())
             }
             .buttonStyle(.plain)
@@ -250,10 +250,10 @@ struct ActivityView: View {
     private var doneInline: some View {
         InlineRow(notchWidth: notchSize.width) {
             ActivityIcon(activity: activity, size: notchSize.height * 0.42)
-            MarqueeText(text: "\(activity.title) acabou", font: .system(size: 12, weight: .semibold), color: .white)
+            MarqueeText(text: String(localized: "\(activity.title) is done"), font: .system(size: 12, weight: .semibold), color: .white)
         } trailing: {
-            cardButton("Parar", tint: .white.opacity(0.16), compact: true) { ActivityControls.stop(activity) }
-            cardButton("Repetir", tint: .orange, compact: true) { ActivityControls.restart(activity) }
+            cardButton(String(localized: "Stop"), tint: .white.opacity(0.16), compact: true) { ActivityControls.stop(activity) }
+            cardButton(String(localized: "Repeat"), tint: .orange, compact: true) { ActivityControls.restart(activity) }
         }
     }
 
@@ -262,8 +262,8 @@ struct ActivityView: View {
             icon
             MarqueeText(text: activity.title, font: .system(size: 12, weight: .semibold), color: .white)
         } trailing: {
-            cardButton("Dispensar", tint: .white.opacity(0.16), compact: true) { EventCountdownService.shared.dismiss() }
-            cardButton("Participar", tint: .accentColor, compact: true) { EventCountdownService.shared.join() }
+            cardButton(String(localized: "Dismiss"), tint: .white.opacity(0.16), compact: true) { EventCountdownService.shared.dismiss() }
+            cardButton(String(localized: "Join"), tint: .accentColor, compact: true) { EventCountdownService.shared.join() }
         }
     }
 
@@ -276,11 +276,11 @@ struct ActivityView: View {
                     Text(activity.title)
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                         .lineLimit(1)
-                    Text("agora").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).fixedSize()
+                    Text("now").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6)).fixedSize()
                 }
                 HStack(spacing: 10) {
-                    cardButton("Dispensar", tint: .white.opacity(0.16)) { EventCountdownService.shared.dismiss() }
-                    cardButton("Participar", tint: .accentColor) { EventCountdownService.shared.join() }
+                    cardButton(String(localized: "Dismiss"), tint: .white.opacity(0.16)) { EventCountdownService.shared.dismiss() }
+                    cardButton(String(localized: "Join"), tint: .accentColor) { EventCountdownService.shared.join() }
                 }
             }
             .padding(.horizontal, 18)
@@ -358,9 +358,9 @@ struct ActivityView: View {
                 Image(systemName: activity.symbol).foregroundStyle(activity.tint)
             }
             if shows {
-                cardButton("Mostrar no Finder", tint: .white.opacity(0.16)) { reveal(url) }
+                cardButton(String(localized: "Show in Finder"), tint: .white.opacity(0.16)) { reveal(url) }
             } else {
-                Text("Download concluído").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
+                Text("Download complete").font(.system(size: 12)).foregroundStyle(.white.opacity(0.6))
             }
         }
         .contentShape(Rectangle())
@@ -373,7 +373,7 @@ struct ActivityView: View {
             MarqueeText(text: activity.title, font: .system(size: 12, weight: .semibold), color: .white)
         } trailing: {
             if shows {
-                cardButton("Mostrar no Finder", tint: .white.opacity(0.16), compact: true) { reveal(url) }
+                cardButton(String(localized: "Show in Finder"), tint: .white.opacity(0.16), compact: true) { reveal(url) }
             } else {
                 Text(activity.detail).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.85))
             }
@@ -387,7 +387,7 @@ struct ActivityView: View {
                 .symbolEffect(.bounce, options: .nonRepeating)
             VStack(alignment: .leading, spacing: 2) {
                 Text(activity.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-                Text("Conectado").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
+                Text("Connected").font(.system(size: 11)).foregroundStyle(.white.opacity(0.6))
             }
             Spacer(minLength: 0)
             ForEach(HeadsetLevel.of(battery)) { part in
@@ -412,12 +412,12 @@ struct ActivityView: View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: activity.symbol).foregroundStyle(activity.tint)
-                Text("Beiral \(version) disponível").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                Text("Beiral \(version) available").font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
             }
             HStack(spacing: 10) {
-                cardButton("Pular", tint: .white.opacity(0.16)) { UpdateChecker.shared.skip(version) }
-                cardButton("Lembrar", tint: .white.opacity(0.16)) { UpdateChecker.shared.remindLater() }
-                cardButton("Atualizar", tint: .accentColor) { UpdateChecker.shared.updateNow() }
+                cardButton(String(localized: "Skip"), tint: .white.opacity(0.16)) { UpdateChecker.shared.skip(version) }
+                cardButton(String(localized: "Remind Me"), tint: .white.opacity(0.16)) { UpdateChecker.shared.remindLater() }
+                cardButton(String(localized: "Update"), tint: .accentColor) { UpdateChecker.shared.updateNow() }
             }
         }
     }
@@ -431,11 +431,11 @@ struct ActivityView: View {
                     Text(activity.title)
                         .font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                         .lineLimit(1)
-                    Text("acabou").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
+                    Text("done").font(.system(size: 13)).foregroundStyle(.white.opacity(0.6))
                 }
                 HStack(spacing: 10) {
-                    cardButton("Parar", tint: .white.opacity(0.16)) { ActivityControls.stop(activity) }
-                    cardButton("Repetir", tint: .orange) { ActivityControls.restart(activity) }
+                    cardButton(String(localized: "Stop"), tint: .white.opacity(0.16)) { ActivityControls.stop(activity) }
+                    cardButton(String(localized: "Repeat"), tint: .orange) { ActivityControls.restart(activity) }
                 }
             }
             .padding(.horizontal, 18)
@@ -511,7 +511,7 @@ struct AgentWorkingIcon: View {
             }
         }
         .frame(width: size + (left == nil ? 4 : 8), height: size + (left == nil ? 4 : 8))
-        .accessibilityLabel(left.map { "Limite restante: \(Int(($0 * 100).rounded()))%" } ?? "Trabalhando")
+        .accessibilityLabel(left.map { "Limit left: \(Int(($0 * 100).rounded()))%" } ?? "Working")
         // A atividade mantém a identidade ao trocar de agente: a tarefa recomeça pelo símbolo.
         .task(id: "\(ring) \(activity.symbol)") {
             while ring, let kind, !Task.isCancelled {
@@ -546,24 +546,24 @@ struct AgentApprovalCard: View {
                                 .padding(.horizontal, 6).padding(.vertical, 1).background(.white.opacity(0.2), in: Capsule())
                         }
                     }
-                    Text(Preferences.agentPrivacy ? "Oculto pelo modo privacidade." : a.summary)
+                    Text(Preferences.agentPrivacy ? String(localized: "Hidden by privacy mode.") : a.summary)
                         .font(.system(size: 11, design: a.isQuestion || a.isPlan ? .default : .monospaced))
                         .foregroundStyle(.white.opacity(0.8))
                         .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                     if !a.isQuestion, !a.isPlan, !a.cardAllows {
-                        Text(a.unreadable ? "Não dá para conferir este pedido aqui: aprove no terminal." : "Abra para ler o pedido inteiro antes de permitir.")
+                        Text(a.unreadable ? "This request can’t be checked here: approve it in the terminal." : "Open to read the whole request before allowing it.")
                             .font(.system(size: 10)).foregroundStyle(.orange).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     HStack(spacing: 10) {
                         if a.isQuestion {
-                            button("No terminal", .white.opacity(0.16)) { store.leaveToTerminal(a) }
-                            button("Responder", .blue.opacity(0.85)) { model.openFromClosed() }
+                            button(String(localized: "In Terminal"), .white.opacity(0.16)) { store.leaveToTerminal(a) }
+                            button(String(localized: "Reply"), .blue.opacity(0.85)) { model.openFromClosed() }
                         } else {
-                            button("Negar", .white.opacity(0.16)) { store.deny(a) }
+                            button(String(localized: "Deny"), .white.opacity(0.16)) { store.deny(a) }
                             if a.cardAllows {
-                                button("Permitir", .green.opacity(0.85)) { store.allow(a) }
+                                button(String(localized: "Allow"), .green.opacity(0.85)) { store.allow(a) }
                             } else {
-                                button(a.isPlan ? "Ver plano" : "Ver pedido", .blue.opacity(0.85)) { model.openFromClosed() }
+                                button(a.isPlan ? String(localized: "View Plan") : String(localized: "View Request"), .blue.opacity(0.85)) { model.openFromClosed() }
                             }
                         }
                     }
@@ -622,9 +622,9 @@ struct HeadsetLevel: Identifiable, Equatable {
             if let l = h.left { parts.append(.init(name: "E", level: l)) }
             if let r = h.right { parts.append(.init(name: "D", level: r)) }
         } else if let v = h.single {
-            parts.append(.init(name: "Carga", level: v))
+            parts.append(.init(name: String(localized: "Charge"), level: v))
         }
-        if let c = h.caseLevel { parts.append(.init(name: "Estojo", level: c)) }
+        if let c = h.caseLevel { parts.append(.init(name: String(localized: "Case"), level: c)) }
         return parts
     }
 }
@@ -709,8 +709,8 @@ private struct VideoDoneCard: View {
                 Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)
                     .lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 6) {
-                    pill(copied ? "Copiado" : "Copiar") { if VideoClipboard.copy(url) { copied = true } }
-                    pill("Mostrar no Finder", action: onReveal)
+                    pill(copied ? String(localized: "Copied") : String(localized: "Copy")) { if VideoClipboard.copy(url) { copied = true } }
+                    pill(String(localized: "Show in Finder"), action: onReveal)
                 }
             }
             Spacer(minLength: 0)

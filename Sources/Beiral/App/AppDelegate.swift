@@ -136,7 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let rest = files.filter { !images.contains($0) }
             guard !rest.isEmpty else { return }
             guard AppModule.tray.isOn() else {
-                return CaptureNotice.info("A Bandeja está desligada (Ajustes > Módulos).")
+                return CaptureNotice.info(String(localized: "The Shelf is off (Settings > Modules)."))
             }
             TrayStore.shared.add(rest, stack: rest.count > 1) {
                 if $0 > 0 { NotificationCenter.default.post(name: .beiralShowTray, object: nil) }
@@ -161,11 +161,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let images = EditorWindowController.hasUnsavedChanges, videos = VideoEditorWindowController.hasPendingWork
         guard !editsDiscarded, images || videos else { return true }
         let alert = NSAlert()
-        alert.messageText = images ? "Há imagens com mudanças não salvas" : "Há uma edição de vídeo não exportada"
-        alert.informativeText = images ? "Saindo agora, as anotações se perdem\(videos ? ", e a edição de vídeo também" : "")."
-            : "Saindo agora, os cortes e zooms se perdem. O vídeo original continua como está."
-        alert.addButton(withTitle: "Voltar ao editor")
-        alert.addButton(withTitle: "Sair sem salvar")
+        alert.messageText = images ? String(localized: "Some images have unsaved changes") : String(localized: "A video edit hasn’t been exported")
+        alert.informativeText = images ? (videos ? String(localized: "If you quit now, the annotations are lost, and so is the video edit.")
+                : String(localized: "If you quit now, the annotations are lost."))
+            : String(localized: "If you quit now, the cuts and zooms are lost. The original video stays as it is.")
+        alert.addButton(withTitle: String(localized: "Back to Editor"))
+        alert.addButton(withTitle: String(localized: "Quit Without Saving"))
         NSApp.activate(ignoringOtherApps: true)
         editsDiscarded = alert.runModal() == .alertSecondButtonReturn
         return editsDiscarded
@@ -180,14 +181,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// App de barra de menus não mostra menu próprio, mas sem este os atalhos ⌘C, ⌘V, ⌘X, ⌘A e ⌘Z não chegam
     /// aos campos do notch, ao Terminal nem à janela do Prompter.
     private func installEditMenu() {
-        let edit = NSMenu(title: "Editar")
-        edit.addItem(withTitle: "Desfazer", action: Selector(("undo:")), keyEquivalent: "z")
-        edit.addItem(withTitle: "Refazer", action: Selector(("redo:")), keyEquivalent: "Z")
+        let edit = NSMenu(title: String(localized: "Edit"))
+        edit.addItem(withTitle: String(localized: "Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: String(localized: "Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         edit.addItem(.separator())
-        edit.addItem(withTitle: "Recortar", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        edit.addItem(withTitle: "Copiar", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        edit.addItem(withTitle: "Colar", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        edit.addItem(withTitle: "Selecionar tudo", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        edit.addItem(withTitle: String(localized: "Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: String(localized: "Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: String(localized: "Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: String(localized: "Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         let item = NSMenuItem()
         item.submenu = edit
         let main = NSMenu()
@@ -205,30 +206,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateItem.isHidden = true
         updateWatch = UpdateChecker.shared.$state.sink { state in
             if case .available(let version) = state {
-                updateItem.title = "Versão \(version) disponível…"
+                updateItem.title = String(localized: "Version \(version) Available…")
                 updateItem.isHidden = false
             } else if state != .checking {
                 updateItem.isHidden = true
             }
         }
-        menu.addItem(withTitle: "Ajustes…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Permissões…", action: #selector(openPermissions), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Novidades…", action: #selector(openNews), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Settings…"), action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: String(localized: "Permissions…"), action: #selector(openPermissions), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "What’s New…"), action: #selector(openNews), keyEquivalent: "").target = self
         menu.addItem(.separator())
         let timerItem = NSMenuItem(title: "Timer", action: nil, keyEquivalent: "")
         timerItem.submenu = TimerMenu.make(target: self)
         menu.addItem(timerItem)
-        let captureItem = NSMenuItem(title: "Captura", action: nil, keyEquivalent: "")
+        let captureItem = NSMenuItem(title: String(localized: "Capture"), action: nil, keyEquivalent: "")
         let captureMenu = NSMenu()
         // Só com uma gravação em andamento.
-        let pauseItem = captureMenu.addItem(withTitle: "Pausar gravação", action: #selector(pauseRecording), keyEquivalent: "")
-        let stopItem = captureMenu.addItem(withTitle: "Parar gravação", action: #selector(stopRecording), keyEquivalent: "")
+        let pauseItem = captureMenu.addItem(withTitle: String(localized: "Pause Recording"), action: #selector(pauseRecording), keyEquivalent: "")
+        let stopItem = captureMenu.addItem(withTitle: String(localized: "Stop Recording"), action: #selector(stopRecording), keyEquivalent: "")
         for entry in [pauseItem, stopItem] { entry.target = self }
         recordingWatch = RecordingController.shared.$phase.sink { phase in
             let active = phase == .recording || phase == .paused
             pauseItem.isHidden = !active
             stopItem.isHidden = !active
-            pauseItem.title = phase == .paused ? "Retomar gravação" : "Pausar gravação"
+            pauseItem.title = phase == .paused ? String(localized: "Resume Recording") : String(localized: "Pause Recording")
         }
         for action in CaptureAction.allCases {
             let entry = captureMenu.addItem(withTitle: action.title, action: #selector(capture(_:)), keyEquivalent: "")
@@ -236,8 +237,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.target = self
         }
         // Só com imagens fixadas: é por aqui que uma travada volta a responder.
-        let unlockItem = ClosureMenuItem("Destravar imagens fixadas") { PinWindow.unlockAll() }
-        let closePinsItem = ClosureMenuItem("Fechar imagens fixadas") { PinWindow.closeAll() }
+        let unlockItem = ClosureMenuItem(String(localized: "Unlock Pinned Images")) { PinWindow.unlockAll() }
+        let closePinsItem = ClosureMenuItem(String(localized: "Close Pinned Images")) { PinWindow.closeAll() }
         captureMenu.addItem(unlockItem)
         captureMenu.addItem(closePinsItem)
         pinWatch = PinWindow.board.$count.combineLatest(PinWindow.board.$locked).sink { count, locked in
@@ -247,10 +248,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         captureItem.submenu = captureMenu
         menu.addItem(captureItem)
         // Cada módulo desligado some do menu.
-        let clipboardItem = NSMenuItem(title: "Área de transferência", action: nil, keyEquivalent: "")
+        let clipboardItem = NSMenuItem(title: String(localized: "Clipboard"), action: nil, keyEquivalent: "")
         clipboardItem.submenu = LazyMenu { ModuleMenus.clipboard($0) }
         menu.addItem(clipboardItem)
-        let trayItem = NSMenuItem(title: "Bandeja", action: nil, keyEquivalent: "")
+        let trayItem = NSMenuItem(title: String(localized: "Shelf"), action: nil, keyEquivalent: "")
         trayItem.submenu = LazyMenu { ModuleMenus.tray($0) }
         menu.addItem(trayItem)
         moduleWatch = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).map { _ in () }.prepend(())
@@ -260,15 +261,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 clipboardItem.isHidden = !AppModule.clipboard.isOn()
                 trayItem.isHidden = !AppModule.tray.isOn()
             } }
-        menu.addItem(withTitle: "Notas…", action: #selector(openNotes), keyEquivalent: "").target = self
+        menu.addItem(withTitle: String(localized: "Notes…"), action: #selector(openNotes), keyEquivalent: "").target = self
         menu.addItem(withTitle: "To-dos…", action: #selector(openTodos), keyEquivalent: "").target = self
-        let pocketItem = menu.addItem(withTitle: "Pockets", action: nil, keyEquivalent: "")
+        let pocketItem = menu.addItem(withTitle: String(localized: "Baskets"), action: nil, keyEquivalent: "")
         pocketItem.isHidden = true
         pocketWatch = PocketStore.shared.$pockets.sink { [weak self] pockets in
             self?.fillPocketMenu(pocketItem, pockets: AppModule.tray.isOn() ? pockets.filter { !$0.paths.isEmpty } : [])
         }
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Sair do Beiral", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: String(localized: "Quit Beiral"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
         item.isVisible = Preferences.showMenuBarIcon
@@ -286,7 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let sub = NSMenu()
         for p in pockets {
             let first = p.urls.first?.lastPathComponent ?? ""
-            let rest = p.paths.count > 1 ? " e mais \(p.paths.count - 1)" : ""
+            let rest = p.paths.count > 1 ? String(localized: " and \(p.paths.count - 1) more") : ""
             let entry = sub.addItem(withTitle: (first.count > 30 ? first.prefix(30) + "…" : first) + rest,
                                     action: #selector(showPocket(_:)), keyEquivalent: "")
             entry.representedObject = p.id
@@ -294,8 +295,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             entry.target = self
         }
         sub.addItem(.separator())
-        sub.addItem(withTitle: "Mostrar todos", action: #selector(showAllPockets), keyEquivalent: "").target = self
-        sub.addItem(withTitle: "Fechar todos", action: #selector(closeAllPockets), keyEquivalent: "").target = self
+        sub.addItem(withTitle: String(localized: "Show All"), action: #selector(showAllPockets), keyEquivalent: "").target = self
+        sub.addItem(withTitle: String(localized: "Close All"), action: #selector(closeAllPockets), keyEquivalent: "").target = self
         item.submenu = sub
     }
 
@@ -313,7 +314,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .bold),
             .foregroundColor: NSColor.systemBlue,
         ])
-        button.toolTip = count > 0 ? "Beiral: \(count) no Tray" : "Beiral"
+        button.toolTip = count > 0 ? String(localized: "Beiral: \(count) in the Shelf") : "Beiral"
     }
 
     @objc func capture(_ sender: NSMenuItem) {

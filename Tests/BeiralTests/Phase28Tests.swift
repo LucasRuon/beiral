@@ -113,8 +113,8 @@ private func event(_ startsIn: TimeInterval, length: TimeInterval = 1800, id: St
         #expect(Countdown.left(14 * 60 + 20) == "15 min")
         #expect(Countdown.left(60) == "1:00")
         #expect(Countdown.left(45) == "0:45")
-        #expect(Countdown.gone(5 * 60 + 30) == "há 5 min")
-        #expect(Countdown.gone(65 * 60) == "há 1 h 05")
+        #expect(Countdown.gone(5 * 60 + 30) == "5 min ago")
+        #expect(Countdown.gone(65 * 60) == "1 h 05 ago")
     }
 }
 

@@ -131,11 +131,11 @@ enum AlarmSound: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .bell: "Sino"
-        case .marimba: "Marimba"
-        case .digital: "Digital"
-        case .system: "Vidro (do macOS)"
-        case .none: "Sem som"
+        case .bell: String(localized: "Bell")
+        case .marimba: String(localized: "Marimba")
+        case .digital: String(localized: "Digital")
+        case .system: String(localized: "Glass (macOS)")
+        case .none: String(localized: "No sound")
         }
     }
 
@@ -160,9 +160,9 @@ enum AmbientSound: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .off: "Nenhum"
-        case .rain: "Chuva"
-        case .brown: "Ruído grave"
+        case .off: String(localized: "None")
+        case .rain: String(localized: "Rain")
+        case .brown: String(localized: "Brown noise")
         }
     }
 

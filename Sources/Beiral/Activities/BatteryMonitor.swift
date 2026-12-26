@@ -87,10 +87,10 @@ final class BatteryMonitor {
 
     func announce(_ e: Event, percent: Int) {
         let (symbol, tint, title, seconds): (String, Color, String, TimeInterval) = switch e {
-        case .pluggedIn: ("bolt.fill", .green, "Carregando", 4)
-        case .unplugged: (Self.batterySymbol(percent), .white, "Na bateria", 3.5)
-        case .full: ("battery.100percent", .green, "Bateria carregada", 5)
-        case .low: ("battery.25percent", .red, "Bateria fraca", 7)
+        case .pluggedIn: ("bolt.fill", .green, String(localized: "Charging"), 4)
+        case .unplugged: (Self.batterySymbol(percent), .white, String(localized: "On battery"), 3.5)
+        case .full: ("battery.100percent", .green, String(localized: "Battery charged"), 5)
+        case .low: ("battery.25percent", .red, String(localized: "Low battery"), 7)
         }
         LiveActivityService.shared.post(
             LiveActivity(id: "battery", kind: .battery, symbol: symbol, tint: tint, title: title,

@@ -13,7 +13,7 @@ private func tempDir() -> URL {
 
     @Test func testContagemPausaERetoma() {
         var t = NotchTimer.countdown(90, now: now)
-        #expect(t.name == "Timer de 1 min 30 s")
+        #expect(t.name == "1 min 30 s timer")
         #expect(t.clock(at: now.addingTimeInterval(30.2)) == "1:00")
         t.pause(now: now.addingTimeInterval(30))
         #expect(!t.isRunning)
@@ -34,7 +34,7 @@ private func tempDir() -> URL {
 
     @Test func testCronometro() {
         var t = NotchTimer.stopwatch(name: "  ", now: now)
-        #expect(t.name == "Cronômetro")
+        #expect(t.name == "Stopwatch")
         #expect(t.progress(at: now) == nil)
         #expect(t.clock(at: now.addingTimeInterval(61.9)) == "1:01")
         t.pause(now: now.addingTimeInterval(70))
@@ -56,7 +56,7 @@ private func tempDir() -> URL {
         let watch = NotchTimer.stopwatch(now: now)
 
         let r = NotchTimer.restore([running, recent, old, seen, paused, watch], now: now.addingTimeInterval(120))
-        #expect(r.timers.map(\.name) == ["Forno", "Chá", "Pausado", "Cronômetro"])
+        #expect(r.timers.map(\.name) == ["Forno", "Chá", "Pausado", "Stopwatch"])
         #expect(r.late == [recent.id])
         #expect(r.timers[1].isFinished)
         #expect(r.timers[0].value(at: now.addingTimeInterval(120)) == 480)

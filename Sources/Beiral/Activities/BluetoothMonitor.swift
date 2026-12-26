@@ -48,8 +48,8 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
         if device.deviceClassMajor == kBluetoothDeviceClassMajorPeripheral { return }
         let name = device.name
         let isAudio = device.deviceClassMajor == kBluetoothDeviceClassMajorAudio
-        arrived(Arrival(address: device.addressString ?? name ?? "?", name: name ?? "Dispositivo Bluetooth",
-                        symbol: Self.symbol(name: name ?? "Dispositivo Bluetooth", device: device), isAudio: isAudio))
+        arrived(Arrival(address: device.addressString ?? name ?? "?", name: name ?? String(localized: "Bluetooth Device"),
+                        symbol: Self.symbol(name: name ?? String(localized: "Bluetooth Device"), device: device), isAudio: isAudio))
     }
 
     struct Arrival: Sendable { var address, name, symbol: String; var isAudio: Bool }
@@ -109,7 +109,7 @@ final class BluetoothMonitor: NSObject, CBCentralManagerDelegate {
                          tint: level.map(Self.tint) ?? .white, title: name,
                          detail: battery?.summary ?? name,   // só a bateria: com o nome antes, o letreiro não chegava nela a tempo
                          progress: level.map { Double($0) / 100 }, priority: 50,
-                         inlineDetail: battery?.summary ?? "Conectado",
+                         inlineDetail: battery?.summary ?? String(localized: "Connected"),
                          card: card ? .headset(battery) : nil),
             // O cartão é recolhido pelo relógio de `connected`; a sobra é só a rede de segurança.
             duration: card ? TimeInterval(Self.cardSeconds) + 1 : battery == nil ? 4.5 : 6)

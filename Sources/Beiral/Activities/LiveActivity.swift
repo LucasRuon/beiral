@@ -318,11 +318,11 @@ enum DebugActivities {
         case "battery": BatteryMonitor.shared.announce(.pluggedIn, percent: 64)
         case "bluetooth": BluetoothMonitor.shared.announce(name: "AirPods Pro", symbol: "airpodspro")
         case "download": s.post(DownloadsMonitor.activity(name: "ubuntu-26.04-desktop.iso", progress: 0.42, detail: "42%"))
-        case "timer": TimerService.shared.start(minutes: 1, name: "Timer de teste")
+        case "timer": TimerService.shared.start(minutes: 1, name: String(localized: "Test timer"))
         case "timerdone": TimerService.shared.finishFirst()
         case "timers2":
-            TimerService.shared.start(minutes: 3, name: "Chá")
-            TimerService.shared.startStopwatch(name: "Reunião")
+            TimerService.shared.start(minutes: 3, name: String(localized: "Tea"))
+            TimerService.shared.startStopwatch(name: String(localized: "Meeting"))
         case "timerpause": if let t = TimerService.shared.timers.first { TimerService.shared.toggle(t.id) }
         case "pomodoro": PomodoroService.shared.toggle()
         case "event": EventCountdownService.shared.debugEvent(in: 70)
@@ -351,7 +351,7 @@ enum DebugActivities {
         case "lockscreen": LockScreenOverlay.shared.preview()
         // Aviso de mentira, sem banco: confere o desenho, o X, o deslize e o Responder.
         case "message", "messagecompact":
-            s.post(MessagesStore.activity(title: "Ana Exemplo", text: "Você vem hoje à noite? Leva o carregador.", hidden: false,
+            s.post(MessagesStore.activity(title: String(localized: "Sample Ana"), text: String(localized: "Are you coming tonight? Bring the charger."), hidden: false,
                                           style: name == "message" ? .card : .compact,
                                           notice: MessageNotice(chat: -1, handle: "+5500000000000", more: 0)),
                    duration: MessageStyle.duration(UserDefaults.standard.integer(forKey: Pref.messageSeconds)))

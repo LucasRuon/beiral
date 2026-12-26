@@ -18,11 +18,11 @@ enum AccessoryBattery {
         var summary: String {
             var parts: [String] = []
             if let l = left, let r = right, l != r {
-                parts.append("E \(l)% D \(r)%")
+                parts.append(String(localized: "L \(l)% R \(r)%"))
             } else if let v = level {
                 parts.append("\(v)%")
             }
-            if let c = caseLevel { parts.append("estojo \(c)%") }
+            if let c = caseLevel { parts.append(String(localized: "case \(c)%")) }
             return parts.joined(separator: " · ")
         }
     }
