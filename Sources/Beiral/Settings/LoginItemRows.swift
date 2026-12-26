@@ -2,8 +2,8 @@ import AppKit
 import ServiceManagement
 import SwiftUI
 
-/// "Abrir ao iniciar sessão". Registrado mas ainda não aprovado (`.requiresApproval`) aparece ligado, com a
-/// explicação e o atalho para os Itens de Início.
+/// "Open at Login". Registered but not yet approved (`.requiresApproval`) appears enabled, with an explanation and
+/// a shortcut to Login Items.
 struct LoginItemRows: View {
     @State private var status = SMAppService.mainApp.status
 
@@ -25,7 +25,7 @@ struct LoginItemRows: View {
     }
 
     private func apply(_ on: Bool) {
-        // A falha aparece no próprio estado relido.
+        // Failure is reflected in the refreshed status itself.
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } } catch {}
         status = SMAppService.mainApp.status
     }

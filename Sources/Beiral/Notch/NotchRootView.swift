@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum NotchGlass {
-    /// Quanto de preto vai no vidro. Nunca zero: o texto branco precisa de fundo sobre páginas claras.
+    /// How much black to add to the glass. Never zero: white text needs a background over light pages.
     static func tint(level: Double) -> Double { max(1 - level, 0.08) }
 }
 
@@ -22,7 +22,7 @@ struct NotchRootView: View {
                 : AnyShape(UnevenRoundedRectangle(bottomLeadingRadius: r, bottomTrailingRadius: r, style: .continuous))
         }
         if model.geometry.isIsland {
-            // Ilha: cantos redondos nos quatro lados (cápsula quando fechada).
+            // Island: round all four corners (a capsule when closed).
             let r = model.isOpen ? 34 : min(model.currentSize.height / 2, 22)
             return AnyShape(RoundedRectangle(cornerRadius: r, style: .continuous))
         }
@@ -53,8 +53,8 @@ struct NotchRootView: View {
             .scaleEffect(model.hoveringClosed && !model.isOpen ? 1.04 : 1, anchor: .top)
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: model.hoveringClosed)
             .animation(.spring(response: 0.34, dampingFraction: 0.82), value: model.peek != nil)
-            // A largura muda com a área, venha a troca de onde vier (menu, atalho, arrasto), e com o cadeado ou o HUD.
-            // A altura também: o Calendário cresce com os eventos.
+            // Width changes with the area, regardless of the trigger (menu, shortcut, drag), and with the lock or HUD. Height
+            // does too: Calendar grows with events.
             .animation(model.isPreviewing && model.isOpen ? .smooth(duration: 0.15) : NotchModel.openAnimation, value: model.openSize)
             .contentShape(shape)
             .modifier(NookFrame(id: .notch))
@@ -85,7 +85,7 @@ struct NotchRootView: View {
         }
         .padding(.top, model.geometry.topGap)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Atrás do notch: a gota sai de dentro dele e volta para dentro.
+        // Behind the notch: the droplet emerges from inside it and returns inside.
         .background(alignment: .top) {
             LiquidBubble(content: model.bubble, key: model.bubbleKey, metrics: bubbleMetrics) {
                 if case .activity(let a) = model.bubble, a.kind == .trayFiles { model.open(showing: .tray) } else { model.openFromClosed(onBubble: true) }
@@ -100,7 +100,7 @@ struct NotchRootView: View {
 
     private var speed: Double { Preferences.animationSpeed.factor }
 
-    /// Opacidade da alça (1 para o notch de sempre).
+    /// Handle opacity (1 for the regular notch).
     private var fill: Double {
         guard model.isIdleHandle else { return 1 }
         if Preferences.emptyNotch == .hidden || (handleOnHover && !model.hoveringClosed) { return 0 }

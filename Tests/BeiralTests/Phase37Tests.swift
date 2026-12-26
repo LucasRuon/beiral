@@ -9,23 +9,23 @@ import Testing
                                   partials: URL(fileURLWithPath: "/tmp/p"), quality: q)
     }
 
-    @Test func automaticaNaoLimitaAResolucao() {
+    @Test func automaticQualityDoesNotLimitResolution() {
         let a = arguments(.auto)
         #expect(!a.contains("-S"))
         #expect(a.contains { $0.hasSuffix("[%(id).64B].%(ext)s") })
     }
 
-    @Test func qualidadeEscolhidaOrdenaEMarcaONome() {
+    @Test func chosenQualityOrdersOptionsAndMarksTheName() {
         let a = arguments(.p720)
         #expect(a.firstIndex(of: "-S").map { a[$0 + 1] } == "res:720")
         #expect(a.contains { $0.hasSuffix("[%(id).64B] 720p.%(ext)s") })
     }
 
-    @Test func leOTitulo() {
+    @Test func titleIsRead() {
         #expect(VideoDownloader.parse("TITLE:Um: vídeo") == .title("Um: vídeo"))
     }
 
-    @Test func pastaQueSumiuCaiEmDownloads() {
+    @Test func missingFolderFallsBackToDownloads() {
         let dir = TempDir()
         let d = UserDefaults(suiteName: testSuiteName())!
         #expect(VideoFolder.current(d) == VideoFolder.downloads)
@@ -39,7 +39,7 @@ import Testing
 }
 
 @MainActor @Suite struct VideoHistoryTests {
-    @Test func guardaVinteSemRepetirEPersiste() throws {
+    @Test func twentyUniqueItemsPersist() throws {
         let dir = TempDir()
         let store = dir.file("h.json")
         let history = VideoHistory(file: store)
@@ -53,7 +53,7 @@ import Testing
         #expect(mode == 0o600)
     }
 
-    @Test func limparETirarNaoApagamOArquivo() {
+    @Test func clearingAndRemovingPreserveTheFile() {
         let dir = TempDir()
         let video = dir.write("a.mp4", "v")
         let history = VideoHistory(file: dir.file("h.json"))
@@ -65,7 +65,7 @@ import Testing
         #expect(FileManager.default.fileExists(atPath: video.path))
     }
 
-    @Test func arquivoQueSumiuSoEEscondido() throws {
+    @Test func missingFileIsOnlyHidden() throws {
         let dir = TempDir()
         let video = dir.write("a.mp4", "v")
         let history = VideoHistory(file: dir.file("h.json"))
@@ -75,13 +75,13 @@ import Testing
         #expect(history.records.count == 1)
     }
 
-    @Test func siteSemPrefixo() {
+    @Test func websiteWithoutPrefixIsRecognized() {
         #expect(VideoRecord.site(of: URL(string: "https://www.youtube.com/watch?v=a")!) == "youtube.com")
         #expect(VideoRecord.site(of: URL(string: "https://m.tiktok.com/x")!) == "tiktok.com")
         #expect(VideoRecord.site(of: URL(string: "https://youtu.be/a")!) == "youtube.com")
     }
 
-    @Test func copiaOArquivoParaAAreaDeTransferencia() {
+    @Test func fileIsCopiedToTheClipboard() {
         let dir = TempDir()
         let video = dir.write("a.mp4", "v")
         let board = NSPasteboard(name: NSPasteboard.Name(testSuiteName()))
@@ -94,7 +94,7 @@ import Testing
 }
 
 @Suite struct VideoTrimTests {
-    @Test func alcasNaoSeCruzam() {
+    @Test func trimHandlesDoNotCross() {
         var r = TrimRange(duration: 10)
         #expect(r.isWhole && r.isValid)
         r.setStart(20)
@@ -108,7 +108,7 @@ import Testing
         #expect(r.start == 0 && !r.isWhole)
     }
 
-    @Test func videoMenorQueOMinimoContinuaInteiro() {
+    @Test func videoShorterThanMinimumRemainsWhole() {
         var r = TrimRange(duration: 0.4)
         r.setStart(0.2)
         r.setEnd(0.1)
@@ -116,7 +116,7 @@ import Testing
         #expect(!TrimRange(duration: 0).isValid)
     }
 
-    @Test func trechoMinimoValeComContaQuebrada() {
+    @Test func minimumClipLengthHandlesFractionalArithmetic() {
         var r = TrimRange(duration: 10)
         r.setStart(0.4)
         r.setEnd(0)
@@ -124,7 +124,7 @@ import Testing
     }
 
     @Test(.enabled(if: VideoTrimmer.ffmpeg != nil)) @MainActor
-    func umCorteDeCadaVezECancelarNaoDeixaNada() async throws {
+    func trimsRunOneAtATimeAndCancellationLeavesNothing() async throws {
         let dir = TempDir()
         let source = dir.file("v.mp4")
         try await Tools.run(VideoTrimmer.ffmpeg!, ["-v", "error", "-f", "lavfi", "-i", "testsrc=duration=20:size=640x480:rate=30",
@@ -143,7 +143,7 @@ import Testing
         #expect(history.records.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: dir.file("v (corte).mp4").path))
 
-        // Depois do cancelamento, outro corte roda e não passa por cima do que você copiou no meio.
+        // After cancellation, another trim runs without overwriting anything copied in between.
         #expect(exporter.export(source, range: range, copy: true))
         board.clearContents()
         board.setString("outra coisa", forType: .string)
@@ -152,7 +152,7 @@ import Testing
         #expect(board.string(forType: .string) == "outra coisa")
     }
 
-    @Test func rotulos() {
+    @Test func labelsAreProvided() {
         for (seconds, english, portuguese) in [(0, "0:00.0", "0:00,0"), (62.46, "1:02.5", "1:02,5"),
                                                (3661, "1:01:01.0", "1:01:01,0"), (59.96, "1:00.0", "1:00,0")] {
             #expect(TrimRange.label(seconds, language: .english) == english)
@@ -160,7 +160,7 @@ import Testing
         }
     }
 
-    @Test func taxaPeloTamanho() {
+    @Test func rateUsesSize() {
         #expect(VideoTrimmer.videoBitrate(bytes: 0, duration: 10) == 8_000_000)
         #expect(VideoTrimmer.videoBitrate(bytes: 5_000_000, duration: 10) == 4_800_000)
         #expect(VideoTrimmer.videoBitrate(bytes: 1000, duration: 100) == 1_000_000)
@@ -168,7 +168,7 @@ import Testing
     }
 
     @Test(.enabled(if: VideoTrimmer.ffmpeg != nil))
-    func cortaSemAlterarOOriginal() async throws {
+    func trimmingPreservesTheOriginal() async throws {
         let dir = TempDir()
         let source = dir.file("v [a].mp4")
         try await Tools.run(VideoTrimmer.ffmpeg!, ["-v", "error", "-f", "lavfi", "-i", "testsrc=duration=4:size=320x240:rate=30",
@@ -183,12 +183,12 @@ import Testing
         let seconds = try await AVURLAsset(url: cut).load(.duration).seconds
         #expect(abs(seconds - 1.5) < 0.15)
         #expect(try Data(contentsOf: source) == before)
-        // Um segundo corte não passa por cima do primeiro.
+        // A second trim does not overwrite the first.
         let second = try await VideoTrimmer.export(source, range: range)
         #expect(second != cut)
     }
 
-    @Test func arquivoRuimNaoDeixaSobra() async {
+    @Test func invalidFileLeavesNoResidue() async {
         let dir = TempDir()
         let source = dir.write("ruim.mp4", "não é vídeo")
         var range = TrimRange(duration: 4)

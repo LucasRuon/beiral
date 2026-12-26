@@ -1,17 +1,17 @@
 import AppKit
 import ScreenCaptureKit
 
-/// O único capturador do app: telas, janelas e recortes. Portado do Printou.
+/// The app's sole capture engine: screens, windows, and regions.
 struct ScreenSnapshot {
     let screen: NSScreen
     let image: CGImage
-    /// Pixels por ponto.
+    /// Pixels per point.
     var scale: CGFloat { CGFloat(image.width) / screen.frame.width }
 }
 
 struct WindowInfo: Equatable {
     let id: CGWindowID
-    /// Coordenadas globais do Quartz.
+    /// Global Quartz coordinates.
     let frame: CGRect
     let ownerName: String
     let title: String
@@ -26,9 +26,9 @@ struct WindowInfo: Equatable {
     }
 }
 
-/// O ponteiro no momento da captura, para desenhá-lo sobre a tela congelada.
+/// The pointer at capture time, to draw over the frozen screen.
 struct CaptureCursor {
-    /// Coordenadas globais do Quartz.
+    /// Global Quartz coordinates.
     let position: CGPoint
     let hotSpot: CGPoint
     let size: CGSize
@@ -61,13 +61,13 @@ enum ScreenCapture {
         try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
     }
 
-    /// As janelas que não devem aparecer na captura: o notch e as peças da própria captura.
+    /// Windows to exclude from captures: the notch and the capture UI itself.
     @MainActor static func ownChrome() -> Set<CGWindowID> {
         Set(NSApp.windows.filter { $0.isVisible && ($0 is NotchPanel || $0 is CaptureChromePanel) && $0.windowNumber > 0 }
             .map { CGWindowID($0.windowNumber) })
     }
 
-    /// Uma tela (ou um trecho dela, em pontos a partir do alto).
+    /// A screen (or a region of it, in points from the top).
     static func snapshot(screen: NSScreen, content: SCShareableContent, excluding: Set<CGWindowID>, sourceRect: CGRect? = nil,
                          showsCursor: Bool = false, sRGB: Bool = true) async throws -> CGImage {
         guard let display = content.displays.first(where: { $0.displayID == screen.displayID }) else { throw CaptureError.displayNotFound }
@@ -84,10 +84,10 @@ enum ScreenCapture {
         return try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
     }
 
-    /// Uma foto de cada tela, ao mesmo tempo, na ordem de `screens`.
+    /// A snapshot of each screen, taken simultaneously, in `screens` order.
     static func snapshotAll(screens: [NSScreen], content: SCShareableContent, excluding: Set<CGWindowID>,
                             sRGB: Bool) async throws -> [ScreenSnapshot] {
-        nonisolated(unsafe) let list = screens // a foto só lê o número da tela
+        nonisolated(unsafe) let list = screens // the snapshot only reads the screen number
         let images = try await withThrowingTaskGroup(of: (Int, CGImage).self) { group in
             for i in list.indices {
                 group.addTask { (i, try await snapshot(screen: list[i], content: content, excluding: excluding, sRGB: sRGB)) }
@@ -99,13 +99,13 @@ enum ScreenCapture {
         return screens.indices.compactMap { i in images[i].map { ScreenSnapshot(screen: screens[i], image: $0) } }
     }
 
-    /// O recorte (ou a tela toda) a partir da foto congelada; sem congelar, `live` tira uma nova.
+    /// The region (or entire screen) from the frozen snapshot; without freezing, `live` takes a new one.
     static func selectionImage(initial: CGImage, frame: CGRect, freeze: Bool, rect: CGRect?, cursor: CaptureCursor?,
                                live: (CGRect?) async throws -> CGImage) async throws -> CGImage {
         guard freeze else { return try await live(rect) }
         let scale = CGFloat(initial.width) / frame.width
         if let rect {
-            // Copia o recorte: uma subimagem seguraria a foto da tela inteira na memória.
+            // Copies the crop: a subimage would keep the entire screen snapshot in memory.
             guard !rect.isEmpty, let crop = initial.cropping(to: rect.scaled(scale).integral), let space = crop.colorSpace,
                   let ctx = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: crop.bitsPerComponent,
                                       bytesPerRow: 0, space: space, bitmapInfo: crop.bitmapInfo.rawValue) else {
@@ -125,7 +125,7 @@ enum ScreenCapture {
         return image
     }
 
-    /// Uma janela inteira, mesmo coberta, com ou sem a sombra.
+    /// An entire window, even if covered, with or without its shadow.
     static func windowImage(id: CGWindowID, content: SCShareableContent, shadow: Bool, sRGB: Bool) async throws -> (CGImage, CGFloat) {
         guard let window = content.windows.first(where: { $0.windowID == id }) else { throw CaptureError.windowNotFound }
         let filter = SCContentFilter(desktopIndependentWindow: window)
@@ -141,7 +141,7 @@ enum ScreenCapture {
         return (try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config), scale)
     }
 
-    /// As janelas visíveis, da frente para trás.
+    /// Visible windows, front to back.
     @MainActor static func onScreenWindows(in content: SCShareableContent, excluding: Set<CGWindowID>) -> [WindowInfo] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return [] }
@@ -151,7 +151,7 @@ enum ScreenCapture {
         return windowTargets(list, applications: apps, titled: titled, excluding: excluding)
     }
 
-    /// Filtra a lista do sistema: fora o Dock, a barra de menus, janelas minúsculas, invisíveis e as `excluding`.
+    /// Filters the system list: excludes the Dock, menu bar, tiny or invisible windows, and `excluding`.
     static func windowTargets(_ list: [[String: Any]], applications: [CGWindowID: String],
                               titled: Set<CGWindowID> = [], excluding: Set<CGWindowID> = []) -> [WindowInfo] {
         list.compactMap { d in
@@ -169,7 +169,7 @@ enum ScreenCapture {
     }
 }
 
-/// Fundo da captura de janela.
+/// Window capture background.
 enum WindowBackdrop {
     static func colors(_ style: WindowBackground) -> [CGColor] {
         switch style {
@@ -181,14 +181,14 @@ enum WindowBackdrop {
         }
     }
 
-    /// O papel de parede da tela, quando é um arquivo de imagem.
+    /// The screen wallpaper, when it is an image file.
     static func wallpaper(for screen: NSScreen) -> CGImage? {
         guard let url = NSWorkspace.shared.desktopImageURL(for: screen),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
-    /// Pinta `rect` com o fundo: o papel de parede cortando as sobras, ou o degradê.
+    /// Fills `rect` with the background: wallpaper cropped to fill, or a gradient.
     static func fill(_ style: WindowBackground, rect: CGRect, wallpaper: CGImage?, in ctx: CGContext) {
         guard style != .transparent else { return }
         ctx.saveGState()
@@ -200,7 +200,7 @@ enum WindowBackdrop {
             drawImageTopLeft(wallpaper, in: CGRect(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2,
                                                    width: size.width, height: size.height), ctx: ctx)
         } else {
-            // Sem o arquivo do papel de parede (dinâmico, pasta, cor), usa o azul.
+            // Without a wallpaper file (dynamic, folder, solid color), uses blue.
             let c = colors(style == .wallpaper ? .ocean : style)
             guard let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: c as CFArray,
                                             locations: [0, 1]) else { return }
@@ -208,7 +208,7 @@ enum WindowBackdrop {
         }
     }
 
-    /// Põe a janela sobre o fundo escolhido, com `padding` pontos de margem; `nil` quando é transparente.
+    /// Places the window over the chosen background with `padding` points of margin; `nil` for transparency.
     static func compose(_ image: CGImage, scale: CGFloat, style: WindowBackground, padding: CGFloat,
                         wallpaper: CGImage? = nil) -> CGImage? {
         guard style != .transparent else { return nil }

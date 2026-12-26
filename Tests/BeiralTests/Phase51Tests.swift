@@ -9,14 +9,14 @@ import Testing
         return (d, { d.removePersistentDomain(forName: name) })
     }
 
-    @Test func cartaoDeConclusaoSegueAEscolhaEEsperaQuemPrecisaResponder() {
+    @Test func completionCardRespectsTheSettingAndWaitsForRequiredReplies() {
         #expect(DoneCardTime.seconds(3, waitingReply: false) == 3)
         #expect(DoneCardTime.seconds(10, waitingReply: false) == 10)
         #expect(DoneCardTime.seconds(0, waitingReply: false) == 3)
         #expect(DoneCardTime.seconds(6, waitingReply: true) == 12)
     }
 
-    @Test func quemJaUsavaFicaComSeisSegundosEOArco() {
+    @Test func existingUsersKeepSixSecondsAndTheArc() {
         let (old, dropOld) = defaults()
         defer { dropOld() }
         Preferences.migrateAgentStyles(old, existing: true)
@@ -27,14 +27,14 @@ import Testing
         defer { dropNew() }
         Preferences.migrateAgentStyles(new, existing: false)
         #expect(new.object(forKey: Pref.agentDoneSeconds) == nil)
-        // Depois da primeira vez não grava de novo: a redefinição leva aos valores de fábrica.
+        // Does not write again after the first time: resetting restores factory defaults.
         Preferences.migrateAgentStyles(new, existing: true)
         #expect(new.object(forKey: Pref.agentThinkingIcon) == nil)
         #expect(Preferences.factory[Pref.agentDoneSeconds] as? Int == 3)
         #expect(Preferences.factory[Pref.agentThinkingIcon] as? String == ThinkingIcon.orbits.rawValue)
     }
 
-    @Test func abrirNaAreaDeTransferenciaUsaAFileiraOuOWidget() {
+    @Test func openingTheClipboardUsesTheRowOrWidget() {
         let (d, drop) = defaults()
         defer { drop() }
         d.set(true, forKey: Pref.clipboardHistory)
@@ -50,7 +50,7 @@ import Testing
         #expect(Preferences.clipboardStart(d, inRow: true) == nil)
     }
 
-    @Test func particulasAndamPelaCurvaETerminamNoLugar() {
+    @Test func particlesFollowTheCurveAndReachTheirDestination() {
         let curve = [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 10, y: 30)]
         let points = ParticleSwarm.sample(curve, count: 5)
         #expect(points == [CGPoint(x: 0, y: 0), CGPoint(x: 10, y: 0), CGPoint(x: 10, y: 10),
@@ -65,20 +65,20 @@ import Testing
         }
     }
 
-    @Test func globoCabeNoCirculo() {
+    @Test func globeFitsInsideTheCircle() {
         #expect(AgentLayers.globePoints.count == 21)
         #expect(AgentLayers.globePoints.allSatisfy { $0.x * $0.x + $0.y * $0.y <= 1.0001 && (0...1).contains($0.phase) })
     }
 
-    /// A linha 0 é a de baixo (y para cima na camada): nenhuma de cima acende mais que ela.
-    @Test func ondaEncheDeBaixoParaCima() {
+    /// Row 0 is the bottom row (y points up in the layer): no row above lights up more than it.
+    @Test func waveFillsFromBottomToTop() {
         for column in 0..<32 {
             let lights = (0..<AgentLayers.matrixRows).map { AgentLayers.swell(column: column, row: $0, moment: 0.3) }
             #expect(lights == lights.sorted(by: >))
         }
     }
 
-    @Test func efeitosDaMatrizNuncaApagamDeTodoNemPassamDoMaximo() {
+    @Test func matrixEffectsStayVisibleAndWithinTheMaximum() {
         for effect in [AgentLayers.twinkle, AgentLayers.swell, AgentLayers.comet] {
             for column in 0..<40 {
                 for row in 0..<AgentLayers.matrixRows {

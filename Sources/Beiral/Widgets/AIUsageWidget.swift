@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Widget Uso de IA: os limites de sessão e de semana de cada provedor; sem limite conhecido, o gasto de hoje.
+/// AI Usage widget: each provider's session and weekly limits; today's spending if no limit is known.
 struct AIUsageWidget: View {
     @ObservedObject private var usage = AgentUsage.shared
     @AppStorage(Pref.agents) private var enabled = true
@@ -8,7 +8,7 @@ struct AIUsageWidget: View {
     @AppStorage(Pref.agentPrimary) private var primary = ""
 
     private var providers: [AgentKind] { AgentKind.ordered(AgentKind.withUsage, primary: primary).filter(Preferences.agentEnabled) }
-    /// Só os que têm o que mostrar; sem nenhum, todos (com o zero de hoje).
+    /// Only providers with something to show; if none, show all (with today's zero).
     private var shown: [AgentKind] {
         let some = providers.filter { !usage.limits($0).isEmpty || usage.total($0, lastDays: 30).tokens > 0 }
         return some.isEmpty ? providers : some
@@ -17,7 +17,7 @@ struct AIUsageWidget: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // Com os agentes desligados nada é lido.
+            // Read nothing when agents are disabled.
             .task(id: enabled) {
                 while enabled, !Task.isCancelled {
                     usage.refreshIfOld()

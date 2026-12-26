@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Prévia de um widget na galeria: desenho próprio com dados de mentira. Não lê calendário, câmera, rede nem disco.
+/// Gallery widget preview: a custom drawing with sample data. Does not access the calendar, camera, network, or
+/// disk.
 struct NookPreviewCard: View {
     static let size = CGSize(width: 230, height: 128)
     let item: NookItem

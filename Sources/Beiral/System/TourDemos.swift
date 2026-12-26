@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Demonstração animada de uma página: desenhos em SwiftUI com dados de mentira. Não lê música, arquivos,
-/// área de transferência nem agentes de verdade.
+/// Animated page demo: SwiftUI drawings with mock data. Does not read real music, files,
+/// clipboard contents, or agents.
 struct TourDemo: View {
     let page: TourPage
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Com o tour esquecido atrás de outro app, a animação para.
+    /// Pause animation when the tour is behind another app.
     @Environment(\.controlActiveState) private var activeState
     @State private var start = Date()
 
@@ -36,7 +36,7 @@ struct TourDemo: View {
         }
     }
 
-    /// O ponteiro sobe até o notch, que abre, e sai.
+    /// The pointer moves up to the notch, which opens, then moves away.
     private func welcome(_ t: Double) -> some View {
         let open = TourTime.ease(t, from: 1.4, to: 1.9) - TourTime.ease(t, from: 4.6, to: 5.1)
         let go = TourTime.ease(t, from: 0.2, to: 1.4) - TourTime.ease(t, from: 4.0, to: 4.8)
@@ -114,7 +114,7 @@ struct TourDemo: View {
             .background(color, in: Capsule())
     }
 
-    /// A prateleira sobe da borda de baixo e o segundo cartão é escolhido.
+    /// The Clipboard panel rises from the bottom edge and the second card is selected.
     private func clipboard(_ t: Double) -> some View {
         let up = TourTime.ease(t, from: 0.4, to: 1.0) - TourTime.ease(t, from: 4.2, to: 4.8)
         let cards = [("link", String(localized: "example.com/page")), ("text.alignleft", String(localized: "Monday agenda")), ("paintpalette", "#2F6FED"), ("photo", String(localized: "Image 800 × 600"))]
@@ -171,7 +171,7 @@ struct TourDemo: View {
         }
     }
 
-    /// Arrasta, sacode e solta no Pocket.
+    /// Drag, shake, and drop into the Basket.
     private func pocket(_ t: Double) -> some View {
         let carry = TourTime.ease(t, from: 0.3, to: 1.4)
         let shaking = t > 1.4 && t < 2.6
@@ -203,7 +203,7 @@ struct TourDemo: View {
         }
     }
 
-    /// Um widget é arrastado da galeria para a fileira, que cresce.
+    /// Drag a widget from the gallery into the row, which expands.
     private func nook(_ t: Double) -> some View {
         let drag = TourTime.ease(t, from: 1.0, to: 2.6)
         let inside = TourTime.ease(t, from: 2.6, to: 3.0) - TourTime.ease(t, from: 5.4, to: 5.9)
@@ -275,7 +275,7 @@ struct TourDemo: View {
         }
     }
 
-    /// O mesmo notch num notebook e num monitor sem recorte.
+    /// The same notch on a laptop and a monitor without a cutout.
     private func displays(_ t: Double) -> some View {
         let open = TourTime.ease(t, from: 0.8, to: 1.3) - TourTime.ease(t, from: 3.2, to: 3.7)
         return HStack(alignment: .bottom, spacing: 40) {
@@ -307,7 +307,7 @@ struct TourDemo: View {
     }
 }
 
-/// O alto de uma tela, com papel de parede próprio e o conteúdo encostado em cima.
+/// The top of a display, with its own wallpaper and content aligned to the top edge.
 struct TourScreen<Content: View>: View {
     @ViewBuilder var content: Content
 
@@ -323,7 +323,7 @@ struct TourScreen<Content: View>: View {
     }
 }
 
-/// Um notch que vai de fechado (`open` 0) a aberto (1).
+/// A notch transitioning from closed (`open` 0) to open (1).
 private struct TourNotch<Content: View>: View {
     let open: Double
     let size: CGSize
@@ -385,7 +385,7 @@ private struct TourEqualizer: View {
     var body: some View {
         HStack(spacing: 3) {
             ForEach(0..<5, id: \.self) { i in
-                // Múltiplos inteiros do laço de 4 s: a volta não dá salto.
+                // Integer multiples of the 4 s loop: no jump when it repeats.
                 Capsule().frame(width: 3, height: 7 + 17 * abs(sin(t * .pi * Double(i % 3 + 3) / 4 + Double(i))))
             }
         }

@@ -1,7 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 
-/// Busca em notas e tarefas: sem caixa nem acento, todas as palavras digitadas.
+/// Search notes and tasks for all entered words, ignoring case and accents.
 enum TextSearch {
     static func matches(_ text: String, _ query: String) -> Bool {
         let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
@@ -9,7 +9,7 @@ enum TextSearch {
     }
 }
 
-/// A nota para fora do app: Markdown, texto, RTF, PDF e o app Notas.
+/// Export notes as Markdown, text, RTF, PDF, or to the Notes app.
 enum NoteExport {
     enum Format: String, CaseIterable, Identifiable {
         case md, txt, rtf, pdf
@@ -47,7 +47,7 @@ enum NoteExport {
         }
     }
 
-    /// A nota em tinta preta, com o código destacado.
+    /// The note in black ink, with highlighted code.
     static func paper(_ note: Note) -> NSAttributedString {
         let s = NSMutableAttributedString(attributedString: NoteFormatting.attributed(text: note.text, rtf: note.rtf))
         NoteCode.style(s, theme: .paper)
@@ -89,7 +89,7 @@ enum NoteExport {
         return out
     }
 
-    /// Envolve o trecho sem levar os espaços das pontas para dentro da marca (`**palavra **` não vale).
+    /// Wrap the range without including leading or trailing spaces inside the marker (`**word **` is invalid).
     private static func wrap(_ text: String, _ open: String, _ close: String) -> String {
         let core = text.trimmingCharacters(in: .whitespaces)
         guard !core.isEmpty, let r = text.range(of: core) else { return text }
@@ -120,11 +120,11 @@ enum NoteExport {
         s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
     }
 
-    /// O corpo da nota no app Notas. Caixas de marcar seguem como caracteres: o AppleScript não cria as do Notas.
+    /// The note body in the Notes app. Checkboxes remain characters: AppleScript cannot create native Notes checkboxes.
     static func html(_ source: NSAttributedString) -> String {
         paragraphs(source).map { p in
             if p.code || p.fence {
-                // Espaços e tabulações seguidos sumiriam no HTML.
+                // Consecutive spaces and tabs would collapse in HTML.
                 let t = escape(p.text).replacingOccurrences(of: "\t", with: "    ").replacingOccurrences(of: "  ", with: "&nbsp; ")
                 return "<div><font face=\"Menlo\">\(t.isEmpty ? "<br>" : t)</font></div>"
             }
@@ -147,8 +147,8 @@ enum NoteExport {
         return "tell application \"Notes\"\n    make new note with properties {body:\"\(body)\"}\nend tell"
     }
 
-    /// Cria a nota no app Notas. `nil` = criada. Só roda a pedido, e fora da thread principal: pelo
-    /// `osascript`, como no terminal dos agentes, com o script pela entrada padrão (a nota pode ser grande).
+    /// Create the note in the Notes app. `nil` = created. Run only on request, off the main thread, using `osascript`
+    /// as in the agents' terminal, with the script on standard input (the note may be large).
     nonisolated static func sendToAppleNotes(_ note: Note) -> String? {
         let process = Process(), input = Pipe(), errors = Pipe()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -175,7 +175,7 @@ enum NoteExport {
 
     // MARK: PDF
 
-    /// A4 com margens, uma página por vez. O NSLayoutManager desenha o riscado, que o CoreText ignora.
+    /// A4 with margins, one page at a time. NSLayoutManager draws strikethrough, which CoreText ignores.
     static func pdf(_ text: NSAttributedString) -> Data? {
         let page = CGSize(width: 595, height: 842), margin: CGFloat = 50
         let data = NSMutableData()
@@ -199,7 +199,7 @@ enum NoteExport {
             NSGraphicsContext.restoreGraphicsState()
             ctx.endPDFPage()
             done = NSMaxRange(glyphs)
-            // Página que não recebe nada encerraria o laço nunca.
+            // A page that receives nothing would make the loop run forever.
             if glyphs.length == 0 { break }
         } while done < layout.numberOfGlyphs
         ctx.closePDF()

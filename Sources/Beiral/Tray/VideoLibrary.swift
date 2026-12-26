@@ -1,7 +1,7 @@
 import AppKit
 
-/// Maior resolução a baixar. O yt-dlp conta a resolução pelo lado menor (vale para vídeo em pé) e, se o vídeo
-/// não a tiver, pega a mais próxima.
+/// Maximum download resolution. yt-dlp measures resolution by the shorter side (including portrait videos) and
+/// picks the closest available if the requested resolution is missing.
 enum VideoQuality: String, CaseIterable, Identifiable {
     case auto, p2160, p1440, p1080, p720, p480, p360
     var id: String { rawValue }
@@ -17,17 +17,17 @@ enum VideoQuality: String, CaseIterable, Identifiable {
         }
     }
     var title: String { height.map { "\($0)p" + (converts ? String(localized: " (converts)") : "") } ?? String(localized: "automatic.feminine", defaultValue: "Automatic") }
-    /// Acima de 1080p o YouTube só entrega VP9 e AV1: o `ffmpeg` converte para HEVC, que o Mac toca em qualquer app.
+    /// Above 1080p, YouTube only provides VP9 and AV1: `ffmpeg` converts to HEVC, which plays in any Mac app.
     var converts: Bool { (height ?? 0) > 1080 }
-    /// Sem o `ffmpeg` as qualidades que convertem não são oferecidas.
+    /// Without `ffmpeg`, qualities requiring conversion are not offered.
     static func available(ffmpeg: Bool) -> [VideoQuality] { allCases.filter { ffmpeg || !$0.converts } }
 }
 
-/// Onde os vídeos baixados são salvos.
+/// Where downloaded videos are saved.
 enum VideoFolder {
     static var downloads: URL { FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0] }
 
-    /// A pasta escolhida; se ela sumiu (disco desligado, apagada), a pasta Downloads.
+    /// The chosen folder; fall back to Downloads if it is missing (disk disconnected or folder deleted).
     static func current(_ d: UserDefaults = .standard) -> URL {
         guard let path = d.string(forKey: Pref.videoFolder), !path.isEmpty else { return downloads }
         var isDirectory: ObjCBool = false
@@ -56,7 +56,7 @@ enum VideoFolder {
 struct VideoRecord: Codable, Identifiable, Equatable {
     var id = UUID()
     var title: String
-    /// Site de onde veio (nil num corte salvo de um arquivo que já não estava na lista).
+    /// Source website (nil for a trim saved from a file no longer in the list).
     var site: String?
     var path: String
     var size: Int64
@@ -78,7 +78,7 @@ struct VideoRecord: Codable, Identifiable, Equatable {
         return host == "youtu.be" ? "youtube.com" : host
     }
 
-    /// "youtube.com · 12,3 MB · hoje".
+    /// "youtube.com · 12,3 MB · today".
     var summary: String {
         [site, size > 0 ? size.formatted(.byteCount(style: .file)) : nil, Self.when(date)]
             .compactMap { $0 }.joined(separator: " · ")
@@ -90,7 +90,7 @@ struct VideoRecord: Codable, Identifiable, Equatable {
     }
 }
 
-/// Os últimos vídeos baixados e cortes salvos. Guarda só os dados do arquivo: nunca copia nem apaga o vídeo.
+/// Recent downloads and saved trims. Store file metadata only: never copy or delete the video.
 @MainActor
 final class VideoHistory: ObservableObject {
     static let shared = VideoHistory(file: TrayStore.supportDirectory.deletingLastPathComponent().appendingPathComponent("video-history.json"))
@@ -106,7 +106,7 @@ final class VideoHistory: ObservableObject {
         }
     }
 
-    /// Os que ainda estão no lugar (um disco desligado só esconde; a entrada volta com ele).
+    /// Files still in place (a disconnected disk only hides entries; they return when it reconnects).
     var available: [VideoRecord] { records.filter(\.exists) }
 
     func add(_ record: VideoRecord) {
@@ -128,13 +128,13 @@ final class VideoHistory: ObservableObject {
     private func save() {
         guard let data = try? JSONEncoder().encode(records) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // Os nomes dizem o que você assistiu: só o seu usuário lê.
+        // Names reveal what you watched: only your user account can read them.
         try? data.write(to: file, options: .atomic)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 }
 
-/// O arquivo do vídeo na área de transferência, pronto para colar no Finder ou numa conversa.
+/// The video file on the clipboard, ready to paste into Finder or a conversation.
 enum VideoClipboard {
     @discardableResult
     static func copy(_ file: URL, to pasteboard: NSPasteboard = .general) -> Bool {

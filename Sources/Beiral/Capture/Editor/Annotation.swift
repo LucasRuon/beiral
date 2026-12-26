@@ -48,7 +48,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
 
     var title: String { "\(name) (\(String(shortcut).uppercased()))" }
 
-    /// Letra de cada ferramenta.
+    /// The shortcut letter for each tool.
     var shortcut: Character {
         switch self {
         case .select: "v"
@@ -65,7 +65,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         case .blur: "u"
         case .spotlight: "h"
         case .crop: "k"
-        case .image: "\u{0}" // entra com ⌘I, ⇧⌘I, ⌘V ou arrastando
+        case .image: "\u{0}" // inserted with ⌘I, ⇧⌘I, ⌘V, or drag and drop
         }
     }
 
@@ -78,7 +78,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     }
 }
 
-/// Um objeto desenhado sobre a imagem, em pixels a partir do alto à esquerda. Portado do Printou.
+/// An object drawn over the image, in pixels from the top-left corner.
 struct Annotation: Identifiable {
     var id = UUID()
     var kind: AnnotationTool
@@ -90,10 +90,10 @@ struct Annotation: Identifiable {
     var text = ""
     var fontSize: CGFloat = 0
     var number = 0
-    /// Imagem embutida: é assim que várias capturas dividem a mesma tela.
+    /// Embedded image: lets multiple captures share one canvas.
     var image: CGImage?
 
-    /// Mesmo desenho, sem olhar a identidade do objeto.
+    /// The same drawing, regardless of object identity.
     func hasSameContent(as other: Annotation) -> Bool {
         kind == other.kind && color == other.color && width == other.width &&
         start == other.start && end == other.end && points == other.points &&
@@ -160,8 +160,8 @@ func distance(from p: CGPoint, toSegment a: CGPoint, _ b: CGPoint) -> CGFloat {
     return p.distance(to: CGPoint(x: a.x + t * dx, y: a.y + t * dy))
 }
 
-/// A imagem (com as acrescentadas) já pixelada e borrada; cada objeto só mostra o seu recorte.
-/// Cada filtro só é calculado quando um objeto o usa.
+/// The image (including added images), already pixelated and blurred; each object shows only its own crop. Each
+/// filter is computed only when an object uses it.
 final class EditorEffects {
     private static let context = CIContext()
     private let source: CIImage
@@ -182,7 +182,7 @@ final class EditorEffects {
     }
 }
 
-/// Como os objetos são desenhados (Ajustes > Captura).
+/// How objects are drawn (Settings > Capture).
 struct AnnotationStyle {
     var shadows = true
 
@@ -192,22 +192,22 @@ struct AnnotationStyle {
 }
 
 enum AnnotationRenderer {
-    /// Desenha a imagem e os objetos num contexto com a origem no alto.
+    /// Draws the image and objects in a context with a top origin.
     static func draw(base: CGImage, annotations: [Annotation], effects: EditorEffects?, in ctx: CGContext,
                      hiddenID: UUID? = nil, style: AnnotationStyle = .current) {
         let full = CGRect(origin: .zero, size: base.pixelSize)
-        // Numa camada à parte, o efeito pode substituir os pixels sem furar o que está atrás.
+        // A separate layer lets the effect replace pixels without cutting through the content behind it.
         ctx.beginTransparencyLayer(auxiliaryInfo: nil)
         drawImageTopLeft(base, in: full, ctx: ctx)
 
-        // Imagens embutidas vêm antes dos efeitos: borrar e pixelar valem também sobre elas.
+        // Embedded images come before effects: blur and pixelation apply to them too.
         for a in annotations where a.kind == .image { drawShape(a, in: ctx, style: style) }
 
         for a in annotations where a.kind == .pixelate || a.kind == .blur {
             guard let img = a.kind == .pixelate ? effects?.pixelated : effects?.blurred else { continue }
             ctx.saveGState()
             ctx.clip(to: a.rect)
-            // Substitui em vez de sobrepor: nas bordas transparentes o original não pode aparecer por baixo.
+            // Replace instead of overlaying: the original must not show through transparent edges.
             ctx.setBlendMode(.copy)
             drawImageTopLeft(img, in: full, ctx: ctx)
             ctx.restoreGState()
@@ -216,7 +216,7 @@ enum AnnotationRenderer {
 
         let spots = annotations.filter { $0.kind == .spotlight && $0.rect.width > 1 }
         if !spots.isEmpty {
-            // Uma camada: assim dois holofotes sobrepostos não se escurecem um ao outro.
+            // One layer keeps overlapping spotlights from darkening each other.
             ctx.saveGState()
             ctx.beginTransparencyLayer(auxiliaryInfo: nil)
             ctx.setFillColor(CGColor(gray: 0, alpha: 0.55))
@@ -331,7 +331,7 @@ enum AnnotationRenderer {
         if points.count == 1 {
             ctx.addLine(to: first + CGPoint(x: 0.1, y: 0))
         } else {
-            // Curva suave pelos pontos médios.
+            // A smooth curve through the midpoints.
             for i in 1..<points.count {
                 let mid = CGPoint(x: (points[i - 1].x + points[i].x) / 2, y: (points[i - 1].y + points[i].y) / 2)
                 ctx.addQuadCurve(to: mid, control: points[i - 1])
@@ -341,7 +341,7 @@ enum AnnotationRenderer {
         ctx.strokePath()
     }
 
-    /// Seta com haste que afina e ponta triangular.
+    /// An arrow with a tapered shaft and triangular head.
     static func arrowPath(from s: CGPoint, to e: CGPoint, width w: CGFloat) -> CGPath? {
         let dx = e.x - s.x, dy = e.y - s.y
         let len = hypot(dx, dy)

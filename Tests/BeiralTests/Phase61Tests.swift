@@ -3,14 +3,14 @@ import AppKit
 import Testing
 @testable import Beiral
 
-/// Editor de vídeo e zoom automático, com vídeos gerados aqui.
+/// Video editor and automatic zoom, using videos generated here.
 @MainActor
 struct Phase61Tests {
     private let dir = TempDir()
 
-    // MARK: Vídeo de teste
+    // MARK: Test video
 
-    /// Quadrantes de cores diferentes; o de cima à esquerda muda de cinza a cada segundo (40·s). Com um tom de 440 Hz.
+    /// Different-colored quadrants; the top left changes gray level every second (40·s). Includes a 440 Hz tone.
     private func video(_ name: String = "v.mp4", seconds: Int = 4, width: Int = 320, height: Int = 200,
                        audio: Bool = false, rotated: Bool = false, audioSeconds: Int? = nil) async throws -> URL {
         let url = dir.url.appendingPathComponent(name)
@@ -34,7 +34,7 @@ struct Phase61Tests {
         }
         #expect(writer.startWriting())
         writer.startSession(atSourceTime: .zero)
-        // O som inteiro de uma vez e antes: intercalado com poucos quadros, o gravador ficaria esperando um pelo outro.
+        // Write all audio first: interleaving it with a few frames would make the recorder wait for each stream.
         if let sound { sound.append(try tone(seconds: audioSeconds ?? seconds)); sound.markAsFinished() }
         for i in 0..<seconds * 10 {
             while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
@@ -48,7 +48,7 @@ struct Phase61Tests {
                 bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
             let w = width / 2, h = height / 2
             let gray = CGFloat(40 * (i / 10)) / 255
-            // No CGContext o y cresce para cima: y = h é a metade de cima.
+            // In CGContext, y increases upward: y = h is the top half.
             for (rect, color) in [(CGRect(x: 0, y: h, width: w, height: h), [gray, gray, gray]),
                                   (CGRect(x: w, y: h, width: w, height: h), [1, 0, 0]),
                                   (CGRect(x: 0, y: 0, width: w, height: h), [0, 1, 0]),
@@ -110,7 +110,7 @@ struct Phase61Tests {
         return try await g.image(at: CMTime(seconds: time, preferredTimescale: 600)).image
     }
 
-    /// A cor em (x, y) de 0 a 1, a partir do alto à esquerda.
+    /// The color at (x, y), with coordinates from 0 to 1 measured from the top left.
     private func color(_ image: CGImage, _ x: Double, _ y: Double) throws -> (r: Int, g: Int, b: Int) {
         var pixel = [UInt8](repeating: 0, count: 4)
         let ctx = try #require(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
@@ -125,14 +125,14 @@ struct Phase61Tests {
     private func isRed(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.r > 180 && c.g < 90 && c.b < 90 }
     private func isBlue(_ c: (r: Int, g: Int, b: Int)) -> Bool { c.b > 180 && c.r < 90 && c.g < 90 }
 
-    // MARK: Linha do tempo
+    // MARK: Timeline
 
-    @Test func dividirRemoverEAparar() throws {
+    @Test func clipsCanBeSplitRemovedAndTrimmed() throws {
         var t = EditTimeline(duration: 10)
         #expect(!t.hasEdits && t.keptRanges == [0...10])
         let split = t.split(at: 4)
         let second = try #require(split)
-        #expect(t.split(at: 4.05) == nil) // perto demais da ponta
+        #expect(t.split(at: 4.05) == nil) // too close to the edge
         t.split(at: 7)
         t.toggleRemoved(id: second)
         #expect(t.keptRanges == [0...4, 7...10] && t.finalDuration == 7)
@@ -141,20 +141,20 @@ struct Phase61Tests {
         #expect(t.keptRanges == [1...4, 7...9])
         #expect(t.skipTarget(from: 0.5) == 1)
         #expect(t.skipTarget(from: 2) == nil)
-        #expect(t.skipTarget(from: 6.999) == nil) // arredondado para antes da borda: já é o trecho
+        #expect(t.skipTarget(from: 6.999) == nil) // rounded to just before the boundary: already in the segment
         #expect(t.skipTarget(from: 5) == 7)
         #expect(t.skipTarget(from: 9.5) == 10)
-        t.trim(start: 100) // não passa do fim
+        t.trim(start: 100) // does not go past the end
         #expect(t.trimStart == 9 - EditTimeline.minimumPiece)
         t.reset()
         #expect(!t.hasEdits)
     }
 
-    @Test func zoomsEEventosNoTempoCortado() throws {
+    @Test func zoomsAndEventsUseTrimmedTime() throws {
         let zoom = [ZoomSegment(start: 1, end: 6), ZoomSegment(start: 8, end: 9)]
         let ranges = [0.0...3, 5.0...10]
         let mapped = zoom.remapped(keeping: ranges)
-        #expect(mapped.map(\.start) == [1, 6] && mapped.map(\.end) == [4, 7]) // o que atravessa o corte fica um só
+        #expect(mapped.map(\.start) == [1, 6] && mapped.map(\.end) == [4, 7]) // anything spanning the cut stays in one piece
 
         var events = StudioEvents()
         events.addMove(t: 0, x: 0.1, y: 0.1)
@@ -163,10 +163,10 @@ struct Phase61Tests {
         events.keys = [.init(t: 4), .init(t: 7)]
         let cut = events.remapped(keeping: ranges)
         #expect(cut.clicks.map(\.t) == [1, 4] && cut.keys.map(\.t) == [5])
-        #expect(cut.position(at: 3.5)?.x == 0.9) // a posição de depois do corte, não a de antes
+        #expect(cut.position(at: 3.5)?.x == 0.9) // the position after the cut, not before it
     }
 
-    @Test func ponteiroParadoNaoArrasta() {
+    @Test func stationaryPointerDoesNotDrag() {
         var events = StudioEvents()
         events.addMove(t: 0, x: 0.2, y: 0.2)
         events.addMove(t: 1, x: 0.2, y: 0.2)
@@ -174,15 +174,15 @@ struct Phase61Tests {
         #expect(events.position(at: 5)?.x == 0.2)
     }
 
-    // MARK: Zoom automático
+    // MARK: Automatic zoom
 
-    @Test func zoomSaiDosCliquesEDaDigitacao() {
+    @Test func zoomFollowsClicksAndTyping() {
         var events = StudioEvents()
         events.clicks = [.init(t: 2, x: 0.2, y: 0.2), .init(t: 2.5, x: 0.4, y: 0.4), .init(t: 20, x: 0.8, y: 0.8),
                          .init(t: 25, x: 0.5, y: 0.5, right: true)]
         events.keys = (0..<10).map { .init(t: 10 + Double($0) * 0.2) }
         let found = SmartZoom.segments(for: events, duration: 30)
-        #expect(found.count == 3) // os dois primeiros cliques juntos, a digitação e o último; o botão direito não conta
+        #expect(found.count == 3) // the first two clicks together, typing, and the last click; right-clicks do not count
         #expect(found.first?.start == 1.5 && abs((found.first?.focus.x ?? 0) - 0.3) < 0.001)
         #expect(found[1].scale == StudioTuning.typingZoom)
         #expect(SmartZoom.segments(for: StudioEvents(), duration: 30).isEmpty)
@@ -190,14 +190,14 @@ struct Phase61Tests {
         #expect(edge.first?.start == 0 && edge.first?.end == 1)
     }
 
-    @Test func cliquesSeguidosNaoSobrepoemBlocos() {
+    @Test func repeatedClicksDoNotOverlapBlocks() {
         let events = StudioEvents(clicks: (0..<20).map { .init(t: 0.5 + Double($0), x: 0.5, y: 0.5) })
         let found = SmartZoom.segments(for: events, duration: 30)
         #expect(found.count > 1)
         for (a, b) in zip(found, found.dropFirst()) { #expect(a.end <= b.start, "\(a.end) \(b.start)") }
     }
 
-    @Test func oCaminhoDoZoomFicaDentroDoQuadro() {
+    @Test func zoomPathStaysInsideTheFrame() {
         let segment = ZoomSegment(start: 2, end: 4, followCursor: false, focus: CGPoint(x: 1, y: 1))
         let path = CameraPath(segments: [segment], events: nil, duration: 8)
         #expect(path.visibleRect(at: 0) == CGRect(x: 0, y: 0, width: 1, height: 1))
@@ -209,12 +209,12 @@ struct Phase61Tests {
         }
     }
 
-    @Test func gravadorSoAnotaDentroDaAreaEForaDasPausas() {
+    @Test func recorderLogsOnlyInsideTheAreaAndOutsidePauses() {
         var time: Double? = 1
         let recorder = StudioEventRecorder(area: CGRect(x: 100, y: 100, width: 200, height: 100)) { time }
         recorder.click(CGPoint(x: 150, y: 175), right: false)
-        recorder.click(CGPoint(x: 50, y: 175), right: false) // fora da área
-        recorder.move(CGPoint(x: 500, y: 0)) // o ponteiro fica preso à borda
+        recorder.click(CGPoint(x: 50, y: 175), right: false) // outside the area
+        recorder.move(CGPoint(x: 500, y: 0)) // the pointer is clamped to the edge
         time = nil
         recorder.key()
         recorder.click(CGPoint(x: 150, y: 175), right: false)
@@ -223,7 +223,7 @@ struct Phase61Tests {
         #expect(recorder.events.keys.isEmpty)
     }
 
-    @Test func eventosSeguemOVideoRenomeadoEACopia() async throws {
+    @Test func eventsFollowRenamedAndCopiedVideos() async throws {
         let folder = dir.url.appendingPathComponent("Studio")
         let url = try await video(seconds: 1)
         var events = StudioEvents()
@@ -238,9 +238,9 @@ struct Phase61Tests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 3)
     }
 
-    // MARK: Exportação
+    // MARK: Export
 
-    @Test func exportarComCortesGuardaOsTrechosCertos() async throws {
+    @Test func exportWithCutsKeepsTheCorrectSegments() async throws {
         let source = try await video(audio: true)
         let before = try Data(contentsOf: source)
         let out = dir.url.appendingPathComponent("saida/a.mp4")
@@ -248,14 +248,14 @@ struct Phase61Tests {
         let result = try await info(out)
         #expect(abs(result.duration - 2.5) < 0.15, "duração \(result.duration)")
         #expect(result.size == CGSize(width: 320, height: 200) && result.audio == 1)
-        // O segundo trecho começa no segundo 2 do original: cinza 80.
+        // The second segment starts at second 2 of the original: gray level 80.
         let first = try color(try await image(out, at: 0.5), 0.25, 0.25).r
         let second = try color(try await image(out, at: 1.5), 0.25, 0.25).r
         #expect(first < 25 && abs(second - 80) < 25, "\(first) \(second)")
-        #expect(try Data(contentsOf: source) == before) // o original não muda
+        #expect(try Data(contentsOf: source) == before) // the original is unchanged
     }
 
-    @Test func exportarSemSomEMenor() async throws {
+    @Test func silentExportIsSmaller() async throws {
         let source = try await video(seconds: 1, width: 1600, height: 1000, audio: true)
         let out = dir.url.appendingPathComponent("b.mp4")
         try await VideoExport.mp4(VideoRecipe(source: source, ranges: [0...1], resolution: .p720, muted: true), to: out)
@@ -267,23 +267,23 @@ struct Phase61Tests {
         #expect(VideoResolution.p720.size(CGSize(width: 1080, height: 1920)) == CGSize(width: 720, height: 1280))
     }
 
-    @Test func exportarComZoomAproximaOPontoCerto() async throws {
+    @Test func zoomExportTargetsTheCorrectPoint() async throws {
         let source = try await video()
         let out = dir.url.appendingPathComponent("z.mp4")
         let zoom = ZoomSegment(start: 1, end: 3, scale: 2, followCursor: false, focus: CGPoint(x: 0.75, y: 0.25))
         try await VideoExport.mp4(VideoRecipe(source: source, ranges: [0...4], zoom: [zoom]), to: out)
-        // Sem zoom, o canto de baixo à direita é azul; aproximado no quadrante de cima à direita, tudo é vermelho.
+        // Without zoom, the bottom right is blue; zoomed into the top right quadrant, everything is red.
         #expect(isBlue(try color(try await image(out, at: 0.1), 0.75, 0.75)))
         let zoomed = try await image(out, at: 2.5)
         let corner = try color(zoomed, 0.75, 0.75), other = try color(zoomed, 0.1, 0.1)
         #expect(isRed(corner) && isRed(other), "\(corner) \(other)")
         #expect(try await info(out).size == CGSize(width: 320, height: 200))
-        // O quadro exportado é o que a prévia mostra naquele instante.
+        // The exported frame matches the preview at that instant.
         let frame = try await VideoExport.frame(VideoRecipe(source: source, ranges: [0...4], zoom: [zoom]), at: 2.5)
         #expect(isRed(try color(frame, 0.75, 0.75)))
     }
 
-    @Test func videoDeCelularSaiEmPe() async throws {
+    @Test func phoneVideoExportsUpright() async throws {
         let source = try await video(seconds: 1, rotated: true)
         #expect(try await info(source).size == CGSize(width: 200, height: 320))
         let expected = try await image(source, at: 0.5)
@@ -291,7 +291,7 @@ struct Phase61Tests {
         let out = dir.url.appendingPathComponent("r.mp4")
         try await VideoExport.mp4(VideoRecipe(source: source, ranges: [0...1], zoom: [zoom]), to: out)
         #expect(try await info(out).size == CGSize(width: 200, height: 320))
-        // Depois do zoom acabar, o quadro é o do original, na mesma posição.
+        // After zoom ends, the frame matches the original at the same position.
         let exported = try await VideoExport.frame(VideoRecipe(source: source, ranges: [0...1], zoom: [ZoomSegment(start: 5, end: 6)]), at: 0.9)
         for (x, y) in [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)] {
             let a = try color(expected, x, y), b = try color(exported, x, y)
@@ -299,7 +299,7 @@ struct Phase61Tests {
         }
     }
 
-    @Test func gifComCortesEQuadro() async throws {
+    @Test func gifIncludesCutsAndFrame() async throws {
         let source = try await video(audio: true)
         let out = dir.url.appendingPathComponent("a.gif")
         try await VideoExport.gif(VideoRecipe(source: source, ranges: [0...0.5, 3...4]), fps: 10, to: out)
@@ -313,14 +313,14 @@ struct Phase61Tests {
         #expect(frame.width == 320 && abs(gray - 80) < 25, "\(gray)")
     }
 
-    @Test func oGIFDuraOQueOVideoDura() {
+    @Test func gifDurationMatchesVideoDuration() {
         for fps in [10, 15, 20, 30] {
             let total = (0..<fps * 4).reduce(0) { $0 + GIFExporter.delay(frame: $1, fps: fps) }
             #expect(abs(total - 4) < 0.011, "\(fps): \(total)")
         }
     }
 
-    @Test func nadaParaExportarOuFalhaNaoDeixaArquivo() async throws {
+    @Test func emptyOrFailedExportLeavesNoFile() async throws {
         let source = try await video(seconds: 1)
         let out = dir.url.appendingPathComponent("nada.mp4")
         await #expect(throws: (any Error).self) {
@@ -333,7 +333,7 @@ struct Phase61Tests {
         #expect(!FileManager.default.fileExists(atPath: out.path))
     }
 
-    @Test func somMaisLongoQueAImagemNaoDerrubaAPrevia() async throws {
+    @Test func audioLongerThanTheImageDoesNotCrashPreview() async throws {
         let source = try await video(seconds: 1, audio: true, audioSeconds: 3)
         let asset = AVURLAsset(url: source)
         let composition = try await StudioRender.videoComposition(
@@ -346,7 +346,7 @@ struct Phase61Tests {
         #expect(last.width == 320)
     }
 
-    @Test func nomeOcupadoDuranteAExportacaoNaoESobrescrito() async throws {
+    @Test func nameClaimedDuringExportIsNotOverwritten() async throws {
         let source = try await video(seconds: 1)
         let out = dir.write("a (editado).mp4", "outro")
         let saved = try await VideoExport.mp4(VideoRecipe(source: source, ranges: [0...1]), to: out)
@@ -354,23 +354,23 @@ struct Phase61Tests {
         #expect(try String(contentsOf: out, encoding: .utf8) == "outro")
     }
 
-    // MARK: Modelo do editor
+    // MARK: Editor model
 
-    @Test func modeloDesfazRefazESabeSeHaPendencia() async throws {
+    @Test func modelSupportsUndoRedoAndPendingChanges() async throws {
         let source = try await video(audio: true)
         var events = StudioEvents()
         events.clicks = [.init(t: 2, x: 0.5, y: 0.5)]
         let model = VideoEditorModel(url: source, events: events)
-        #expect(!model.isDirty) // antes de carregar não há o que perder
+        #expect(!model.isDirty) // nothing to lose before loading
         try await model.load()
         #expect(model.hasAudio && abs(model.duration - 4) < 0.05 && !model.isDirty && !model.canUndo)
         model.playhead = 2
         model.split()
         #expect(model.timeline.pieces.count == 2 && model.isDirty)
-        model.toggleRemoved() // o trecho recém-criado
+        model.toggleRemoved() // the newly created segment
         #expect(abs(model.timeline.finalDuration - 2) < 0.05)
         model.selectedPiece = model.timeline.pieces.first?.id
-        model.toggleRemoved() // o último que sobra não sai
+        model.toggleRemoved() // the last remaining segment cannot be removed
         #expect(abs(model.timeline.finalDuration - 2) < 0.05)
         model.undo()
         model.undo()
@@ -378,13 +378,13 @@ struct Phase61Tests {
         model.redo()
         #expect(model.timeline.pieces.count == 2)
         model.resetCuts()
-        #expect(!model.isDirty) // voltar ao vídeo inteiro não deixa pendência
+        #expect(!model.isDirty) // returning to the full video leaves no unsaved changes
 
         model.autoZoom()
         #expect(model.zoom.count == 1)
         model.addZoom()
         #expect(model.zoom.count == 2)
-        // Um arrasto inteiro é um passo só de desfazer.
+        // An entire drag is a single undo step.
         let segment = try #require(model.zoom.first)
         model.beginGesture()
         for delta in [0.1, 0.2, 0.3] { model.dragZoom(segment, edge: .whole, by: delta) }

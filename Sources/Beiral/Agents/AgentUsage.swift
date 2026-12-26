@@ -8,8 +8,8 @@ struct DailyUsage: Identifiable {
     var cost: Double
 }
 
-/// Uso por dia lido dos registros locais das sessões (Claude Code em `~/.claude/projects`, Codex em `~/.codex/sessions`).
-/// O custo é uma estimativa por preço de tabela; os limites do Claude vêm da barra de status (`ClaudeLimits`).
+/// Daily usage read from local session logs (Claude Code in `~/.claude/projects`, Codex in `~/.codex/sessions`).
+/// Cost is an estimate at list prices; Claude limits come from the status bar (`ClaudeLimits`).
 @MainActor
 final class AgentUsage: ObservableObject {
     static let shared = AgentUsage()
@@ -17,25 +17,25 @@ final class AgentUsage: ObservableObject {
     @Published private(set) var days: [DailyUsage] = []
     @Published private(set) var codexLimits: [UsageLimit] = []
     @Published private(set) var claudeLimits: [UsageLimit] = []
-    /// Quando o Claude Code mandou os limites pela última vez.
+    /// When Claude Code last sent the limits.
     @Published private(set) var claudeUpdated: Date?
-    /// Todos os dias já vistos (o Claude Code apaga registros antigos; a soma do ano vem daqui).
+    /// All days seen so far (Claude Code deletes old logs; the yearly total comes from here).
     @Published private(set) var history = JSONStore.load(UsageHistory.name, as: UsageHistory.self) ?? UsageHistory()
     @Published private(set) var isLoading = false
     @Published private(set) var updated: Date?
 
-    /// Quanto a varredura lê; a tela escolhe quanto disso mostrar.
+    /// How much the scan reads; the view chooses how much to display.
     nonisolated static let rangeDays = 30
     private var cache = FileCache()
 
-    /// Um arquivo pequeno: dá para reler a cada vez que a tela aparece.
+    /// A small file: safe to reread whenever the view appears.
     func refreshClaudeLimits() {
         let read = ClaudeLimits.read()
         if read.limits != claudeLimits { claudeLimits = read.limits }
         if read.updated != claudeUpdated { claudeUpdated = read.updated }
     }
 
-    /// Para o widget: só varre os registros se a última leitura tem mais de `age`.
+    /// For the widget: scan logs only if the last read is older than `age`.
     func refreshIfOld(_ age: TimeInterval = 300) {
         refreshClaudeLimits()
         if updated.map({ Date().timeIntervalSince($0) > age }) ?? true { refresh() }
@@ -71,7 +71,7 @@ final class AgentUsage: ObservableObject {
         Self.sum(Self.window(days, lastDays: n).filter { kind == nil || $0.kind == kind })
     }
 
-    /// Os registros dos últimos `n` dias, contando hoje.
+    /// Logs from the last `n` days, including today.
     static func window(_ days: [DailyUsage], lastDays n: Int, now: Date = Date()) -> [DailyUsage] {
         let from = Calendar.current.date(byAdding: .day, value: -(n - 1), to: Calendar.current.startOfDay(for: now))!
         return days.filter { $0.day >= from }
@@ -82,7 +82,7 @@ final class AgentUsage: ObservableObject {
     }
 }
 
-/// Resultado por arquivo (path → modificado/tamanho → totais por dia), para não reler o que não mudou.
+/// Per-file results (path → modified/size → daily totals), to avoid rereading unchanged files.
 struct FileCache: Sendable {
     struct Entry: Sendable { var mtime: Date; var size: Int; var perDay: [Date: (tokens: Int, cost: Double)] }
     var entries: [String: Entry] = [:]
@@ -91,10 +91,10 @@ struct FileCache: Sendable {
 enum UsageScanner {
     struct Result { var days: [DailyUsage]; var limits: [UsageLimit] }
 
-    /// Preços de tabela em US$ por milhão de tokens (conferidos em dezembro de 2026).
+    /// List prices in US$ per million tokens (checked in December 2026).
     struct Price: Equatable {
         let input, output, cacheRead, cacheWrite: Double
-        /// Escrita no cache de 1 h: o dobro da entrada (a de 5 min é `cacheWrite`).
+        /// 1 h cache writes cost twice the input price (5 min writes use `cacheWrite`).
         var cacheWrite1h: Double { input * 2 }
         init(_ input: Double, _ output: Double, _ cacheRead: Double, _ cacheWrite: Double) {
             self.input = input; self.output = output; self.cacheRead = cacheRead; self.cacheWrite = cacheWrite
@@ -135,7 +135,7 @@ enum UsageScanner {
                 files.append((kind, f, mtime, v.fileSize ?? 0))
             }
         }
-        // Só relê o que mudou; o resto vem do cache. A leitura roda em paralelo, um arquivo por vez em cada núcleo.
+        // Reread only changed files; use the cache for the rest. Read in parallel, one file at a time per core.
         let todo = files.filter { f in
             guard let e = cache.entries[f.url.path] else { return true }
             return e.mtime != f.mtime || e.size != f.size
@@ -165,11 +165,11 @@ enum UsageScanner {
         return Result(days: totals.values.sorted { $0.day < $1.day }, limits: latestUsageLimits(files.filter { $0.kind == .codex }.sorted { $0.mtime > $1.mtime }.map(\.url), now: now))
     }
 
-    // MARK: Leitura por bytes (os registros têm centenas de MB; JSON completo por linha seria lento demais)
+    // MARK: Byte-level reading (logs span hundreds of MB; parsing full JSON per line would be too slow)
 
     private typealias Line = UnsafeRawBufferPointer
 
-    /// Chama `body` para cada linha que contém `needle`.
+    /// Call `body` for each line containing `needle`.
     private static func eachLine(_ url: URL, containing needle: String, _ body: (Line) -> Void) {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return }
         let pat = Array(needle.utf8)
@@ -188,7 +188,7 @@ enum UsageScanner {
         }
     }
 
-    /// Posição logo depois de `key` (por exemplo `"input_tokens":`), a partir de `from`.
+    /// Position immediately after `key` (for example `"input_tokens":`), starting at `from`.
     private static func find(_ key: String, in line: Line, from: Int = 0) -> Int? {
         let k = Array(key.utf8)
         guard from < line.count, let base = line.baseAddress,
@@ -210,10 +210,10 @@ enum UsageScanner {
         return String(decoding: UnsafeRawBufferPointer(rebasing: line[i..<j]), as: UTF8.self)
     }
 
-    /// Início do dia a partir de "2026-12-22T14:07:43.247Z" (calcula o dia local por data completa, com cache por prefixo).
+    /// Start of day from "2026-12-22T14:07:43.247Z" (compute the local day from the full date, caching by prefix).
     private static func day(_ line: Line) -> Date? {
         guard let ts = string("timestamp", in: line), ts.count >= 10 else { return nil }
-        let key = String(ts.prefix(13))  // dia + hora: precisão suficiente para cair no dia local certo
+        let key = String(ts.prefix(13))  // day + hour: precise enough to select the correct local day
         dayLock.lock(); defer { dayLock.unlock() }
         if let d = dayCache[key] { return d }
         let f = ISO8601DateFormatter()
@@ -230,14 +230,14 @@ enum UsageScanner {
         var ids = Set<String>()
         eachLine(url, containing: "\"usage\":{") { line in
             guard let u = find("\"usage\":{", in: line), let d = day(line) else { return }
-            // As respostas em streaming repetem a mesma mensagem: conta cada id uma vez.
+            // Streaming responses repeat the same message: count each id once.
             if let id = string("id", in: line), id.hasPrefix("msg_") {
                 if !ids.insert(id + (string("requestId", in: line) ?? "")).inserted { return }
             }
             let inp = int("input_tokens", in: line, from: u), o = int("output_tokens", in: line, from: u)
             let cr = int("cache_read_input_tokens", in: line, from: u), cw = int("cache_creation_input_tokens", in: line, from: u)
             let p = price(model: string("model", in: line) ?? "claude")
-            // Do que foi escrito no cache, a parte de 1 h custa mais.
+            // Of the tokens written to the cache, the 1 h portion costs more.
             let cw1h = min(int("ephemeral_1h_input_tokens", in: line, from: u), cw)
             let cost = (Double(inp) * p.input + Double(o) * p.output + Double(cr) * p.cacheRead
                 + Double(cw - cw1h) * p.cacheWrite + Double(cw1h) * p.cacheWrite1h) / 1_000_000
@@ -254,7 +254,7 @@ enum UsageScanner {
         eachLine(url, containing: "\"token_count\"") { line in
             guard let t = find("\"total_token_usage\":{", in: line), let d = day(line) else { return }
             let cur = (i: int("input_tokens", in: line, from: t), c: int("cached_input_tokens", in: line, from: t), o: int("output_tokens", in: line, from: t))
-            // Os totais são cumulativos: o uso do evento é a diferença para o anterior.
+            // Totals are cumulative: event usage is the difference from the previous event.
             let di = max(cur.i - last.i, 0), dc = max(cur.c - last.c, 0), dout = max(cur.o - last.o, 0)
             last = cur
             let cost = (Double(max(di - dc, 0)) * p.input + Double(dc) * p.cacheRead + Double(dout) * p.output) / 1_000_000
@@ -264,9 +264,9 @@ enum UsageScanner {
         return out
     }
 
-    /// Últimos limites registrados pelo Codex (só valem se a janela ainda não renovou).
-    /// `files` vem da varredura, do mais novo para o mais antigo. Só a última linha com limites importa, então cada
-    /// arquivo é lido do fim para o começo; sessão recém-aberta ainda não tem limites e cede a vez à anterior.
+    /// Latest limits logged by Codex (valid only if the window has not reset). `files` comes from the scan, newest
+    /// first. Only the last line with limits matters, so read each file backward; a newly opened session has no limits
+    /// yet and yields to the previous one.
     static func latestUsageLimits(_ files: [URL], now: Date) -> [UsageLimit] {
         for f in files.prefix(8) {
             guard let line = lastLine(f, where: { !codexLimits(in: $0).isEmpty }) else { continue }
@@ -285,7 +285,7 @@ enum UsageScanner {
         }
     }
 
-    /// Última linha com `"rate_limits"` aceita por `accept`, procurando de trás para a frente.
+    /// Last line containing `"rate_limits"` accepted by `accept`, searching backward.
     private static func lastLine(_ url: URL, where accept: (Data) -> Bool) -> Data? {
         guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
         let needle = Data("\"rate_limits\"".utf8)

@@ -3,8 +3,7 @@ import AVFoundation
 import Combine
 import SwiftUI
 
-/// A gravação de tela: barra de opções, contagem, peças na tela, o estado no notch, a entrega e a recuperação.
-/// Portado do Printou.
+/// Screen recording: options bar, countdown, on-screen elements, notch status, delivery, and recovery.
 @MainActor
 final class RecordingController: ObservableObject {
     static let shared = RecordingController()
@@ -17,7 +16,7 @@ final class RecordingController: ObservableObject {
     @Published private(set) var cameraOn = false
     private(set) var asGIF = false
 
-    /// Há o que parar.
+    /// There is a recording to stop.
     var isActive: Bool { phase == .recording || phase == .paused }
 
     private var session: RecordingSession?
@@ -34,16 +33,16 @@ final class RecordingController: ObservableObject {
     private var camera: CameraWindow?
     private var studio: StudioEventRecorder?
     private var hidIcons = false
-    /// Pediram para sair enquanto a gravação ainda começava.
+    /// Quit was requested while the recording was still starting.
     private var quitRequested = false
-    /// Quem estava na frente quando a barra de opções abriu.
+    /// The app in front when the options bar opened.
     private var previousApp: NSRunningApplication?
 
     private var d: UserDefaults { .standard }
 
-    // MARK: Começo
+    // MARK: Start
 
-    /// O pedido de gravar: para a que está em andamento, ou fecha a barra de opções aberta, ou escolhe a área.
+    /// Recording request: stops the current recording, closes the open options bar, or selects an area.
     func toggle(gif: Bool) {
         switch phase {
         case .recording, .paused: stop()
@@ -53,7 +52,7 @@ final class RecordingController: ObservableObject {
         }
     }
 
-    /// Depois de escolher a área: a barra de opções ou direto a contagem.
+    /// After area selection: show the options bar or go straight to the countdown.
     func prepare(screen: NSScreen, rect: CGRect?, gif: Bool, returnTo: NSRunningApplication?) {
         guard phase == .idle else { return }
         previousApp = returnTo
@@ -113,12 +112,12 @@ final class RecordingController: ObservableObject {
         showOverlay(screen: screen, area: area, fake: fake)
         if d.bool(forKey: Pref.recordCamera) { await openCamera() }
         hidIcons = await DesktopIcons.shared.hideForCapture(d)
-        // Cada espera acima pode ter levado um pedido de permissão: se pediram para sair, não começa.
+        // Each await above may have prompted for permission: do not start if quit was requested.
         guard !quitRequested else { return abandon(nil) }
         if d.bool(forKey: Pref.recordCountdown) {
             guard await CaptureCountdown.run(seconds: 3), !quitRequested else { return abandon(nil) }
         }
-        // A cobertura dos ícones é refeita ao trocar de Espaço ou de monitor: o vídeo acompanha as janelas novas.
+        // The icon overlay is rebuilt when switching Spaces or displays: the video follows the new windows.
         DesktopIcons.shared.onChange = { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -140,7 +139,7 @@ final class RecordingController: ObservableObject {
             }
             self.session = session
             try await session.start()
-            // O GIF não passa pelo editor de vídeo: não anota nada para ele.
+            // GIF does not use the video editor: do not record events for it.
             if !gif, d.bool(forKey: Pref.recordStudio) {
                 studio = StudioEventRecorder(area: cocoaRect) { [weak session] in
                     session?.phase == .recording ? session?.elapsed : nil
@@ -166,21 +165,21 @@ final class RecordingController: ObservableObject {
         post()
     }
 
-    /// Desistiu ou falhou antes de gravar.
+    /// Canceled or failed before recording.
     private func abandon(_ message: String?) {
         closeOverlays()
         phase = .idle
         if let message { CaptureNotice.error(message) }
     }
 
-    // MARK: Durante
+    // MARK: During recording
 
     private func tick() {
         guard let session, isActive else { return }
         elapsed = session.elapsed
         post()
         ticks += 1
-        if ticks % 10 == 0 { checkDisk() } // a cada cinco segundos
+        if ticks % 10 == 0 { checkDisk() } // every five seconds
     }
 
     private func checkDisk() {
@@ -222,7 +221,7 @@ final class RecordingController: ObservableObject {
     func restart() {
         guard let session, isActive else { return }
         phase = .recording
-        // Zera antes: se o gravador não voltar, o que foi para a Lixeira não pode deixar eventos.
+        // Reset first: if the recorder does not return, trashed content must not leave events behind.
         studio?.reset()
         session.folder.removeEvents()
         Task {
@@ -254,17 +253,17 @@ final class RecordingController: ObservableObject {
         }
     }
 
-    /// A pasta que está sendo juntada e entregue.
+    /// The folder being assembled and delivered.
     private var delivering: URL?
     private var recovering = false
 
-    // MARK: Fim
+    // MARK: End
 
     func stop() {
         Task { await finish() }
     }
 
-    /// Para, junta os trechos e entrega. Chamada de novo enquanto salva, não faz nada.
+    /// Stops, joins the segments, and delivers the result. Does nothing if called again while saving.
     private func finish() async {
         guard let session, isActive else { return }
         phase = .saving
@@ -284,12 +283,12 @@ final class RecordingController: ObservableObject {
         phase = .idle
     }
 
-    /// Antes de sair: o que está sendo gravado é salvo.
+    /// Before quitting: save the current recording.
     func finishBeforeQuit() async {
         closePrep()
         quitRequested = true
         CaptureCountdown.cancel()
-        // Sem sessão ainda não há nada gravado: não espera um pedido de permissão que pode estar na tela.
+        // Without a session, nothing has been recorded yet: do not wait for a permission prompt that may be on screen.
         while phase == .starting, session != nil { try? await Task.sleep(for: .milliseconds(100)) }
         await finish()
         while phase == .saving { try? await Task.sleep(for: .milliseconds(100)) }
@@ -301,7 +300,7 @@ final class RecordingController: ObservableObject {
         let events = folder.events
         let result = await RecordingAssembly.assemble(folder, name: name, into: CaptureFolders.save(d))
         folder.removeIfEmpty()
-        // Só num vídeo inteiro: com um trecho de fora, os tempos não batem mais.
+        // Only for a complete video: missing a segment would make the timestamps incorrect.
         if let events, result.problem == nil, result.files.count == 1, !folder.manifest.asGIF {
             StudioEventStore.save(events, for: result.files[0])
         }
@@ -324,11 +323,11 @@ final class RecordingController: ObservableObject {
         return CaptureOutput.baseName(pattern: chosen, date: date, app: app, language: language)
     }
 
-    // MARK: Recuperação
+    // MARK: Recovery
 
-    /// Na abertura: gravações que não terminaram (o app caiu, faltou energia).
+    /// On launch: unfinished recordings (app crash or power loss).
     func offerRecovery() async {
-        // Uma pergunta de cada vez: religar o módulo no meio não repete a entrega dos mesmos trechos.
+        // One prompt at a time: re-enabling the module midway must not deliver the same segments again.
         guard !recovering else { return }
         recovering = true
         defer { recovering = false }
@@ -346,7 +345,7 @@ final class RecordingController: ObservableObject {
                 }
             }
             guard playable > 0 else {
-                // Nada abre: vai para a Lixeira, sem perguntar, mas avisando.
+                // Nothing opens: send to the Trash without asking, but show a notice.
                 Self.trash(folder.url)
                 if !broken.isEmpty { CaptureNotice.error(String(localized: "Recording interrupted with nothing to recover: it went to the Trash.")) }
                 continue
@@ -366,7 +365,7 @@ final class RecordingController: ObservableObject {
                 broken.forEach(Self.trash)
                 await deliver(folder)
             case .alertSecondButtonReturn: Self.trash(folder.url)
-            default: break // continua guardada: pergunta de novo na próxima abertura
+            default: break // kept for now: ask again on the next launch
             }
         }
     }
@@ -393,7 +392,7 @@ final class RecordingController: ObservableObject {
         LiveActivityService.shared.post(Self.activity(phase: phase, elapsed: elapsed, gif: asGIF))
     }
 
-    // MARK: Peças na tela
+    // MARK: On-screen elements
 
     private func showBorder(_ rect: CGRect) {
         border = AreaBorderWindow(cocoaRect: rect)
@@ -423,7 +422,7 @@ final class RecordingController: ObservableObject {
             CaptureNotice.error(String(localized: "No camera access: turn on Beiral in Privacy & Security > Camera."))
             return
         }
-        // A permissão pode ter demorado: a gravação acabou, ou outro pedido já abriu a câmera.
+        // Permission may have taken time: the recording ended, or another request already opened the camera.
         guard camera == nil, phase == .starting || isActive else { return }
         guard let camera = CameraWindow(near: cocoaRect, deviceID: d.string(forKey: Pref.recordCameraID) ?? "", fake: fake) else {
             CaptureNotice.error(String(localized: "Couldn’t find a camera."))
@@ -434,7 +433,7 @@ final class RecordingController: ObservableObject {
         cameraOn = true
     }
 
-    /// Cliques, teclas, câmera e a cobertura dos ícones da mesa saem no vídeo; o resto do Beiral, não.
+    /// Clicks, keystrokes, camera, and the desktop icon overlay appear in the video; the rest of Beiral is excluded.
     private func includedWindows() -> Set<CGWindowID> {
         let windows: [NSWindow] = [overlay, camera].compactMap { $0 } + DesktopIcons.shared.windows
         return Set(windows.filter { $0.windowNumber > 0 }.map { CGWindowID($0.windowNumber) })
@@ -462,7 +461,7 @@ final class RecordingController: ObservableObject {
     }
 }
 
-/// Os controles da gravação na área Captura do notch.
+/// Recording controls in the notch's Capture area.
 struct RecordingControlsRow: View {
     @ObservedObject private var recording = RecordingController.shared
 

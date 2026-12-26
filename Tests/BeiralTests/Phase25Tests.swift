@@ -7,7 +7,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
 }
 
 @Suite struct ClipLibraryTests {
-    @Test func tiposDoTextoCopiado() {
+    @Test func copiedTextTypesAreRecognized() {
         #expect(ClipKind.of("https://exemplo.com/a?b=1") == .link)
         #expect(ClipKind.of("mailto:a\u{40}b.com") == .link)
         #expect(ClipKind.of("veja https://exemplo.com") == .text)
@@ -15,13 +15,13 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(ClipKind.of("#FF5A6A") == .color)
         #expect(ClipKind.of("#fff") == .color)
         #expect(ClipKind.of("rgb(255, 90, 106)") == .color)
-        #expect(ClipKind.of("#123") == .text)   // número de tarefa
+        #expect(ClipKind.of("#123") == .text)   // task number
         #expect(ClipKind.of("rgb(999, 0, 0)") == .text)
         #expect(RGBA("#000000")?.isDark == true)
         #expect(RGBA("#FFFFFF80")?.a == 128.0 / 255)
     }
 
-    @Test func copiarDeNovoVoltaParaAFrenteSemDuplicar() {
+    @Test func recopyingMovesToFrontWithoutDuplicates() {
         var lib = ClipLibrary()
         lib.insert(item("a"))
         lib.insert(item("b"))
@@ -33,7 +33,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(lib.items[0].favorite && lib.items[0].copies == 2)
     }
 
-    @Test func limiteEPrazoPoupamOsFixados() {
+    @Test func countAndAgeLimitsSparePinnedItems() {
         let now = Date()
         var lib = ClipLibrary()
         lib.insert(item("velho fixado", date: now - 90 * 86_400))
@@ -48,7 +48,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(lib.items.map(\.text) == ["velho fixado"])
     }
 
-    @Test func categorias() {
+    @Test func categoriesAreAvailable() {
         var lib = ClipLibrary()
         let c = lib.addPinboard(" Trabalho ")!
         #expect(lib.addPinboard("trabalho")?.id == c.id)
@@ -61,7 +61,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(lib.items[0].pinboards.isEmpty && lib.pinboards.isEmpty)
     }
 
-    @Test func filtros() {
+    @Test func filtersCombineCorrectly() {
         var lib = ClipLibrary()
         lib.insert(item("Reunião adiada"))
         lib.insert(item("https://exemplo.com"))
@@ -79,7 +79,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         (try? FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int) ?? 0
     }
 
-    @Test func gravaSoParaOUsuarioELeDeVolta() throws {
+    @Test func userOnlyDataCanBeSavedAndReadBack() throws {
         let tmp = TempDir()
         let keys = MemoryKeys()
         let archive = ClipArchive(dir: tmp.url.appendingPathComponent("Clipboard"), keys: keys)
@@ -88,7 +88,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         lib.addPinboard("A")
         _ = try archive.open()
         #expect(archive.save(lib))
-        #expect(archive.save(lib))   // regravar por cima
+        #expect(archive.save(lib))   // overwrite
         #expect(archive.saveImage(Data([1, 2, 3]), as: "a.png"))
         #expect(try archive.open().items.map(\.text) == ["segredo"])
         #expect(try archive.open().pinboards.map(\.name) == ["A"])
@@ -133,20 +133,20 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         history.poll(frontmost: (app, "App"))
     }
 
-    @Test func naoGuardaSensiveisNemAppsIgnorados() {
+    @Test func sensitiveContentAndIgnoredAppsAreNotStored() {
         history.sync()
         copy("normal")
         copy("senha1", extra: ["org.nspasteboard.ConcealedType"])
         copy("senha2", extra: ["org.nspasteboard.TransientType"])
         copy("senha3", app: "com.apple.Passwords")
-        // Trocou de app logo depois de copiar: o ignorado ainda conta na olhada seguinte.
+        // Switched apps just after copying: the ignored app still counts on the next poll.
         copy("de novo no editor")
         #expect(history.entries.map(\.text) == ["normal"])
         copy("agora sim")
         #expect(history.entries.map(\.text) == ["agora sim", "normal"])
     }
 
-    @Test func declaradoPeloAppQueCopiou() {
+    @Test func copyingAppDeclaresTheContent() {
         history.sync()
         pasteboard.declareTypes([.string, .init("org.nspasteboard.source")], owner: nil)
         pasteboard.setString("x", forType: .string)
@@ -155,7 +155,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(history.entries.isEmpty)
     }
 
-    @Test func soVaiParaODiscoQuandoLigado() {
+    @Test func diskStorageRequiresEnabledSetting() {
         history.sync()
         copy("um")
         DelayedSaver.shared.flush()
@@ -164,7 +164,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         history.sync()
         DelayedSaver.shared.flush()
         #expect(saved?.items.map(\.text) == ["um"])
-        // Desligar o histórico mantém o que foi salvo; desligar "salvar" apaga o arquivo.
+        // Disabling history keeps saved data; disabling "save" deletes the file.
         defaults.set(false, forKey: Pref.clipboardHistory)
         history.sync()
         #expect(history.entries.count == 1)
@@ -174,7 +174,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(history.entries.isEmpty)
     }
 
-    @Test func imagemAcompanhaATrocaEntreMemoriaEDisco() {
+    @Test func imageFollowsSwitchesBetweenMemoryAndDisk() {
         history.sync()
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 4, pixelsHigh: 3, bitsPerSample: 8, samplesPerPixel: 4,
                                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -193,7 +193,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(history.thumbnail(image) != nil)
     }
 
-    @Test func tiffViraPNGForaDaThreadPrincipal() async {
+    @Test func tiffConvertsToPNGOffTheMainThread() async {
         history.sync()
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 5, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
                                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -202,7 +202,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         history.poll(frontmost: ("com.exemplo.editor", "App"))
         await history.conversion?.value
         #expect(history.entries.map { [$0.width, $0.height] } == [[5, 2]])
-        // Limpar durante a conversão: a imagem não volta.
+        // Clear during conversion: the image does not return.
         history.clearAll()
         pasteboard.clearContents()
         pasteboard.setData(rep.tiffRepresentation!, forType: .tiff)
@@ -212,7 +212,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(history.entries.isEmpty)
     }
 
-    @Test @MainActor func marcadoSegueOItemENaoAPosicao() {
+    @Test @MainActor func selectionFollowsTheItemRatherThanItsPosition() {
         let state = ClipShelfState()
         var list = ["a", "b", "c"].map { ClipPasteboard.item(.text($0), app: nil, appName: nil) }
         state.select(1, in: list)
@@ -223,7 +223,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(state.selection(in: []) == 0)
     }
 
-    @Test func limparApagaACopiaDoIndiceIlegivel() {
+    @Test func clearingDeletesTheUnreadableIndexBackup() {
         defaults.set(true, forKey: Pref.clipboardPersist)
         history.sync()
         let backup = archive.dir.appendingPathComponent("historico.corrompido.cifrado")
@@ -233,7 +233,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(!FileManager.default.fileExists(atPath: backup.path))
     }
 
-    @Test func copiarDeVoltaNaoDuplica() {
+    @Test func copyingBackDoesNotDuplicate() {
         history.sync()
         copy("a")
         copy("b")
@@ -243,7 +243,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(pasteboard.string(forType: .string) == "a")
     }
 
-    @Test func arquivosEArquivoSumido() {
+    @Test func filesAndMissingFilesAreHandled() {
         history.sync()
         let file = tmp.write("nota.txt", "oi")
         pasteboard.clearContents()
@@ -258,7 +258,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         #expect(pasteboard.string(forType: .string) == "fica")
     }
 
-    @Test func textoVenceAImagemMenosQuandoEOEnderecoDela() {
+    @Test func textOverridesImageExceptWhenItIsTheImageAddress() {
         let png = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
                                    hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
             .representation(using: .png, properties: [:])!
@@ -270,7 +270,7 @@ private func item(_ text: String, date: Date = Date()) -> ClipItem {
         }
     }
 
-    @Test func quemTinhaDesligadoOWidgetContinuaSemHistorico() {
+    @Test func usersWithDisabledWidgetsKeepHistoryDisabled() {
         let name = testSuiteName()
         let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }

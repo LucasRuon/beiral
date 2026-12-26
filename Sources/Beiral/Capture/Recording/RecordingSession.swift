@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-/// Uma gravação em trechos: começar, pausar, retomar, reiniciar e parar, um pedido de cada vez
-/// (cliques seguidos não se atropelam). Não mexe na tela: quem faz isso é o `RecordingController`.
+/// A recording in segments: start, pause, resume, restart, and stop, one request at a time (successive clicks
+/// cannot overlap). UI updates are handled by `RecordingController`.
 @MainActor
 final class RecordingSession {
     enum Phase: Equatable { case idle, recording, paused, stopped }
@@ -18,7 +18,7 @@ final class RecordingSession {
     private var accumulated: TimeInterval = 0
     private var segmentStart: Date?
     private var tail = Task<Void, Never> {}
-    /// A gravação parou sozinha.
+    /// The recording stopped unexpectedly.
     var onFailure: ((Error) -> Void)?
 
     init(folder: RecordingFolder, makeRecorder: @escaping (URL) -> SegmentRecorder,
@@ -30,7 +30,7 @@ final class RecordingSession {
         self.now = now
     }
 
-    /// Tempo gravado, sem contar as pausas.
+    /// Recorded time, excluding pauses.
     var elapsed: TimeInterval { accumulated + (segmentStart.map { now().timeIntervalSince($0) } ?? 0) }
 
     func include(_ windows: Set<CGWindowID>) async { await recorder?.include(windows) }
@@ -57,7 +57,7 @@ final class RecordingSession {
         }
     }
 
-    /// Joga o gravado na Lixeira (dá para buscar de volta) e começa de novo.
+    /// Moves the recording to the Trash (recoverable) and starts over.
     func restart() async throws {
         try await serial { [self] in
             guard phase == .recording || phase == .paused else { return }
@@ -113,9 +113,9 @@ final class RecordingSession {
         segmentStart = nil
         let current = recorder
         recorder = nil
-        // Um trecho que falhou ao fechar fica na pasta: o que abrir entra no resultado.
+        // A segment that failed to close stays in the folder: any playable segment is included in the result.
         try? await current?.stop()
-        // Retomar e pausar quase no mesmo instante deixa um arquivo sem nada dentro: não é um trecho perdido.
+        // Resuming and pausing almost instantly leaves an empty file: this is not a lost segment.
         if let url = segmentURL, let length, length < 0.5, !(await RecordingAssembly.isPlayable(url)) {
             try? FileManager.default.removeItem(at: url)
         }

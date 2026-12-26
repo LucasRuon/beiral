@@ -1,7 +1,7 @@
 import AVFoundation
 import SwiftUI
 
-/// Ajustes > Captura.
+/// Settings > Capture.
 struct CaptureSettingsPage: View {
     @AppStorage(Pref.captureArea) private var area = true
     @AppStorage(Pref.captureQuickAccess) private var quickAccess = true
@@ -115,7 +115,7 @@ struct CaptureSettingsPage: View {
             Toggle("Highlight clicks", isOn: $clicks)
             options(String(localized: "Keys in the video"), KeystrokeMode.self, $keys)
                 .onChange(of: keys) { _, raw in
-                    // Pedida só quando você liga.
+                    // Requested only when enabled.
                     if raw != KeystrokeMode.off.rawValue, !CaptureSource.isFake, !KeyTap.hasPermission { CGRequestListenEventAccess() }
                 }
             Text("Showing keys requires the Input Monitoring permission. What appears is recorded into the video.")

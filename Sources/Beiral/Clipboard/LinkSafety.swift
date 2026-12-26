@@ -1,6 +1,6 @@
 import Foundation
 
-/// Quais links copiados podem ser abertos sozinhos para buscar a prévia (portado da Prancheta).
+/// Which copied links may be opened automatically to fetch previews.
 enum LinkSafety {
     static func isWebURL(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
@@ -9,10 +9,11 @@ enum LinkSafety {
         return true
     }
 
-    /// A prévia abre a página sem clique. Ficam de fora:
-    /// - a rede local (roteador, `localhost`, `.local`, endereços IP), para o app não disparar nada na sua rede;
-    /// - links que parecem de uso único ou com credencial (login, redefinição de senha, confirmação, URL
-    ///   assinada), porque buscar a prévia poderia gastar o link antes de você usar.
+    /// Previews open pages without a click. Exclude:
+    /// - the local network (router, `localhost`, `.local`, IP addresses), to avoid triggering anything on the user's
+    /// network;
+    /// - links that appear single-use or credential-bearing (login, password reset, confirmation, signed URLs), because
+    /// fetching a preview could consume the link before the user opens it.
     static func shouldFetchPreview(_ url: URL) -> Bool {
         guard isWebURL(url), url.user == nil, url.password == nil,
               let host = url.host(percentEncoded: false)
@@ -22,24 +23,24 @@ enum LinkSafety {
         return true
     }
 
-    /// Nomes da rede local e endereços IP escritos direto no link.
+    /// Local network names and IP addresses written directly in the link.
     static func isLocalHost(_ rawHost: String) -> Bool {
         var host = rawHost.lowercased()
         if host.hasPrefix("[") { host = String(host.dropFirst().prefix { $0 != "]" }) }
         while host.hasSuffix(".") { host.removeLast() }
         guard !host.isEmpty else { return true }
 
-        // Endereço IP: site público quase nunca usa, e é assim que se chega a roteadores e afins.
+        // IP addresses: public sites rarely use them, and they are how routers and similar devices are reached.
         if host.contains(":") { return true }
         if host.split(separator: ".").allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) { return true }
 
-        // Nome sem ponto ("intranet", "nas") só existe na rede local.
+        // A name without a dot ("intranet", "nas") exists only on the local network.
         guard host.contains(".") else { return true }
         let localSuffixes = [".localhost", ".local", ".lan", ".home", ".home.arpa", ".internal", ".intranet", ".corp", ".ts.net"]
         return host == "localhost" || localSuffixes.contains { host.hasSuffix($0) }
     }
 
-    /// Parâmetros que costumam levar credencial ou código de uso único.
+    /// Parameters that commonly carry credentials or single-use codes.
     private static let credentialParameterParts = [
         "token", "secret", "signature", "password", "passwd", "apikey", "api_key", "api-key",
         "auth", "session", "ticket", "nonce", "otp", "magic", "credential",
@@ -47,7 +48,7 @@ enum LinkSafety {
     private static let credentialParameterNames: Set<String> = [
         "code", "key", "sig", "sid", "state", "reset", "hash", "jwt", "pin",
     ]
-    /// Trechos de caminho típicos de login, confirmação e redefinição.
+    /// Path segments typical of login, confirmation, and reset links.
     private static let credentialPathWords: Set<String> = [
         "reset", "verify", "verification", "confirm", "confirmation", "magic", "login", "signin",
         "sign-in", "sign_in", "logout", "unsubscribe", "activate", "activation", "invite",
@@ -84,8 +85,8 @@ enum LinkSafety {
         return false
     }
 
-    /// 24 ou mais letras e números seguidos, misturados, parecem um token. Palavras de um endereço legível
-    /// ("como-fazer-bolo-2024") ficam curtas porque são separadas por hífen.
+    /// A run of 24 or more mixed letters and digits looks like a token. Words in a readable address
+    /// ("como-fazer-bolo-2024") stay short because hyphens separate them.
     static func hasRandomToken(_ text: String) -> Bool {
         var run = 0, hasLetter = false, hasDigit = false
         for scalar in text.unicodeScalars {

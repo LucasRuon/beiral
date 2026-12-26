@@ -1,9 +1,8 @@
 import AppKit
 import CryptoKit
 
-/// O que se anota durante uma gravação para o zoom automático: ponteiro, cliques e o momento das teclas
-/// (nunca qual tecla). Posições de 0 a 1 dentro da área, a partir do alto à esquerda; tempo do vídeo em segundos.
-/// Portado do Printou.
+/// Events recorded for automatic zoom: pointer, clicks, and keystroke timing (never which key). Positions range
+/// from 0 to 1 within the area, from the top left; video time is in seconds.
 struct StudioEvents: Codable, Equatable {
     struct Sample: Codable, Equatable { var t: Double; var x: Double; var y: Double }
     struct Click: Codable, Equatable { var t: Double; var x: Double; var y: Double; var right = false }
@@ -15,7 +14,7 @@ struct StudioEvents: Codable, Equatable {
 
     var isEmpty: Bool { moves.isEmpty && clicks.isEmpty && keys.isEmpty }
 
-    /// Onde o ponteiro estava em `t`, interpolando entre as amostras.
+    /// Pointer position at `t`, interpolated between samples.
     func position(at t: Double) -> CGPoint? {
         guard let first = moves.first, let last = moves.last else { return nil }
         if t <= first.t { return CGPoint(x: first.x, y: first.y) }
@@ -30,8 +29,8 @@ struct StudioEvents: Codable, Equatable {
         return CGPoint(x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f)
     }
 
-    /// Anota o ponteiro. Parado não gera amostras; ao voltar a andar, a posição antiga é repetida logo antes,
-    /// para a interpolação não arrastar o ponteiro durante a parada.
+    /// Records the pointer. No samples while stationary; when motion resumes, repeats the old position just beforehand
+    /// so interpolation does not move the pointer during the stop.
     mutating func addMove(t: Double, x: Double, y: Double) {
         if let last = moves.last {
             if abs(last.x - x) < 0.0005, abs(last.y - y) < 0.0005 { return }
@@ -40,13 +39,13 @@ struct StudioEvents: Codable, Equatable {
         moves.append(Sample(t: t, x: x, y: y))
     }
 
-    /// Os tempos passados para o vídeo cortado, que é `ranges` um atrás do outro.
+    /// Times remapped to the trimmed video, made of consecutive `ranges`.
     func remapped(keeping ranges: [ClosedRange<Double>]) -> StudioEvents {
         var e = StudioEvents()
         var offset = 0.0
         for r in ranges {
             let shift = r.lowerBound - offset
-            // Uma amostra em cada ponta: sem ela, um trecho parado herdaria a posição do trecho anterior.
+            // A sample at each end: otherwise, a stationary segment would inherit the previous segment's position.
             func edge(_ t: Double) {
                 if let p = position(at: t) { e.moves.append(Sample(t: t - shift, x: p.x, y: p.y)) }
             }
@@ -61,17 +60,17 @@ struct StudioEvents: Codable, Equatable {
     }
 }
 
-/// Onde os eventos ficam: fora do vídeo, num arquivo cujo nome vem do conteúdo dele. Renomear, mover ou copiar
-/// o vídeo não separa os dois, e nada vai junto quando ele é enviado a alguém.
+/// Events are stored outside the video in a file named from its contents. Renaming, moving, or copying the video
+/// keeps them linked; nothing accompanies the video when shared.
 enum StudioEventStore {
-    /// As gravações mais antigas que isto saem da pasta.
+    /// Recordings older than this limit are removed from the folder.
     static let limit = 200
 
     static var folder: URL {
         RecordingFolder.root.deletingLastPathComponent().appendingPathComponent("Studio", isDirectory: true)
     }
 
-    /// Tamanho, começo e fim do arquivo: não lê um vídeo de vários GB inteiro.
+    /// File size, beginning, and end: avoids reading an entire multi-GB video.
     static func key(for video: URL) -> String? {
         guard let file = try? FileHandle(forReadingFrom: video) else { return nil }
         defer { try? file.close() }
@@ -110,13 +109,13 @@ enum StudioEventStore {
     }
 }
 
-/// Anota os eventos enquanto se grava. O relógio é o da própria gravação, que não conta as pausas.
+/// Records events during recording. Uses the recording's own clock, which excludes pauses.
 @MainActor
 final class StudioEventRecorder {
     private(set) var events = StudioEvents()
-    /// Em coordenadas globais do Cocoa (origem embaixo).
+    /// In global Cocoa coordinates (origin at the bottom).
     private let area: CGRect
-    /// Segundos de vídeo até agora; `nil` quando não está gravando.
+    /// Video seconds so far; `nil` when not recording.
     private let clock: () -> Double?
     private var timer: Timer?
     private var clickMonitor: Any?
@@ -127,7 +126,7 @@ final class StudioEventRecorder {
         self.clock = clock
     }
 
-    /// `monitors: false` (gravador de mentira) não lê o ponteiro nem o teclado de ninguém.
+    /// `monitors: false` (fake recorder) reads neither the pointer nor the keyboard.
     func start(monitors: Bool = true) {
         guard monitors else { return synthesize() }
         let timer = Timer(timeInterval: 1.0 / 30, repeats: true) { [weak self] _ in
@@ -140,10 +139,10 @@ final class StudioEventRecorder {
             MainActor.assumeIsolated { self?.click(NSEvent.mouseLocation, right: right) }
         }
         keyTap.onKeyDown = { [weak self] _ in self?.key() }
-        _ = keyTap.start() // sem Monitoramento de Entrada, o zoom fica só com os cliques
+        _ = keyTap.start() // without Input Monitoring, zoom uses clicks only
     }
 
-    /// Cliques de mentira em dois cantos, para o teste na tela.
+    /// Fake clicks in two corners for the onscreen test.
     private func synthesize() {
         for (t, x, y) in [(1.0, 0.25, 0.3), (5.0, 0.75, 0.7)] {
             events.addMove(t: t, x: x, y: y)
@@ -161,7 +160,7 @@ final class StudioEventRecorder {
         events.addMove(t: t, x: min(1, max(0, n.x)), y: min(1, max(0, n.y)))
     }
 
-    /// Um clique fora da área gravada não aproxima nada.
+    /// A click outside the recorded area does not trigger zoom.
     func click(_ p: CGPoint, right: Bool) {
         guard let t = clock() else { return }
         let n = normalized(p)
@@ -174,7 +173,7 @@ final class StudioEventRecorder {
         events.keys.append(.init(t: t))
     }
 
-    /// Ao reiniciar a gravação.
+    /// When restarting the recording.
     func reset() { events = StudioEvents() }
 
     func stop() {

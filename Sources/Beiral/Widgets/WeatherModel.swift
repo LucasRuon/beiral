@@ -1,6 +1,6 @@
 import Foundation
 
-/// De onde vem a previsão. `none` é o de fábrica: nada sai do Mac até você escolher.
+/// Forecast source. `none` is the default: nothing leaves the Mac until you choose.
 enum WeatherSource: String {
     case none = "", current, city
 }
@@ -9,7 +9,7 @@ enum TemperatureUnit: String, CaseIterable, Identifiable {
     case celsius, fahrenheit
     var id: String { rawValue }
     var title: String { self == .celsius ? String(localized: "Celsius (°C)") : String(localized: "Fahrenheit (°F)") }
-    /// As temperaturas são guardadas em Celsius e convertidas só na tela.
+    /// Temperatures are stored in Celsius and converted only for display.
     func text(_ celsius: Double) -> String {
         "\(Int((self == .celsius ? celsius : celsius * 9 / 5 + 32).rounded()))°"
     }
@@ -17,17 +17,17 @@ enum TemperatureUnit: String, CaseIterable, Identifiable {
 
 struct WeatherPlace: Codable, Equatable, Identifiable {
     var name: String
-    /// Estado e país, para distinguir cidades de mesmo nome.
+    /// State and country, to distinguish cities with the same name.
     var detail = ""
     var latitude: Double
     var longitude: Double
 
     var id: String { "\(key)|\(name)|\(detail)" }
-    /// Duas casas decimais (cerca de 1 km): é o que sai do Mac.
+    /// Two decimal places (about 1 km): this is what leaves the Mac.
     var key: String { String(format: "%.2f,%.2f", locale: Locale(identifier: "en_US_POSIX"), latitude, longitude) }
 }
 
-/// Os códigos de tempo da OMM que o Open-Meteo usa, em português.
+/// WMO weather codes used by Open-Meteo, in Portuguese.
 struct WeatherCondition: Equatable {
     let title: String
     let symbol: String
@@ -56,7 +56,7 @@ struct WeatherCondition: Equatable {
     }
 }
 
-/// Índice de qualidade do ar (escala americana, 0 a 500).
+/// Air quality index (US scale, 0 to 500).
 enum AirQualityLevel: Int, CaseIterable {
     case good, moderate, sensitive, unhealthy, veryUnhealthy, hazardous
 
@@ -82,7 +82,7 @@ enum AirQualityLevel: Int, CaseIterable {
     }
 }
 
-/// O que a tela mostra. Vai para o disco para o widget não abrir vazio.
+/// Display data. Saved to disk so the widget does not open empty.
 struct WeatherSnapshot: Codable, Equatable {
     struct Hour: Codable, Equatable { var time: Date; var temperature: Double; var code: Int; var isDay: Bool }
     struct Day: Codable, Equatable {
@@ -90,7 +90,7 @@ struct WeatherSnapshot: Codable, Equatable {
         var code: Int
         var high: Double
         var low: Double
-        /// Faltam perto dos polos, onde o sol não nasce ou não se põe.
+        /// Absent near the poles, where the sun may not rise or set.
         var sunrise: Date?
         var sunset: Date?
         var rainChance: Int?
@@ -99,7 +99,7 @@ struct WeatherSnapshot: Codable, Equatable {
 
     var placeKey: String
     var fetchedAt: Date
-    /// Fuso do lugar: os horários mostrados são os de lá.
+    /// Local time zone: displayed times belong to that location.
     var utcOffset: Int
     var temperature: Double
     var feelsLike: Double
@@ -117,7 +117,7 @@ struct WeatherSnapshot: Codable, Equatable {
         Array(hours.filter { $0.time > now }.prefix(count))
     }
 
-    /// O dia de hoje no lugar e os seguintes. Depois da meia-noite, uma previsão guardada não mostra ontem.
+    /// Today and subsequent days at the location. After midnight, a cached forecast does not show yesterday.
     func days(from now: Date) -> [Day] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
@@ -125,7 +125,7 @@ struct WeatherSnapshot: Codable, Equatable {
         return days.filter { $0.date >= today }
     }
 
-    /// O próximo nascer ou pôr do sol.
+    /// The next sunrise or sunset.
     func nextSunEvent(after now: Date) -> (isSunrise: Bool, date: Date)? {
         days.flatMap { d in [d.sunrise.map { (true, $0) }, d.sunset.map { (false, $0) }].compactMap { $0 } }
             .filter { $0.1 > now }
@@ -161,12 +161,12 @@ struct WeatherSnapshot: Codable, Equatable {
     }
 }
 
-/// Endereços e respostas do Open-Meteo (serviço aberto, sem conta nem chave).
+/// Open-Meteo endpoints and responses (open service, no account or key required).
 enum OpenMeteo {
     private static func url(_ base: String, _ items: [(String, String)]) -> URL {
         var c = URLComponents(string: base)!
         c.queryItems = items.map { URLQueryItem(name: $0.0, value: $0.1) }
-        // "+" numa query é lido como espaço pelo servidor.
+        // The server reads "+" in a query as a space.
         c.percentEncodedQuery = c.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return c.url!
     }
@@ -218,7 +218,7 @@ enum OpenMeteo {
         let daily: Daily
     }
 
-    /// Item da lista, ou `nil` se ela for curta ou o valor faltar.
+    /// List item, or `nil` if the list is too short or the value is missing.
     private static func at<T>(_ list: [T?]?, _ i: Int) -> T? {
         guard let list, list.indices.contains(i) else { return nil }
         return list[i]
@@ -233,7 +233,7 @@ enum OpenMeteo {
         let days = f.daily.time.enumerated().compactMap { i, t -> WeatherSnapshot.Day? in
             guard let code = at(f.daily.weather_code, i), let high = at(f.daily.temperature_2m_max, i),
                   let low = at(f.daily.temperature_2m_min, i) else { return nil }
-            // O serviço devolve 0 quando não há nascer ou pôr no dia.
+            // The service returns 0 when there is no sunrise or sunset that day.
             func sun(_ list: [Double?]?) -> Date? { at(list, i).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil } }
             return .init(date: Date(timeIntervalSince1970: t), code: code, high: high, low: low,
                          sunrise: sun(f.daily.sunrise), sunset: sun(f.daily.sunset),
@@ -259,7 +259,7 @@ enum OpenMeteo {
     static func places(_ data: Data) throws -> [WeatherPlace] {
         struct Response: Decodable {
             struct Result: Decodable { let name: String; let latitude: Double; let longitude: Double; let admin1: String?; let country: String? }
-            /// Sem resultado, o campo não vem.
+            /// The field is omitted when there are no results.
             let results: [Result]?
         }
         return try JSONDecoder().decode(Response.self, from: data).results?.map { r in

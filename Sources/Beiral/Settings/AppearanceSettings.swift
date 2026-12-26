@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Um controle deslizante com o valor, que aplica na hora e volta ao padrão.
+/// A slider with its value, applied immediately, and a reset to default.
 struct TunableSlider: View {
     let title: String
     let tunable: Tunable
     let step: Double
-    /// O que o notch de verdade mostra enquanto o valor muda.
+    /// What the actual notch shows while the value changes.
     let preview: NotchPreview?
     var text: (Double) -> String = { "\(Int($0.rounded()))" }
     @AppStorage private var value: Double
@@ -31,7 +31,7 @@ struct TunableSlider: View {
                     .disabled(abs(value - tunable.standard) < step / 2)
                     .accessibilityLabel("\(title): default")
             }
-            // Sem `step` no controle: as marcas cobririam a barra.
+            // No `step` on the slider: tick marks would cover the track.
             Slider(value: Binding(get: { value }, set: { value = ($0 / step).rounded() * step }), in: tunable.range) { EmptyView() } onEditingChanged: { on in
                 dragging = on
                 show()
@@ -48,14 +48,14 @@ struct TunableSlider: View {
     }
 }
 
-/// A largura do Nook: acompanha os widgets até você mexer no controle.
+/// Home width: follow the widgets until the slider is adjusted.
 private struct NookWidthSlider: View {
     @AppStorage(Pref.nookWidth) private var chosen: Double?
     @ObservedObject private var nook = NookStore.shared
     @State private var dragging = false
     private static let step = 10.0
 
-    /// Fora deste intervalo o controle andaria sem efeito.
+    /// Outside this range, moving the slider would have no effect.
     private var range: ClosedRange<Double> {
         let bounds = Tunable.nookWidth.range
         return NookLayout.sliderRange(for: nook.visible, limit: NotchManager.current?.maxOpenWidth ?? bounds.upperBound,
@@ -114,7 +114,7 @@ struct AppearanceSettings: View {
                        Pref.showWorkspaceNames, Pref.roundButtons, Tunable.glassLevel.key, Pref.nookWidth, Tunable.openWidth.key,
                        Tunable.openHeight.key, Tunable.closedInlineSide.key, Tunable.closedCompactExtra.key, Tunable.notchWidth.key, Tunable.notchHeight.key, Tunable.contentMargin.key]
 
-    /// O fator da tela interna, se for diferente de 100%.
+    /// The built-in display's scale factor, if different from 100%.
     private static func scaledPercent(_ on: Bool) -> Int? {
         guard on, let k = NSScreen.screens.map(NotchGeometry.scale(of:)).first(where: { $0 != 1 }) else { return nil }
         return Int((k * 100).rounded())
@@ -195,7 +195,7 @@ struct AppearanceSettings: View {
     }
 }
 
-/// Telas sem recorte de câmera: o que fica no lugar do notch vazio.
+/// Displays without a camera cutout: what replaces the empty notch.
 struct NotchlessSettings: View {
     @AppStorage(Pref.emptyNotch) private var empty = EmptyNotch.handle.rawValue
     @AppStorage(Pref.handleTransparent) private var transparent = false
@@ -234,7 +234,7 @@ struct ShortcutSettings: View {
         let _ = (musicArea, calendarArea, captureArea)
         Section("Notch Areas") {
             Toggle("Area Shortcuts", isOn: $areas)
-            // Na ordem do menu (as ações novas entram no fim da lista interna).
+            // In menu order (new actions are appended to the internal list).
             ForEach(Workspace.allCases.compactMap { ShortcutAction(rawValue: $0.rawValue) }) { action in
                 ShortcutRow(action: action).disabled(!areas || action.workspace?.isAvailable == false)
             }
@@ -278,7 +278,7 @@ struct ShortcutSettings: View {
             Text("Click the shortcut and type the new combination. Esc cancels; ⌫ leaves it without a shortcut. macOS combinations and those that are only ⌘ + key are refused. ⌘L (lock the open notch) is fixed.")
                 .font(.callout).foregroundStyle(.secondary)
             Button("Restore Defaults") {
-                // Sem devolver ao macOS, ⇧⌘3 a 5 ficariam sem dono.
+                // Without returning them to macOS, ⇧⌘3 through 5 would have no handler.
                 if adopted { toggleSystemShortcuts() }
                 ShortcutAction.allCases.forEach { UserDefaults.standard.removeObject(forKey: $0.prefKey) }
             }
@@ -295,7 +295,7 @@ struct ShortcutSettings: View {
     }
 }
 
-/// Uma linha com o gravador.
+/// A row with the shortcut recorder.
 private struct ShortcutRow: View {
     let action: ShortcutAction
     @AppStorage private var stored: String
@@ -303,7 +303,8 @@ private struct ShortcutRow: View {
     @State private var problem: String?
     @State private var hovering = false
     private var recording: Bool { monitor != nil }
-    /// O que vale de fato: o padrão some se outra ação já o gravou. Ler `stored` redesenha a linha quando muda.
+    /// The effective value: the default disappears if another action has recorded it. Reading `stored` redraws the row
+    /// on changes.
     private var effective: KeyShortcut? { _ = stored; return action.current() }
 
     init(action: ShortcutAction) {
@@ -332,7 +333,7 @@ private struct ShortcutRow: View {
             }
         }
         .onDisappear(perform: stop)
-        // Trocar de app ou de janela desiste: os atalhos globais ficam suspensos só enquanto se grava aqui.
+        // Switching apps or windows cancels: global shortcuts are suspended only while recording here.
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
     }
@@ -349,7 +350,7 @@ private struct ShortcutRow: View {
     private func record() {
         problem = nil
         WorkspaceHotKeys.shared.isSuspended = true
-        // Clicar em outro lugar desiste; no próprio botão quem desiste é a ação dele.
+        // Clicking elsewhere cancels; clicking the button itself lets its action cancel.
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
             guard event.type == .keyDown else {
                 if !hovering { DispatchQueue.main.async { stop() } }

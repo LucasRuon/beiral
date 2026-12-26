@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Widget Clima: agora, próximas horas, próximos dias (quando há largura), qualidade do ar e sol.
+/// Weather widget: now, upcoming hours, upcoming days (if wide enough), air quality, and sun.
 struct WeatherWidget: View {
-    /// Na fileira do Nook: sem a coluna dos dias.
+    /// In the Home row: omits the days column.
     var compact = false
     @ObservedObject private var service = WeatherService.shared
     @AppStorage(Pref.weatherSource) private var sourceRaw = ""
@@ -15,10 +15,10 @@ struct WeatherWidget: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Só enquanto o widget está à vista; a idade da previsão decide se há busca.
+            // Only while the widget is visible; forecast age determines whether to fetch.
             .task(id: "\(sourceRaw) \(cityData.base64EncodedString()) \(service.authorizationChanges)") {
                 while !Task.isCancelled {
-                    // Numa tarefa própria: fechar o notch para o laço, mas não interrompe a busca no meio.
+                    // In a separate task: closing the notch stops the loop but does not interrupt an ongoing fetch.
                     await Task { await service.refresh() }.value
                     try? await Task.sleep(for: .seconds(60))
                 }
@@ -72,7 +72,7 @@ struct WeatherWidget: View {
 
     private func forecast(_ s: WeatherSnapshot) -> some View {
         GeometryReader { space in
-            // Cada coluna de hora pede uns 36 pontos.
+            // Each hourly column needs about 36 points.
             let wide = !compact && space.size.width >= 430
             let width = wide ? space.size.width - 172 : space.size.width
             HStack(alignment: .center, spacing: 12) {
@@ -148,7 +148,7 @@ struct WeatherWidget: View {
             }
             Spacer(minLength: 0)
             if service.status == .failed || service.status == .locationFailed {
-                // A previsão guardada continua à vista; o ícone avisa que ela não foi renovada.
+                // The cached forecast stays visible; the icon indicates it could not be refreshed.
                 Image(systemName: "wifi.exclamationmark").foregroundStyle(.orange)
                     .help("Not updated since \(s.fetchedAt.formatted(date: .omitted, time: .shortened))")
             }

@@ -3,12 +3,12 @@ import Darwin
 
 // Shelf metadata: pins and stacks live in an index; text and link origins stay on each file.
 
-/// O que um arquivo do Tray era quando foi solto. Fica num atributo do arquivo, que acompanha cópia e renomeação.
+/// What a Shelf file was when dropped. Stored in a file attribute that survives copying and renaming.
 enum TrayOrigin: String {
     case text, link
 
     private static let attribute = "com.meunotch.tray.origin"
-    /// Texto maior que isto sai como arquivo: não vale carregar tudo para um arrasto.
+    /// Larger text is dragged as a file: loading it all for a drag is not worthwhile.
     private static let textLimit = 2_000_000
 
     func mark(_ url: URL) {
@@ -31,7 +31,7 @@ enum TrayOrigin: String {
         return try? String(contentsOf: url, encoding: .utf8)
     }
 
-    /// O primeiro quilobyte do texto (um caractere cortado no fim vira o de substituição).
+    /// The first kilobyte of text (a character truncated at the end becomes a replacement character).
     static func head(of url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
@@ -47,7 +47,7 @@ enum TrayOrigin: String {
     }
 }
 
-/// O que um item do Tray entrega ao ser arrastado para fora: o texto, o endereço ou o arquivo.
+/// What a Shelf item provides when dragged out: text, a URL, or a file.
 enum TrayContent {
     case text(String), link(URL), file(URL)
 
@@ -75,7 +75,7 @@ enum TrayContent {
     }
 }
 
-/// O que o quadro mostra. De um texto lê só o começo: o quadro é redesenhado a cada passada do mouse.
+/// What the tile displays. Reads only the beginning of text: the tile redraws on every mouse pass.
 enum TrayFace: Equatable {
     case text(String), link(URL), file
 
@@ -88,12 +88,12 @@ enum TrayFace: Equatable {
     }
 }
 
-/// Fixados e pilhas, por nome de arquivo.
+/// Pinned items and stacks, by filename.
 struct TrayIndex: Codable, Equatable {
     var pinned: Set<String> = []
     var stacks: [[String]] = []
 
-    /// Agrupa os nomes (do mais novo para o mais velho): uma pilha aparece onde está o seu item mais novo.
+    /// Groups names (newest first): a stack appears at the position of its newest item.
     func groups(_ names: [String]) -> [[String]] {
         let present = Set(names)
         var done: Set<String> = []
@@ -105,7 +105,7 @@ struct TrayIndex: Codable, Equatable {
         }
     }
 
-    /// Junta numa pilha; quem já estava em outra sai dela. Uma fixada fixa a pilha toda.
+    /// Combines into a stack; items leave any previous stack. One pinned item pins the entire stack.
     mutating func stack(_ names: [String]) {
         guard names.count > 1 else { return }
         let pin = names.contains(where: pinned.contains)
@@ -123,7 +123,7 @@ struct TrayIndex: Codable, Equatable {
         stacks = stacks.map { $0.map { $0 == old ? new : $0 } }
     }
 
-    /// Esquece o que não está mais na pasta.
+    /// Forgets items no longer in the folder.
     mutating func prune(keeping names: Set<String>) {
         pinned.formIntersection(names)
         stacks = stacks.map { $0.filter(names.contains) }.filter { $0.count > 1 }

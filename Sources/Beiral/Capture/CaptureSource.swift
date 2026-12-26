@@ -1,13 +1,13 @@
 import AppKit
 import ScreenCaptureKit
 
-/// De onde vêm as fotos de uma captura: o ScreenCaptureKit ou, só com `BEIRAL_DEBUG` e `BEIRAL_FAKE_SCREEN`,
-/// desenhos de mentira, para testar o fluxo na tela sem a permissão de Gravação de Tela e sem fotografar nada.
+/// Capture image sources: ScreenCaptureKit or, only with `BEIRAL_DEBUG` and `BEIRAL_FAKE_SCREEN`, mock drawings to
+/// test the on-screen flow without Screen Recording permission or capturing anything.
 @MainActor
 struct CaptureSource {
-    /// Uma foto de cada tela.
+    /// One snapshot per screen.
     var all: ([NSScreen]) async throws -> [ScreenSnapshot]
-    /// Uma tela ou um trecho dela, em pontos a partir do alto.
+    /// A screen or part of it, in points from the top.
     var screen: (NSScreen, _ rect: CGRect?, _ cursor: Bool) async throws -> CGImage
     var windows: () -> [WindowInfo]
     var window: (CGWindowID, _ shadow: Bool) async throws -> (CGImage, CGFloat)
@@ -27,14 +27,14 @@ struct CaptureSource {
                                                        showsCursor: $2, sRGB: sRGB) },
             windows: { ScreenCapture.onScreenWindows(in: content, excluding: chrome) },
             window: { id, shadow in
-                // A janela pode ter fechado durante a seleção: relê a lista.
+                // The window may have closed during selection: reload the list.
                 try await ScreenCapture.windowImage(id: id, content: ScreenCapture.content(), shadow: shadow, sRGB: sRGB)
             })
     }
 
     private static var fakeScroll = 0
 
-    /// Uma faixa de uma página de mentira, com linhas numeradas, começando `offset` pontos abaixo do alto.
+    /// A strip of a mock page with numbered lines, starting `offset` points below the top.
     static func page(_ size: CGSize, offset: Int) -> CGImage {
         let w = max(2, Int(size.width * 2)), h = max(2, Int(size.height * 2))
         let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
@@ -58,7 +58,7 @@ struct CaptureSource {
     static let fake = CaptureSource(
         all: { screens in screens.map { ScreenSnapshot(screen: $0, image: drawing($0.frame.size, label: String(localized: "Fake screen"))) } },
         screen: { screen, rect, _ in
-            // Um trecho pedido repetidas vezes (a captura com rolagem) vai descendo por uma página de mentira.
+            // Repeated requests for a region (scrolling capture) move down a mock page.
             guard let rect, ScrollingCaptureSession.current != nil else {
                 return drawing(rect?.size ?? screen.frame.size, label: String(localized: "Fake region"))
             }
@@ -71,7 +71,7 @@ struct CaptureSource {
         },
         window: { _, _ in (drawing(CGSize(width: 700, height: 450), label: String(localized: "Fake window")), 2) })
 
-    /// Um degradê com o nome e o tamanho em pontos, em 2x.
+    /// A gradient with the name and size in points, at 2x.
     static func drawing(_ size: CGSize, label: String) -> CGImage {
         let w = max(2, Int(size.width * 2)), h = max(2, Int(size.height * 2))
         let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,

@@ -1,9 +1,9 @@
 import Foundation
 import Network
 
-/// A política de navegação do WebKit não vê todos os recursos da página. Por isso a sessão da prévia só sai
-/// por este filtro CONNECT local, sem caminho direto: só HTTPS na porta 443 e só para endereços públicos.
-/// O TLS continua entre o WebKit e o site; o conteúdo não é lido. Portado da Prancheta.
+/// WebKit's navigation policy does not see every page resource. The preview session therefore goes only through
+/// this local CONNECT filter, with no direct route: HTTPS on port 443 only, and public addresses only. TLS remains
+/// between WebKit and the site; content is not read.
 final class PreviewNetwork {
     private let listener: NWListener
     private let resolve: @Sendable (String) -> [NWEndpoint.Host]
@@ -115,7 +115,7 @@ final class PreviewNetwork {
                 }
                 let resolve = self.resolve
                 let addresses = await Task.detached { resolve(host) }.value
-                // A conexão vai ao IP já conferido, sem resolver de novo.
+                // Connect to the already checked IP without resolving it again.
                 guard !self.closed, let ip = addresses.first, addresses.allSatisfy(Self.isPublic),
                       let server = self.connectTo(ip) else {
                     Self.reject(client, status: "403 Forbidden")

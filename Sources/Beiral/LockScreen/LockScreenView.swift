@@ -1,11 +1,11 @@
 import EventKit
 import SwiftUI
 
-/// Os cartões sobre o bloqueio, encostados embaixo: capa grande (opcional), player, letra, agentes,
-/// widgets e a linha de status. Sem nada para mostrar, a janela fica toda transparente.
+/// Bottom-aligned lock screen cards: optional large artwork, player, lyrics, agents, widgets and status row. With
+/// nothing to show, the entire window is transparent.
 struct LockScreenView: View {
     let isPreview: Bool
-    /// Capa e letra lado a lado.
+    /// Artwork and lyrics side by side.
     var wide = false
     var coverSide: CGFloat = 280
     @EnvironmentObject private var media: NowPlayingService
@@ -31,11 +31,11 @@ struct LockScreenView: View {
             let track = showMusic ? media.track : nil
             let rows = rows(now: ctx.date)
             let sessions = showAgents ? LockAgents.shown(agents.sessions) : []
-            // Com o cartão do timer ou do compromisso ligado, a linha de status não repete.
+            // When the timer or event card is enabled, the status row does not duplicate it.
             let items = statusRow ? status.items(now: ctx.date, event: showCalendar ? nil : events.next(now: ctx.date),
                                                  timers: showTimers ? [] : timer.timers) : []
             VStack(spacing: 8) {
-                // Menor prioridade: o que sobra depois da capa e dos cartões.
+                // Lower priority: whatever space remains after the artwork and cards.
                 Spacer(minLength: 0).layoutPriority(-1)
                 if let track {
                     music(track)
@@ -59,14 +59,14 @@ struct LockScreenView: View {
         .onDisappear { events.stop(); status.stop(); lyrics.load(nil, from: nil) }
     }
 
-    /// Sem a música na tela nada vai ao LRCLIB, mesmo com a letra marcada.
+    /// Without music on screen, nothing is sent to LRCLIB, even with lyrics enabled.
     nonisolated static func sendsLyricsQuery(music: Bool, lyrics: Bool) -> Bool { music && lyrics }
 
     private func loadLyrics(_ track: NowPlayingService.Track?) {
         lyrics.load(Self.sendsLyricsQuery(music: showMusic, lyrics: showLyrics) ? track : nil, from: media.source)
     }
 
-    /// Player, com a capa grande e a letra quando ligadas.
+    /// Player, with large artwork and lyrics when enabled.
     @ViewBuilder private func music(_ track: NowPlayingService.Track) -> some View {
         let lines = showLyrics ? lyrics.state.lines : nil
         if wide {
@@ -76,7 +76,7 @@ struct LockScreenView: View {
                     LockLyrics(lines: lines).frame(maxWidth: .infinity).frame(maxHeight: coverSide + 100)
                 }
             }
-            // Sem letra, o player fica no meio em vez de encostado à esquerda.
+            // Without lyrics, center the player instead of aligning it left.
             .frame(maxWidth: .infinity)
         } else {
             player(track).frame(maxWidth: LockLayoutMath.narrow)
@@ -101,13 +101,13 @@ struct LockScreenView: View {
             .padding(14)
             .frame(maxWidth: .infinity)
             .modifier(LockCardBackground(radius: 22))
-            // No arranjo lado a lado a janela é larga; os cartões não.
+            // In the side-by-side layout, the window is wide; the cards are not.
             .frame(maxWidth: LockLayoutMath.narrow)
     }
 
     private func rows(now: Date) -> [LockRow] {
         var rows: [LockRow] = []
-        // O que a linha de status já mostra não se repete na lista.
+        // Items already shown in the status row are not repeated in the list.
         func inRow(_ s: LockStatus) -> Bool { statusRow && LockStatusModel.isOn(s) }
         if showCalendar, let e = events.next(now: now), let start = e.start {
             rows.append(LockRow(id: "event", symbol: "calendar", title: e.title,
@@ -135,7 +135,7 @@ struct LockScreenView: View {
     }
 }
 
-/// Fundo de um cartão: escuro ou de vidro.
+/// Card background: dark or glass.
 struct LockCardBackground: ViewModifier {
     let radius: CGFloat
     @AppStorage(Pref.lockGlass) private var glass = false
@@ -156,14 +156,14 @@ struct LockRow: Identifiable, Equatable {
     let symbol: String
     let title: String
     let value: String
-    /// Linha de timer: ganha os botões de pausar e cancelar.
+    /// Timer row: adds pause and cancel buttons.
     var timer: UUID?
     var isPaused = false
 
-    /// Poucos timers, e o resto vira uma contagem.
+    /// Show a few timers and a count for the rest.
     static let timerLimit = 3
 
-    /// Os que estão rodando ou pausados; o que terminou sai.
+    /// Running or paused timers; finished timers are removed.
     static func timers(_ timers: [NotchTimer], now: Date) -> [LockRow] {
         let alive = timers.filter { !$0.isFinished && ($0.isStopwatch || $0.value(at: now) > 0) }
         var rows = alive.prefix(timerLimit).map {
@@ -232,7 +232,7 @@ private struct LockPlayer: View {
     }
 }
 
-/// Próximo compromisso com hora. Só lê o Calendário se o acesso já foi dado: nunca pede sobre o bloqueio.
+/// Next timed event. Only read Calendar if access was already granted: never prompt over the lock screen.
 @MainActor
 final class NextEventModel: ObservableObject {
     @Published private(set) var events: [DayEvent] = []
@@ -244,7 +244,7 @@ final class NextEventModel: ObservableObject {
         guard timer == nil, EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return }
         load()
         timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] timer in
-            // A janela pode sumir sem o `onDisappear`.
+            // The window may disappear without `onDisappear`.
             guard self != nil else { timer.invalidate(); return }
             MainActor.assumeIsolated { self?.load() }
         }
@@ -270,11 +270,11 @@ final class NextEventModel: ObservableObject {
 }
 
 enum NextEvent {
-    /// Por quanto tempo um compromisso recém-começado ainda passa na frente do seguinte.
+    /// How long a recently started event still takes precedence over the next one.
     static let justStarted: TimeInterval = 10 * 60
 
-    /// O próximo a começar (ou que começou há pouco). Só sem nenhum, o que está em andamento: senão um bloco
-    /// de dia todo ("Escritório", das 9 às 18) esconderia as reuniões. Evento marcado como dia inteiro não conta.
+    /// The next event to start (or one that just started). Only if none exists, use an ongoing event: otherwise a
+    /// day-long block ("Office", 9 to 18) would hide meetings. Events marked all-day are excluded.
     static func pick(_ events: [DayEvent], now: Date) -> DayEvent? {
         let open = events.filter { !$0.isAllDay && ($0.end ?? .distantPast) > now && $0.start != nil }
         let upcoming = open.filter { $0.start! > now.addingTimeInterval(-justStarted) }

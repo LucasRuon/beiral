@@ -11,7 +11,7 @@ private func tempDir() -> URL {
 @Suite struct TimerTests {
     private let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
-    @Test func testContagemPausaERetoma() {
+    @Test func countdownPausesAndResumes() {
         var t = NotchTimer.countdown(90, now: now)
         #expect(t.name == "1 min 30 s timer")
         #expect(t.clock(at: now.addingTimeInterval(30.2)) == "1:00")
@@ -32,7 +32,7 @@ private func tempDir() -> URL {
         #expect(t.value(at: now.addingTimeInterval(600)) == 90)
     }
 
-    @Test func testCronometro() {
+    @Test func stopwatchTracksTime() {
         var t = NotchTimer.stopwatch(name: "  ", now: now)
         #expect(t.name == "Stopwatch")
         #expect(t.progress(at: now) == nil)
@@ -44,7 +44,7 @@ private func tempDir() -> URL {
         #expect(!done4)
     }
 
-    @Test func testReabrir() {
+    @Test func timersReopenCorrectly() {
         let running = NotchTimer.countdown(600, name: "Forno", now: now)
         let recent = NotchTimer.countdown(60, name: "Chá", now: now)
         let old = NotchTimer.countdown(1, name: "Ontem", now: now.addingTimeInterval(-7200))
@@ -63,7 +63,7 @@ private func tempDir() -> URL {
         #expect(r.timers[2].held == 290)
     }
 
-    @MainActor @Test func testDoisTimersSobrevivemAReabrirOApp() throws {
+    @MainActor @Test func twoTimersSurviveAppReopening() throws {
         let dir = try tempDir()
         let first = TimerService(directory: dir)
         let a = try #require(first.start(600, name: "Forno"))
@@ -79,7 +79,7 @@ private func tempDir() -> URL {
         first.cancelAll()
     }
 
-    @MainActor @Test func testLimiteDeTimers() throws {
+    @MainActor @Test func timerLimitIsEnforced() throws {
         let service = TimerService(directory: try tempDir())
         for _ in 0..<NotchTimer.limit { let id = service.start(60); #expect(id != nil) }
         #expect(service.isFull)
@@ -88,7 +88,7 @@ private func tempDir() -> URL {
         service.cancelAll()
     }
 
-    @Test func testDuracaoDigitada() {
+    @Test func typedDurationIsParsed() {
         let cases: [String: TimeInterval?] = [
             "25": 1500, "2:30": 150, "1:00:00": 3600, "1h30": 5400, "1h": 3600, "45s": 45, "10 min": 600,
             "1h 2m 3s": 3723, "0": nil, "": nil, "abc": nil, "1:": nil, ":30": nil, "1:2:3:4": nil, "25h": nil,
@@ -98,14 +98,14 @@ private func tempDir() -> URL {
         #expect(TimerDuration.title(3660) == "1 h 1 min")
     }
 
-    @Test func testIdDaAtividade() {
+    @Test func activityIDIsStable() {
         let id = UUID()
         #expect(TimerService.timerID(activity: TimerService.activityID(id)) == id)
         #expect(TimerService.timerID(activity: "pomodoro") == nil)
         #expect(TimerService.timerID(activity: "timer.x") == nil)
     }
 
-    @Test func testRegua() {
+    @Test func rulerTracksProgress() {
         var r = RulerMath(range: 1...180, value: 5)
         r.drag(by: -RulerMath.step * 3)
         #expect(r.value == 8)
@@ -118,7 +118,7 @@ private func tempDir() -> URL {
         #expect(RulerMath(range: 1...60, value: 500).value == 60)
     }
 
-    @Test func testSonsGerados() {
+    @Test func generatedSoundsAreValid() {
         for sound in [AlarmSound.bell, .marimba, .digital] {
             let s = SoundSynth.chime(sound)
             #expect(!s.isEmpty)
@@ -130,7 +130,7 @@ private func tempDir() -> URL {
         for loop in [SoundSynth.rain(seconds: 2), SoundSynth.brown(seconds: 2)] {
             #expect(loop.count == 2 * SoundSynth.rate)
             #expect(abs((loop.map(abs).max()!) - (0.5)) <= 0.001)
-            // A emenda do laço não salta mais que o maior passo do próprio trecho.
+            // The loop seam jumps no more than the largest step within the segment itself.
             let step = zip(loop, loop.dropFirst()).map { abs($1 - $0) }.max()!
             #expect(abs(loop.first! - loop.last!) <= step)
         }
@@ -139,7 +139,7 @@ private func tempDir() -> URL {
         #expect(String(decoding: wav.prefix(4), as: UTF8.self) == "RIFF")
     }
 
-    @Test func testSomDaFase() {
+    @Test func phaseSoundIsPlayed() {
         let d = UserDefaults(suiteName: testSuiteName())!
         #expect(AmbientSound.wanted(running: true, focus: false, d) == .off)
         d.set("rain", forKey: Pref.pomoBreakSound)
@@ -148,10 +148,10 @@ private func tempDir() -> URL {
         #expect(AmbientSound.wanted(running: false, focus: false, d) == .off)
     }
 
-    @Test func testBloqueioLimitaOsTimers() {
+    @Test func lockLimitsTimers() {
         var list = (1...5).map { NotchTimer.countdown(600, name: "T\($0)", now: now) }
         list[0].pause(now: now)
-        // O pausado continua no cartão (fase 38), para dar para continuar dali.
+        // The paused timer stays on the card so it can be resumed there.
         let rows = LockRow.timers(list, now: now)
         #expect(rows.map(\.title) == ["T1", "T2", "T3", "More timers"])
         #expect(rows.first?.isPaused == true)

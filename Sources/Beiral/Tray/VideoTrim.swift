@@ -1,8 +1,8 @@
 import AppKit
 
-/// O trecho escolhido no editor de corte, em segundos.
+/// The range selected in the trim editor, in seconds.
 struct TrimRange: Equatable {
-    /// Menor trecho que se salva.
+    /// Shortest range that can be saved.
     static let minimum: Double = 1
 
     private(set) var start: Double
@@ -17,7 +17,7 @@ struct TrimRange: Equatable {
 
     var length: Double { end - start }
     var isWhole: Bool { start < 0.05 && duration - end < 0.05 }
-    // A folga cobre a conta em ponto flutuante: (0,4 + 1) - 0,4 não chega a 1.
+    // Tolerance accounts for floating-point arithmetic: (0.4 + 1) - 0.4 falls short of 1.
     var isValid: Bool { length >= min(Self.minimum, duration) - 0.001 && length > 0 }
 
     mutating func setStart(_ t: Double) { start = min(max(t, 0), max(end - Self.minimum, 0)) }
@@ -32,7 +32,7 @@ struct TrimRange: Equatable {
     }
 }
 
-/// Corta com o `ffmpeg` já instalado. O arquivo original nunca é alterado: o trecho vira um arquivo novo ao lado.
+/// Trim using the installed `ffmpeg`. Never modify the original: save the clip as a new file beside it.
 enum VideoTrimmer {
     enum Failure: LocalizedError {
         case noFFmpeg, failed
@@ -46,10 +46,10 @@ enum VideoTrimmer {
 
     static var ffmpeg: URL? { Tools.find("ffmpeg") }
 
-    /// Cada corte é gravado numa pasta temporária própria aqui; só o arquivo pronto vai para o lado do original.
+    /// Write each trim to its own temporary folder here; only the finished file moves beside the original.
     nonisolated static let workRoot = FileManager.default.temporaryDirectory.appendingPathComponent("Beiral-corte", isDirectory: true)
 
-    /// Recodifica (o corte sai no quadro escolhido, não no quadro-chave anterior) com o codificador do Mac.
+    /// Re-encode with the Mac encoder (trim at the selected frame rather than the preceding keyframe).
     nonisolated static func arguments(source: URL, output: URL, start: Double, length: Double, videoBitrate: Int) -> [String] {
         func seconds(_ t: Double) -> String { String(format: "%.3f", locale: Locale(identifier: "en_US_POSIX"), t) }
         return ["-nostdin", "-v", "error", "-ss", seconds(start), "-i", source.path, "-t", seconds(length),
@@ -57,7 +57,7 @@ enum VideoTrimmer {
                 "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-y", output.path]
     }
 
-    /// Um pouco acima da taxa do original, para não perder qualidade visível na recodificação.
+    /// Slightly above the original bitrate to avoid visible quality loss when re-encoding.
     nonisolated static func videoBitrate(bytes: Int64, duration: Double) -> Int {
         guard bytes > 0, duration > 0 else { return 8_000_000 }
         let total = Double(bytes) * 8 / duration
@@ -68,7 +68,7 @@ enum VideoTrimmer {
         String(localized: "\(source.deletingPathExtension().lastPathComponent) (trimmed).mp4")
     }
 
-    /// Salva o trecho ao lado do original (ou em Downloads, se a pasta dele não aceitar arquivos).
+    /// Save the clip beside the original (or in Downloads if its folder is not writable).
     static func export(_ source: URL, range: TrimRange, tool: URL? = ffmpeg,
                        started: (@Sendable (Process) -> Void)? = nil) async throws -> URL {
         guard let tool else { throw Failure.noFFmpeg }
@@ -91,8 +91,8 @@ enum VideoTrimmer {
     }
 }
 
-/// O corte em andamento, um de cada vez. Vive fora da janela: fechá-la não perde o resultado nem o erro,
-/// e dá para cancelar.
+/// The active trim, one at a time. Lives outside the window: closing it preserves the result or error and still
+/// allows cancellation.
 @MainActor
 final class VideoExporter: ObservableObject {
     static let shared = VideoExporter()
@@ -108,7 +108,7 @@ final class VideoExporter: ObservableObject {
     @Published private(set) var state = State.idle
     private var task: Task<Void, Never>?
     private var process: Process?
-    /// Identifica o corte atual: o fim de um cancelado não pode mexer no seguinte.
+    /// Identify the current trim: a canceled trim finishing must not affect the next one.
     private var runID = 0
     private let history: VideoHistory
     private let pasteboard: NSPasteboard
@@ -120,7 +120,7 @@ final class VideoExporter: ObservableObject {
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
-    /// Encerrar o app no meio do corte encerra o ffmpeg e apaga o parcial.
+    /// Quitting the app during trimming stops ffmpeg and deletes the partial file.
     func start() {
         VideoDownloader.removeStalePartials(in: VideoTrimmer.workRoot)
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -132,7 +132,7 @@ final class VideoExporter: ObservableObject {
         }
     }
 
-    /// `false` se já há um corte rodando.
+    /// `false` if a trim is already running.
     @discardableResult
     func export(_ source: URL, range: TrimRange, copy: Bool) -> Bool {
         guard !isRunning else { return false }
@@ -140,7 +140,7 @@ final class VideoExporter: ObservableObject {
         state = .running(request)
         runID += 1
         let run = runID
-        // Se você copiar outra coisa enquanto o corte é salvo, ele não passa por cima.
+        // If you copy something else while the trim is being saved, do not overwrite it.
         let changes = pasteboard.changeCount
         task = Task {
             do {

@@ -1,9 +1,9 @@
 import CoreAudio
 import Foundation
 
-/// Volume de um app: um "process tap" do CoreAudio silencia o app na saída e entrega o som dele a um aparelho
-/// agregado privado, que o devolve à mesma saída multiplicado pelo ganho. Enquanto o objeto existir o ajuste vale;
-/// se o Beiral sair ou cair, o macOS desfaz o tap e o app volta ao volume normal.
+/// Per-app volume: a CoreAudio "process tap" mutes the app at the output and sends its audio to a private aggregate
+/// device, which returns it to the same output multiplied by the gain. The adjustment lasts while this object
+/// exists; if Beiral quits or crashes, macOS removes the tap and the app returns to normal volume.
 final class AppTap {
     let objects: [AudioObjectID]
     let outputUID: String
@@ -11,7 +11,7 @@ final class AppTap {
     private var tap = AudioObjectID(kAudioObjectUnknown)
     private var aggregate = AudioObjectID(kAudioObjectUnknown)
     private var proc: AudioDeviceIOProcID?
-    /// Alvo e valor em uso: lidos na thread de áudio, escritos na principal.
+    /// Active target and value: read on the audio thread, written on the main thread.
     private let target = UnsafeMutablePointer<Float>.allocate(capacity: 1)
     private let applied = UnsafeMutablePointer<Float>.allocate(capacity: 1)
 
@@ -48,7 +48,7 @@ final class AppTap {
         let status = AudioDeviceCreateIOProcIDWithBlock(&proc, aggregate, nil) { _, input, _, output, _ in
             let inputs = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input))
             let outputs = UnsafeMutableAudioBufferListPointer(output)
-            // O tap vem depois das entradas do próprio aparelho.
+            // The tap comes after the device's own inputs.
             AppTap.render(inputs.last, into: outputs, from: applied.pointee, to: target.pointee)
             applied.pointee = target.pointee
         }
@@ -68,7 +68,7 @@ final class AppTap {
         applied.deallocate()
     }
 
-    /// Um fone USB tem microfone no mesmo aparelho: desliga as entradas dele para não abrir o microfone.
+    /// A USB headset has a microphone on the same device: disable its inputs to avoid opening the microphone.
     private func useOnlyTapInput(_ proc: AudioDeviceIOProcID) {
         let streams = CoreAudioProperty.objects(aggregate, kAudioDevicePropertyStreams, scope: kAudioObjectPropertyScopeInput).count
         guard streams > 1 else { return }
@@ -86,8 +86,8 @@ final class AppTap {
         AudioObjectSetPropertyData(aggregate, &a, 0, nil, UInt32(size), raw)
     }
 
-    /// Copia o estéreo do tap para os dois primeiros canais da saída (intercalados ou um por buffer), indo do ganho
-    /// `from` ao `to` ao longo do bloco para não estalar. Saída mono recebe a média; canais a mais ficam mudos.
+    /// Copy the tap's stereo audio to the first two output channels (interleaved or one per buffer), ramping gain from
+    /// `from` to `to` across the block to avoid clicks. Mono output gets the average; extra channels stay silent.
     static func render(_ input: AudioBuffer?, into outputs: UnsafeMutableAudioBufferListPointer, from: Float, to: Float) {
         for o in outputs { if let d = o.mData { memset(d, 0, Int(o.mDataByteSize)) } }
         guard let input, let source = input.mData?.assumingMemoryBound(to: Float.self) else { return }

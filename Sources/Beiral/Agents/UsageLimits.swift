@@ -1,12 +1,12 @@
 import Foundation
 
-/// Um limite de uso de um provedor: quanto já foi e quando renova.
+/// A provider's usage limit: how much has been used and when it resets.
 struct UsageLimit: Equatable, Sendable {
     let usedPercent: Double
     let windowMinutes: Int
     let resetsAt: Date
 
-    /// Quanto resta (0 a 1) no limite mais apertado; nil sem nenhum conhecido.
+    /// Remaining allowance (0 to 1) for the tightest limit; nil if no limits are known.
     static func remaining(_ limits: [UsageLimit]) -> Double? {
         limits.map(\.usedPercent).max().map { min(max(100 - $0, 0), 100) / 100 }
     }
@@ -14,7 +14,7 @@ struct UsageLimit: Equatable, Sendable {
     var windowTitle: String {
         windowMinutes >= 1440 ? String(localized: "\(windowMinutes / 1440) days") : "\(max(windowMinutes / 60, 1)) h"
     }
-    /// "Sessão" e "Semana", como os provedores chamam as duas janelas.
+    /// "Session" and "Week", as providers call the two windows.
     var name: String {
         switch windowMinutes {
         case ...360: String(localized: "Session")
@@ -23,16 +23,16 @@ struct UsageLimit: Equatable, Sendable {
         }
     }
 
-    /// Para onde o uso vai se continuar no ritmo médio desta janela.
+    /// Projected usage if it continues at this window's average rate.
     enum Pace: Equatable {
         case exhausted
-        /// Dura até renovar; `atReset` é a porcentagem esperada lá.
+        /// Lasts until reset; `atReset` is the expected percentage then.
         case lasts(atReset: Int)
-        /// Acaba em `seconds`, antes de renovar.
+        /// Runs out in `seconds`, before reset.
         case runsOut(seconds: TimeInterval)
     }
 
-    /// nil = cedo demais na janela (ou dado sem sentido) para dizer alguma coisa.
+    /// nil = too early in the window (or invalid data) to make a prediction.
     func pace(now: Date = Date()) -> Pace? {
         if usedPercent >= 100 { return .exhausted }
         let window = TimeInterval(windowMinutes) * 60
@@ -77,7 +77,7 @@ struct UsageLimit: Equatable, Sendable {
     }
 }
 
-/// Os limites do Claude, que só a barra de status do Claude Code recebe: o nosso script guarda a última leitura.
+/// Claude limits, received only by the Claude Code status line: our script saves the latest reading.
 enum ClaudeLimits {
     static var path: String {
         let env = ProcessInfo.processInfo.environment
@@ -96,7 +96,7 @@ enum ClaudeLimits {
         }
     }
 
-    /// A leitura guardada e quando ela chegou.
+    /// The saved reading and when it arrived.
     static func read(path: String = path, now: Date = Date()) -> (limits: [UsageLimit], updated: Date?) {
         guard let data = FileManager.default.contents(atPath: path) else { return ([], nil) }
         let date = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date

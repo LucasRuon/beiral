@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Conversões em andamento. O estado vive aqui, e não na view: fechar o notch não perde o resultado.
+/// Active conversions. State lives here rather than in the view: closing the notch preserves results.
 @MainActor
 final class ConversionCenter: ObservableObject {
     static let shared = ConversionCenter()
@@ -11,10 +11,10 @@ final class ConversionCenter: ObservableObject {
     private var failures: [String] = []
     private var clearWork: Task<Void, Never>?
 
-    /// Quem pediu a conversão fora do Tray recebe os arquivos novos e o que deu errado.
+    /// Callers outside the Shelf receive the new files and any errors.
     typealias Finished = @MainActor ([URL], [String]) -> Void
 
-    /// Converte cada arquivo para `format`; os resultados vão para o Tray ou, com `finished`, para quem pediu.
+    /// Convert each file to `format`; send results to the Shelf or, with `finished`, to the caller.
     func convert(_ urls: [URL], to format: FileConverter.Target, finished: Finished? = nil) {
         let quality = FileConverter.Quality.saved
         run(urls, String(localized: "Converting"), finished) { url, directory in
@@ -22,19 +22,19 @@ final class ConversionCenter: ObservableObject {
         }
     }
 
-    /// Junta imagens e PDFs num PDF só.
+    /// Merge images and PDFs into one PDF.
     func merge(_ urls: [URL], finished: Finished? = nil) {
         let quality = FileConverter.Quality.saved
         run([urls], String(localized: "Merging"), finished) { all, directory in [try await FileConverter.merge(all, quality: quality, into: directory)] }
     }
 
-    /// Um ZIP com tudo.
+    /// One ZIP containing everything.
     func compress(_ urls: [URL], finished: Finished? = nil) {
         run([urls], String(localized: "Compressing"), finished) { all, directory in [try await Archive.zip(all, into: directory)] }
     }
 
     private var total = 0
-    /// Alguma conversão deste lote vai para o Tray: o aviso do fim leva até lá.
+    /// Some conversion in this batch targets the Shelf: the completion notice opens it.
     private var forTray = false
 
     private func run<T: Sendable>(_ jobs: [T], _ verb: String, _ finished: Finished?,
@@ -44,7 +44,7 @@ final class ConversionCenter: ObservableObject {
         running += 1
         total += jobs.count
         if finished == nil { forTray = true }
-        // Fora do Tray, o resultado nasce numa pasta temporária e quem pediu o guarda.
+        // Outside the Shelf, create results in a temporary folder; the caller keeps them.
         let directory = finished == nil ? TrayStore.supportDirectory
             : FileManager.default.temporaryDirectory.appendingPathComponent("Beiral-pocket/\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -74,7 +74,7 @@ final class ConversionCenter: ObservableObject {
         }
     }
 
-    /// A conversão no notch fechado: fechar o notch não esconde o andamento.
+    /// Conversion in the closed notch: closing the notch does not hide progress.
     private func announce(_ verb: String) {
         let finished = done + failures.count
         guard finished < total else { return }

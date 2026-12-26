@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Qual ação a janela está editando (o widget escolhe ao pedir "Editar…").
+/// The action being edited in the window (chosen by the widget when requesting "Edit…").
 @MainActor
 final class QuickActionSelection: ObservableObject {
     static let shared = QuickActionSelection()
     @Published var id: UUID?
 }
 
-/// Janela "Atalhos e scripts": adicionar, editar, reordenar e testar as ações do widget Atalhos.
+/// "Shortcuts and scripts" window: add, edit, reorder, and test actions for the Shortcuts widget.
 struct QuickActionsWindowView: View {
     @ObservedObject private var store = QuickActionStore.shared
     @ObservedObject private var selection = QuickActionSelection.shared
@@ -118,7 +118,7 @@ struct QuickActionsWindowView: View {
     }
 }
 
-/// Editor de texto puro para scripts: o `TextEditor` trocaria aspas e hífens pelos "inteligentes" do sistema.
+/// Plain text script editor: `TextEditor` would replace quotes and hyphens with the system's smart variants.
 struct ScriptEditor: NSViewRepresentable {
     @Binding var text: String
 

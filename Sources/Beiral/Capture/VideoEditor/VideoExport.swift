@@ -12,7 +12,7 @@ enum VideoResolution: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Largura do GIF, que sai bem menor que o vídeo.
+    /// GIF width, much smaller than the video.
     var gifWidth: Int {
         switch self {
         case .original: 1280
@@ -21,7 +21,7 @@ enum VideoResolution: String, CaseIterable, Identifiable {
         }
     }
 
-    /// O tamanho de saída: nunca amplia, e o lado menor respeita o limite (em pé ou deitado). Medidas pares.
+    /// Output size: never upscales; the shorter side respects the limit in either orientation. Even dimensions.
     func size(_ source: CGSize) -> CGSize {
         let limit: (short: CGFloat, long: CGFloat)? = switch self {
         case .original: nil
@@ -37,7 +37,7 @@ enum VideoResolution: String, CaseIterable, Identifiable {
     }
 }
 
-/// O que sai de uma edição. Os tempos (cortes, zooms e eventos) são os do vídeo original.
+/// The output of an edit. Times (cuts, zooms, and events) refer to the original video.
 struct VideoRecipe {
     var source: URL
     var ranges: [ClosedRange<Double>]
@@ -53,7 +53,7 @@ enum VideoExport {
         var errorDescription: String? { String(localized: "All segments were removed: there is nothing to export.") }
     }
 
-    /// Os trechos que ficam, um atrás do outro, e a composição de vídeo quando há zoom ou mudança de tamanho.
+    /// Kept segments in sequence, plus video composition when zooming or resizing is needed.
     static func assemble(_ recipe: VideoRecipe) async throws -> (AVAsset, AVVideoComposition?) {
         let asset = AVURLAsset(url: recipe.source)
         guard let video = try await asset.loadTracks(withMediaType: .video).first else { throw CaptureError.encodingFailed }
@@ -77,7 +77,7 @@ enum VideoExport {
             let range = wanted.intersection(whole)
             guard range.duration > .zero else { continue }
             try outVideo.insertTimeRange(range, of: video, at: cursor)
-            // O som pode acabar antes da imagem: entra o que houver, no lugar certo.
+            // Audio may end before video: inserts the available audio at the correct position.
             for (track, available, out) in audios {
                 let part = range.intersection(available)
                 if part.duration > .zero { try out.insertTimeRange(part, of: track, at: cursor + (part.start - range.start)) }
@@ -95,8 +95,8 @@ enum VideoExport {
         return (composition, videoComposition)
     }
 
-    /// Escreve numa temporária e só então leva ao destino: cancelar ou falhar não deixa arquivo pela metade.
-    /// O nome livre é escolhido só na hora de mover: outra exportação pode ter ocupado o pedido nesse meio tempo.
+    /// Writes to a temporary file before moving to the destination: cancellation or failure leaves no partial file. An
+    /// available name is chosen only when moving: another export may have taken the requested name meanwhile.
     @MainActor
     private static func staged(_ dest: URL, _ write: (URL) async throws -> Void) async throws -> URL {
         let temporary = FileManager.default.temporaryDirectory
@@ -110,7 +110,7 @@ enum VideoExport {
         return free
     }
 
-    /// Devolve onde o arquivo ficou.
+    /// Returns the file's final location.
     @discardableResult @MainActor
     static func mp4(_ recipe: VideoRecipe, to dest: URL) async throws -> URL {
         let (asset, videoComposition) = try await assemble(recipe)
@@ -132,7 +132,7 @@ enum VideoExport {
         }
     }
 
-    /// O quadro em `time` (do original), com o zoom daquele instante e no tamanho escolhido.
+    /// The frame at `time` (in the original), with the zoom at that instant and the chosen size.
     static func frame(_ recipe: VideoRecipe, at time: Double) async throws -> CGImage {
         var whole = recipe
         whole.muted = true

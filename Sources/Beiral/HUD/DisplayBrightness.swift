@@ -1,7 +1,7 @@
 import AppKit
 import Darwin
 
-/// Brilho da tela embutida via DisplayServices (framework privado da Apple, carregado em tempo de execução).
+/// Built-in display brightness via DisplayServices (Apple's private framework, loaded at runtime).
 enum DisplayBrightness {
     private typealias GetFn = @convention(c) (UInt32, UnsafeMutablePointer<Float>) -> Int32
     private typealias SetFn = @convention(c) (UInt32, Float) -> Int32
@@ -16,7 +16,7 @@ enum DisplayBrightness {
         return unsafeBitCast(s, to: SetFn.self)
     }()
 
-    /// Tela embutida (telas externas não expõem o brilho por aqui).
+    /// Built-in display (external displays do not expose brightness here).
     static var builtInDisplay: CGDirectDisplayID? {
         var ids = [CGDirectDisplayID](repeating: 0, count: 8)
         var count: UInt32 = 0

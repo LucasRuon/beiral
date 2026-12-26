@@ -1,29 +1,30 @@
 import AppKit
 import SwiftUI
 
-/// Ponte entre a barra de formatação e o editor que está na tela.
+/// Bridge between the formatting toolbar and the onscreen editor.
 @MainActor
 final class NoteEditorController: ObservableObject {
     weak var view: NoteTextView?
 }
 
-/// Editor de texto rico das notas (NSTextView).
+/// Rich text note editor (NSTextView).
 struct NoteEditor: NSViewRepresentable {
     let note: Note
     let controller: NoteEditorController
 
     @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         let id: UUID
-        /// O que este editor mostra: se a nota mudar por outro (janela e notch), o texto é recarregado.
+        /// What this editor displays: reload the text if another editor (window or notch) changes the note.
         var text = ""
         var rtf: Data?
-        /// Um desfazer por editor: o da janela é o mesmo para todas as notas e guardaria ações de um editor já destruído.
+        /// One undo manager per editor: the window's manager is shared by all notes and would retain actions from a
+        /// destroyed editor.
         let undo = UndoManager()
         init(id: UUID) { self.id = id }
         func undoManager(for view: NSTextView) -> UndoManager? { undo }
         func textDidChange(_ notification: Notification) {
             guard let tv = notification.object as? NSTextView, let storage = tv.textStorage else { return }
-            // No meio de um acento (tecla morta) a formatação não pode mudar.
+            // Formatting must not change while composing an accent with a dead key.
             if !tv.hasMarkedText() { NoteCode.style(storage) }
             text = tv.string
             rtf = NoteFormatting.rtf(storage)
@@ -52,7 +53,7 @@ struct NoteEditor: NSViewRepresentable {
         tv.isVerticallyResizable = true
         tv.autoresizingMask = .width
         tv.textContainer?.widthTracksTextView = true
-        // Aspas e travessões "inteligentes" estragariam o código.
+        // Smart quotes and dashes would corrupt code.
         tv.isAutomaticQuoteSubstitutionEnabled = false
         tv.isAutomaticDashSubstitutionEnabled = false
         context.coordinator.load(note, into: tv)
@@ -67,7 +68,7 @@ struct NoteEditor: NSViewRepresentable {
         return scroll
     }
 
-    /// Trocar de nota recria o editor (`.id`); aqui só entra o que o outro editor da mesma nota escreveu.
+    /// Switching notes recreates the editor (`.id`); only changes from the other editor for the same note reach here.
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let tv = scroll.documentView as? NSTextView, !tv.hasMarkedText(),
               note.text != context.coordinator.text || note.rtf != context.coordinator.rtf else { return }
@@ -92,7 +93,7 @@ final class NoteTextView: NSTextView {
     private func toggleFont(_ style: Style) {
         guard let storage = textStorage else { return }
         var range = selectedRange()
-        // Título vale para a linha inteira.
+        // Headings apply to the entire line.
         if style == .heading { range = (string as NSString).paragraphRange(for: range) }
         let has: (NSFont?) -> Bool = switch style {
         case .bold: NoteFormatting.isBold
@@ -127,7 +128,7 @@ final class NoteTextView: NSTextView {
         typingAttributes[key] = value
     }
 
-    // MARK: Código
+    // MARK: Code
 
     func toggleCode() {
         let edit = NoteCode.toggle(string, selection: selectedRange())
@@ -151,7 +152,7 @@ final class NoteTextView: NSTextView {
             lines.append(text.substring(with: line))
             at = NSMaxRange(line)
         } while at < NSMaxRange(block)
-        // De trás para a frente, para os começos das linhas anteriores não saírem do lugar.
+        // Back to front, so the starts of earlier lines stay in place.
         undoManager?.beginUndoGrouping()
         for (start, edit) in zip(starts, NoteFormatting.toggle(kind, lines: lines)).reversed() where edit.remove > 0 || !edit.insert.isEmpty {
             replace(NSRange(location: start, length: edit.remove), with: edit.insert)
@@ -160,28 +161,28 @@ final class NoteTextView: NSTextView {
         window?.makeFirstResponder(self)
     }
 
-    /// Troca um trecho respeitando o desfazer e a gravação, sem herdar riscado ou sublinhado.
+    /// Replace a range while preserving undo and saving, without inheriting strikethrough or underline.
     private func replace(_ range: NSRange, with text: String) {
         guard shouldChangeText(in: range, replacementString: text) else { return }
         textStorage?.replaceCharacters(in: range, with: NSAttributedString(string: text, attributes: NoteFormatting.baseAttributes))
         didChangeText()
     }
 
-    /// Return continua a lista; num item vazio, sai dela.
+    /// Return continues the list; on an empty item, it exits the list.
     override func insertNewline(_ sender: Any?) {
         let text = string as NSString
         let line = text.paragraphRange(for: NSRange(location: selectedRange().location, length: 0))
         let content = text.substring(with: line).trimmingCharacters(in: .newlines)
         guard let kind = NoteFormatting.listKind(of: content) else {
             super.insertNewline(sender)
-            // A linha depois de um título volta ao texto normal.
+            // The line after a heading returns to normal text.
             if NoteFormatting.isHeading(typingAttributes[.font] as? NSFont) { typingAttributes = NoteFormatting.baseAttributes }
             return
         }
         if content.count <= 2 {
             replace(NSRange(location: line.location, length: min(2, line.length)), with: "")
         } else if selectedRange().location < line.location + 2 {
-            // Antes do marcador: abre uma linha acima, sem duplicá-lo.
+            // Before the marker: insert a line above without duplicating the marker.
             setSelectedRange(NSRange(location: line.location, length: 0))
             super.insertNewline(sender)
         } else {
@@ -190,10 +191,10 @@ final class NoteTextView: NSTextView {
         }
     }
 
-    /// O notch quase nunca é a janela com o foco: sem isto o primeiro clique no texto só daria o foco.
+    /// The notch rarely has focus: without this, the first click on text would only focus it.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    /// Clique na caixinha marca ou desmarca o item.
+    /// Clicking the checkbox checks or unchecks the item.
     override func mouseDown(with event: NSEvent) {
         let point = convert(event.locationInWindow, from: nil)
         let index = characterIndexForInsertion(at: point)
@@ -210,10 +211,10 @@ final class NoteTextView: NSTextView {
         super.mouseDown(with: event)
     }
 
-    // MARK: Colar e atalhos
+    // MARK: Pasting and shortcuts
 
-    /// Colar, arrastar e os Serviços passam todos por aqui: só RTF (limpo) e texto puro. HTML fica de fora, porque
-    /// o leitor do sistema buscaria na rede o que a página referencia.
+    /// Pasting, dragging, and Services all go through here: only sanitized RTF and plain text. Exclude HTML because the
+    /// system reader would fetch the page's referenced resources over the network.
     override var readablePasteboardTypes: [NSPasteboard.PasteboardType] { [.rtf, .string] }
 
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
@@ -248,7 +249,7 @@ final class NoteTextView: NSTextView {
     }
 }
 
-/// Barra de formatação das notas.
+/// Note formatting toolbar.
 struct NoteToolbar: View {
     let controller: NoteEditorController
 

@@ -1,14 +1,14 @@
 import AVKit
 import SwiftUI
 
-/// O que a janela Vídeos mostra: a lista ou o editor de corte de um arquivo.
+/// What the Videos window shows: the list or a file's trim editor.
 @MainActor
 final class VideoWindowModel: ObservableObject {
     static let shared = VideoWindowModel()
     @Published var trimming: URL?
 }
 
-/// Janela "Vídeos": os últimos downloads e o editor de corte.
+/// "Videos" window: recent downloads and the trim editor.
 struct VideoWindowView: View {
     @ObservedObject private var model = VideoWindowModel.shared
 
@@ -94,7 +94,7 @@ private struct VideoThumbnail: View {
     }
 }
 
-// MARK: Corte
+// MARK: Trimming
 
 private struct VideoTrimView: View {
     let file: URL
@@ -107,12 +107,12 @@ private struct VideoTrimView: View {
     @State private var loaded = false
     @State private var notice: String?
     @State private var observer: Any?
-    /// Só a prévia de "Ver o trecho" para no fim marcado; pelos controles do player o vídeo toca inteiro.
+    /// Only the "Preview clip" preview stops at the marked end; the player controls play the entire video.
     @State private var previewing = false
     @ObservedObject private var exporter = VideoExporter.shared
 
     private var request: VideoExporter.Request { .init(source: file, range: range) }
-    /// O corte já salvo com as alças onde estão.
+    /// The trim already saved with the handles at their current positions.
     private var saved: URL? {
         if case .done(let done, let url) = exporter.state, done == request { url } else { nil }
     }
@@ -187,7 +187,7 @@ private struct VideoTrimView: View {
                 Text(VideoTrimmer.Failure.noFFmpeg.localizedDescription).font(.callout).foregroundStyle(.orange)
             }
             Spacer()
-            // Sem cortar nada, "Copiar" leva o próprio arquivo.
+            // Without trimming, "Copy" copies the file itself.
             Button(range.isWhole ? "Copy Video" : "Copy Clip") { save(copy: true) }
                 .disabled(!range.isValid || (!range.isWhole && saved == nil && (exporter.isRunning || VideoTrimmer.ffmpeg == nil)))
             Button("Save Clip") { save(copy: false) }
@@ -201,13 +201,13 @@ private struct VideoTrimView: View {
         let playable = (try? await asset.load(.isPlayable)) ?? false
         let seconds = playable ? (try? await asset.load(.duration).seconds) ?? 0 : 0
         loaded = true
-        // Fechada enquanto carregava: nada de observador que ninguém vai tirar.
+        // Closed while loading: do not leave an observer that nobody will remove.
         guard !Task.isCancelled, seconds.isFinite, seconds > 0 else { return }
         range = TrimRange(duration: seconds)
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 20), queue: .main) { time in
             MainActor.assumeIsolated {
                 position = time.seconds
-                // Só perto do fim: um tempo antigo (antes de o salto terminar) não pode parar a prévia.
+                // Only near the end: an old timestamp (before seeking finishes) must not stop the preview.
                 if previewing, time.seconds >= range.end, time.seconds < range.end + 0.5 {
                     previewing = false
                     player.pause()
@@ -233,7 +233,7 @@ private struct VideoTrimView: View {
     }
 
     private func save(copy: Bool) {
-        // O trecho já salvo (ou o vídeo inteiro) só precisa ir para a área de transferência.
+        // The saved clip (or full video) only needs to be placed on the clipboard.
         if copy, let ready = range.isWhole ? file : saved {
             notice = VideoClipboard.copy(ready) ? (range.isWhole ? String(localized: "Video copied.") : nil) : String(localized: "The file is no longer there.")
             return
@@ -244,7 +244,7 @@ private struct VideoTrimView: View {
     }
 }
 
-/// `AVPlayerView` do AppKit, com os controles de sempre.
+/// AppKit `AVPlayerView`, with the usual controls.
 private struct PlayerSurface: NSViewRepresentable {
     let player: AVPlayer
 
@@ -259,7 +259,7 @@ private struct PlayerSurface: NSViewRepresentable {
     func updateNSView(_ view: AVPlayerView, context: Context) { view.player = player }
 }
 
-/// Fita com quadros do vídeo e duas alças: o que fica de fora escurece.
+/// Filmstrip with video frames and two handles: dim the excluded range.
 private struct TrimTimeline: View {
     @Binding var range: TrimRange
     let frames: [NSImage]
@@ -320,7 +320,7 @@ private struct TrimTimeline: View {
         }
     }
 
-    /// Alça amarela; pelo VoiceOver (ou Acessibilidade), anda de 1 em 1 segundo.
+    /// Yellow handle; VoiceOver (or Accessibility) moves it in 1-second increments.
     private func grip(_ symbol: String, height: CGFloat, label: String, value: Double, step: @escaping (Double) -> Void) -> some View {
         RoundedRectangle(cornerRadius: 3).fill(Color.yellow)
             .frame(width: Self.handle, height: height)

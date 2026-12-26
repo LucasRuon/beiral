@@ -1,7 +1,7 @@
 import Foundation
 
-/// "Beiral" no menu PDF das janelas de impressão: um atalho para o app em `~/Library/PDF Services`, e o PDF
-/// impresso cai na Bandeja. Portado do Ledge.
+/// "Beiral" in print dialogs' PDF menu: a shortcut to the app in `~/Library/PDF Services` sends the printed PDF to
+/// the Shelf.
 struct PDFService {
     enum State: Equatable { case notInstalled, installed, outdated, conflict }
 
@@ -17,9 +17,9 @@ struct PDFService {
         }
         let resolved = URL(fileURLWithPath: target, relativeTo: folder).standardizedFileURL
         if resolved.resolvingSymlinksInPath().path == app.resolvingSymlinksInPath().path { return .installed }
-        // A cópia apontada foi movida ou apagada: o atalho quebrado é nosso.
+        // The target copy was moved or deleted: the broken shortcut belongs to us.
         if !fm.fileExists(atPath: resolved.path), resolved.lastPathComponent == app.lastPathComponent { return .outdated }
-        // Outra cópia do Beiral dá para atualizar; um atalho de outra coisa fica como está.
+        // Another copy of Beiral can be updated; a shortcut to something else stays unchanged.
         return Bundle(url: resolved)?.bundleIdentifier == bundleID && bundleID != nil ? .outdated : .conflict
     }
 
@@ -38,7 +38,7 @@ struct PDFService {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: app)
     }
 
-    /// Só remove o atalho que é nosso.
+    /// Removes only our own shortcut.
     func remove() throws {
         switch state {
         case .installed, .outdated: try FileManager.default.removeItem(at: link)

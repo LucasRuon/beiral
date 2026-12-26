@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Os quadros que o arraste da edição precisa conhecer, em coordenadas da janela.
+/// Frames needed by the editing drag gesture, in window coordinates.
 enum NookFrameID: Hashable {
     case notch
     case row(NookItem)
     case gallery(NookItem)
-    /// A parte visível da galeria: um cartão que rolou para fora dela continua medido.
+    /// The visible gallery area: a card scrolled out of view still has a measured frame.
     case galleryArea
 }
 
@@ -18,7 +18,7 @@ private struct NookFrameKey: PreferenceKey {
 
 private let editSpace = "nookEdit"
 
-/// Anota onde a view está.
+/// Records the view's position.
 struct NookFrame: ViewModifier {
     let id: NookFrameID
     func body(content: Content) -> some View {
@@ -28,13 +28,13 @@ struct NookFrame: ViewModifier {
     }
 }
 
-/// Um widget da fileira enquanto se edita: não responde a cliques, pode ser arrastado ou tirado.
+/// A row widget during editing: ignores clicks and can be dragged or removed.
 struct NookEditTile: ViewModifier {
     let item: NookItem
     let index: Int
     let count: Int
     let editing: Bool
-    /// É este que está na mão: fica só o lugar onde cairia.
+    /// This is the widget being dragged: leave only its drop placeholder.
     let dragged: Bool
 
     func body(content: Content) -> some View {
@@ -69,8 +69,8 @@ struct NookEditTile: ViewModifier {
     }
 }
 
-/// O arraste da edição (um só, para a fileira e a galeria), o fundo escurecido e o widget que segue o cursor.
-/// Fica na raiz do notch: o quadro de onde se arrastou pode sumir no meio do caminho sem cancelar o gesto.
+/// The editing drag gesture (shared by the row and gallery), dimmed background, and widget following the cursor. At
+/// the notch root, so the source frame can disappear mid-drag without canceling the gesture.
 struct NookEditing: ViewModifier {
     @EnvironmentObject var model: NotchModel
     @State private var frames: [NookFrameID: CGRect] = [:]
@@ -146,10 +146,10 @@ struct NookEditing: ViewModifier {
             }
     }
 
-    /// O que está sob o ponto em que o botão desceu.
+    /// What is under the point where the mouse button was pressed.
     private func start(at point: CGPoint) -> NookDrag? {
         let row = NookStore.shared.visible
-        // Um quadro que rolou para fora do notch continua medido: só vale o que se vê.
+        // A frame scrolled outside the notch is still measured: only visible content counts.
         if frames[.notch]?.contains(point) == true,
            let i = row.firstIndex(where: { frames[.row($0)]?.contains(point) == true }) {
             return NookDrag(item: row[i], fromRow: true, index: i)
@@ -166,12 +166,12 @@ struct NookEditing: ViewModifier {
     }
 }
 
-/// Título, opções e a galeria com a prévia de cada widget.
+/// Title, options, and gallery with a preview of each widget.
 struct NookGallery: View {
     @EnvironmentObject var model: NotchModel
     @ObservedObject private var store = NookStore.shared
 
-    /// Os mais usados primeiro.
+    /// Most frequently used first.
     static let order: [NookItem] = [.media, .calendar, .shortcuts, .mirror, .notes, .todos, .pomodoro, .timers,
                                     .usage, .clipboard, .weather, .tray, .pulse, .volume]
 
@@ -202,7 +202,7 @@ struct NookGallery: View {
         .padding(.top, 34)
         .padding(.bottom, 24)
         .frame(maxWidth: 1400)
-        // A janela volta a ser pequena logo depois: sem isto a galeria se espremeria enquanto some.
+        // The window shrinks again shortly afterward: without this, the gallery would be squeezed as it disappears.
         .frame(height: max(model.geometry.screen.frame.height / model.geometry.scale - NotchGeometry.openHeight
                            - MenuStyle.floatingHeight - 20, 200),
                alignment: .top)
@@ -234,7 +234,7 @@ struct NookGallery: View {
         }
         .frame(width: NookPreviewCard.size.width)
         .contentShape(Rectangle())
-        // Sem arrastar: um clique põe no fim da fileira.
+        // Without dragging: a click appends to the row.
         .onTapGesture { add(item) }
         .help(used ? "Already in Home" : "Drag to Home, or click to put it at the end")
         .accessibilityElement(children: .ignore)

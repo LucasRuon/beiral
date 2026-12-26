@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Área Mensagens do notch aberto: lista de conversas à esquerda e a conversa com resposta rápida à direita.
+/// Messages area in the open notch: conversation list on the left, conversation with quick reply on the right.
 struct MessagesView: View {
     @ObservedObject private var store = MessagesStore.shared
     @ObservedObject private var contacts = ContactNames.shared
@@ -44,7 +44,7 @@ struct Placeholder: View {
     }
 }
 
-/// O banco do Mensagens só abre com "Acesso total ao disco".
+/// The Messages database requires "Full Disk Access" to open.
 private struct AccessCard: View {
     var body: some View {
         VStack(spacing: 8) {
@@ -91,7 +91,7 @@ private struct ChatList: View {
             }
             list
         }
-        // A busca alcança também as conversas que não estão entre as recentes.
+        // Search also includes conversations outside the recent list.
         .onChange(of: store.query) { old, new in if old.isEmpty, !new.isEmpty { store.loadArchive() } }
     }
 
@@ -204,13 +204,13 @@ private struct ThreadView: View {
                 if let file = store.attachments[chat.id] { AttachmentChip(file: file) { store.attachments[chat.id] = nil } }
                 ReplyBar(chat: chat.id, draft: draft(chat.id), focused: $focused)
             }
-            // Arquivo arrastado para a conversa vira anexo (fora dela, o arrasto continua indo para o Tray).
+            // Files dropped onto the conversation become attachments (outside it, drops still go to the Shelf).
             .dropDestination(for: URL.self) { urls, _ in
                 guard let url = urls.first(where: \.isFileURL) else { return false }
                 store.attach(url, to: chat.id)
                 return true
             }
-            // "Responder" no cartão: o campo pega o teclado.
+            // "Reply" on the card: give the field keyboard focus.
             .task(id: store.replyRequest) {
                 guard store.replyRequest == chat.id else { return }
                 try? await Task.sleep(for: .milliseconds(150))
@@ -219,7 +219,7 @@ private struct ThreadView: View {
                 store.replyRequest = nil
             }
             .background(WindowPresence { store.threadVisible($0) })
-            // Saiu da conversa (outra área, notch fechado): a gravação e o áudio param.
+            // Leaving the conversation (another area, closed notch): stop recording and audio playback.
             .onDisappear { VoiceRecorder.shared.abandon(); AudioPlayback.shared.stop() }
         } else {
             Placeholder(symbol: "bubble.left.and.bubble.right", title: String(localized: "Choose a conversation"), text: String(localized: "Read and reply without leaving what you’re doing."))
@@ -231,7 +231,8 @@ private struct ThreadView: View {
     }
 }
 
-/// Avisa quando a tela entra ou sai de uma janela. O `onDisappear` nem sempre vem quando a janela do notch é recriada.
+/// Notify when the view enters or leaves a window. `onDisappear` is not always called when the notch window is
+/// recreated.
 struct WindowPresence: NSViewRepresentable {
     let onChange: (Bool) -> Void
     func makeNSView(context: Context) -> Probe { Probe() }
@@ -243,7 +244,7 @@ struct WindowPresence: NSViewRepresentable {
         var present = false {
             didSet { if present != oldValue { onChange?(present) } }
         }
-        // No ciclo seguinte: ao entrar na janela o SwiftUI ainda está montando a tela.
+        // On the next cycle: SwiftUI is still building the view when it enters the window.
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             DispatchQueue.main.async { MainActor.assumeIsolated { self.present = self.window != nil } }
@@ -258,7 +259,7 @@ struct SendErrorText: View {
     var body: some View { Text(message).font(.system(size: 10)).foregroundStyle(.red).lineLimit(2) }
 }
 
-/// Botão redondo do campo de resposta.
+/// Round button in the reply field.
 struct RoundButton: View {
     let symbol: String
     let color: Color
@@ -275,7 +276,8 @@ struct RoundButton: View {
     }
 }
 
-/// Campo de resposta com nota de voz: sem texto, o botão é o microfone; gravando, a barra vira a gravação.
+/// Reply field with voice notes: with no text, the button is a microphone; while recording, the bar shows the
+/// recording.
 private struct ReplyBar: View {
     let chat: Int64
     @Binding var draft: String

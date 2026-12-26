@@ -2,7 +2,7 @@ import AppKit
 import Quartz
 import SwiftUI
 
-/// Nunca recebe o teclado: a prateleira continua com o foco e as setas trocam o item da prévia.
+/// Never takes keyboard focus: the Clipboard panel keeps it, and arrows change the previewed item.
 private final class PreviewPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -13,7 +13,7 @@ final class ClipPreviewState: ObservableObject {
     @Published var itemID: UUID?
 }
 
-/// A prévia grande (Espaço), acima da prateleira. Portada da Prancheta.
+/// Large preview (Space), above the Clipboard panel.
 @MainActor
 final class ClipPreviewController {
     private var panel: PreviewPanel?
@@ -110,7 +110,7 @@ private struct ClipPreviewView: View {
             switch item.kind {
             case .text:
                 ScrollView {
-                    // O texto inteiro num só `Text` travaria a janela nos muito grandes.
+                    // Putting all text in a single `Text` would freeze the window for very large items.
                     Text(String(item.text.prefix(50_000))).font(.system(size: 13)).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(14)
                 }
@@ -156,7 +156,7 @@ private struct ClipPreviewView: View {
     }
 }
 
-/// A imagem inteira só é lida uma vez por item.
+/// The full image is read only once per item.
 private struct ClipPreviewImage: View {
     let item: ClipItem
     @State private var image: NSImage?
@@ -171,7 +171,7 @@ private struct ClipPreviewImage: View {
     }
 }
 
-/// O mesmo visualizador do Espaço no Finder.
+/// The same viewer Finder opens with Space.
 private struct QuickLookView: NSViewRepresentable {
     let url: URL
     func makeNSView(context: Context) -> QLPreviewView {

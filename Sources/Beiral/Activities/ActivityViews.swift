@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Ícone da atividade, com anel de progresso quando há.
+/// Activity icon, with a progress ring when available.
 struct ActivityIcon: View {
     let activity: LiveActivity
     var size: CGFloat = 16
@@ -24,22 +24,22 @@ struct ActivityIcon: View {
     }
 }
 
-/// Notch fechado com uma atividade: ícone à esquerda e texto curto à direita (ou o cartão do fim do timer).
+/// Closed notch with an activity: icon on the left, short text on the right (or the timer completion card).
 struct ActivityView: View {
     let activity: LiveActivity
     let notchSize: CGSize
     var style: ClosedStyle = .compact
-    /// O mouse está na aba da direita: os timers mostram pausar e cancelar no lugar do tempo.
+    /// Mouse over the right tab: timers show pause and cancel instead of the remaining time.
     var showsControls = false
     @AppStorage(Pref.downloadStyle) private var downloadStyle = DownloadStyle.ring.rawValue
     @AppStorage(Pref.trayBesideStyle) private var trayStyle = TrayBesideStyle.count
-    /// Lido aqui para as abas acompanharem o ajuste na hora.
+    /// Read here so tabs reflect setting changes immediately.
     @AppStorage(Tunable.closedCompactExtra.key) private var compactExtra = Tunable.closedCompactExtra.standard
     private var wing: CGFloat { _ = compactExtra; return ActivityLayout.wing }
-    /// Fora do notch (prévia dos Ajustes) não há modelo: os botões só não fazem nada.
+    /// Outside the notch (Settings preview), there is no model: buttons have no effect.
     @Environment(\.notchModel) private var notchModel
 
-    /// Download em andamento (o concluído e o de vídeo têm o desenho de sempre).
+    /// Active download (completed and video downloads keep their usual appearance).
     private var downloading: DownloadStyle? {
         activity.id == "download" ? DownloadStyle(rawValue: downloadStyle) ?? .ring : nil
     }
@@ -65,7 +65,7 @@ struct ActivityView: View {
         }
     }
 
-    /// Ícone de um lado; do outro, quantos arquivos há ou as miniaturas arrastáveis.
+    /// Icon on one side; file count or draggable thumbnails on the other.
     @ViewBuilder private var trayFiles: some View {
         let counting = trayStyle == .count
         let side = Group {
@@ -78,7 +78,7 @@ struct ActivityView: View {
                 TrayShortcutStrip(height: notchSize.height * 0.6)
             }
         }
-        // Só o ícone e o número levam ao Tray: o resto do notch abre a área de sempre.
+        // Only the icon and count lead to Tray: the rest of the notch opens the usual area.
         let mark = icon.modifier(OpensTray(enabled: counting, label: String(localized: "Open the Shelf")))
         if style == .inline {
             InlineRow(notchWidth: notchSize.width) {
@@ -95,7 +95,7 @@ struct ActivityView: View {
         }
     }
 
-    /// Clique que abre a área Tray; desligado, o clique segue para o notch.
+    /// Click to open Tray; when disabled, the click passes through to the notch.
     private struct OpensTray: ViewModifier {
         let enabled: Bool
         let label: String
@@ -142,7 +142,7 @@ struct ActivityView: View {
         }
     }
 
-    /// Inline: ícone e nome à esquerda da câmera, valor à direita.
+    /// Inline: icon and name to the left of the camera, value to the right.
     private var inline: some View {
         InlineRow(notchWidth: notchSize.width) {
             icon
@@ -163,14 +163,14 @@ struct ActivityView: View {
         }
     }
 
-    /// Tempo, pausar e parar, sempre à vista (não só com o mouse em cima).
+    /// Time, pause and stop remain visible without hovering.
     @ViewBuilder private var recording: some View {
         let controller = RecordingController.shared
         let time = Text(activity.detail)
             .font(.system(size: 12.5, weight: .semibold, design: .rounded).monospacedDigit())
             .foregroundStyle(.white).contentTransition(.numericText()).fixedSize()
         let buttons = HStack(spacing: 6) {
-            // Salvando, não há mais o que pausar.
+            // Saving: there is nothing left to pause.
             if activity.symbol != "hourglass" {
                 let paused = activity.symbol == "pause.circle.fill"
                 roundControl(paused ? "play.fill" : "pause.fill", paused ? String(localized: "Resume the Recording") : String(localized: "Pause the Recording"),
@@ -324,7 +324,7 @@ struct ActivityView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: Cartões
+    // MARK: Cards
 
     @ViewBuilder private func cardBody(_ card: LiveActivity.Card) -> some View {
         VStack(spacing: 0) {
@@ -457,7 +457,7 @@ struct ActivityView: View {
     }
 }
 
-/// Conteúdo da segunda bolha. A gota preta e o movimento são do `LiquidBubble`.
+/// Content of the second bubble. `LiquidBubble` provides the black droplet and motion.
 struct SecondBubble: View {
     enum Content { case activity(LiveActivity), music(NSImage?) }
     let content: Content
@@ -472,14 +472,14 @@ struct SecondBubble: View {
                 case .music(let image): ArtworkView(image: image, cornerRadius: diameter / 2).padding(3)
                 }
             }
-            .id(key)   // trocou o assunto: só o conteúdo muda, a gota fica
+            .id(key)   // Subject changed: update only the content, keeping the droplet.
             .transition(.opacity)
         }
         .animation(.easeInOut(duration: 0.2), value: key)
     }
 }
 
-/// Ícone do agente trabalhando no estilo escolhido e, se ligado, o anel do limite restante.
+/// Working agent icon in the selected style, with the remaining quota ring when enabled.
 struct AgentWorkingIcon: View {
     let activity: LiveActivity
     var size: CGFloat = 16
@@ -487,9 +487,9 @@ struct AgentWorkingIcon: View {
     @AppStorage(Pref.agentThinkingIcon) private var thinking = ThinkingIcon.orbits.rawValue
     @ObservedObject private var usage = AgentUsage.shared
 
-    /// Só o agente trabalhando tem anel (o aviso de atenção usa a mão).
+    /// Only a working agent gets a ring (attention notices use the hand).
     private var kind: AgentKind? { AgentKind.withUsage.first { $0.symbol == activity.symbol } }
-    /// Só o trabalho usa o estilo escolhido: o pedido de atenção precisa continuar mostrando a mão.
+    /// Only work uses the selected style: attention requests must keep showing the hand.
     private var style: ThinkingIcon { activity.id == "agent-working" ? ThinkingIcon(rawValue: thinking) ?? .orbits : .ring }
     private var remaining: Double? { ring ? kind.flatMap { UsageLimit.remaining(usage.limits($0)) } : nil }
 
@@ -503,7 +503,7 @@ struct AgentWorkingIcon: View {
                     .rotationEffect(.degrees(-90))
             }
             ThinkingIndicator(color: activity.tint, size: left == nil ? size + 4 : size + 1, lineWidth: left == nil ? 2 : 1.5, style: style)
-            // Órbitas e globo ocupam o meio: o símbolo do agente só cabe dentro do arco (a cor é a dele).
+            // Orbits and globe occupy the center: the agent symbol fits only inside the arc, in its own color.
             if style == .ring {
                 Image(systemName: activity.symbol)
                     .font(.system(size: size * (left == nil ? 0.55 : 0.5), weight: .bold))
@@ -512,10 +512,10 @@ struct AgentWorkingIcon: View {
         }
         .frame(width: size + (left == nil ? 4 : 8), height: size + (left == nil ? 4 : 8))
         .accessibilityLabel(left.map { "Limit left: \(Int(($0 * 100).rounded()))%" } ?? "Working")
-        // A atividade mantém a identidade ao trocar de agente: a tarefa recomeça pelo símbolo.
+        // Activity identity survives agent changes: restart the task using the symbol.
         .task(id: "\(ring) \(activity.symbol)") {
             while ring, let kind, !Task.isCancelled {
-                // O do Claude é um arquivo pequeno; o do Codex só sai relendo os registros.
+                // Claude uses a small file; Codex requires rereading the logs.
                 if kind == .claude { usage.refreshClaudeLimits() } else { usage.refreshIfOld(60) }
                 try? await Task.sleep(for: .seconds(30))
             }
@@ -523,13 +523,13 @@ struct AgentWorkingIcon: View {
     }
 }
 
-/// Cartão sob o notch fechado: o agente pede permissão, com Negar e Permitir.
+/// Card below the closed notch: agent permission request with Deny and Allow.
 struct AgentApprovalCard: View {
     let activity: LiveActivity
     let notchSize: CGSize
     @ObservedObject private var store = AgentStore.shared
     @EnvironmentObject private var model: NotchModel
-    /// O pedido cujos botões já valem (ver `AgentApproval.armDelay`).
+    /// The request whose buttons are armed (see `AgentApproval.armDelay`).
     @State private var armed: UUID?
 
     var body: some View {
@@ -589,7 +589,7 @@ struct AgentApprovalCard: View {
     }
 }
 
-/// Linha do estilo Inline: dois lados iguais com o recorte da câmera livre no meio.
+/// Inline style row: equal sides with the camera cutout free in the middle.
 struct InlineRow<Leading: View, Trailing: View>: View {
     let notchWidth: CGFloat
     @ViewBuilder let leading: Leading
@@ -609,7 +609,7 @@ struct InlineRow<Leading: View, Trailing: View>: View {
     }
 }
 
-/// As cargas que o cartão dos fones desenha.
+/// Battery levels drawn by the headphones card.
 struct HeadsetLevel: Identifiable, Equatable {
     let name: String
     let level: Int
@@ -629,7 +629,7 @@ struct HeadsetLevel: Identifiable, Equatable {
     }
 }
 
-/// Ícone do tipo do arquivo, com anel de progresso quando há.
+/// File type icon, with a progress ring when available.
 struct FileRingIcon: View {
     let name: String
     let progress: Double?
@@ -644,7 +644,7 @@ struct FileRingIcon: View {
                     .stroke(tint, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            // Ícone do próprio macOS para o tipo (o arquivo ainda não existe com este nome).
+            // macOS icon for the type (the file does not yet exist under this name).
             Image(nsImage: NSWorkspace.shared.icon(for: UTType(filenameExtension: (name as NSString).pathExtension) ?? .data))
                 .resizable().aspectRatio(contentMode: .fit)
                 .padding(progress == nil ? 0 : 3)
@@ -666,7 +666,7 @@ struct ProgressBar: View {
     }
 }
 
-/// Foto de quem enviou, com o selo das Mensagens.
+/// Sender photo with the Messages badge.
 struct MessageAvatar: View {
     let title: String
     let notice: MessageNotice
@@ -674,7 +674,7 @@ struct MessageAvatar: View {
     @ObservedObject private var contacts = ContactNames.shared
 
     var body: some View {
-        // No grupo, o desenho é o do grupo; a foto vale para conversas de uma pessoa.
+        // Groups use the group image; photos apply to one-to-one conversations.
         Avatar(name: title, group: notice.group, size: size, image: notice.group ? nil : contacts.photo(for: notice.handle))
             .overlay(alignment: .bottomTrailing) {
                 Image(systemName: "message.fill")
@@ -686,7 +686,7 @@ struct MessageAvatar: View {
     }
 }
 
-/// Vídeo baixado: miniatura, nome, Copiar e Mostrar no Finder.
+/// Downloaded video: thumbnail, name, Copy and Show in Finder.
 private struct VideoDoneCard: View {
     let url: URL
     let title: String
@@ -703,7 +703,7 @@ private struct VideoDoneCard: View {
             .frame(width: 64, height: 40)
             .background(.white.opacity(0.1))
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-            // Um quadro preto (começo de muitos vídeos) não pode sumir no preto do notch.
+            // A black frame (common at the start of videos) must remain visible against the black notch.
             .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(.white.opacity(0.22)))
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white)

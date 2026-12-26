@@ -12,7 +12,7 @@ enum HUDKind { case volume, brightness, capsLock }
 
 struct HUDEvent: Equatable {
     var kind: HUDKind
-    /// 0...1 (volume e brilho).
+    /// 0...1 (volume and brightness).
     var value: Double
     var muted = false
     var capsOn = false
@@ -36,9 +36,9 @@ struct HUDEvent: Equatable {
     }
 }
 
-/// Observa volume, brilho e Caps Lock e publica o HUD que o notch mostra.
-/// Sem permissões o HUD aparece junto com o do macOS; com Acessibilidade e a opção
-/// "Substituir o HUD do sistema", as teclas de mídia são interceptadas e só o notch responde.
+/// Observe volume, brightness, and Caps Lock, and publish the HUD shown by the notch. Without permissions, the HUD
+/// appears alongside macOS's HUD; with Accessibility and "Replace system HUD", media keys are intercepted and only
+/// the notch responds.
 @MainActor
 final class HUDService: ObservableObject {
     static let shared = HUDService()
@@ -58,7 +58,7 @@ final class HUDService: ObservableObject {
 
     private init() {}
 
-    /// Está mostrando algum HUD que o notch deve desenhar.
+    /// A HUD is being shown that the notch should draw.
     var isShowing: Bool { event != nil && Preferences.hudEnabled }
 
     static var hasAccessibility: Bool { AXIsProcessTrusted() }
@@ -76,7 +76,7 @@ final class HUDService: ObservableObject {
             onChange: { [weak self] in MainActor.assumeIsolated { self?.volumeChanged() } },
             onDeviceChange: { [weak self] in
                 MainActor.assumeIsolated {
-                    // Outro dispositivo tem outro volume: só ressincroniza, sem mostrar.
+                    // A different device has a different volume: just resync without showing the HUD.
                     self?.lastVolume = SystemAudio.volume()
                     self?.lastMuted = SystemAudio.isMuted()
                 }
@@ -92,7 +92,7 @@ final class HUDService: ObservableObject {
         }
     }
 
-    /// Com o HUD desligado não há o que ler: nem o timer acorda o app.
+    /// With the HUD disabled, there is nothing to read: even the timer stops waking the app.
     private func syncTimer() {
         guard Preferences.hudEnabled else {
             if timer != nil { timer?.invalidate(); timer = nil; syncTap() }
@@ -111,7 +111,7 @@ final class HUDService: ObservableObject {
         syncTap()
     }
 
-    // MARK: Publicação
+    // MARK: Publishing
 
     func show(_ e: HUDEvent) {
         guard Preferences.hudEnabled else { return }
@@ -146,7 +146,7 @@ final class HUDService: ObservableObject {
 
     private func tick() {
         ticks += 1
-        // Reavalia a interceptação das teclas (opção ligada/desligada, permissão concedida) a cada ~2 s.
+        // Reevaluate key interception (option toggled, permission granted) every ~2 s.
         if ticks % 8 == 0 { syncTap() }
         let warmedUp = Date().timeIntervalSince(startedAt) > 1.5
         if Preferences.hudBrightness {
@@ -166,8 +166,8 @@ final class HUDService: ObservableObject {
         }
     }
 
-    /// Brilho automático e escurecimento por inatividade também mudam o valor sem ninguém apertar tecla:
-    /// só vale como "usuário mexeu" se houve tecla ou toque na última 1,5 s.
+    /// Automatic brightness and idle dimming also change the value without a keypress: count it as user-driven only if
+    /// there was a keypress or touch within the last 1.5 s.
     private var brightnessLooksUserDriven: Bool {
         let t = CGEventSourceStateID.combinedSessionState
         return [CGEventType.keyDown, .flagsChanged, .leftMouseDown, .scrollWheel].contains { CGEventSource.secondsSinceLastEventType(t, eventType: $0) < 1.5 }
@@ -184,12 +184,12 @@ final class HUDService: ObservableObject {
         }
     }
 
-    // MARK: Teclas de mídia (só com o tap ativo)
+    // MARK: Media keys (only with the tap active)
 
-    /// Retorna true quando a tecla foi tratada aqui (o evento é consumido e o HUD do sistema não aparece).
+    /// Return true when the key was handled here (consume the event and suppress the system HUD).
     private var passedDown: Set<Int> = []
 
-    /// Tecla que deixamos passar ao sistema no key-down também passa no key-up (senão o sistema recebe um "down" sem "up").
+    /// A key passed to the system on key-down must also pass on key-up, or the system gets a "down" without an "up".
     private func route(key: MediaKeyTap.Key) -> Bool {
         let id = Int(key.code.rawValue)
         if !key.isDown { if passedDown.remove(id) != nil { return false } }
@@ -199,7 +199,7 @@ final class HUDService: ObservableObject {
     }
 
     private func handle(key: MediaKeyTap.Key) -> Bool {
-        // Tipo desligado em "O que mostrar": a tecla vai para o sistema, com o HUD dele.
+        // Type disabled in "What to show": pass the key to the system with its own HUD.
         switch key.code {
         case .mute, .volumeUp, .volumeDown: if !Preferences.hudVolume { return false }
         case .brightnessUp, .brightnessDown: if !Preferences.hudBrightness { return false }
@@ -214,18 +214,18 @@ final class HUDService: ObservableObject {
             return true
         case .volumeUp, .volumeDown:
             guard let v = SystemAudio.volume() else { return false }
-            // O som toca ao soltar: um por toque, mesmo com a tecla segurada.
+            // Play the sound on release: once per press, even when the key is held.
             guard key.isDown else { VolumeFeedback.play(shift: key.shift); return true }
             let step: Float = key.fine ? 1.0 / 64 : 1.0 / 16
             let delta = key.code == .volumeUp ? step : -step
             if key.code == .volumeUp, SystemAudio.isMuted() == true { SystemAudio.setMuted(false) }
-            // Alinha à grade de passos antes de somar, como o macOS faz.
+            // Snap to the step grid before adding, as macOS does.
             let snapped = (v / step).rounded() * step
             let target = min(max(snapped + delta, 0), 1)
             guard SystemAudio.setVolume(target) else { return false }
-            // No zero silencia de verdade: em alguns aparelhos o volume 0 ainda deixa passar um fio de som.
+            // Actually mute at zero: some devices still let a little sound through at volume 0.
             if target == 0 { SystemAudio.setMuted(true) }
-            volumeChanged(force: true)  // no limite (100%/0%) o valor não muda, mas a tecla foi consumida: mostra assim mesmo
+            volumeChanged(force: true)  // at the limit (100%/0%) the value stays the same, but the key was consumed: show it anyway
             return true
         case .brightnessUp, .brightnessDown:
             guard let b = DisplayBrightness.current() else { return false }

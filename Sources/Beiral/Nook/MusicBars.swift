@@ -1,17 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// Barras do "Tocando agora". Seguem o espectro real quando ele está ligado e chegando;
-/// senão, uma animação simulada.
-///
-/// São camadas do Core Animation: a simulada roda no servidor de janelas, sem acordar o app
-/// nem refazer o layout da janela do notch a cada quadro; o espectro real só muda as camadas.
+/// "Now Playing" bars. Follow the real spectrum when enabled and receiving data; otherwise, use a simulated
+/// animation. These are Core Animation layers: the simulation runs in the window server without waking the app or
+/// laying out the notch window on every frame; the real spectrum only updates the layers.
 struct MusicBars: View {
     let isPlaying: Bool
-    /// Barras, ondas ou círculo (o GIF é desenhado por `GIFView`).
+    /// Bars, waves, or a circle (the GIF is drawn by `GIFView`).
     var style: MusicVisual = .bars
     var color: NSColor = .white
-    /// Prévia dos Ajustes: só a animação simulada, sem ligar a captura de áudio.
+    /// Settings preview: simulated animation only, without starting audio capture.
     var sample = false
     @AppStorage(Pref.realtimeSpectrum) private var spectrum = false
 
@@ -38,19 +36,19 @@ struct MusicBars: View {
 final class MusicBarsView: NSView {
     static let count = 4
     private static let animationKey = "bars"
-    /// Barras que estão numa janela agora: sem nenhuma, a captura de áudio para.
+    /// Bars currently in a window: audio capture stops when there are none.
     private(set) static var visibleCount = 0
 
     private let bars = (0..<MusicBarsView.count).map { _ in CALayer() }
     private var isPlaying = false
     private var followsSpectrum = false
-    /// Não conta como "à vista" para a captura de áudio.
+    /// Does not count as visible for audio capture.
     var isSample = false
-    /// O último quadro veio do som de verdade.
+    /// The last frame came from real audio.
     private var drivenBySpectrum = false
     private var style = MusicVisual.bars
     private var color = NSColor.white
-    /// Ondas: duas linhas; círculo: o miolo e o anel.
+    /// Waves: two lines; circle: the core and ring.
     private let waves = (0..<2).map { _ in CAShapeLayer() }
     private let dot = CALayer()
     private let ring = CALayer()
@@ -64,7 +62,7 @@ final class MusicBarsView: NSView {
     }
 
     var isSimulating: Bool { moving.first?.animation(forKey: Self.animationKey) != nil }
-    /// As camadas que se mexem no estilo atual.
+    /// The layers that move in the current style.
     private var moving: [CALayer] {
         switch style {
         case .waves: waves
@@ -87,7 +85,7 @@ final class MusicBarsView: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    // Cliques seguem para o SwiftUI (tocar nas barras pausa a música).
+    // Clicks pass through to SwiftUI (clicking the bars pauses music).
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
     func update(isPlaying: Bool, followsSpectrum: Bool, style: MusicVisual = .bars, color: NSColor = .white) {
@@ -138,7 +136,7 @@ final class MusicBarsView: NSView {
 
     private func restart() {
         stopTimer()
-        let width = bounds.width / (CGFloat(Self.count) + CGFloat(Self.count - 1) / 3)   // vão = largura / 12
+        let width = bounds.width / (CGFloat(Self.count) + CGFloat(Self.count - 1) / 3)   // gap = width / 12
         let gap = bounds.width / CGFloat(Self.count * 3)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -149,11 +147,11 @@ final class MusicBarsView: NSView {
             bar.bounds = CGRect(x: 0, y: 0, width: width, height: height(0.2))
             bar.isHidden = style != .bars
         }
-        // A onda corre para o lado: o que passa da largura fica cortado.
+        // The wave moves sideways: anything beyond the width is clipped.
         layer?.masksToBounds = style == .waves
         for (i, wave) in waves.enumerated() {
             wave.removeAnimation(forKey: Self.animationKey)
-            // Camada com escala: `frame` seria dividido por ela. Tamanho e posição não sofrem.
+            // Scaled layer: `frame` would be divided by the scale. Bounds size and position are unaffected.
             wave.bounds = CGRect(origin: .zero, size: bounds.size)
             wave.position = CGPoint(x: bounds.midX, y: bounds.midY)
             wave.path = wavePath(phase: CGFloat(i) * .pi)
@@ -176,7 +174,7 @@ final class MusicBarsView: NSView {
         watchSpectrum(every: 1)
     }
 
-    /// Sem captura chegando, uma olhada por segundo; com ela, 20 quadros por segundo.
+    /// Check once per second without incoming capture data; otherwise, 20 frames per second.
     private func watchSpectrum(every interval: TimeInterval) {
         if timer?.timeInterval == interval { return }
         stopTimer()
@@ -190,7 +188,7 @@ final class MusicBarsView: NSView {
 
     private func height(_ level: Double) -> CGFloat { max(2, bounds.height * level) }
 
-    /// Uma senoide com três períodos, para correr um período sem mostrar a ponta.
+    /// A sine wave with three periods, allowing one period of scrolling without exposing the end.
     private func wavePath(phase: CGFloat) -> CGPath {
         let path = CGMutablePath()
         let period = max(bounds.width, 1), middle = bounds.height / 2, amplitude = max(bounds.height / 2 - 1, 0)
@@ -213,14 +211,14 @@ final class MusicBarsView: NSView {
         return animation
     }
 
-    /// A onda anda sozinha mesmo seguindo o espectro: o som só muda a altura.
+    /// The wave moves on its own even when following the spectrum: audio only changes its height.
     private func scroll() {
         for (i, wave) in waves.enumerated() {
             wave.add(loop("transform.translation.x", [0, bounds.width], duration: 0.9 + Double(i) * 0.5), forKey: Self.animationKey)
         }
     }
 
-    /// Cada barra sobe e desce como |seno|, com ritmo e fase próprios.
+    /// Each bar rises and falls like |sine|, with its own rate and phase.
     private func simulate() {
         drivenBySpectrum = false
         switch style {
@@ -252,9 +250,9 @@ final class MusicBarsView: NSView {
     }
 
     private func followSpectrum() {
-        // Sem dados (captura parada, sem permissão): fica na animação simulada.
+        // No data (capture stopped or permission missing): keep the simulated animation.
         guard SpectrumAnalyzer.shared.isLive else {
-            // As ondas continuam correndo no modo de espectro: sem isto ficariam com a altura do último som.
+            // Waves keep scrolling in spectrum mode: without this, they would retain the height of the last sound.
             if drivenBySpectrum || !isSimulating { simulate() }
             watchSpectrum(every: 1)
             return

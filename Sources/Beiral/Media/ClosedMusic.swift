@@ -1,18 +1,18 @@
 import AppKit
 import Combine
 
-/// Quando a música fica no notch fechado: tocando, ou pausada há pouco; some se você a dispensou
-/// ou se o app que toca está na frente. Também marca a troca de faixa (visualização rápida).
+/// When music appears in the closed notch: playing or recently paused; hidden if dismissed or if the playing app is
+/// frontmost. Also tracks song changes (quick preview).
 @MainActor
 final class ClosedMusicService: ObservableObject {
     static let shared = ClosedMusicService()
 
-    /// Tocando agora, ou pausada há menos que o tempo de inatividade.
+    /// Playing now, or paused for less than the idle timeout.
     @Published private(set) var recent = false
     @Published private(set) var dismissed = false
-    /// O app que está tocando é o da frente.
+    /// The playing app is frontmost.
     @Published private(set) var sourceInFront = false
-    /// A faixa acabou de mudar.
+    /// The track just changed.
     @Published private(set) var changed = false
 
     static let peekDuration: TimeInterval = 3
@@ -23,7 +23,7 @@ final class ClosedMusicService: ObservableObject {
     private var peekWork: DispatchWorkItem?
     private var trackKey: String?
     private var playing = false
-    /// Notches com o mouse numa aba: a música pausada não some debaixo do cursor.
+    /// Notches with the mouse over a tab: paused music must not disappear from under the cursor.
     private var holders = Set<ObjectIdentifier>()
 
     var present: Bool { recent && !dismissed && !(sourceInFront && Preferences.hideMusicWhenFront) }
@@ -64,7 +64,7 @@ final class ClosedMusicService: ObservableObject {
         }
     }
 
-    /// O prazo mudou nos Ajustes com a música já pausada: recomeça com o novo.
+    /// The timeout changed in Settings while music was paused: restart with the new value.
     func timeoutChanged() { if !playing && recent { scheduleIdle() } }
 
     private func scheduleIdle() {
@@ -81,7 +81,7 @@ final class ClosedMusicService: ObservableObject {
         guard let t else { trackKey = nil; endPeek(); if recent && !playing { recent = false }; return }
         let key = "\(t.title)|\(t.artist)"
         defer { trackKey = key }
-        // A primeira faixa vista (app recém-aberto, player que voltou) não é troca.
+        // The first track seen (newly launched app, returning player) is not a track change.
         guard let old = trackKey, old != key else { return }
         if Preferences.autoUnhide { restore() }
         guard Preferences.songPeek, recent else { return }
@@ -103,7 +103,7 @@ final class ClosedMusicService: ObservableObject {
         if new != sourceInFront { sourceInFront = new }
     }
 
-    /// O MediaRemote às vezes informa o processo auxiliar ("app.helper", ou o do WebKit no Safari).
+    /// MediaRemote sometimes reports the helper process ("app.helper", or Safari's WebKit process).
     nonisolated static func isFront(source: String?, front: String?) -> Bool {
         guard let source, let front else { return false }
         return source == front || source.hasPrefix(front + ".")

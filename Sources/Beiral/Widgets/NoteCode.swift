@@ -1,12 +1,12 @@
 import AppKit
 
-/// Blocos de código das notas, entre cercas ``` (a linguagem vai depois da primeira), com destaque próprio.
+/// Note code blocks, enclosed in ``` fences (the language follows the first fence), with dedicated highlighting.
 enum NoteCode {
     static let fence = "```"
     static let size: CGFloat = 12
 
-    /// A fonte do código guarda o que o texto era (título, negrito, itálico): sair do bloco devolve igual, mesmo
-    /// quando uma cerca sem par engole o resto da nota por um instante.
+    /// The code font preserves the original style (heading, bold, italic): leaving the block restores it, even when an
+    /// unmatched fence briefly swallows the rest of the note.
     static func font(heading: Bool = false, bold: Bool = false, italic: Bool = false) -> NSFont {
         let base = NSFont.monospacedSystemFont(ofSize: heading ? NoteFormatting.headingSize : size, weight: heading || bold ? .bold : .regular)
         guard italic else { return base }
@@ -19,12 +19,12 @@ enum NoteCode {
     }
 
     struct Block: Equatable {
-        /// As linhas do bloco inteiras, com as cercas.
+        /// The complete block lines, including fences.
         var range: NSRange
-        /// Só o código.
+        /// Just the code.
         var content: NSRange
         var open: NSRange
-        /// Sem a cerca de fechamento, o bloco vai até o fim do texto.
+        /// Without a closing fence, the block extends to the end of the text.
         var close: NSRange?
         var language: String
     }
@@ -101,9 +101,9 @@ enum NoteCode {
         }
     }
 
-    // MARK: Estilo
+    // MARK: Style
 
-    /// Cores do texto na tela escura ou no papel.
+    /// Text colors for the dark screen or paper.
     struct Theme {
         var text: NSColor, fence: NSColor, comment: NSColor, string: NSColor, number: NSColor, keyword: NSColor
         static var screen: Theme { Theme(text: .white, fence: NSColor(white: 1, alpha: 0.4), comment: NSColor(white: 1, alpha: 0.5),
@@ -124,7 +124,7 @@ enum NoteCode {
 
     private static func isMono(_ value: Any?) -> Bool { (value as? NSFont)?.fontDescriptor.symbolicTraits.contains(.monoSpace) ?? false }
 
-    /// Põe a fonte e as cores nos blocos e devolve ao normal o que deixou de ser código.
+    /// Apply fonts and colors to blocks and restore normal styling to text that is no longer code.
     static func style(_ storage: NSMutableAttributedString, theme: Theme = .screen) {
         let all = NSRange(location: 0, length: storage.length)
         var mono: [(NSRange, NSFont?)] = []
@@ -148,10 +148,10 @@ enum NoteCode {
         storage.endEditing()
     }
 
-    // MARK: Botão "Código"
+    // MARK: "Code" button
 
     struct Edit: Equatable {
-        /// De trás para a frente, para um não mexer no lugar do outro.
+        /// Back to front, so changes do not shift each other's positions.
         var changes: [(range: NSRange, text: String)]
         var cursor: Int
         static func == (a: Edit, b: Edit) -> Bool {
@@ -159,10 +159,10 @@ enum NoteCode {
         }
     }
 
-    /// Dentro de um bloco, tira as cercas; fora, cerca as linhas selecionadas.
+    /// Inside a block, remove the fences; outside, fence the selected lines.
     static func toggle(_ text: String, selection: NSRange) -> Edit {
         let s = text as NSString
-        // O cursor no fim do texto, colado na cerca final, ainda está no bloco.
+        // The cursor at the end of the text, right against the closing fence, is still inside the block.
         let atEnd = selection.location == s.length && !text.hasSuffix("\n")
         if let b = blocks(in: text).first(where: { selection.location >= $0.range.location && (selection.location < NSMaxRange($0.range) || $0.close == nil || atEnd && NSMaxRange($0.range) == s.length) }) {
             var changes: [(NSRange, String)] = []

@@ -3,11 +3,11 @@ import AppKit
 import CoreTransferable
 import UniformTypeIdentifiers
 
-// Ações do app Atalhos, Spotlight e Siri: histórico (portadas da Prancheta) e Bandeja (portadas do Ledge).
-// Itens sensíveis (senha, chave, cartão, CPF, CNPJ) nunca saem por aqui: qualquer atalho, inclusive um baixado
-// da internet, poderia lê-los.
+// Actions for Shortcuts, Spotlight, and Siri: history and Shelf.
+// Sensitive items (passwords, keys, cards, CPF, CNPJ) never leave through here: any shortcut,
+// including one downloaded from the internet, could read them.
 
-/// O Atalhos pode abrir o app para rodar uma ação: espera ele terminar de ligar.
+/// Shortcuts may launch the app to run an action: wait until startup finishes.
 @MainActor
 enum IntentBridge {
     static var isReady = false
@@ -36,7 +36,7 @@ enum IntentError: Error, CustomLocalizedStringResourceConvertible {
     }
 }
 
-// MARK: - Histórico
+// MARK: - History
 
 enum ClipKindOption: String, AppEnum {
     case text, link, color, image, file
@@ -49,7 +49,7 @@ enum ClipKindOption: String, AppEnum {
     var kind: ClipKind { ClipKind(rawValue: rawValue) ?? .text }
 }
 
-/// Um item do histórico como o Atalhos o vê.
+/// A history item as seen by Shortcuts.
 struct ClipItemEntity: AppEntity, Transferable {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Beiral Item"
     static let defaultQuery = ClipItemQuery()
@@ -114,7 +114,7 @@ private extension [String] {
     func asyncEntities() -> [ClipItemEntity] { ClipItemStore.entities(compactMap { ClipItemStore.item($0) }) }
 }
 
-/// O que as ações podem ler do histórico.
+/// What actions can read from history.
 @MainActor
 enum ClipItemStore {
     /// Os testes trocam.
@@ -126,7 +126,7 @@ enum ClipItemStore {
         Array(visible.filter { kind == nil || $0.kind == kind }.prefix(limit))
     }
 
-    /// A mesma busca da prateleira (`app:`, `tipo:`, `data:`, `pinboard:` e "frases").
+    /// The same search as the Clipboard panel (`app:`, `tipo:`, `data:`, `pinboard:`, and "phrases").
     static func search(_ text: String, limit: Int) -> [ClipItem] {
         Array(ClipFilter(query: text).apply(visible, pinboards: history().library.pinboards).prefix(limit))
     }
@@ -234,7 +234,7 @@ struct OpenClipShelfIntent: AppIntent {
     }
 }
 
-// MARK: - Bandeja
+// MARK: - Shelf
 
 struct AddFilesToTrayIntent: AppIntent {
     static let title: LocalizedStringResource = "Add Files to Beiral Shelf"
@@ -248,7 +248,7 @@ struct AddFilesToTrayIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         try await IntentBridge.ready()
         guard AppModule.tray.isOn() else { throw IntentError.trayOff }
-        // Só o conteúdo (saída de outra ação) vira arquivo numa pasta temporária, para entrar junto com os outros.
+        // Only raw content (output from another action) becomes a file in a temporary folder to join the others.
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent("Beiral-atalhos-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: temp) }
         var urls: [URL] = []
@@ -263,7 +263,7 @@ struct AddFilesToTrayIntent: AppIntent {
                 urls.append(saved)
             }
         }
-        // Os temporários do Atalhos somem no fim da ação: a cópia termina antes.
+        // Shortcuts temporary files disappear when the action ends: finish copying first.
         let copied = await withCheckedContinuation { done in
             TrayStore.shared.add(urls, stack: urls.count > 1) { done.resume(returning: $0) }
         }
@@ -355,7 +355,7 @@ struct ShowTrayIntent: AppIntent {
     }
 }
 
-/// Atalhos prontos, que aparecem no Spotlight e na Siri sem configurar nada.
+/// Ready-made shortcuts that appear in Spotlight and Siri without any setup.
 struct BeiralShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: OpenClipShelfIntent(),

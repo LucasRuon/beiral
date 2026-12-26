@@ -3,7 +3,7 @@ import Testing
 @testable import Beiral
 
 struct Phase49Tests {
-    @Test func oFatorSoValeNaTelaInternaEFicaEntre75e125() {
+    @Test func scaleFactorAppliesOnlyToTheInternalScreenAndStaysBetween75And125() {
         let k = NotchGeometry.displayScale
         #expect(abs(k(1800, 1512, true) - 1.1905) < 0.001)
         #expect(k(1512, 1512, true) == 1)
@@ -14,7 +14,7 @@ struct Phase49Tests {
         #expect(k(1800, 0, true) == 1)
     }
 
-    @Test func oRetanguloNaTelaAmpliaTamanhoEFolga() {
+    @Test func screenRectangleIncludesSizeAndPadding() {
         let screen = NSRect(x: 0, y: 0, width: 1800, height: 1169)
         let r = NotchGeometry.rect(for: CGSize(width: 400, height: 200), screen: screen, topGap: 6, scale: 1.25)
         #expect(r == NSRect(x: 650, y: 1169 - 7.5 - 250, width: 500, height: 250))
@@ -24,26 +24,26 @@ struct Phase49Tests {
         CalendarLayout.areaHeight(content: content, header: 32, margin: 12, base: base, limit: limit)
     }
 
-    @Test func oCalendarioCresceComALista() {
-        // Sem eventos (ou poucos) vale a altura do original.
+    @Test func calendarGrowsWithTheList() {
+        // With no events (or few), uses the original height.
         #expect(height(0) == CalendarLayout.minHeight)
         #expect(height(80) == CalendarLayout.minHeight)
-        // 7 linhas de 36 com 4 de folga passam do mês: o notch cresce.
+        // 7 rows of 36 with 4 spacing exceed the month height: the notch grows.
         #expect(height(276) == 354)
         #expect(height(2000) == CalendarLayout.maxHeight)
-        // A tela baixa segura o crescimento, mas não passa abaixo do mínimo.
+        // A short screen limits growth without going below the minimum.
         #expect(height(2000, limit: 360) == 360)
         #expect(height(2000, limit: 200) == CalendarLayout.minHeight)
-        // Quem escolheu uma altura maior nos Ajustes mantém.
+        // Users who chose a taller height in Settings keep it.
         #expect(height(0, base: 320) == 320)
     }
 
-    @Test func oMesInteiroCabeNaAlturaMinima() {
-        // Cabeçalho de notch (32) + 6 em cima + margem 12 + 4 embaixo.
+    @Test func entireMonthFitsAtMinimumHeight() {
+        // Notch header (32) + 6 above + margin 12 + 4 below.
         #expect(CalendarLayout.monthHeight + 32 + 22 <= CalendarLayout.minHeight)
     }
 
-    @Test @MainActor func aOpcaoVemLigada() {
+    @Test @MainActor func optionIsEnabledByDefault() {
         #expect(Preferences.factory[Pref.matchResolution] as? Bool == true)
     }
 }

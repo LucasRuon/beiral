@@ -1,6 +1,6 @@
 import Foundation
 
-/// De onde vem o "Tocando agora".
+/// Source of "Now Playing".
 enum MediaSource: String, CaseIterable, Identifiable {
     case system, spotify, music
     var id: String { rawValue }
@@ -11,11 +11,11 @@ enum MediaSource: String, CaseIterable, Identifiable {
         case .music: String(localized: "Apple Music")
         }
     }
-    /// O app que o player parado oferece abrir.
+    /// The app the idle player offers to open.
     var inviteApp: NowPlayingService.Source { self == .spotify ? .spotify : .music }
-    /// O YouTube no navegador só aparece no player quando a fonte é o sistema.
+    /// YouTube in the browser only appears in the player when the source is System.
     var invitesYouTube: Bool { self == .system }
-    /// Os apps consultados por Apple Events. No modo Sistema só valem quando a ponte do MediaRemote falha.
+    /// Apps queried via Apple Events. In System mode, these are used only if the MediaRemote bridge fails.
     var candidates: [NowPlayingService.Source] {
         switch self {
         case .system: [.spotify, .music]
@@ -25,19 +25,19 @@ enum MediaSource: String, CaseIterable, Identifiable {
     }
 }
 
-/// Quanto o player mostra: o "Padrão" do original é só música e controles; o "Expandido" (o de sempre aqui)
-/// acrescenta o app que toca e o andamento da faixa.
+/// How much the player shows: "Standard" shows only music and controls; "Expanded" also adds the playing app and
+/// track progress.
 enum PlayerLayout: String, CaseIterable, Identifiable {
     case expanded, standard
     var id: String { rawValue }
     var title: String { self == .standard ? String(localized: "Standard (music and controls)") : String(localized: "Expanded (app and progress)") }
 }
 
-/// Estado do botão extra. `unknown`: a Automação ainda não foi pedida; o clique pede.
+/// Extra button state. `unknown`: Automation has not been requested yet; clicking requests it.
 enum PlayerActionState: String, Equatable {
     case off, on, one, unknown
 
-    /// O que o AppleScript devolve: "true"/"false" (Spotify, aleatório, curtida) ou "off"/"one"/"all" (repetição).
+    /// AppleScript return values: "true"/"false" (Spotify, shuffle, like) or "off"/"one"/"all" (repeat).
     init?(script: String) {
         switch script {
         case "true", "all": self = .on
@@ -48,7 +48,7 @@ enum PlayerActionState: String, Equatable {
     }
 }
 
-/// Botão extra do player. Só aparece onde o dicionário de AppleScript do player permite.
+/// Extra player button. Only shown where the player's AppleScript dictionary supports it.
 enum PlayerAction: String, CaseIterable, Identifiable {
     case none, shuffle, repeatMode, favorite
     var id: String { rawValue }
@@ -70,7 +70,7 @@ enum PlayerAction: String, CaseIterable, Identifiable {
         }
     }
 
-    /// O Spotify não deixa curtir por AppleScript; outros players não informam nenhum dos três.
+    /// Spotify does not allow liking via AppleScript; other players report none of the three.
     func supports(_ s: NowPlayingService.Source) -> Bool { stateScript(for: s) != nil }
 
     func stateScript(for s: NowPlayingService.Source) -> String? {
@@ -89,7 +89,7 @@ enum PlayerAction: String, CaseIterable, Identifiable {
         let body: String? = switch (self, s) {
         case (.shuffle, .music): "set shuffle enabled to not shuffle enabled"
         case (.shuffle, .spotify): "set shuffling to not shuffling"
-        // O Music tem três modos: desligado → tudo → uma faixa → desligado.
+        // Music has three modes: off → all → one track → off.
         case (.repeatMode, .music): """
             if song repeat is off then
                 set song repeat to all

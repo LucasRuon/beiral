@@ -81,9 +81,9 @@ private func event(_ startsIn: TimeInterval, length: TimeInterval = 1800, id: St
         var c = config
         c.elapsed = true
         #expect(Countdown.phase([event(-6 * 60, meeting: true)], now: now, c) == .running(event(-6 * 60, meeting: true)))
-        // O próximo, já na antecedência, passa na frente do que só está em andamento.
+        // The next event, already in its advance notice period, takes priority over one merely in progress.
         #expect(Countdown.phase([event(-6 * 60), event(120, id: "b")], now: now, c) == .soon(event(120, id: "b")))
-        // Acabou: some.
+        // Finished: disappears.
         #expect(Countdown.phase([event(-3600, length: 3000)], now: now, c) == nil)
     }
 
@@ -91,7 +91,7 @@ private func event(_ startsIn: TimeInterval, length: TimeInterval = 1800, id: St
         #expect(Countdown.delay([event(14 * 60 + 20)], now: now, config) == 20)   // "15 min" → "14 min"
         #expect(Countdown.delay([event(45)], now: now, config) == 1)
         #expect(Countdown.delay([event(20 * 60)], now: now, config) == 300)
-        #expect(Countdown.delay([event(15 * 60 + 40)], now: now, config) == 40)   // entra na antecedência
+        #expect(Countdown.delay([event(15 * 60 + 40)], now: now, config) == 40)   // enters the advance notice period
         #expect(Countdown.delay([], now: now, config) == 300)
     }
 
@@ -101,7 +101,7 @@ private func event(_ startsIn: TimeInterval, length: TimeInterval = 1800, id: St
         #expect(Countdown.delay([joined, next], now: now, config, handled: handled) == 40)
         var c = config
         c.elapsed = true
-        #expect(Countdown.delay([joined], now: now, c, handled: handled) == 40)   // "há 0 min" → "há 1 min"
+        #expect(Countdown.delay([joined], now: now, c, handled: handled) == 40)   // "0 min ago" → "1 min ago"
     }
 
     @Test func rowIdentityFollowsTheOccurrenceNotThePosition() {
@@ -126,15 +126,15 @@ private func event(_ startsIn: TimeInterval, length: TimeInterval = 1800, id: St
         #expect(f.allows(event(-3600), now: now, cal))
         f.past = false
         #expect(!f.allows(event(-3600), now: now, cal))
-        #expect(f.allows(event(-60), now: now, cal))              // em andamento
-        #expect(f.allows(event(-86400 - 3600), now: now, cal))    // de ontem: foi pedido
+        #expect(f.allows(event(-60), now: now, cal))              // in progress
+        #expect(f.allows(event(-86400 - 3600), now: now, cal))    // from yesterday: explicitly requested
         f.hidden = ["c"]
         #expect(!f.allows(event(60), now: now, cal))
         #expect(f.allows(event(60, calendar: "d"), now: now, cal))
         f = EventFilter(allDay: false, multiDay: false)
         #expect(!f.allows(event(60, allDay: true), now: now, cal))
         #expect(!f.allows(event(0, length: 86400), now: now, cal))
-        // Termina à meia-noite: é de um dia só.
+        // Ends at midnight: belongs to a single day.
         #expect(f.allows(event(8 * 3600, length: 2 * 3600), now: now, cal))
     }
 

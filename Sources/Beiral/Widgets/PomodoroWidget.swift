@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Pomodoro: ciclos de foco e pausa. Enquanto roda, aparece como Live Activity no notch fechado.
+/// Pomodoro: focus and break cycles. While running, it appears as a Live Activity in the closed notch.
 @MainActor
 final class PomodoroService: ObservableObject {
     static let shared = PomodoroService()
@@ -20,28 +20,28 @@ final class PomodoroService: ObservableObject {
     }
 
     @Published private(set) var phase: Phase = .focus
-    /// Segundos que faltam na fase (parado ou rodando).
+    /// Seconds remaining in the phase (stopped or running).
     @Published private(set) var remaining: TimeInterval
     @Published private(set) var isRunning = false
-    /// A fase já começou a contar (rodando ou pausada).
+    /// The phase has started counting down (running or paused).
     @Published private(set) var started = false
-    /// Focos concluídos no ciclo atual (4 → pausa longa).
+    /// Focus sessions completed in the current cycle (4 → long break).
     @Published private(set) var completedFocus = 0
 
     private var endDate: Date?
     private var ticker: Timer?
-    /// Dia a que a contagem de focos se refere.
+    /// The day the focus count belongs to.
     private var countedOn = Date()
 
-    /// O que vai para o disco (`pomodoro.json`), a cada mudança de estado.
+    /// What is saved to disk (`pomodoro.json`) on every state change.
     struct Saved: Codable, Equatable {
         var phase: Phase
         var completedFocus: Int
         var countedOn: Date
         var remaining: TimeInterval
-        /// Preenchido enquanto está rodando.
+        /// Set while running.
         var endDate: Date?
-        /// Ausente em arquivos de antes da versão 0.44.
+        /// Absent in files from before version 0.44.
         var started: Bool?
     }
 
@@ -59,14 +59,14 @@ final class PomodoroService: ObservableObject {
 
     private var resumeOnLaunch = false
 
-    /// Na abertura do app: um Pomodoro que estava rodando e ainda não acabou continua.
+    /// On app launch: resume a running Pomodoro that has not finished yet.
     func restoreRunning() {
         if resumeOnLaunch, WidgetKind.pomodoro.isEnabled { start() }
         resumeOnLaunch = false
     }
 
-    /// Estado para retomar. Fase que acabou com o app fechado é dada como feita (o foco conta, se foi hoje) e a
-    /// seguinte fica parada; contagem de outro dia volta a zero.
+    /// State to restore. A phase that ended while the app was closed is considered complete (count focus if it was
+    /// today), and the next stays stopped; reset counts from another day to zero.
     nonisolated static func restore(_ s: Saved, now: Date, calendar: Calendar = .current, length: (Phase) -> TimeInterval) -> (saved: Saved, resume: Bool) {
         var out = s
         var resume = false
@@ -84,13 +84,13 @@ final class PomodoroService: ObservableObject {
             }
         }
         out.endDate = resume ? s.endDate : nil
-        // Duração diminuída nos Ajustes (ou arquivo mexido): nunca mais que a fase inteira.
+        // Duration reduced in Settings (or file edited): never exceed the full phase duration.
         out.remaining = min(max(out.remaining, 0), length(out.phase))
         if out.remaining <= 0 { out.remaining = length(out.phase) }
         return (out, resume)
     }
 
-    /// Fase que vem depois: pausa longa a cada 4 focos concluídos.
+    /// Next phase: a long break after every 4 completed focus sessions.
     nonisolated static func next(after phase: Phase, completedFocus: Int, completed: Bool) -> Phase {
         guard phase == .focus else { return .focus }
         return completed && completedFocus > 0 && completedFocus % 4 == 0 ? .longBreak : .shortBreak
@@ -102,7 +102,7 @@ final class PomodoroService: ObservableObject {
                              started: started), as: "pomodoro")
     }
 
-    /// Virou o dia com o app aberto: a contagem recomeça.
+    /// The day changed while the app was open: reset the count.
     func refreshDay() {
         guard !Calendar.current.isDateInToday(countedOn) else { return }
         countedOn = Date()
@@ -136,7 +136,7 @@ final class PomodoroService: ObservableObject {
         t.tolerance = 0.1
         RunLoop.main.add(t, forMode: .common)
         ticker = t
-        // Uma atividade dispensada volta quando você retoma.
+        // A dismissed activity returns when you resume.
         LiveActivityService.shared.undismiss("pomodoro")
         save()
         tick()
@@ -146,7 +146,7 @@ final class PomodoroService: ObservableObject {
         guard isRunning else { return }
         if let end = endDate { remaining = max(end.timeIntervalSinceNow, 0) }
         stopTicker()
-        // Pausado fica um minuto no notch, com o botão de retomar.
+        // When paused, stay in the notch for one minute with the resume button.
         LiveActivityService.shared.post(LiveActivity(
             id: "pomodoro", kind: .timer, symbol: "pause.fill", tint: phase.tint, title: phase.title,
             detail: TimerService.clock(remaining), progress: progress, priority: 9), duration: NotchTimer.linger)
@@ -161,7 +161,7 @@ final class PomodoroService: ObservableObject {
         save()
     }
 
-    /// Pula para a próxima fase (sem contar o foco como concluído).
+    /// Skip to the next phase without counting the focus session as complete.
     func skip() {
         let wasRunning = isRunning
         stopTicker()
@@ -179,17 +179,17 @@ final class PomodoroService: ObservableObject {
         save()
     }
 
-    /// Aplica a nova duração de uma fase: só mexe no tempo se é a fase atual e está parada.
+    /// Apply a new phase duration: change the time only if this is the current phase and it is stopped.
     func refreshDurations(_ changed: Phase) {
         guard Self.resets(changed, current: phase, isRunning: isRunning) else { return }
         remaining = total
         started = false
-        // O pausado que estava no notch mostraria o tempo antigo.
+        // The paused activity in the notch would show the old time.
         LiveActivityService.shared.remove("pomodoro")
         save()
     }
 
-    /// Duração da fase atual, escolhida na régua.
+    /// Current phase duration, selected on the ruler.
     func setLength(_ minutes: Int) {
         let key = switch phase {
         case .focus: Pref.pomoFocus
@@ -200,7 +200,7 @@ final class PomodoroService: ObservableObject {
         refreshDurations(phase)
     }
 
-    /// Mudar a duração de outra fase não pode zerar um foco pausado.
+    /// Changing another phase's duration must not reset a paused focus session.
     nonisolated static func resets(_ changed: Phase, current: Phase, isRunning: Bool) -> Bool {
         !isRunning && changed == current
     }
@@ -212,19 +212,21 @@ final class PomodoroService: ObservableObject {
         updateAmbient()
     }
 
-    /// Chuva ou ruído conforme a fase; também chamado quando a escolha muda.
+    /// Rain or noise depending on the phase; also called when the selection changes.
     func updateAmbient() {
         AmbientPlayer.shared.play(.wanted(running: isRunning, focus: phase == .focus))
     }
 
     private func tick() {
         guard let end = endDate else { return }
-        // Widget desligado em Ajustes: o Pomodoro para (senão seguiria no notch e tocaria som sem controle).
+        // Widget disabled in Settings: stop Pomodoro (otherwise it would keep running in the notch and playing sound
+        // without controls).
         guard WidgetKind.pomodoro.isEnabled else { reset(); return }
         remaining = max(end.timeIntervalSinceNow, 0)
         if remaining <= 0 { finishPhase(); return }
         updateAmbient()
-        // Progresso ao segundo mostrado: dentro do mesmo segundo o post é idêntico e o notch não redesenha.
+        // Progress rounded to the displayed second: posts within the same second are identical, so the notch does not
+        // redraw.
         let shown = ceil(remaining)
         LiveActivityService.shared.post(LiveActivity(
             id: "pomodoro", kind: .timer, symbol: phase.symbol, tint: phase.tint, title: phase.title,
@@ -259,21 +261,21 @@ final class PomodoroService: ObservableObject {
 }
 
 struct PomodoroWidget: View {
-    /// Na fileira do Nook: a régua de minutos fica à vista, sem o anel.
+    /// In the Home row: show the minute ruler without the ring.
     var compact = false
     @ObservedObject private var pomo = PomodoroService.shared
     @AppStorage(Pref.pomoFocusSound) private var focusSound = AmbientSound.off.rawValue
     @AppStorage(Pref.pomoBreakSound) private var breakSound = AmbientSound.off.rawValue
-    /// Ajustando a duração da fase na régua.
+    /// Adjusting the phase duration on the ruler.
     @State private var editing = false
     @ObservedObject private var timers = TimerService.shared
-    /// O cronômetro começado pelo botão daqui (os do widget Timers ficam lá).
+    /// The stopwatch started by this button (those from the Timers widget stay there).
     @AppStorage("pomoStopwatch") private var stopwatchID = ""
 
     var body: some View {
         Group {
             if compact { row }
-            // Retomado pelo notch com a régua aberta: a duração não muda rodando.
+            // Resumed from the notch with the ruler open: duration cannot change while running.
             else if editing && !pomo.isRunning { editor } else { timer }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -297,8 +299,8 @@ struct PomodoroWidget: View {
             .frame(height: 46)
     }
 
-    /// Parado no começo da fase, a régua ajusta a duração. Com uma contagem em curso ou pausada ela some:
-    /// um deslizar sem querer zeraria o tempo que já passou.
+    /// Stopped at the start of a phase, the ruler adjusts its duration. Hide it while counting down or paused: an
+    /// accidental swipe would reset elapsed time.
     nonisolated static func showsRuler(isRunning: Bool, started: Bool) -> Bool { !isRunning && !started }
 
     private var row: some View {
@@ -355,7 +357,7 @@ struct PomodoroWidget: View {
         timers.first { $0.isStopwatch && $0.id.uuidString == id }
     }
 
-    /// No lugar da régua enquanto o cronômetro existir, como no original: pausar, fechar e o tempo grande.
+    /// Replace the ruler while the stopwatch exists, as in the original: pause, close, and a large time display.
     private func stopwatchRow(_ watch: NotchTimer) -> some View {
         HStack(spacing: 6) {
             roundButton(watch.isRunning ? "pause.fill" : "play.fill", help: watch.isRunning ? String(localized: "Pause") : String(localized: "Resume")) { timers.toggle(watch.id) }
@@ -450,7 +452,7 @@ struct PomodoroWidget: View {
         }
     }
 
-    /// O mesmo menu no círculo da fileira: a área clicável é o círculo inteiro.
+    /// The same menu on the row's circle: the entire circle is clickable.
     private var roundAmbientMenu: some View {
         ambientChoices {
             Image(systemName: ambientSymbol).font(.system(size: 12, weight: .semibold))
@@ -476,7 +478,7 @@ struct PomodoroWidget: View {
         .onChange(of: ambient.wrappedValue) { _, _ in pomo.updateAmbient() }
     }
 
-    /// Som da fase atual: chuva na pausa, ruído no foco, ou nada.
+    /// Current phase sound: rain during breaks, noise during focus, or none.
     private var ambientMenu: some View {
         ambientChoices { Image(systemName: ambientSymbol).font(.system(size: 11)) }
             .menuStyle(.borderlessButton)

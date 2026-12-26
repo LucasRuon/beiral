@@ -1,15 +1,15 @@
 import AppKit
 
-/// O "pop" do macOS ao mudar o volume. Com as teclas interceptadas o sistema não toca o dele.
+/// The macOS volume change "pop". When keys are intercepted, the system does not play its own.
 @MainActor
 enum VolumeFeedback {
-    /// Som do próprio macOS, lido de onde ele fica; nada vai embutido no app.
+    /// The macOS sound, read from its original location; nothing is bundled with the app.
     private static let sound: NSSound? = {
         let path = "/System/Library/LoginPlugins/BezelServices.loginPlugin/Contents/Resources/volume.aiff"
         return NSSound(contentsOfFile: path, byReference: true) ?? NSSound(named: "Pop")
     }()
 
-    /// Ajustes do Sistema > Som > "Reproduzir som quando o volume é alterado".
+    /// System Settings > Sound > "Play feedback when volume is changed".
     static var systemFeedback: Bool {
         CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
         return (CFPreferencesCopyAppValue("com.apple.sound.beep.feedback" as CFString, kCFPreferencesAnyApplication) as? NSNumber)?.boolValue ?? false

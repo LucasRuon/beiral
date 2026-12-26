@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import SwiftTerm
 
-/// Painel sem borda, acima da barra de menus, presente em todos os Spaces e sobre apps em tela cheia.
+/// Borderless panel above the menu bar, present in all Spaces and over full-screen apps.
 final class NotchPanel: NSPanel, NSServicesMenuRequestor {
     init(frame: NSRect) {
         super.init(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -18,8 +18,8 @@ final class NotchPanel: NSPanel, NSServicesMenuRequestor {
         animationBehavior = .none
     }
 
-    /// Fotos e digitalizações do iPhone ou iPad (Câmera de Continuidade) entram na Bandeja: o item "Importar do
-    /// iPhone" procura na janela com o teclado quem receba imagem ou PDF. Portado do Ledge.
+    /// iPhone or iPad photos and scans (Continuity Camera) go to the Shelf: "Import from iPhone" looks for an image or
+    /// PDF receiver in the key window.
     override func validRequestor(forSendType sendType: NSPasteboard.PasteboardType?,
                                  returnType: NSPasteboard.PasteboardType?) -> Any? {
         if sendType == nil, let returnType, TrayDrop.isCaptureType(returnType), AppModule.tray.isOn() { return self }
@@ -30,26 +30,26 @@ final class NotchPanel: NSPanel, NSServicesMenuRequestor {
         MainActor.assumeIsolated { AppModule.tray.isOn() && TrayStore.shared.importCaptured(from: pasteboard) }
     }
 
-    // Permite digitar em campos do Nook (notas, respostas) sem ativar o app.
+    // Allow typing in Home fields (notes, replies) without activating the app.
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    /// Chamado antes de a tecla chegar ao campo com o foco; `true` quando a tecla já foi usada.
+    /// Called before the key reaches the focused field; `true` if the key has already been handled.
     var onKeyDown: ((NSEvent) -> Bool)?
 
-    /// Se o notch desta janela está aberto.
+    /// Whether this window's notch is open.
     var isNotchOpen: (() -> Bool)?
 
-    /// ⌘L; `true` quando o notch usou.
+    /// ⌘L; `true` if handled by the notch.
     var onLockShortcut: (() -> Bool)?
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
-        // No Terminal o atalho é do Terminal.
+        // In Terminal, the shortcut belongs to Terminal.
         if flags == .command, event.charactersIgnoringModifiers?.lowercased() == "l", textFocus != .terminal,
            onLockShortcut?() == true { return true }
-        // Fora de um campo, o notch pode ter atalhos próprios (Prompter).
-        // O AppKit oferece o atalho também a janelas sem o teclado: só a que o tem responde.
+        // Outside a field, the notch may have its own shortcuts (Prompter). AppKit also offers shortcuts to windows
+        // without keyboard focus: only the key window responds.
         if isKeyWindow, textFocus == nil, onKeyDown?(event) == true { return true }
         return super.performKeyEquivalent(with: event)
     }
@@ -61,18 +61,18 @@ final class NotchPanel: NSPanel, NSServicesMenuRequestor {
 
     enum TextFocus { case field, terminal }
 
-    /// Onde o teclado está escrevendo, se em algum lugar.
+    /// Where the keyboard is typing, if anywhere.
     var textFocus: TextFocus? {
         if firstResponder is TerminalView { return .terminal }
         if let t = firstResponder as? NSTextView, t.isEditable { return .field }
         return nil
     }
 
-    /// Há um caractere em composição (acento, japonês…): Esc cancela a composição, não o notch.
+    /// A character is being composed (accent, Japanese...): Esc cancels composition, not the notch.
     var isComposing: Bool { (firstResponder as? NSTextView)?.hasMarkedText() ?? false }
 }
 
-/// O notch quase nunca é a janela com o foco: sem isto o primeiro clique só daria o foco e se perderia.
+/// The notch rarely has focus: without this, the first click would only focus it and be lost.
 final class NotchHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

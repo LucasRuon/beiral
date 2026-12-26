@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Volume do sistema, saída de áudio e volume de cada app que está tocando.
+/// System volume, audio output, and volume for each app playing audio.
 struct VolumeWidget: View {
     @ObservedObject private var service = AppVolumeService.shared
     @ObservedObject private var outputs = AudioOutputs.shared
@@ -9,7 +9,7 @@ struct VolumeWidget: View {
     @State private var pickingOutput = false
 
     var body: some View {
-        // Um contêiner fixo: num `Group`, `onAppear` rodaria de novo a cada troca entre a lista e o mixer.
+        // A fixed container: in a `Group`, `onAppear` would run again on every switch between the list and mixer.
         ZStack {
             if pickingOutput {
                 OutputList { pickingOutput = false }
@@ -110,7 +110,7 @@ struct VolumeWidget: View {
     }
 }
 
-/// Barra de nível que se ajusta clicando ou arrastando.
+/// Level bar adjustable by clicking or dragging.
 struct LevelBar: View {
     let value: Double
     let onChange: (Double) -> Void
@@ -133,7 +133,7 @@ struct LevelBar: View {
     }
 }
 
-/// Volume e mudo da saída padrão, acompanhados enquanto o widget está à vista.
+/// Default output volume and mute state, monitored while the widget is visible.
 @MainActor
 final class SystemVolume: ObservableObject {
     @Published private(set) var volume = 0.0
@@ -142,7 +142,7 @@ final class SystemVolume: ObservableObject {
     private var observer: SystemAudio.Observer?
 
     func start() {
-        stop()   // o `Observer` se retém sozinho: sem parar o anterior, ele ficaria vivo
+        stop()   // `Observer` retains itself: without stopping the previous one, it would stay alive
         let update: @Sendable () -> Void = { [weak self] in MainActor.assumeIsolated { self?.read() } }
         observer = SystemAudio.observe(onChange: update, onDeviceChange: update)
         read()
@@ -172,7 +172,7 @@ final class SystemVolume: ObservableObject {
     }
 }
 
-/// Lista das saídas de áudio; escolher uma vira a saída padrão do Mac.
+/// Lists audio outputs; selecting one makes it the Mac's default output.
 struct OutputList: View {
     var onClose: () -> Void
     @ObservedObject private var outputs = AudioOutputs.shared

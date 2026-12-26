@@ -4,7 +4,7 @@ import Foundation
 import Testing
 @testable import Beiral
 
-/// Fase 65: a troca de nome copia tudo do MeuNotch, sem mover nem sobrescrever.
+/// Renaming copies all data from the old app without moving or overwriting anything.
 @MainActor @Suite struct Phase65Tests {
     private final class Box {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("beiral-65-\(UUID().uuidString)", isDirectory: true)
@@ -31,7 +31,7 @@ import Testing
         }
     }
 
-    @Test func copiaDadosPreferenciasECaminhosSemMexerNoAntigo() throws {
+    @Test func dataPreferencesAndPathsAreCopiedWithoutChangingLegacyData() throws {
         let box = Box()
         box.write("as/MeuNotch/notes.json", "[\"nota\"]")
         box.write("as/MeuNotch/Tray/a.txt", "arquivo")
@@ -57,7 +57,7 @@ import Testing
         #expect(!rename.isPending)
     }
 
-    @Test func naoSobrescreveOQueJaExisteNemLevaSocket() throws {
+    @Test func existingFilesAreNotOverwrittenAndSocketsAreSkipped() throws {
         let box = Box()
         box.write("as/MeuNotch/notes.json", "antigo")
         box.write("as/MeuNotch/Tray/velho.txt", "v")
@@ -73,7 +73,7 @@ import Testing
         #expect(box.defaults.string(forKey: "style") == "meu")
     }
 
-    @Test func pastaDeCapturasEscolhidaFicaOndeEsta() throws {
+    @Test func chosenCaptureFolderStaysInPlace() throws {
         let box = Box()
         box.write("fotos/MeuNotch/foto.png", "png")
         UserDefaults.standard.setPersistentDomain([Pref.captureFolder: "/outra/pasta"], forName: box.oldDomain)
@@ -82,7 +82,7 @@ import Testing
         #expect(box.defaults.string(forKey: Pref.captureFolder) == "/outra/pasta")
     }
 
-    @Test func falhaNaCopiaNaoMarcaComoFeito() throws {
+    @Test func failedCopyIsNotMarkedComplete() throws {
         let box = Box()
         box.write("as/MeuNotch/segredo.json", "x")
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: box.url("as/MeuNotch/segredo.json").path)
@@ -91,8 +91,8 @@ import Testing
         #expect(!box.defaults.bool(forKey: Rename.done))
     }
 
-    /// Uma tentativa que falhou (ou morreu no meio) não deixa dado velho para a próxima.
-    @Test func tentativaQueFalhouERefeitaComOsDadosDeAgora() throws {
+    /// A failed attempt (or one interrupted midway) leaves no stale data for the next attempt.
+    @Test func failedAttemptRetriesWithCurrentData() throws {
         let box = Box()
         box.write("as/MeuNotch/notes.json", "semana passada")
         box.write("fotos/MeuNotch/foto.png", "png")
@@ -102,7 +102,7 @@ import Testing
         #expect(throws: (any Error).self) { try box.rename.migrate() }
         #expect(box.read("as/Beiral/notes.json") == nil && box.read("as/Beiral/ja-existia.txt") == "fica")
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: photo)
-        // Sobra de um encerramento no meio: anotada e nunca concluída.
+        // Left over from an interrupted shutdown: recorded but never completed.
         box.write("as/Beiral/notes.json", "sobra")
         box.defaults.set([box.url("as/Beiral/notes.json").path], forKey: Rename.journal)
         box.write("as/MeuNotch/notes.json", "hoje")
@@ -111,7 +111,7 @@ import Testing
         #expect(box.defaults.stringArray(forKey: Rename.journal) == nil)
     }
 
-    @Test func arquivoBloqueadoENomeComprido() throws {
+    @Test func lockedFilesAndLongNamesAreHandled() throws {
         let box = Box()
         let long = String(repeating: "n", count: 250)
         box.write("as/MeuNotch/\(long)", "comprido")
@@ -131,7 +131,7 @@ import Testing
         #expect(try copy.resourceValues(forKeys: [.isUserImmutableKey]).isUserImmutable == true)
     }
 
-    @Test func caminhoAntigoSoMudaQuandoACopiaExiste() {
+    @Test func legacyPathChangesOnlyAfterTheCopyExists() {
         let box = Box()
         box.write("fotos/Beiral/a.png", "a")
         let folders = [box.rename.pictures]
@@ -139,11 +139,11 @@ import Testing
         #expect(Rename.relocated(box.url("fotos/MeuNotch/b.png").path, folders) == box.url("fotos/MeuNotch/b.png").path)
     }
 
-    @Test func nadaParaTrazer() {
+    @Test func nothingIsImportedWhenEmpty() {
         #expect(!Box().rename.isPending)
     }
 
-    @Test func testeNuncaAlcancaOsDadosReais() {
+    @Test func testsNeverReachRealData() {
         #expect(Rename.current(environment: ["BEIRAL_DEBUG": "1", "BEIRAL_DATA_DIR": "/tmp/x"]) == nil)
         let fake = Rename.current(environment: ["BEIRAL_DEBUG": "1", "BEIRAL_DATA_DIR": "/tmp/x",
                                                 "BEIRAL_LEGACY_DIR": "/tmp/y", "BEIRAL_LEGACY_DOMAIN": "teste"])
@@ -151,7 +151,7 @@ import Testing
         #expect(fake?.doneKey != Rename.done)
     }
 
-    @Test func scriptsAntigosChamamOsNovos() throws {
+    @Test func legacyScriptsCallTheNewScripts() throws {
         let box = Box()
         box.write("as/MeuNotch/agent-hook.sh", "#!/bin/sh\necho antigo")
         box.write("as/Beiral/agent-hook.sh", "#!/bin/sh\necho antigo")
@@ -159,7 +159,7 @@ import Testing
         let old = try #require(box.read("as/MeuNotch/agent-hook.sh"))
         #expect(old.contains(box.url("as/Beiral/agent-hook.sh").path))
         #expect(box.read("as/Beiral/agent-hook.sh")?.contains("Application Support/Beiral/agent.sock") == true)
-        // Sem o script novo, o hook sai com sucesso e responde o JSON exigido.
+        // Without the new script, the hook exits successfully and returns the required JSON.
         try FileManager.default.removeItem(at: box.url("as/Beiral/agent-hook.sh"))
         let process = Process(), out = Pipe()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -172,7 +172,7 @@ import Testing
         #expect(String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self) == "{}\n")
     }
 
-    @Test func hookComOCaminhoAntigoContaEAtualiza() throws {
+    @Test func legacyHookPathIsCountedAndUpdated() throws {
         let box = Box()
         let config = box.url("settings.json").path
         let oldScript = box.url("MeuNotch/agent-hook.sh").path, newScript = box.url("Beiral/agent-hook.sh").path
@@ -186,7 +186,7 @@ import Testing
         #expect(!HookInstaller.isInstalled(.claude, config: config))
     }
 
-    @Test func barraDeStatusAntigaNaoEncadeiaNelaMesma() throws {
+    @Test func legacyStatuslineDoesNotChainToItself() throws {
         let box = Box()
         let config = box.url("settings.json").path
         box.write("settings.json", #"{"statusLine":{"type":"command","command":"minha-barra"}}"#)
@@ -202,7 +202,7 @@ import Testing
         #expect(box.read("settings.json")?.contains("minha-barra") == true)
     }
 
-    @Test func linksEProjetosAntigosContinuamValendo() throws {
+    @Test func legacyLinksAndProjectsRemainValid() throws {
         for text in ["beiral://show", "meunotch://show"] {
             #expect(URLCommand(try #require(URL(string: text))) == .showTray)
         }
@@ -210,7 +210,7 @@ import Testing
         #expect(AppDelegate.isForCapture(URL(fileURLWithPath: "/a.meunotch")))
     }
 
-    @Test func menuPDFAntigoViraONovo() throws {
+    @Test func legacyPDFMenuBecomesTheNewMenu() throws {
         let box = Box()
         for name in ["MeuNotch.app", "Beiral.app", "PDF Services"] {
             try FileManager.default.createDirectory(at: box.url(name), withIntermediateDirectories: true)
@@ -222,8 +222,8 @@ import Testing
         #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: box.url("PDF Services/MeuNotch").path)) == nil)
     }
 
-    /// Chaves de teste com conta própria, apagadas no fim.
-    @Test func chaveAntigaECopiadaSemSerApagada() {
+    /// Test keys use a dedicated account and are deleted afterward.
+    @Test func legacyKeyIsCopiedWithoutBeingDeleted() {
         let account = "chave-teste-65-\(UUID().uuidString)"
         var old = KeychainKeyStore(account: account)
         old.service = "beiral.teste.antigo"

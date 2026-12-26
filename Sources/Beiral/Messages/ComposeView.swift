@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Conversa nova: para quem (nome de um contato, telefone ou e-mail) e a primeira mensagem.
+/// New conversation: recipient (contact name, phone number, or email) and first message.
 struct ComposeView: View {
     @ObservedObject private var store = MessagesStore.shared
     @ObservedObject private var contacts = ContactNames.shared
@@ -21,7 +21,7 @@ struct ComposeView: View {
                     .textFieldStyle(.plain).font(.system(size: 12))
                     .focused($focus, equals: .to)
                     .onSubmit { if handle != nil { focus = .text } }
-                // Só faz diferença para um número sem conversa: a que existe já tem o serviço dela.
+                // Only matters for a number without a conversation: an existing conversation already has its service.
                 if handle?.contains("@") == false, existing == nil {
                     Picker("", selection: $store.composeService) {
                         ForEach(SendService.allCases) { Text($0.rawValue).tag($0) }
@@ -32,7 +32,7 @@ struct ComposeView: View {
             .padding(.horizontal, 10).frame(height: 26)
             .background(.white.opacity(0.1), in: Capsule())
 
-            // O VStack segura o espaço mesmo sem sugestões: o campo da mensagem fica sempre no pé.
+            // The VStack reserves space even without suggestions: the message field stays at the bottom.
             VStack(alignment: .leading, spacing: 0) { suggestions }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
@@ -52,7 +52,7 @@ struct ComposeView: View {
         .onAppear { contacts.refreshStatus() }
     }
 
-    /// Contatos (com permissão) e, na falta deles, quem já tem conversa.
+    /// Contacts (with permission), falling back to people with existing conversations.
     private var matches: [(name: String, handle: String)] {
         let q = store.composeTo
         guard !q.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }

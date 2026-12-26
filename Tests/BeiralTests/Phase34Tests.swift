@@ -9,7 +9,7 @@ import Testing
         return (try #require(UserDefaults(suiteName: name)), name)
     }
 
-    @Test func quemJaUsavaNaoVeNadaMudar() throws {
+    @Test func existingUsersSeeNoChanges() throws {
         let dir = TempDir()
         let (d, _) = try defaults(dir)
         d.set(false, forKey: Pref.hideInFullscreen)
@@ -20,12 +20,12 @@ import Testing
         #expect(d.object(forKey: Pref.roundButtons) as? Bool == false)
     }
 
-    @Test func quemChegaRecebeOsPadroesDoOriginal() throws {
+    @Test func newUsersReceiveOriginalDefaults() throws {
         let dir = TempDir()
         let (d, _) = try defaults(dir)
         Preferences.migrateAppearance(d, existing: false)
         #expect(d.object(forKey: Pref.menuStyle) == nil)
-        // Uma segunda abertura, já com dados, não muda a escolha.
+        // A second launch, with data already present, does not change the selection.
         Preferences.migrateAppearance(d, existing: true)
         #expect(d.object(forKey: Pref.menuStyle) == nil)
         #expect(Preferences.factory[Pref.menuStyle] as? String == MenuStyle.compact.rawValue)
@@ -35,14 +35,14 @@ import Testing
         #expect(Preferences.factory[Tunable.contentMargin.key] as? Double == 12)
     }
 
-    @Test func telaCheiaEscondeConformeOModo() {
+    @Test func fullscreenVisibilityFollowsTheMode() {
         #expect(!FullscreenMode.all.hides(screenHasNotch: false))
         #expect(!FullscreenMode.notch.hides(screenHasNotch: true))
         #expect(FullscreenMode.notch.hides(screenHasNotch: false))
         #expect(FullscreenMode.never.hides(screenHasNotch: true))
     }
 
-    @Test func valorForaDaFaixaEPuxadoParaDentro() throws {
+    @Test func outOfRangeValueIsClamped() throws {
         let dir = TempDir()
         let (d, _) = try defaults(dir)
         #expect(Tunable.openHeight.value(d) == 232)
@@ -53,19 +53,19 @@ import Testing
         #expect(NotchGeometry.corrected(CGSize(width: 200, height: 38), width: -10, height: 4) == CGSize(width: 190, height: 42))
     }
 
-    @Test @MainActor func larguraMinimaDoNotchAberto() {
+    @Test @MainActor func openNotchHasAMinimumWidth() {
         #expect(NookLayout.notchWidth(for: [], limit: 1400, minimum: 900) == 900)
         #expect(NookLayout.notchWidth(for: [], limit: 800, minimum: 900) == 800)
         #expect(NookLayout.notchWidth(for: [], limit: 1400, minimum: 100) == NookLayout.minNotchWidth)
     }
 
-    @Test func vidroNuncaFicaSemFundo() {
+    @Test func glassAlwaysHasABackground() {
         #expect(NotchGlass.tint(level: 0) == 1)
         #expect(abs(NotchGlass.tint(level: 0.65) - 0.35) < 0.0001)
         #expect(NotchGlass.tint(level: 1) == 0.08)
     }
 
-    @Test func gravadorRecusaOQueEDoSistemaOuDeOutraAcao() {
+    @Test func recorderRejectsSystemAndOtherActionShortcuts() {
         let others = ShortcutAction.allCases.reduce(into: [ShortcutAction: KeyShortcut]()) { $0[$1] = $1.standard }
         let system: Set<KeyShortcut> = [KeyShortcut(code: kVK_Space, modifiers: cmdKey | optionKey)]
         func problem(_ code: Int, _ mods: Int, _ action: ShortcutAction = .nook) -> KeyShortcut.Problem? {
@@ -77,12 +77,12 @@ import Testing
         #expect(problem(kVK_ANSI_Q, controlKey | cmdKey) == .system)
         #expect(problem(kVK_Space, cmdKey | optionKey) == .system)
         #expect(problem(kVK_ANSI_2, controlKey | cmdKey) == .taken(.tray))
-        #expect(problem(kVK_ANSI_1, controlKey | cmdKey) == nil)      // o próprio
+        #expect(problem(kVK_ANSI_1, controlKey | cmdKey) == nil)      // itself
         #expect(problem(kVK_ANSI_K, controlKey | optionKey) == nil)
         #expect(problem(kVK_F6, 0) == nil)
     }
 
-    @Test func atalhoGravadoVoltaESemAtalhoContinuaSem() throws {
+    @Test func savedShortcutIsRestoredAndMissingShortcutStaysAbsent() throws {
         let dir = TempDir()
         let (d, _) = try defaults(dir)
         #expect(ShortcutAction.pocket.current(d) == ShortcutAction.pocket.standard)
@@ -95,7 +95,7 @@ import Testing
         #expect(KeyShortcut(code: kVK_Space, modifiers: controlKey | optionKey | shiftKey | cmdKey).label == "⌃⌥⇧⌘Space")
     }
 
-    @Test func buscaSemAcentoEPorPalavras() {
+    @Test func searchIgnoresAccentsAndMatchesWords() {
         #expect(SettingsIndex.search("").count == SettingsPage.allCases.count)
         #expect(SettingsIndex.search("level GLASS").map(\.page) == [.appearance])
         #expect(SettingsIndex.search("clipboard").contains { $0.page == .shortcuts })
@@ -114,7 +114,7 @@ import Testing
         #expect(pages("xyzzy").isEmpty)
     }
 
-    @Test func redefinirPreservaDadosEPrivacidade() throws {
+    @Test func resetPreservesDataAndPrivacy() throws {
         let dir = TempDir()
         let (d, name) = try defaults(dir)
         d.set("glass", forKey: Pref.style)

@@ -1,8 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Acompanha o bloqueio da sessão: pede a música e os widgets sobre a tela de bloqueio (`LockScreenOverlay`)
-/// e, ao desbloquear, mostra o cadeado abrindo no notch e toca um som.
+/// Track session locking: request music and widgets over the lock screen (`LockScreenOverlay`); on unlock, show the
+/// padlock opening in the notch and play a sound.
 @MainActor
 final class LockScreenService {
     static let shared = LockScreenService()
@@ -22,10 +22,10 @@ final class LockScreenService {
             MainActor.assumeIsolated { self?.didUnlock() }
         }
         LockScreenOverlay.shared.start()
-        if Self.sessionIsLocked == true { didLock(sound: false) }   // o app abriu já bloqueado
+        if Self.sessionIsLocked == true { didLock(sound: false) }   // the app launched while already locked
     }
 
-    /// O que o sistema diz sobre a sessão; `nil` quando ele não diz nada.
+    /// The system's session status; `nil` when it provides none.
     static var sessionIsLocked: Bool? {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool
     }
@@ -52,7 +52,7 @@ final class LockScreenService {
         }
     }
 
-    /// Som do próprio macOS, escolhido nos Ajustes (nada embutido no app).
+    /// Built-in macOS sound selected in Settings (nothing bundled with the app).
     private static func play(_ name: String) {
         SystemSounds.wanted(name, enabled: Preferences.unlockSound).flatMap { NSSound(named: $0) }?.play()
     }

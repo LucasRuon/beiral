@@ -6,8 +6,8 @@ import CoreLocation
 import EventKit
 import Speech
 
-/// Situação de uma permissão do macOS. `off` e `on` são para as que o sistema não deixa consultar:
-/// ali só dá para dizer se o recurso está ligado no Beiral.
+/// A macOS permission's state. `off` and `on` cover permissions the system does not let us query:
+/// we can only report whether the feature is enabled in Beiral.
 enum PermissionState: Equatable {
     case granted, denied, notAsked, on, off, unknown
 
@@ -23,12 +23,12 @@ enum PermissionState: Equatable {
     }
 }
 
-/// O que o botão da linha faz.
+/// What the row's button does.
 enum PermissionAction: Equatable {
     case request(String), openSettings, none
 }
 
-/// As permissões que o Beiral usa. Nada aqui é pedido sozinho: só quando você clica.
+/// Permissions Beiral uses. Nothing here requests access automatically: only a click does.
 enum AppPermission: String, CaseIterable, Identifiable {
     case accessibility, fullDisk, screenAudio, calendar, reminders, contacts
     case bluetooth, location, downloads, camera, microphone, speech, automation
@@ -90,7 +90,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
     }
 
     func title(for state: PermissionState) -> String {
-        // Só fica sem resposta quando não existe banco do Mensagens para tentar abrir.
+        // Unknown only when no Messages database exists to try opening.
         if self == .fullDisk && state == .unknown { return String(localized: "Couldn’t check") }
         if self == .screenAudio && state == .denied { return String(localized: "Not granted") }
         return state.title
@@ -116,7 +116,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
 
     var settingsURL: URL { URL(string: "x-apple.systempreferences:com.apple.preference.security?\(settingsPane)")! }
 
-    /// Permissão pedida e negada o macOS não pergunta de novo: só resta abrir os Ajustes do Sistema.
+    /// macOS will not prompt again after a permission is denied: open System Settings instead.
     func action(for state: PermissionState) -> PermissionAction {
         switch state {
         case .granted: .none
@@ -126,7 +126,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
         case .off: .request(String(localized: "Turn On"))
         case .notAsked:
             switch self {
-            // Estas duas o usuário concede na lista dos Ajustes do Sistema.
+            // The user grants these two in the System Settings list.
             case .accessibility, .screenAudio: .request(String(localized: "Grant"))
             case .fullDisk: .openSettings
             default: .request(String(localized: "Allow"))
@@ -134,7 +134,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
         }
     }
 
-    // MARK: Estado (consultar nunca faz o macOS perguntar nada)
+    // MARK: State (querying never triggers a macOS prompt)
 
     @MainActor func state(_ d: UserDefaults = .standard) -> PermissionState {
         switch self {
@@ -144,7 +144,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
                                || (d.bool(forKey: Pref.clipboardHistory) && d.bool(forKey: Pref.clipboardPasteDirect))) : .notAsked
         case .fullDisk: Self.diskState(path: NSString(string: "~/Library/Messages/chat.db").expandingTildeInPath)
         case .screenAudio:
-            // O macOS só responde sim ou não e só pergunta uma vez: depois do primeiro pedido, restam os Ajustes.
+            // macOS only returns yes or no and prompts once: after the first request, use Settings.
             SpectrumAnalyzer.hasPermission ? .granted
                 : d.bool(forKey: Pref.screenAudioAsked) ? .denied : .notAsked
         case .calendar: Self.eventState(.event)
@@ -165,10 +165,10 @@ enum AppPermission: String, CaseIterable, Identifiable {
             switch LocationProvider.shared.authorization {
             case .notDetermined: .notAsked
             case .denied, .restricted: .denied
-            // Com uma cidade escolhida o recurso está em uso: a linha não oferece trocá-la pela posição.
+            // With a city selected, the feature is in use: the row does not offer to switch to the current location.
             default: Self.feature(on: d.bool(forKey: WidgetKind.weather.prefKey) && !(d.string(forKey: Pref.weatherSource) ?? "").isEmpty)
             }
-        // Ler a pasta para descobrir já faria o macOS perguntar.
+        // Reading the folder to find out would itself trigger a macOS prompt.
         case .downloads: d.bool(forKey: Pref.laDownloads) && d.bool(forKey: Pref.liveActivities) ? .on : .off
         case .camera: Self.captureState(.video)
         case .microphone: Self.captureState(.audio)
@@ -182,10 +182,10 @@ enum AppPermission: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Permissão dada com o recurso desligado não serve para nada: a linha oferece ligar.
+    /// Permission is useless with the feature disabled: the row offers to enable it.
     static func feature(on: Bool) -> PermissionState { on ? .granted : .off }
 
-    /// `open` de um arquivo protegido falha sem perguntar nada; sem o arquivo não há como saber.
+    /// `open` on a protected file fails without prompting; without the file, there is no way to tell.
     static func diskState(path: String) -> PermissionState {
         let fd = open(path, O_RDONLY | O_NONBLOCK)
         if fd >= 0 { close(fd); return .granted }
@@ -208,17 +208,17 @@ enum AppPermission: String, CaseIterable, Identifiable {
         }
     }
 
-    // MARK: Pedido
+    // MARK: Request
 
     @MainActor func request() {
         switch self {
-        // O botão promete o recurso, não só a permissão: liga a opção que a usa.
+        // The button promises the feature, not just permission: enable the option that uses it.
         case .accessibility:
             UserDefaults.standard.set(true, forKey: Pref.hudEnabled)
             UserDefaults.standard.set(true, forKey: Pref.hudReplaceSystem)
             if !HUDService.hasAccessibility { HUDService.requestAccessibility() }
         case .screenAudio:
-            // Só a permissão: a captura também a usa, e o espectro tem a chave dele em Ajustes > Música.
+            // Permission only: capture uses it too, and the spectrum has its own toggle in Settings > Music.
             if !SpectrumAnalyzer.hasPermission {
                 UserDefaults.standard.set(true, forKey: Pref.screenAudioAsked)
                 SpectrumAnalyzer.requestPermission()
@@ -227,7 +227,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
         case .reminders: CalendarService.shared.requestReminderAccess()
         case .contacts: ContactNames.shared.request()
         case .bluetooth:
-            // Ligar o aviso é o que pede a permissão.
+            // Enabling the notification triggers the permission request.
             UserDefaults.standard.set(true, forKey: Pref.liveActivities)
             UserDefaults.standard.set(true, forKey: Pref.laBluetooth)
             BluetoothMonitor.shared.start()
@@ -245,7 +245,7 @@ enum AppPermission: String, CaseIterable, Identifiable {
         }
     }
 
-    // Fora da MainActor: os blocos de resposta chegam em outra fila.
+    // Outside MainActor: completion blocks arrive on another queue.
     private nonisolated static func requestCapture(_ type: AVMediaType) {
         AVCaptureDevice.requestAccess(for: type) { _ in }
     }

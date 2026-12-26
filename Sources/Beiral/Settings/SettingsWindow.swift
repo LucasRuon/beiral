@@ -9,7 +9,7 @@ final class SettingsWindowController {
     private var window: NSWindow?
     private let router = SettingsRouter()
 
-    /// Abre na página pedida (sem pedir, fica onde estava).
+    /// Opens the requested page; without one, stays on the current page.
     func show(page: SettingsPage? = nil) {
         if let page { router.page = page }
         if window == nil {
@@ -20,7 +20,7 @@ final class SettingsWindowController {
             w.isReleasedWhenClosed = false
             w.center()
             window = w
-            // Fechou, solta a janela: as páginas param de reler permissões.
+            // Release the window on close so its pages stop checking permissions.
             var token: NSObjectProtocol?
             token = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { [weak self] _ in
                 if let token { NotificationCenter.default.removeObserver(token) }
@@ -35,7 +35,7 @@ final class SettingsWindowController {
 @MainActor
 final class SettingsRouter: ObservableObject {
     @Published var page: SettingsPage = .general { didSet { if !moving && oldValue != page { back.append(oldValue); forward = [] } } }
-    /// Páginas visitadas, para os botões voltar e avançar.
+    /// Visited pages for the back and forward buttons.
     @Published private(set) var back: [SettingsPage] = []
     @Published private(set) var forward: [SettingsPage] = []
     private var moving = false
@@ -112,7 +112,7 @@ struct SettingsView: View {
         NavigationSplitView {
             let matches = SettingsIndex.search(query)
             List(selection: Binding(get: { router.page }, set: { p in
-                // No ciclo seguinte: a lista grava durante o próprio desenho, e publicar ali é indefinido.
+                // Defer to the next cycle: the list writes during rendering, when publishing has undefined behavior.
                 if let p { DispatchQueue.main.async { router.page = p } }
             })) {
                 ForEach(matches) { m in
@@ -128,14 +128,14 @@ struct SettingsView: View {
                 if matches.isEmpty { Text("No results.").foregroundStyle(.secondary) }
             }
             .searchable(text: $query, placement: .sidebar, prompt: "Search Settings")
-            // Enter leva à primeira página encontrada.
+            // Enter opens the first matching page.
             .onSubmit(of: .search) { if let first = SettingsIndex.search(query).first { router.page = first.page } }
             .navigationSplitViewColumnWidth(210)
         } detail: {
             Form { pageContent }
                 .formStyle(.grouped)
                 .navigationTitle(page.title)
-                // Sem isto a rolagem de uma página ficaria na seguinte.
+                // Without this, one page's scroll position would carry over to the next.
                 .id(page)
                 .toolbar {
                     ToolbarItemGroup(placement: .navigation) {
@@ -204,17 +204,17 @@ private struct GeneralSettings: View {
     }
 
     private static func resetAndRelaunch() {
-        // Antes de apagar qualquer coisa: "Voltar ao editor" cancela a redefinição inteira.
+        // Before deleting anything: "Back to editor" cancels the entire reset.
         guard AppDelegate.confirmDiscardingEdits() else { return }
-        // Os atalhos voltam ao padrão: sem devolver ao macOS, ⇧⌘3 a 5 ficariam sem dono.
+        // Restore default shortcuts: without returning them to macOS, ⇧⌘3 through 5 would have no handler.
         if SystemShortcuts.isAdopted(), !SystemShortcuts.giveBack() {
             AppDelegate.keepEdits()
             return SystemShortcuts.failed()
         }
-        // A previsão guardada leva o lugar: sai do disco junto.
+        // The cached forecast includes the location, so remove it from disk too.
         WeatherService.shared.use(.none)
         Preferences.resetAll()
-        // Os serviços leem os ajustes ao abrir: reabrir é o que aplica tudo de uma vez.
+        // Services read settings at launch: relaunching applies everything at once.
         Relaunch.reopenAfterExit()
         NSApp.terminate(nil)
     }
@@ -239,7 +239,7 @@ private struct BehaviorSettings: View {
         Section("Opening and Closing") {
             Picker("When opening, show", selection: $openWorkspace) {
                 Text("The last area used").tag(Pref.lastWorkspace)
-                // A área desligada some da lista, a não ser que seja a escolhida.
+                // A disabled area disappears from the list unless it is selected.
                 ForEach(Workspace.allCases.filter { $0 == .terminal || $0.isAvailable || $0.rawValue == openWorkspace }) {
                     Text($0.title).tag($0.rawValue)
                 }
@@ -247,7 +247,7 @@ private struct BehaviorSettings: View {
                     Text("Clipboard").tag(Pref.openClipboard)
                 }
             }
-            // Fora da fileira do Nook, é o widget da área Widgets que mostra o histórico.
+            // Outside the Home row, the widget in the Widgets area displays history.
             .onChange(of: openWorkspace) { _, new in
                 if new == Pref.openClipboard { UserDefaults.standard.set(true, forKey: WidgetKind.clipboard.prefKey) }
             }
@@ -258,7 +258,7 @@ private struct BehaviorSettings: View {
             }
             .disabled(!hover)
             LabeledContent("Stays open after leaving") {
-                // Sem `step`: 200 marcas cobririam o controle. Arredonda em centésimos (o padrão é 0,18 s).
+                // No `step`: 200 tick marks would cover the control. Round to hundredths (default: 0.18 s).
                 Slider(value: Binding(get: { closeDelay }, set: { closeDelay = ($0 * 100).rounded() / 100 }), in: 0...2) { EmptyView() }
                 Text("\(closeDelay, specifier: "%.2f") s").monospacedDigit().frame(width: 52)
             }
@@ -296,7 +296,7 @@ private struct DisplaySettings: View {
 
     private var chosen: Set<String> { Preferences.chosenDisplays }
 
-    /// Em Automático mostra o que vale na tela principal.
+    /// Automatic shows the behavior used on the main display.
     private var previewIsland: Bool {
         switch IslandMode(rawValue: island) ?? .auto {
         case .always: true
@@ -313,7 +313,7 @@ private struct DisplaySettings: View {
                 var ids = chosen
                 if on { ids.insert(id) } else { ids.remove(id) }
                 UserDefaults.standard.set(ids.sorted(), forKey: Pref.chosenDisplays)
-                screens = NSScreen.screens  // força a releitura da marca
+                screens = NSScreen.screens  // force the indicator to refresh
             })
     }
 
@@ -388,7 +388,7 @@ private struct FullscreenToggle: View {
     var body: some View { Toggle(item.title, isOn: $on) }
 }
 
-/// Música e Calendário: ligar a área no menu e abrir o notch direto nela.
+/// Music and Calendar: enable the area in the menu and open the notch directly to it.
 struct AreaSettings: View {
     let area: Workspace
     let text: String
@@ -404,7 +404,7 @@ struct AreaSettings: View {
     var body: some View {
         Section("Area in the notch") {
             Toggle("Show \(area.title) in the areas menu", isOn: $shown)
-            // Só uma área é o ponto de partida: desmarcar volta ao Nook.
+            // Only one area can be the starting point: deselecting returns to Home.
             Toggle("Open the notch on \(area.title)", isOn: Binding(
                 get: { openWorkspace == area.rawValue },
                 set: { openWorkspace = $0 ? area.rawValue : Workspace.nook.rawValue }))
@@ -425,7 +425,7 @@ private struct MusicSettings: View {
     @AppStorage(Pref.lyrics) private var lyrics = false
     @AppStorage(Pref.playerLayout) private var layout = PlayerLayout.expanded.rawValue
     @State private var hasPermission = SpectrumAnalyzer.hasPermission
-    /// O macOS só pergunta uma vez: depois do primeiro pedido, restam os Ajustes do Sistema.
+    /// macOS only prompts once: after the first request, use System Settings.
     @AppStorage(Pref.screenAudioAsked) private var asked = false
 
     var body: some View {
@@ -601,7 +601,7 @@ private struct HUDSettings: View {
                 .font(.callout).foregroundStyle(.secondary)
         }
         .task {
-            // O macOS não avisa quando a permissão muda: relê enquanto a página está aberta.
+            // macOS does not notify permission changes: check again while the page is open.
             while !Task.isCancelled {
                 trusted = HUDService.hasAccessibility
                 try? await Task.sleep(for: .seconds(1))
@@ -779,7 +779,7 @@ private struct BatteryOptions: View {
 }
 
 private struct DownloadOptions: View {
-    /// Os downloads do navegador. O cartão vale também para os vídeos baixados por link, que não dependem deles.
+    /// Browser downloads. The card also applies to videos downloaded by link, which are independent of them.
     let browserOn: Bool
     @AppStorage(Pref.downloadStyle) private var style = DownloadStyle.ring.rawValue
     @AppStorage(Pref.downloadCard) private var card = true
@@ -1139,7 +1139,7 @@ private struct AgentSettings: View {
     }
 }
 
-/// Os estilos das animações, cada um com a prévia.
+/// Animation styles, each with a preview.
 private struct AgentStyleSettings: View {
     @AppStorage(Pref.agentThinkingIcon) private var icon = ThinkingIcon.orbits.rawValue
     @AppStorage(Pref.agentTaskEffect) private var effect = TaskEffect.dots.rawValue
@@ -1188,7 +1188,7 @@ private struct AgentStyleSettings: View {
     }
 }
 
-/// Um agente: acompanhar (liga/desliga) e os hooks dele.
+/// One agent: tracking toggle and its hooks.
 private struct AgentHookRow: View {
     let kind: AgentKind
     let installed: Bool
@@ -1276,7 +1276,7 @@ private struct WidgetSettings: View {
                     get: { UserDefaults.standard.bool(forKey: k.prefKey) },
                     set: {
                         UserDefaults.standard.set($0, forKey: k.prefKey); revision += 1
-                        // A fileira, logo acima, mostra só os ligados.
+                        // The row just above shows only enabled modules.
                         nook.modulesChanged()
                         if k == .prompter && !$0 { PrompterWindowController.shared.close() }
                         if k == .weather && !$0 { WeatherService.shared.forget() }

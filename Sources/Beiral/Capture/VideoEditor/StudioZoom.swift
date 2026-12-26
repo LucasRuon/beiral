@@ -1,21 +1,21 @@
 @preconcurrency import AVFoundation
 import CoreImage
 
-/// Um zoom na linha do tempo, em segundos do vídeo original.
+/// A timeline zoom, in seconds of the original video.
 struct ZoomSegment: Identifiable, Equatable {
     var id = UUID()
     var start: Double
     var end: Double
     var scale: Double = StudioTuning.normalZoom
-    /// Acompanha o ponteiro, ou fica parado em `focus`.
+    /// Follows the pointer, or stays at `focus`.
     var followCursor = true
-    var focus = CGPoint(x: 0.5, y: 0.5) // de 0 a 1, a partir do alto à esquerda
+    var focus = CGPoint(x: 0.5, y: 0.5) // 0 to 1, from the top left
 
     var duration: Double { end - start }
 }
 
 extension Array where Element == ZoomSegment {
-    /// Os zooms no tempo do vídeo cortado. Um zoom que atravessa um corte continua um só.
+    /// Zooms remapped to the trimmed video's time. A zoom spanning a cut remains a single zoom.
     func remapped(keeping ranges: [ClosedRange<Double>]) -> [ZoomSegment] {
         var result: [ZoomSegment] = []
         var offset = 0.0
@@ -39,19 +39,19 @@ extension Array where Element == ZoomSegment {
 }
 
 enum StudioTuning {
-    static let transition = 0.6 // segundos para aproximar ou afastar
+    static let transition = 0.6 // seconds to zoom in or out
     static let minSegment = 1.5
     static let maxSegment = 8.0
     static let mergeGap = 1.2
-    static let clickLead = 0.5 // começa antes do clique
-    static let clickTail = 1.8 // e fica um pouco depois
+    static let clickLead = 0.5 // starts before the click
+    static let clickTail = 1.8 // and lingers a little afterward
     static let normalZoom = 2.0
     static let typingZoom = 1.6
-    /// Mola criticamente amortecida que segue o ponteiro: maior, segue mais rápido.
+    /// Critically damped spring following the pointer: higher values follow faster.
     static let followStiffness = 7.0
 }
 
-/// Os zooms automáticos, a partir dos cliques e da digitação.
+/// Automatic zooms based on clicks and typing.
 enum SmartZoom {
     static func segments(for events: StudioEvents, duration: Double) -> [ZoomSegment] {
         struct Window { var start, end, scale: Double; var points: [CGPoint] }
@@ -59,7 +59,7 @@ enum SmartZoom {
             Window(start: $0.t - StudioTuning.clickLead, end: $0.t + StudioTuning.clickTail,
                    scale: StudioTuning.normalZoom, points: [CGPoint(x: $0.x, y: $0.y)])
         }
-        // Teclas a menos de um segundo uma da outra são uma digitação só.
+        // Keystrokes less than a second apart form a single typing burst.
         var burst: [Double] = []
         func flush() {
             defer { burst = [] }
@@ -95,7 +95,7 @@ enum SmartZoom {
             let focus = CGPoint(x: w.points.reduce(0) { $0 + $1.x } / n, y: w.points.reduce(0) { $0 + $1.y } / n)
             return ZoomSegment(start: start, end: end, scale: w.scale, followCursor: true, focus: focus)
         }
-        // Onde o teto de duração partiu uma sequência (ou o mínimo esticou um bloco), um não cobre o outro.
+        // Where the duration cap splits a sequence (or the minimum extends a block), blocks must not overlap.
         var result: [ZoomSegment] = []
         for var segment in segments {
             if let previous = result.last, segment.start < previous.end {
@@ -111,7 +111,7 @@ enum SmartZoom {
     }
 }
 
-/// O zoom e o centro de cada quadro.
+/// The zoom and center of each frame.
 struct CameraPath: Sendable {
     struct Frame: Sendable { var zoom: Double; var center: CGPoint }
     let fps: Double
@@ -145,7 +145,7 @@ struct CameraPath: Sendable {
                 center = CGPoint(x: 0.5, y: 0.5)
                 velocity = .zero
             } else {
-                // Começa já no alvo: o zoom cresce em direção ao ponto, sem passear do meio até ele.
+                // Starts at the target: zoom grows toward that point without drifting there from the center.
                 if !zoomed { center = target; zoomed = true }
                 velocity.x += (k * k * (target.x - center.x) - 2 * k * velocity.x) * dt
                 velocity.y += (k * k * (target.y - center.y) - 2 * k * velocity.y) * dt
@@ -159,7 +159,7 @@ struct CameraPath: Sendable {
 
     func frame(at t: Double) -> Frame { frames[min(frames.count - 1, max(0, Int((t * fps).rounded())))] }
 
-    /// O pedaço do quadro que aparece em `t`, sem sair dele (0 a 1, a partir do alto à esquerda).
+    /// The visible part of the frame at `t`, clamped within it (0 to 1, from the top left).
     func visibleRect(at t: Double) -> CGRect {
         let f = frame(at: t)
         let side = 1 / f.zoom
@@ -173,7 +173,7 @@ private func smoothstep(_ x: Double) -> Double {
     return t * t * (3 - 2 * t)
 }
 
-// MARK: - Composição de vídeo (prévia e exportação)
+// MARK: - Video composition (preview and export)
 
 private final class StudioInstruction: NSObject, AVVideoCompositionInstructionProtocol, @unchecked Sendable {
     let timeRange: CMTimeRange
@@ -194,7 +194,7 @@ private final class StudioInstruction: NSObject, AVVideoCompositionInstructionPr
     }
 }
 
-/// Recorta o zoom de cada quadro e o leva ao tamanho de saída.
+/// Crops each frame to its zoom region and scales it to the output size.
 private final class StudioCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let queue = DispatchQueue(label: "com.lucasruon.Beiral.studio")
@@ -215,7 +215,7 @@ private final class StudioCompositor: NSObject, AVVideoCompositing, @unchecked S
                 request.finish(with: CaptureError.encodingFailed)
                 return
             }
-            // Com o som mais longo que a imagem não há quadro no fim: sai preto, sem derrubar a reprodução.
+            // If audio outlasts video, no frame exists at the end: outputs black without interrupting playback.
             guard let source = request.sourceFrame(byTrackID: instruction.trackID) else {
                 let size = CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(output), height: CVPixelBufferGetHeight(output))
                 self.context.render(CIImage(color: .black).cropped(to: size), to: output)
@@ -226,7 +226,7 @@ private final class StudioCompositor: NSObject, AVVideoCompositing, @unchecked S
             image = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
             let w = image.extent.width, h = image.extent.height
             let rect = instruction.path.visibleRect(at: request.compositionTime.seconds)
-            // No CIImage o Y cresce para cima.
+            // In CIImage, Y increases upward.
             let crop = CGRect(x: rect.minX * w, y: (1 - rect.maxY) * h, width: rect.width * w, height: rect.height * h)
             let outW = CGFloat(CVPixelBufferGetWidth(output)), outH = CGFloat(CVPixelBufferGetHeight(output))
             image = image.clampedToExtent()
@@ -240,7 +240,7 @@ private final class StudioCompositor: NSObject, AVVideoCompositing, @unchecked S
 }
 
 enum StudioRender {
-    /// A rotação gravada num vídeo de celular (os de tela vêm em pé).
+    /// Rotation stored in phone video (screen recordings are already upright).
     static func orientation(_ t: CGAffineTransform) -> CGImagePropertyOrientation {
         switch (t.a.rounded(), t.b.rounded(), t.c.rounded(), t.d.rounded()) {
         case (0, 1, -1, 0): .right
@@ -250,19 +250,19 @@ enum StudioRender {
         }
     }
 
-    /// O tamanho em que o vídeo é visto.
+    /// The video's displayed size.
     static func displaySize(natural: CGSize, transform: CGAffineTransform) -> CGSize {
         let turned = [.left, .right].contains(orientation(transform))
         return turned ? CGSize(width: natural.height, height: natural.width) : natural
     }
 
-    /// Zoom e redimensionamento aplicados a `asset`. `size` é o da saída.
+    /// Zoom and resizing applied to `asset`. `size` is the output size.
     static func videoComposition(for asset: AVAsset, size: CGSize, segments: [ZoomSegment],
                                  events: StudioEvents?) async throws -> AVVideoComposition {
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw CaptureError.encodingFailed }
         let duration = try await asset.load(.duration)
         let transform = try await track.load(.preferredTransform)
-        // Uma tela parada grava poucos quadros: o zoom precisa de pelo menos 30 por segundo.
+        // A static screen records few frames: zoom needs at least 30 per second.
         let fps = max(30, Double(try await track.load(.nominalFrameRate)).rounded())
         let path = CameraPath(segments: segments, events: events, duration: duration.seconds, fps: fps)
         var config = AVVideoComposition.Configuration()

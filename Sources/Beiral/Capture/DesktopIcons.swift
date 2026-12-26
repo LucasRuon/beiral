@@ -1,15 +1,15 @@
 import AppKit
 
-/// Esconde os ícones da mesa cobrindo-a com o papel de parede: nada é movido nem alterado. Portado do Printou.
+/// Hides desktop icons by covering them with the wallpaper: nothing is moved or changed.
 @MainActor
 final class DesktopIcons {
     static let shared = DesktopIcons()
 
     private(set) var windows: [NSWindow] = []
-    /// Escondidos a seu pedido, até pedir de volta.
+    /// Hidden at the user's request until asked to show them again.
     private(set) var isHidden = false
     private var observers: [NSObjectProtocol] = []
-    /// As janelas da cobertura mudaram.
+    /// The overlay windows changed.
     var onChange: (() -> Void)?
 
     func toggle() {
@@ -24,7 +24,7 @@ final class DesktopIcons {
         onChange?()
     }
 
-    /// Antes de uma captura, se o ajuste pede. `true` quando cobriu agora (e a captura deve descobrir no fim).
+    /// Before a capture, if enabled in settings. `true` if just covered (the capture must uncover it afterward).
     func hideForCapture(_ d: UserDefaults = .standard) async -> Bool {
         guard d.bool(forKey: Pref.captureHideIcons), windows.isEmpty else { return false }
         cover()
@@ -66,7 +66,7 @@ final class DesktopIcons {
         windows.removeAll()
     }
 
-    /// Monitor, resolução ou Espaço novo: a cobertura acompanha (cada Espaço pode ter outro papel de parede).
+    /// The overlay follows display, resolution, or Space changes (each Space may have different wallpaper).
     private func watch() {
         let refresh: @Sendable (Notification) -> Void = { _ in
             MainActor.assumeIsolated {

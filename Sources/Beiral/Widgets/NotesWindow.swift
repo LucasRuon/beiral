@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Janela das notas: busca e lista à esquerda, editor com cores, exportação e envio ao app Notas à direita.
+/// Notes window: search and list on the left; color editor, export, and sending to Notes on the right.
 struct NotesWindowView: View {
     @ObservedObject private var store = NotesStore.shared
     @StateObject private var editor = NoteEditorController()
@@ -12,7 +12,7 @@ struct NotesWindowView: View {
     private var shown: [Note] {
         store.notes.filter { TextSearch.matches($0.text, query) }.sorted { $0.modified > $1.modified }
     }
-    /// A nota aberta continua aberta mesmo que a edição a tire da busca; quem troca é a busca.
+    /// Keep the current note open even if editing removes it from search results; changing the search switches notes.
     private var current: Note? { store.notes.first { $0.id == store.selected } ?? shown.first }
 
     var body: some View {
@@ -105,7 +105,7 @@ struct NotesWindowView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// A nota como está agora, e não a de quando o menu foi montado.
+    /// The note as it is now, rather than when the menu was built.
     private func note(_ id: UUID) -> Note? { store.notes.first { $0.id == id } }
 
     private func export(_ id: UUID, as format: NoteExport.Format) {
@@ -126,7 +126,7 @@ struct NotesWindowView: View {
 
     private func send(_ id: UUID) {
         guard let note = note(id) else { return }
-        // A primeira vez espera o diálogo de Automação: fora da thread principal, o notch não congela.
+        // The first call waits for the Automation dialog: running off the main thread keeps the notch responsive.
         Task {
             let failure = await Task.detached { NoteExport.sendToAppleNotes(note) }.value
             message = failure ?? String(localized: "Note created in Notes.")
@@ -143,7 +143,7 @@ struct SearchField: View {
     }
 }
 
-/// Bolinha com a cor da nota; o menu troca.
+/// Dot showing the note color; change it through the menu.
 struct NoteColorPicker: View {
     let note: Note
     var body: some View {
@@ -158,7 +158,7 @@ struct NoteColorPicker: View {
     }
 }
 
-/// As cores que uma nota pode ter.
+/// Available note colors.
 enum NoteTint: String, CaseIterable, Identifiable {
     case yellow, orange, red, purple, blue, green
     var id: String { rawValue }

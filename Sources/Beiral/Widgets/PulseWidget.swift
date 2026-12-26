@@ -3,13 +3,13 @@ import IOKit
 import IOKit.ps
 import SwiftUI
 
-/// Contadores que só crescem (bytes por interface ou por disco), para tirar taxas entre duas leituras.
+/// Monotonically increasing counters (bytes per interface or disk), used to calculate rates between readings.
 struct ByteCounters {
-    var down: UInt64   // recebidos (rede) ou lidos (disco)
-    var up: UInt64     // enviados (rede) ou gravados (disco)
+    var down: UInt64   // received (network) or read (disk)
+    var up: UInt64     // sent (network) or written (disk)
 
-    /// Bytes por segundo entre duas leituras, somando só o que existia nas duas: interface ou disco que
-    /// aparece no meio não vira pico, e contador que volta atrás (reinício, estouro) conta como zero.
+    /// Bytes per second between readings, summing only entries present in both: an interface or disk appearing midway
+    /// causes no spike, and a counter going backward (restart, overflow) counts as zero.
     static func rate(from old: [String: ByteCounters], to new: [String: ByteCounters], seconds: Double) -> (down: Double, up: Double) {
         guard seconds > 0 else { return (0, 0) }
         var down: UInt64 = 0, up: UInt64 = 0
@@ -32,9 +32,9 @@ struct ByteCounters {
     }
 }
 
-/// Leituras do sistema usadas pelo Pulse.
+/// System readings used by Pulse.
 enum SystemCounters {
-    /// Placas físicas (Wi-Fi e Ethernet, "en*"): VPN, ponte e AirDrop repetiriam o mesmo tráfego.
+    /// Physical adapters (Wi-Fi and Ethernet, "en*"): VPNs, bridges, and AirDrop would duplicate traffic.
     static func network() -> [String: ByteCounters] {
         var mib: [Int32] = [CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0]
         var length = 0
@@ -44,7 +44,7 @@ enum SystemCounters {
         var out: [String: ByteCounters] = [:]
         buffer.withUnsafeBytes { raw in
             var offset = 0
-            // Só o começo comum das mensagens (tamanho, versão, tipo) é lido antes de saber o tipo.
+            // Read only the common message header (size, version, type) before the type is known.
             while offset + 4 <= length {
                 let size = Int(raw.loadUnaligned(fromByteOffset: offset, as: UInt16.self))
                 guard size > 0 else { break }
@@ -82,7 +82,7 @@ enum SystemCounters {
         return out
     }
 
-    /// Espaço do volume de inicialização, como o Finder mostra (conta o que o macOS pode liberar).
+    /// Startup volume space as shown by Finder (includes space macOS can reclaim).
     static func diskSpace() -> (free: Double, total: Double)? {
         let keys: Set<URLResourceKey> = [.volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey]
         guard let v = try? URL(fileURLWithPath: NSHomeDirectory()).resourceValues(forKeys: keys),
@@ -91,7 +91,7 @@ enum SystemCounters {
     }
 }
 
-/// O que o Pulse sabe medir, na ordem em que aparece.
+/// What Pulse can measure, in display order.
 enum PulseMetric: String, CaseIterable, Identifiable {
     case cpu, gpu, memory, network, disk, battery
     var id: String { rawValue }
@@ -117,7 +117,7 @@ enum PulseMetric: String, CaseIterable, Identifiable {
     }
     static let defaults: [PulseMetric] = [.cpu, .memory, .network, .disk]
 
-    /// A escolha gravada, na ordem fixa; vazia ou desconhecida volta ao padrão.
+    /// Saved selection in fixed order; empty or unknown selections fall back to defaults.
     static func chosen(_ saved: [String]?) -> [PulseMetric] {
         let set = Set(saved ?? [])
         let list = allCases.filter { set.contains($0.rawValue) }
@@ -138,7 +138,7 @@ enum PulseStyle: String, CaseIterable, Identifiable {
 }
 
 extension SystemCounters {
-    /// Uso da GPU (0...1), como o driver informa; `nil` se não informar.
+    /// GPU usage (0...1) as reported by the driver; `nil` if unavailable.
     static func gpu() -> Double? {
         var iterator: io_iterator_t = 0
         guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &iterator) == KERN_SUCCESS else { return nil }
@@ -154,7 +154,7 @@ extension SystemCounters {
         return out
     }
 
-    /// Carga da bateria do Mac (0...1); `nil` em Mac sem bateria.
+    /// Mac battery charge (0...1); `nil` on Macs without a battery.
     static func battery() -> (level: Double, charging: Bool)? {
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let list = IOPSCopyPowerSourcesList(blob)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
@@ -169,20 +169,20 @@ extension SystemCounters {
     }
 }
 
-/// Leitura de CPU, GPU, memória, rede, disco e bateria, só enquanto o widget está na tela.
+/// Read CPU, GPU, memory, network, disk, and battery only while the widget is onscreen.
 @MainActor
 final class PulseSampler: ObservableObject {
     static let shared = PulseSampler()
 
-    @Published private(set) var cpu: [Double] = []          // 0...1 por amostra
+    @Published private(set) var cpu: [Double] = []          // 0...1 per sample
     @Published private(set) var cpuNow = 0.0
     @Published private(set) var memUsed = 0.0               // bytes
     @Published private(set) var memTotal = Double(ProcessInfo.processInfo.physicalMemory)
     @Published private(set) var memPressure = 0.0           // 0...1
     @Published private(set) var swapUsed = 0.0
-    @Published private(set) var netDown = 0.0               // bytes por segundo
+    @Published private(set) var netDown = 0.0               // bytes per second
     @Published private(set) var netUp = 0.0
-    @Published private(set) var netHistory: [Double] = []   // baixados + enviados
+    @Published private(set) var netHistory: [Double] = []   // downloaded + uploaded
     @Published private(set) var diskRead = 0.0
     @Published private(set) var diskWrite = 0.0
     @Published private(set) var diskFree = 0.0              // bytes
@@ -208,7 +208,7 @@ final class PulseSampler: ObservableObject {
         sample()
         schedule()
         if observer == nil {
-            // Mudar o intervalo nos Ajustes vale na hora.
+            // Interval changes in Settings take effect immediately.
             observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { if let self, let t = self.timer, t.timeInterval != Self.interval { self.schedule() } }
             }
@@ -234,7 +234,7 @@ final class PulseSampler: ObservableObject {
         stop()
     }
 
-    /// Para mesmo que alguma tela tenha saído sem avisar.
+    /// Stop even if a view disappeared without notifying us.
     func releaseAll() {
         users = 0
         stop()
@@ -243,7 +243,7 @@ final class PulseSampler: ObservableObject {
     private func stop() {
         timer?.invalidate(); timer = nil
         prev = nil
-        // Sem a leitura anterior, a volta começa do zero em vez de diluir o tempo em que ficou fechado.
+        // Clear the previous reading so resuming starts fresh instead of averaging over the time spent closed.
         prevNet = [:]; prevDisks = [:]
         netHistory = []; cpu = []; gpu = []
     }
@@ -262,7 +262,7 @@ final class PulseSampler: ObservableObject {
             if gpu.count > Self.samples { gpu.removeFirst(gpu.count - Self.samples) }
         }
         battery = SystemCounters.battery()
-        // Espaço livre muda devagar e a consulta pode demorar: a cada 30 s, fora da thread principal.
+        // Free space changes slowly and querying it may take time: every 30 s, off the main thread.
         if ticks % max(1, Int(30 / Self.interval)) == 0 { readDiskSpace() }
         ticks += 1
     }
@@ -289,7 +289,7 @@ final class PulseSampler: ObservableObject {
         }
     }
 
-    /// Uso de CPU entre duas leituras dos contadores de tick de todos os núcleos.
+    /// CPU usage between two readings of tick counters across all cores.
     private func readCPU() -> Double? {
         var count: natural_t = 0
         var info: processor_info_array_t?
@@ -323,7 +323,7 @@ final class PulseSampler: ObservableObject {
         }
         guard kr == KERN_SUCCESS else { return }
         let page = Double(vm_kernel_page_size)
-        // Como o Monitor de Atividade: app + wired + comprimida.
+        // As in Activity Monitor: app + wired + compressed.
         let used = Double(stats.internal_page_count - stats.purgeable_count + stats.wire_count + stats.compressor_page_count) * page
         memUsed = used
         memPressure = min(used / memTotal, 1)
@@ -334,22 +334,22 @@ final class PulseSampler: ObservableObject {
 }
 
 struct PulseWidget: View {
-    /// Na fileira do Nook: menor, sem as linhas de detalhe.
+    /// In the Home row: smaller, without detail lines.
     var compact = false
     @ObservedObject private var s = PulseSampler.shared
     @AppStorage(Pref.pulseStyle) private var styleRaw = PulseStyle.cards.rawValue
-    /// Só para redesenhar quando a escolha das medidas muda.
+    /// Only to redraw when the metric selection changes.
     @AppStorage(Pref.widgetsRevision) private var revision = 0
 
-    /// Uma medida pronta para desenhar.
+    /// A metric ready to render.
     private struct Reading: Identifiable {
         let metric: PulseMetric
         let value: String
-        /// 0...1, para anel e barra.
+        /// 0...1, for the ring and bar.
         let fraction: Double
         let tint: Color
         let detail: String
-        /// Histórico para o gráfico; `nil` usa a barra.
+        /// Chart history; `nil` uses the bar.
         var history: [Double]?
         var id: PulseMetric { metric }
         var help: String { "\(metric.title): \(value)\(detail.isEmpty ? "" : " · " + detail)" }
@@ -358,7 +358,7 @@ struct PulseWidget: View {
     private var readings: [Reading] {
         _ = revision
         let chosen = PulseMetric.chosen(UserDefaults.standard.stringArray(forKey: Pref.pulseMetrics)).compactMap(reading)
-        // Só bateria num Mac de mesa (ou só GPU sem leitura): melhor as de sempre que um widget em branco.
+        // Battery only on a desktop Mac (or GPU only with no reading): show defaults rather than an empty widget.
         return chosen.isEmpty ? PulseMetric.defaults.compactMap(reading) : chosen
     }
 
@@ -373,7 +373,7 @@ struct PulseWidget: View {
             return Reading(metric: m, value: percent(s.memPressure), fraction: s.memPressure, tint: .blue,
                            detail: String(localized: "\(gb(s.memUsed)) of \(gb(s.memTotal)) · swap \(gb(s.swapUsed))"))
         case .network:
-            // A escala acompanha o maior pico da janela, com piso de 100 KB/s para o ruído não virar montanha.
+            // Scale to the window's largest peak, with a 100 KB/s floor so noise does not look like a mountain.
             let top = max(s.netHistory.max() ?? 0, 100_000)
             return Reading(metric: m, value: "↓ \(ByteCounters.speed(s.netDown))", fraction: min((s.netHistory.last ?? 0) / top, 1),
                            tint: .teal, detail: String(localized: "↑ \(ByteCounters.speed(s.netUp)) upload"), history: s.netHistory.map { $0 / top })
@@ -401,7 +401,7 @@ struct PulseWidget: View {
         .onDisappear { s.detach() }
     }
 
-    /// Na fileira cabem quatro cartões; na área Widgets, todos.
+    /// The row fits four cards; the Widgets area fits all of them.
     private func cards(_ all: [Reading]) -> some View {
         let list = compact ? Array(all.prefix(4)) : all
         let columns = list.count > 4 ? 3 : min(list.count, 2)
@@ -476,7 +476,7 @@ struct PulseWidget: View {
         .help(r.help)
     }
 
-    /// No cartão pequeno não cabem a seta nem o "livres".
+    /// The small card has no room for the arrow or "free".
     private func miniValue(_ r: Reading) -> String {
         switch r.metric {
         case .network: ByteCounters.speed(s.netDown)
@@ -490,7 +490,7 @@ struct PulseWidget: View {
         else { bar(r) }
     }
 
-    /// Desenhada à mão: fora da janela ativa o `ProgressView` fica cinza, e o notch quase nunca é a ativa.
+    /// Drawn manually: `ProgressView` turns gray outside the active window, and the notch is rarely active.
     private func bar(_ r: Reading) -> some View {
         GeometryReader { geo in
             ZStack(alignment: .leading) {
@@ -524,7 +524,7 @@ struct PulseWidget: View {
     private func tint(_ v: Double) -> Color { v > 0.8 ? .red : v > 0.5 ? .orange : .green }
     private func percent(_ v: Double) -> String { "\(Int((v * 100).rounded()))%" }
     private func gb(_ bytes: Double) -> String { String(format: "%.1f GB", locale: AppLanguage.current.locale, bytes / 1_073_741_824) }
-    /// Espaço em disco na mesma base do Finder (1 GB = 1.000.000.000).
+    /// Disk space uses the same base as Finder (1 GB = 1,000,000,000).
     private func space(_ bytes: Double) -> String {
         bytes >= 1e12 ? String(format: "%.2f TB", locale: AppLanguage.current.locale, bytes / 1e12) : "\(Int((bytes / 1e9).rounded())) GB"
     }
@@ -534,7 +534,7 @@ struct PulseWidget: View {
     }
 }
 
-/// Gráfico de linha preenchido, de 0 a 100%.
+/// Filled line chart, from 0 to 100%.
 private struct Sparkline: View {
     let values: [Double]
     let tint: Color

@@ -1,25 +1,25 @@
 import Foundation
 
-/// Um timer (contagem regressiva) ou um cronômetro. Só valores: as contas não dependem do relógio de fora.
+/// A countdown timer or stopwatch. Values only: calculations do not depend on an external clock.
 struct NotchTimer: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
-    /// 0 = cronômetro.
+    /// 0 = stopwatch.
     var duration: TimeInterval
-    /// Preenchida enquanto roda: o fim da contagem ou o começo do cronômetro.
+    /// Set while running: countdown end or stopwatch start.
     var anchor: Date?
-    /// Parado: o que falta (contagem) ou o que já passou (cronômetro).
+    /// Stopped: remaining countdown time or elapsed stopwatch time.
     var held: TimeInterval = 0
     var pausedAt: Date?
     var finishedAt: Date?
-    /// Timer de foco: a tarefa de onde ele saiu.
+    /// Focus timer: its originating task.
     var todo: UUID?
 
-    /// Quantos cabem ao mesmo tempo.
+    /// How many can fit at once.
     static let limit = 8
-    /// Quanto o cartão de fim (e o timer pausado) fica no notch.
+    /// How long completion cards and paused timers remain in the notch.
     static let linger: TimeInterval = 60
-    /// Fim que passou com o app fechado há menos que isto ainda é avisado.
+    /// Completions missed while the app was closed are still announced within this interval.
     static let lateNotice: TimeInterval = 3600
 
     static func countdown(_ duration: TimeInterval, name: String? = nil, now: Date) -> NotchTimer {
@@ -40,13 +40,13 @@ struct NotchTimer: Codable, Identifiable, Equatable {
     var isRunning: Bool { anchor != nil }
     var isFinished: Bool { finishedAt != nil }
 
-    /// O que falta (contagem) ou o que já passou (cronômetro).
+    /// Remaining countdown time or elapsed stopwatch time.
     func value(at now: Date) -> TimeInterval {
         guard let anchor else { return held }
         return max(isStopwatch ? now.timeIntervalSince(anchor) : anchor.timeIntervalSince(now), 0)
     }
 
-    /// Texto do tempo: a contagem arredonda para cima (0:00 só no fim), o cronômetro para baixo.
+    /// Time text: round countdowns up (0:00 only at completion), stopwatches down.
     func clock(at now: Date) -> String {
         let v = value(at: now)
         return TimerDuration.clock(isStopwatch ? v.rounded(.down) : v)
@@ -69,7 +69,7 @@ struct NotchTimer: Codable, Identifiable, Equatable {
         pausedAt = nil
     }
 
-    /// Começa de novo, do zero.
+    /// Restart from zero.
     mutating func restart(now: Date) {
         anchor = isStopwatch ? now : now.addingTimeInterval(duration)
         held = 0
@@ -77,7 +77,7 @@ struct NotchTimer: Codable, Identifiable, Equatable {
         finishedAt = nil
     }
 
-    /// A contagem chegou ao fim.
+    /// The countdown has ended.
     mutating func finishIfDue(now: Date) -> Bool {
         guard !isStopwatch, !isFinished, let anchor, anchor <= now else { return false }
         self.anchor = nil
@@ -86,8 +86,8 @@ struct NotchTimer: Codable, Identifiable, Equatable {
         return true
     }
 
-    /// O que volta ao reabrir o app: os cartões de fim já vistos saem, e o que acabou com o app fechado é
-    /// avisado se foi há pouco (`late` = ids a avisar).
+    /// State restored when reopening the app: remove previously seen completion cards and announce events
+    /// that finished recently while closed (`late` = IDs to announce).
     static func restore(_ saved: [NotchTimer], now: Date) -> (timers: [NotchTimer], late: [UUID]) {
         var late: [UUID] = []
         let timers = saved.compactMap { saved -> NotchTimer? in
@@ -102,7 +102,7 @@ struct NotchTimer: Codable, Identifiable, Equatable {
     }
 }
 
-/// Durações digitadas e mostradas.
+/// Durations entered and displayed.
 enum TimerDuration {
     static let maximum: TimeInterval = 24 * 3600
 
@@ -118,7 +118,7 @@ enum TimerDuration {
         return parts.isEmpty ? "0 s" : parts.map { "\($0.0) \($0.1)" }.joined(separator: " ")
     }
 
-    /// Aceita "25" (minutos), "2:30", "1:00:00", "1h30", "45s" e "10 min". `nil` se não der para entender.
+    /// Accept "25" (minutes), "2:30", "1:00:00", "1h30", "45s" and "10 min". Return `nil` if unrecognized.
     static func parse(_ text: String) -> TimeInterval? {
         let t = text.lowercased().replacingOccurrences(of: " ", with: "")
         let total: TimeInterval?

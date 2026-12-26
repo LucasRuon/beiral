@@ -32,7 +32,7 @@ enum PocketText {
 
     static func size(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
 
-    /// Soma dos arquivos, entrando nas pastas.
+    /// Total file size, including folder contents.
     nonisolated static func bytes(of paths: [String]) -> Int64 {
         let keys: Set<URLResourceKey> = [.fileSizeKey, .isDirectoryKey]
         func size(_ url: URL) -> Int64 {
@@ -40,7 +40,7 @@ enum PocketText {
             guard v.isDirectory == true else { return Int64(v.fileSize ?? 0) }
             guard let inside = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys)) else { return 0 }
             var sum: Int64 = 0
-            // Um a um: uma pasta enorme não vai inteira para a memória, e a conta para quando a view some.
+            // One at a time: a huge folder is not loaded entirely into memory, and counting stops when the view disappears.
             while !Task.isCancelled, let u = inside.nextObject() as? URL {
                 let v = try? u.resourceValues(forKeys: keys)
                 if v?.isDirectory != true { sum += Int64(v?.fileSize ?? 0) }
@@ -51,8 +51,8 @@ enum PocketText {
     }
 }
 
-/// A janela de um Pocket: um quadrado (alvos, lugar de soltar ou miniatura), a grade ou lista expandida e o
-/// cartão de conversão.
+/// A Basket window: a square (targets, drop area, or thumbnail), the expanded grid or list, and the conversion
+/// card.
 struct PocketView: View {
     let id: UUID
     @ObservedObject private var store = PocketStore.shared
@@ -65,7 +65,7 @@ struct PocketView: View {
     private var paths: [String] { store[id]?.paths ?? [] }
     private var urls: [URL] { paths.map { URL(fileURLWithPath: $0) } }
     private var chosen: [String] { paths.filter(selection.contains) }
-    /// Os selecionados ou, sem seleção, todos.
+    /// Selected items, or all items if there is no selection.
     private var targets: [URL] { (chosen.isEmpty ? paths : chosen).map { URL(fileURLWithPath: $0) } }
 
     var body: some View {
@@ -85,14 +85,14 @@ struct PocketView: View {
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(.white.opacity(targeted ? 0.6 : 0.1)))
         .foregroundStyle(.white)
         .onHover { PocketController.shared.hover(id, $0) }
-        // Solto fora dos três alvos (ou na grade), o arquivo entra no Pocket.
+        // A file dropped outside the three targets (or in the grid) enters the Basket.
         .onDrop(of: TrayDrop.shelfTypes, isTargeted: $targeted) { providers in
             receive(providers)
             return true
         }
     }
 
-    // MARK: Vazio
+    // MARK: Empty
 
     private var zones: some View {
         VStack(spacing: 8) {
@@ -134,7 +134,7 @@ struct PocketView: View {
         }
     }
 
-    // MARK: Quadrado
+    // MARK: Square
 
     private var compactHeader: some View {
         HStack(spacing: 0) {
@@ -143,7 +143,7 @@ struct PocketView: View {
                 WindowDragHandle()
                 Capsule().fill(Color(red: 0.65, green: 0.52, blue: 0.25)).frame(width: 36, height: 5).allowsHitTesting(false)
             }
-            // Vazio, não há o que minimizar.
+            // Nothing to minimize when empty.
             circle("chevron.down", String(localized: "Minimize")) { store.setMinimized(true, id) }
                 .disabled(paths.isEmpty).opacity(paths.isEmpty ? 0.35 : 1)
         }
@@ -193,7 +193,7 @@ struct PocketView: View {
         return menu
     }
 
-    // MARK: Expandido
+    // MARK: Expanded
 
     private var expanded: some View {
         VStack(spacing: 8) {
@@ -265,9 +265,9 @@ struct PocketView: View {
         PocketCircle(symbol: symbol, label: label, on: on, action: action)
     }
 
-    // MARK: Soltar
+    // MARK: Dropping
 
-    /// Os itens de um mesmo arrasto chegam um a um: `then` roda uma vez, com todos.
+    /// Items from the same drag arrive one at a time: `then` runs once with all of them.
     private func receive(_ providers: [NSItemProvider], then: @escaping @MainActor ([URL]) -> Void = { _ in }) {
         let batch = Batch()
         PocketController.shared.expect(id)
@@ -278,7 +278,7 @@ struct PocketView: View {
         }
     }
 
-    /// O que cai em "Converter" não entra no Pocket: vai para o cartão, e o Pocket fica com o resultado.
+    /// Items dropped on "Convert" go to the card rather than into the Basket; the Basket receives the result.
     private func receiveForConversion(_ providers: [NSItemProvider]) {
         let batch = Batch()
         PocketController.shared.expect(id)
@@ -303,7 +303,7 @@ struct PocketView: View {
         }
     }
 
-    /// Copia para o Tray e só tira do Pocket o que foi copiado por inteiro.
+    /// Copies to the Shelf and removes only fully copied items from the Basket.
     private func keep(_ urls: [URL]) {
         TrayStore.shared.add(urls) { n in
             guard n == urls.count else { return }
@@ -313,12 +313,12 @@ struct PocketView: View {
     }
 }
 
-// MARK: - Cartão de conversão
+// MARK: - Conversion card
 
 private struct ConvertCard: View {
     let id: UUID
     let conversion: PocketConversion
-    /// O que já está no Pocket, fora os arquivos à espera de formato.
+    /// Items already in the Basket, excluding files awaiting a format.
     let stored: [String]
 
     private var urls: [URL] { conversion.paths.map { URL(fileURLWithPath: $0) } }
@@ -333,7 +333,7 @@ private struct ConvertCard: View {
                     WindowDragHandle()
                     PocketSummary(paths: stored, title: PocketText.items(stored.count)).allowsHitTesting(false)
                 }
-                // Um vídeo longo não precisa ficar na frente: o cartão volta quando terminar.
+                // A long video need not stay in front: the card returns when conversion finishes.
                 if conversion.working || !stored.isEmpty {
                     PocketCircle(symbol: "chevron.down", label: String(localized: "Hide")) { PocketStore.shared.setMinimized(true, id) }
                 }
@@ -433,9 +433,9 @@ private struct FormatButton: View {
     }
 }
 
-// MARK: - Peças
+// MARK: - Components
 
-/// Contagem e tamanho no alto do Pocket.
+/// Count and size at the top of the Basket.
 private struct PocketSummary: View {
     let paths: [String]
     let title: String
@@ -499,7 +499,7 @@ private struct PocketThumb: View {
     }
 }
 
-/// Um item na grade ou na lista.
+/// An item in the grid or list.
 private struct PocketTile: View {
     let path: String
     let row: Bool
@@ -547,7 +547,7 @@ private struct PocketTile: View {
     }
 }
 
-/// Arrastar a janela pelo cabeçalho (o resto do Pocket arrasta arquivos).
+/// Drag the window by its header (the rest of the Basket drags files).
 private struct WindowDragHandle: NSViewRepresentable {
     final class Handle: NSView {
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -557,7 +557,7 @@ private struct WindowDragHandle: NSViewRepresentable {
     func updateNSView(_ view: Handle, context: Context) {}
 }
 
-/// Arrasta vários arquivos de uma vez (o `onDrag` do SwiftUI leva um só); clique e botão direito opcionais.
+/// Drags multiple files at once (SwiftUI's `onDrag` carries only one); optional click and right-click actions.
 private struct DragAllHandle: NSViewRepresentable {
     let urls: [URL]
     var click: (@MainActor () -> Void)?
@@ -601,7 +601,7 @@ private struct DragAllHandle: NSViewRepresentable {
     }
 }
 
-/// Item de menu que roda um bloco.
+/// A menu item that runs a block.
 final class MenuAction: NSMenuItem {
     private let run: @MainActor () -> Void
     init(_ title: String, _ run: @escaping @MainActor () -> Void) {

@@ -1,11 +1,11 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// ⇧⌘3, ⇧⌘4 e ⇧⌘5 para o Beiral, só por um clique seu e com volta. Portado do Printou, com duas diferenças:
-/// o que havia antes é guardado e devolvido como estava, e os atalhos de copiar (⌃⇧⌘3 e ⌃⇧⌘4) continuam do macOS.
+/// Assigns ⇧⌘3, ⇧⌘4, and ⇧⌘5 to Beiral only on an explicit, reversible click. Previous settings are saved and
+/// restored exactly; copy shortcuts (⌃⇧⌘3 and ⌃⇧⌘4) remain with macOS.
 @MainActor
 enum SystemShortcuts {
-    /// Onde o macOS guarda os atalhos dele. Com a pasta de teste, um domínio de mentira: o teste não muda o Mac.
+    /// Where macOS stores its shortcuts. With the test folder, uses a fake domain: tests do not change the Mac.
     nonisolated static var domain: String { isTesting ? "com.lucasruon.Beiral.teste.symbolichotkeys" : "com.apple.symbolichotkeys" }
     private static let key = "AppleSymbolicHotKeys"
     nonisolated private static var isTesting: Bool {
@@ -13,15 +13,15 @@ enum SystemShortcuts {
         return env["BEIRAL_DEBUG"] != nil && env["BEIRAL_DATA_DIR"] != nil
     }
 
-    /// Cada combinação: o número do atalho no macOS, os parâmetros de fábrica dele e a ação daqui que a recebe.
+    /// Each combination: its macOS shortcut number, factory parameters, and the local action that receives it.
     nonisolated static let taken: [(id: String, parameters: [Int], action: ShortcutAction, code: Int)] = [
         ("28", [51, 20, 1_179_648], .shotFullscreen, kVK_ANSI_3),
         ("30", [52, 21, 1_179_648], .shotArea, kVK_ANSI_4),
         ("184", [53, 23, 1_179_648], .shotAllInOne, kVK_ANSI_5),
     ]
 
-    /// O que havia antes: a entrada de cada atalho do macOS (ausente quando ele nunca tinha sido mexido) e o
-    /// atalho gravado em cada ação daqui.
+    /// Previous settings: each macOS shortcut entry (absent if never changed) and the shortcut saved for each local
+    /// action.
     struct Backup: Equatable {
         var system: [String: [String: Any]]
         var actions: [String: String]
@@ -44,7 +44,7 @@ enum SystemShortcuts {
         }
     }
 
-    /// Os atalhos do macOS desligados, mantendo a combinação de cada um.
+    /// Disables macOS shortcuts while retaining each key combination.
     nonisolated static func disabled(_ all: [String: Any]) -> [String: Any] {
         var all = all
         for item in taken {
@@ -55,7 +55,7 @@ enum SystemShortcuts {
         return all
     }
 
-    /// Como estavam. O que nunca tinha sido mexido volta a ficar ligado, com a combinação de fábrica.
+    /// Restores previous settings. Shortcuts never changed are re-enabled with their factory combinations.
     nonisolated static func restored(_ all: [String: Any], from system: [String: [String: Any]]) -> [String: Any] {
         var all = all
         for item in taken {
@@ -68,30 +68,30 @@ enum SystemShortcuts {
 
     static func isAdopted(_ d: UserDefaults = .standard) -> Bool { d.dictionary(forKey: Pref.systemShortcutsBackup) != nil }
 
-    /// As combinações que hoje são do Beiral no lugar do macOS.
+    /// Key combinations currently assigned to Beiral instead of macOS.
     static func adopted(_ d: UserDefaults = .standard) -> Set<KeyShortcut> {
         isAdopted(d) ? Set(taken.map { combination($0.code) }) : []
     }
 
-    /// Passa as três combinações para o Beiral. `false` quando não deu para mudar o macOS (nada muda aqui).
+    /// Transfers the three combinations to Beiral. `false` if macOS settings could not be changed (no local changes).
     @discardableResult
     static func adopt(_ d: UserDefaults = .standard, system: SystemHotKeyStore = .macOS) -> Bool {
-        // Com o módulo desligado os atalhos daqui não existem: as teclas ficariam sem função.
+        // With the module disabled, local shortcuts do not exist: these keys would do nothing.
         guard AppModule.capture.isOn(d), !isAdopted(d), let before = system.read() else { return false }
         let backup = Backup(
             system: before.filter { key, _ in taken.contains { $0.id == key } }.compactMapValues { $0 as? [String: Any] },
-            // Igual ao de fábrica é "não escolhido": na volta, é só apagar.
+            // Matching the factory default means "not chosen": restoring only requires deletion.
             actions: Dictionary(uniqueKeysWithValues: taken.compactMap { item in
                 d.string(forKey: item.action.prefKey).flatMap { $0 == item.action.standard.stored ? nil : (item.action.rawValue, $0) }
             }),
             captureShortcuts: d.bool(forKey: Pref.captureShortcuts))
-        // A volta é gravada antes da ida: uma queda no meio não perde como era.
+        // Saves restoration data before switching: a crash midway cannot lose the previous settings.
         d.set(backup.plist, forKey: Pref.systemShortcutsBackup)
         guard system.write(disabled(before)) else {
             d.removeObject(forKey: Pref.systemShortcutsBackup)
             return false
         }
-        // Outra ação que já usava uma delas fica sem atalho: a combinação não dispara duas coisas.
+        // Another action already using one of these loses its shortcut: a combination must not trigger two actions.
         let combinations = Set(taken.map { combination($0.code) })
         for action in ShortcutAction.allCases where !taken.contains(where: { $0.action == action }) {
             if let keys = action.current(d), combinations.contains(keys) { d.set("", forKey: action.prefKey) }
@@ -101,7 +101,7 @@ enum SystemShortcuts {
         return true
     }
 
-    /// Devolve ao macOS o que era dele, e às ações daqui o atalho de antes. O que você trocou depois fica.
+    /// Restores macOS shortcuts and previous local action shortcuts. Later user changes are preserved.
     @discardableResult
     static func giveBack(_ d: UserDefaults = .standard, system: SystemHotKeyStore = .macOS) -> Bool {
         guard let backup = Backup(plist: d.dictionary(forKey: Pref.systemShortcutsBackup)), let now = system.read(),
@@ -118,7 +118,7 @@ enum SystemShortcuts {
         return true
     }
 
-    /// O clique em Ajustes: explica o que muda e pergunta.
+    /// The Settings click: explains the changes and asks for confirmation.
     static func confirmAdopt() -> Bool {
         let alert = NSAlert()
         alert.messageText = String(localized: "Use ⇧⌘3, ⇧⌘4 and ⇧⌘5 in Beiral?")
@@ -130,7 +130,7 @@ enum SystemShortcuts {
             text += String(localized: "\n\nCleanShot is open and uses the same keys: close it or change its shortcuts.")
         }
         alert.informativeText = text
-        // Um ↩ de quem estava digitando não pode mudar os atalhos do Mac: confirmar é só no clique.
+        // A ↩ from someone typing must not change Mac shortcuts: confirmation requires a click.
         alert.addButton(withTitle: String(localized: "Use in Beiral")).keyEquivalent = ""
         alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
         return alert.runModal() == .alertFirstButtonReturn
@@ -144,7 +144,7 @@ enum SystemShortcuts {
     }
 }
 
-/// Leitura e escrita dos atalhos do macOS, separadas para o teste não tocar neles.
+/// Reading and writing macOS shortcuts, separated so tests cannot touch them.
 struct SystemHotKeyStore {
     var read: () -> [String: Any]?
     var write: ([String: Any]) -> Bool
@@ -157,14 +157,14 @@ struct SystemHotKeyStore {
             read: {
                 CFPreferencesAppSynchronize(domain)
                 let value = CFPreferencesCopyAppValue(key, domain)
-                // Nunca mexido: não há chave. Outra coisa que não um dicionário: melhor não escrever por cima.
+                // Never changed: no key exists. If the value is not a dictionary, avoid overwriting it.
                 return value == nil ? [:] : value as? [String: Any]
             },
             write: { all in
                 CFPreferencesSetAppValue(key, all as CFDictionary, domain)
                 guard CFPreferencesAppSynchronize(domain) else { return false }
                 guard real else { return true }
-                // Faz o macOS reler sem precisar sair da sessão.
+                // Makes macOS reload without logging out.
                 let apply = URL(fileURLWithPath: "/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings")
                 guard FileManager.default.isExecutableFile(atPath: apply.path) else { return true }
                 let p = Process()

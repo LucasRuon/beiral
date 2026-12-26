@@ -1,7 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Uma combinação de teclas, pelo código da tecla e pelos modificadores do Carbon.
+/// A key combination using its key code and Carbon modifiers.
 struct KeyShortcut: Equatable, Hashable {
     let code: Int
     let modifiers: Int
@@ -15,7 +15,7 @@ struct KeyShortcut: Equatable, Hashable {
         self.modifiers = modifiers & Self.mask
     }
 
-    /// "código:modificadores"; vazio é "sem atalho".
+    /// "code:modifiers"; empty means "no shortcut".
     var stored: String { "\(code):\(modifiers)" }
 
     init?(stored: String) {
@@ -53,7 +53,7 @@ struct KeyShortcut: Equatable, Hashable {
         kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20,
     ]
 
-    /// O nome da tecla no teclado em uso.
+    /// The key's name on the current keyboard layout.
     static func keyName(_ code: Int) -> String {
         if let name = named[code] { return name }
         if let i = functionKeys.firstIndex(of: code) { return "F\(i + 1)" }
@@ -83,24 +83,24 @@ struct KeyShortcut: Equatable, Hashable {
         }
     }
 
-    /// Combinações que o macOS usa mesmo quando não aparecem na lista de atalhos dele.
+    /// Combinations macOS uses even when they do not appear in its shortcut list.
     static let reserved: Set<KeyShortcut> = [
-        KeyShortcut(code: kVK_ANSI_Q, modifiers: controlKey | cmdKey),            // bloquear a tela
-        KeyShortcut(code: kVK_ANSI_Q, modifiers: shiftKey | cmdKey),              // encerrar a sessão
+        KeyShortcut(code: kVK_ANSI_Q, modifiers: controlKey | cmdKey),            // lock screen
+        KeyShortcut(code: kVK_ANSI_Q, modifiers: shiftKey | cmdKey),              // log out
         KeyShortcut(code: kVK_ANSI_Q, modifiers: optionKey | shiftKey | cmdKey),
-        KeyShortcut(code: kVK_Escape, modifiers: optionKey | cmdKey),             // forçar encerrar
+        KeyShortcut(code: kVK_Escape, modifiers: optionKey | cmdKey),             // force quit
         KeyShortcut(code: kVK_Tab, modifiers: shiftKey | cmdKey),
-        KeyShortcut(code: kVK_ANSI_3, modifiers: shiftKey | cmdKey),              // capturas de tela
+        KeyShortcut(code: kVK_ANSI_3, modifiers: shiftKey | cmdKey),              // screenshots
         KeyShortcut(code: kVK_ANSI_4, modifiers: shiftKey | cmdKey),
         KeyShortcut(code: kVK_ANSI_5, modifiers: shiftKey | cmdKey),
-        KeyShortcut(code: kVK_ANSI_Z, modifiers: shiftKey | cmdKey),              // refazer
-        KeyShortcut(code: kVK_Space, modifiers: controlKey),                      // fonte de entrada
+        KeyShortcut(code: kVK_ANSI_Z, modifiers: shiftKey | cmdKey),              // redo
+        KeyShortcut(code: kVK_Space, modifiers: controlKey),                      // input source
         KeyShortcut(code: kVK_Space, modifiers: controlKey | cmdKey),             // emoji
-        KeyShortcut(code: kVK_ANSI_F, modifiers: controlKey | cmdKey),            // tela cheia
-        KeyShortcut(code: kVK_ANSI_D, modifiers: controlKey | cmdKey),            // dicionário
+        KeyShortcut(code: kVK_ANSI_F, modifiers: controlKey | cmdKey),            // full screen
+        KeyShortcut(code: kVK_ANSI_D, modifiers: controlKey | cmdKey),            // dictionary
     ]
 
-    /// Os atalhos do sistema ligados agora (Ajustes do Sistema > Teclado).
+    /// Currently enabled system shortcuts (System Settings > Keyboard).
     static func systemShortcuts() -> Set<KeyShortcut> {
         var out: Unmanaged<CFArray>?
         guard CopySymbolicHotKeys(&out) == noErr, let list = out?.takeRetainedValue() as? [[String: Any]] else { return [] }
@@ -112,7 +112,7 @@ struct KeyShortcut: Equatable, Hashable {
         })
     }
 
-    /// Por que esta combinação não pode ser o atalho de `action`; `nil` quando pode.
+    /// Why this combination cannot be the shortcut for `action`; `nil` if it can.
     func problem(for action: ShortcutAction, others: [ShortcutAction: KeyShortcut], system: Set<KeyShortcut>) -> Problem? {
         let isFunction = Self.functionKeys.contains(code)
         if !isFunction && modifiers & (controlKey | cmdKey) == 0 { return .needsModifier }
@@ -123,7 +123,7 @@ struct KeyShortcut: Equatable, Hashable {
     }
 }
 
-/// O que dá para abrir pelo teclado. Ação nova entra no fim: a posição é o identificador do atalho no sistema.
+/// What can be opened by keyboard. Append new actions: their position is the system shortcut identifier.
 enum ShortcutAction: String, CaseIterable, Identifiable {
     case nook, tray, widgets, messages, agents, clipboard, pocket, terminal, music, calendar, stack
     case capture, shotArea, shotWindow, shotFullscreen, shotPrevious, shotAllInOne, shotTimer, shotRestore
@@ -164,12 +164,12 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .clipboard: kVK_ANSI_6
         case .pocket: kVK_ANSI_8
         case .terminal: kVK_ANSI_7
-        // Os números de 1 a 8 já eram de outras ações: quem usa não perde o que decorou.
+        // Numbers 1 through 8 already belonged to other actions: users keep their familiar shortcuts.
         case .music: kVK_ANSI_9
         case .calendar: kVK_ANSI_0
         case .stack: kVK_ANSI_P
         case .capture: kVK_ANSI_C
-        // Os da captura são os do Printou (⌃⇧), para não reaprender.
+        // Capture shortcuts use the familiar ⌃⇧ modifiers to avoid relearning them.
         case .shotArea: kVK_ANSI_4
         case .shotWindow: kVK_ANSI_5
         case .shotFullscreen: kVK_ANSI_3
@@ -179,7 +179,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         case .shotRestore: kVK_ANSI_0
         case .shotText: kVK_ANSI_7
         case .shotScroll: kVK_ANSI_8
-        // O Printou não tem atalho de fábrica para os ícones.
+        // No default shortcut for desktop icons.
         case .shotDesktopIcons: kVK_ANSI_I
         case .shotHistory: kVK_ANSI_H
         case .shotPin: kVK_ANSI_F
@@ -188,7 +188,7 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         return KeyShortcut(code: code, modifiers: controlKey | (captureAction == nil ? cmdKey : shiftKey))
     }
 
-    /// A captura que este atalho dispara.
+    /// The capture action triggered by this shortcut.
     var captureAction: CaptureAction? {
         switch self {
         case .shotArea: .area
@@ -212,22 +212,22 @@ enum ShortcutAction: String, CaseIterable, Identifiable {
         allCases.first { $0.captureAction == action }
     }
 
-    /// `nil`: sem atalho.
+    /// `nil`: no shortcut.
     func current(_ d: UserDefaults = .standard) -> KeyShortcut? {
-        // O app registra o padrão de cada ação (`Preferences.factory`): valor igual a ele é "não escolhido".
+        // The app registers each action's default (`Preferences.factory`): an equal value means "not selected".
         if let saved = d.string(forKey: prefKey), saved != standard.stored { return KeyShortcut(stored: saved) }
-        // O padrão não toma a combinação que você já gravou em outra ação.
+        // The default does not take a combination already saved for another action.
         return Self.allCases.contains { $0 != self && d.string(forKey: $0.prefKey) == standard.stored } ? nil : standard
     }
 
-    /// Para os textos da interface.
+    /// For interface text.
     var label: String { current()?.label ?? String(localized: "no shortcut") }
 
     static func all(_ d: UserDefaults = .standard) -> [ShortcutAction: KeyShortcut] {
         Dictionary(uniqueKeysWithValues: allCases.compactMap { a in a.current(d).map { (a, $0) } })
     }
 
-    /// A chave geral que liga este atalho (as áreas vão juntas).
+    /// The master toggle for this shortcut (areas follow it too).
     func isEnabled(_ d: UserDefaults = .standard) -> Bool {
         switch self {
         case .clipboard: d.bool(forKey: Pref.clipboardShortcut) && d.bool(forKey: Pref.clipboardHistory)

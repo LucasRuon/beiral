@@ -1,46 +1,46 @@
 import Foundation
 
-/// O que o notch usa de um evento de hook, já traduzido para um vocabulário único (o do Claude Code).
-/// Montado na fila do servidor: só textos curtos chegam à thread principal.
+/// The parts of a hook event used by the notch, normalized to one vocabulary (Claude Code's). Built on the server
+/// queue: only short strings reach the main thread.
 struct HookEvent: Sendable {
     let kind: AgentKind
-    /// SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Notification,
-    /// Response (texto do agente), Stop, Cancelled, SessionEnd, SubagentStart, SubagentStop, TaskCreated.
+    /// SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PermissionRequest, Notification, Response (agent text),
+    /// Stop, Cancelled, SessionEnd, SubagentStart, SubagentStop, TaskCreated.
     let name: String
     let sessionId: String
     let cwd: String
     let prompt: String
     let message: String
-    /// Nome da ferramenta já no formato mostrado ("servidor · ferramenta" para MCP).
+    /// Tool name already formatted for display ("server · tool" for MCP).
     let tool: String?
     let summary: String?
     let step: String?
-    /// Última resposta do agente, quando o evento a traz (inteira, para copiar).
+    /// The agent's latest reply, when included in the event (complete, for copying).
     let reply: String?
-    /// O pedido de permissão inteiro (só em PermissionRequest).
+    /// The entire permission request (PermissionRequest only).
     let detail: ApprovalDetail?
-    /// Perguntas do `AskUserQuestion`, respondíveis pelo notch.
+    /// Questions from `AskUserQuestion`, answerable through the notch.
     let questions: [AgentQuestion]?
-    /// Os argumentos como vieram: voltam ao agente junto com a resposta ou a aprovação do plano.
+    /// Arguments as received: returned to the agent with the answer or plan approval.
     let input: Data?
-    /// Mudança na lista de passos (lista de tarefas ou plano).
+    /// A change to the step list (task list or plan).
     let steps: StepsChange?
-    /// Evento vindo de dentro de um subagente.
+    /// An event from within a subagent.
     let agentId: String?
     let agentType: String?
-    /// No Stop: quantos subagentes ainda rodam em segundo plano (nil = o agente não informa).
+    /// On Stop: how many subagents are still running in the background (nil = not reported by the agent).
     let backgroundSubagents: Int?
-    /// SessionStart depois de compactar o contexto: chega no meio do turno.
+    /// SessionStart after context compaction: arrives mid-turn.
     let midTurn: Bool
-    /// O registro que o agente grava da sessão (é dele que saem modelo, tokens e contexto).
+    /// The agent's session log (the source of model, tokens, and context).
     let transcript: String?
-    /// Onde a sessão roda (terminal, painel do tmux ou app).
+    /// Where the session runs (terminal, tmux pane, or app).
     let terminal: TerminalRef?
-    /// Regra que o próprio agente sugeriu para "Permitir sempre" (só o Claude Code aceita).
+    /// The rule suggested by the agent itself for "Always allow" (supported only by Claude Code).
     let always: PermissionRule?
-    /// O pedido traz argumentos que não sabemos mostrar: o resumo seria só o nome da ferramenta.
+    /// The request contains arguments we cannot display: the summary would contain only the tool name.
     let opaque: Bool
-    /// Aviso de que o agente está parado esperando você (permissão ou pergunta).
+    /// Notification that the agent is idle and waiting for you (permission or question).
     let asks: Bool
 
     init?(_ req: HookRequest) {
@@ -63,15 +63,15 @@ struct HookEvent: Sendable {
         switch kind {
         case .claude, .codex:
             guard let n = str("hook_event_name") else { return nil }
-            // O Esc dispara `Interrupt`, não `Stop`.
+            // Esc triggers `Interrupt`, not `Stop`.
             name = n == "Interrupt" ? "Cancelled" : n
         case .copilot:
             guard let n = str("hook_event_name") else { return nil }
-            // Os outros avisos (tarefa em segundo plano, shell) não pedem nada de você.
+            // Other notifications (background task, shell) ask nothing of you.
             if n == "Notification", !["permission_prompt", "elicitation_dialog"].contains(str("notification_type") ?? "") { return nil }
             name = n
             tool = tool.map(Self.claudeToolName)
-            // O Copilot chama o arquivo de `path`, e os argumentos podem chegar como texto JSON.
+            // Copilot names the file `path`, and arguments may arrive as JSON text.
             if let text = rawInput as? String {
                 input = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] ?? [:]
             }
@@ -80,7 +80,7 @@ struct HookEvent: Sendable {
             guard let n = str("hook_event_name"), obj["subagentType"] == nil else { return nil }
             switch n {
             case "Stop":
-                // O Grok dispara um Stop a mais ao fechar a sessão.
+                // Grok emits an extra Stop when closing the session.
                 if let r = str("reason"), r != "end_turn" { return nil }
                 name = n
             case "StopFailure", "StopCancelled": name = "Cancelled"
@@ -103,13 +103,13 @@ struct HookEvent: Sendable {
             }
             tool = tool.map(Self.claudeToolName)
         case .antigravity:
-            // O nome do evento vem no endereço (o campo no corpo só existe nas versões novas).
+            // The event name comes from the address (the body field exists only in newer versions).
             guard let n = req.event ?? str("hookEventName") else { return nil }
             let call = obj["toolCall"] as? [String: Any]
             switch n {
             case "SessionStart": name = "SessionStart"
             case "PreInvocation":
-                // Roda antes de cada chamada ao modelo; só a primeira do turno é um pedido novo.
+                // Runs before each model call; only the first call in a turn is a new request.
                 if (obj["invocationNum"] as? Int ?? 0) == 0 { name = "UserPromptSubmit"; prompt = str("lastUserInput") ?? "" }
                 else { name = "PreToolUse" }
             case "PostToolUse":
@@ -117,7 +117,7 @@ struct HookEvent: Sendable {
                 tool = (call?["name"] as? String).map(Self.claudeToolName)
                 input = Self.claudeInput(call?["args"] as? [String: Any] ?? [:])
             case "Stop":
-                // Ainda há tarefas em segundo plano: continua trabalhando.
+                // Background tasks are still running: keep working.
                 if obj["fullyIdle"] as? Bool == false { return nil }
                 let why = str("terminationReason") ?? ""
                 name = why == "USER_CANCELED" || why == "ERROR" ? "Cancelled" : "Stop"
@@ -153,13 +153,13 @@ struct HookEvent: Sendable {
         agentType = str("agent_type")
         backgroundSubagents = (obj["background_tasks"] as? [[String: Any]]).map { $0.filter { $0["type"] as? String == "subagent" }.count }
         terminal = req.terminal
-        // O registro do subagente é dele; o que vale é o da sessão.
+        // The subagent has its own transcript; the session transcript is the one that matters.
         transcript = str("transcript_path", "transcriptPath")
         midTurn = name == "SessionStart" && str("source") == "compact"
     }
 
-    /// Evento de um agente que leu os hooks de outro (o Cursor e o Grok leem os do Claude Code; o Grok, os do Cursor).
-    /// Mostrar isso trocaria o nome da sessão, e responder por ali não funciona: fica de fora.
+    /// Event from an agent that read another agent's hooks (Cursor and Grok read Claude Code's; Grok also reads
+    /// Cursor's). Showing it would rename the session, and replying through it does not work, so exclude it.
     static func isForeign(_ obj: [String: Any], kind: AgentKind) -> Bool {
         if kind != .cursor, obj["cursor_version"] != nil { return true }
         if kind != .grok, obj["workspaceRoot"] != nil, obj["hookEventName"] != nil { return true }
@@ -183,7 +183,7 @@ struct HookEvent: Sendable {
         }
     }
 
-    /// O Antigravity escreve os argumentos em PascalCase ("CommandLine", "TargetFile").
+    /// Antigravity writes arguments in PascalCase ("CommandLine", "TargetFile").
     private static func claudeInput(_ args: [String: Any]) -> [String: Any] {
         var out = args
         if let c = args["CommandLine"] { out["command"] = c }
@@ -194,17 +194,17 @@ struct HookEvent: Sendable {
     }
 }
 
-/// "Permitir sempre": as regras de liberação que o Claude Code sugeriu junto com o pedido, devolvidas como vieram.
+/// "Always allow": permission rules Claude Code suggested with the request, returned unchanged.
 struct PermissionRule: Sendable, Equatable {
-    /// JSON da lista `updatedPermissions`.
+    /// JSON for the `updatedPermissions` list.
     let updates: Data
-    /// O que passa a ser liberado e onde ("Bash(npm test) neste projeto"). É o que você lê antes de clicar.
+    /// What will be allowed and where ("Bash(npm test) in this project"). This is what you read before clicking.
     let label: String
 
     init?(suggestions: Any?) {
         var keep: [[String: Any]] = [], parts: [String] = []
         for u in suggestions as? [[String: Any]] ?? [] {
-            // Só liberações de regra: nunca troca o modo de permissão nem mexe nas pastas.
+            // Rule allowances only: never change the permission mode or modify folders.
             guard u["type"] as? String == "addRules", u["behavior"] as? String == "allow",
                   let rules = u["rules"] as? [[String: Any]], !rules.isEmpty else { continue }
             let place: String
@@ -220,20 +220,20 @@ struct PermissionRule: Sendable, Equatable {
             }
             guard texts.count == rules.count else { continue }
             keep.append(u)
-            // O alcance vai junto de cada regra: uma pode valer só na sessão e outra em todos os projetos.
+            // Include the scope with each rule: one may apply only to this session, another to all projects.
             parts.append("\(texts.joined(separator: ", ")) \(place)")
         }
         let label = parts.joined(separator: "; ")
-        // Regra que não cabe na tela não é oferecida: não dá para liberar o que não se lê.
+        // Do not offer rules that do not fit on screen: users cannot approve what they cannot read.
         guard !keep.isEmpty, label.count <= 160, let data = try? JSONSerialization.data(withJSONObject: keep) else { return nil }
         updates = data
         self.label = label
     }
 }
 
-/// O que cada agente espera ler na saída do hook.
+/// What each agent expects in the hook output.
 enum HookReply {
-    /// Decisão de um pedido de permissão. `always` só vale para o Claude Code.
+    /// Decision for a permission request. `always` applies only to Claude Code.
     static func decision(_ kind: AgentKind, allow: Bool, message: String? = nil, always: PermissionRule? = nil,
                          input: Data? = nil, answers: [String: String]? = nil) -> Data {
         var d: [String: Any] = ["behavior": allow ? "allow" : "deny"]
@@ -241,7 +241,7 @@ enum HookReply {
         if allow, kind == .claude, let always, let updates = try? JSONSerialization.jsonObject(with: always.updates) {
             d["updatedPermissions"] = updates
         }
-        // Perguntas e plano só valem com os argumentos de volta (é o que o Claude Code documenta).
+        // Questions and plans require the arguments to be returned (as documented by Claude Code).
         if allow, kind == .claude, let input, var args = (try? JSONSerialization.jsonObject(with: input)) as? [String: Any] {
             if let answers { args["answers"] = answers }
             d["updatedInput"] = args
@@ -250,7 +250,7 @@ enum HookReply {
         return json(out)
     }
 
-    /// Resposta de um Stop que manda o agente continuar com o seu texto.
+    /// A Stop reply that tells the agent to continue with your text.
     static func followUp(_ kind: AgentKind, text: String) -> Data {
         switch kind {
         case .cursor: json(["followup_message": text])
@@ -262,7 +262,7 @@ enum HookReply {
     private static func json(_ o: [String: Any]) -> Data { (try? JSONSerialization.data(withJSONObject: o)) ?? Data() }
 }
 
-/// Textos dos passos e dos pedidos dos agentes.
+/// Text for agent steps and requests.
 enum AgentText {
     static func toolLabel(_ tool: String) -> String {
         if tool.hasPrefix("mcp__") {
@@ -274,11 +274,11 @@ enum AgentText {
 
     static func summary(tool: String, input: [String: Any]) -> String {
         func str(_ k: String) -> String? { (input[k] as? String).flatMap { $0.isEmpty ? nil : $0 } }
-        // Caminho completo (com ~): "Write .zshrc" não pode parecer igual para proj/.zshrc e ~/.zshrc.
+        // Full path (with ~): "Write .zshrc" must look different for proj/.zshrc and ~/.zshrc.
         func file(_ p: String?) -> String? { p.map { line(($0 as NSString).abbreviatingWithTildeInPath, 300) } }
         switch tool {
         case "Bash", "shell", "local_shell", "exec_command":
-            // Vai na frente para nunca ser cortado: o mesmo comando fora do sandbox é outro pedido.
+            // Put this first so it is never truncated: the same command outside the sandbox is a different request.
             let sandbox = input["dangerouslyDisableSandbox"] as? Bool == true ? String(localized: "NO SANDBOX: ") : ""
             if let c = str("command") { return sandbox + line(c, 600) }
             if let arr = input["command"] as? [String] { return sandbox + line(arr.joined(separator: " "), 600) }
@@ -292,7 +292,7 @@ enum AgentText {
         case "WebSearch": return line(str("query") ?? tool, 120)
         case "Task", "Agent": return line(str("description") ?? tool, 120)
         case "apply_patch":
-            // Os arquivos vão na frente (aparecem mesmo num patch cortado); sem o texto do patch não há o que ler.
+            // Files come first (visible even in a truncated patch); without patch text, there is nothing to read.
             guard let patch = str("command") ?? str("input") ?? str("patch")
                     ?? (input["command"] as? [String])?.joined(separator: "\n") else { return tool }
             let marks = ["*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "]
@@ -301,7 +301,7 @@ enum AgentText {
             }
             return line((files.isEmpty ? "" : files.joined(separator: ", ") + " — ") + patch, 600)
         default:
-            // Todos os campos: mostrar só um esconderia o resto do pedido. Sem nenhum texto, não há o que ler.
+            // Include all fields: showing just one would hide the rest of the request. Without text, there is nothing to read.
             guard input.values.contains(where: { ($0 as? String)?.isEmpty == false }) else { return tool }
             let fields = input.keys.sorted().map { key -> String in
                 if let text = input[key] as? String { return "\(key)=\(text)" }
@@ -312,15 +312,15 @@ enum AgentText {
         }
     }
 
-    /// O texto numa linha só e cortado com "…" em `n`. O corte é decidido pelo original: espaços no ponto do
-    /// corte não podem esconder o que vem depois.
+    /// Text on one line, truncated with "…" at `n`. Use the original to decide where to truncate: spaces at the cutoff
+    /// must not hide what follows.
     static func line(_ s: String, _ n: Int) -> String {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         let f = flat(String(t.prefix(n)))
         return t.count > n || f.count > n ? String(f.prefix(n - 1)) + "…" : f
     }
 
-    /// Quebras de linha viram "⏎" e os demais controles (inclusive os que invertem a direção do texto) ficam visíveis.
+    /// Newlines become "⏎", and other control characters (including text direction overrides) become visible.
     static func flat(_ s: String) -> String {
         var out = String.UnicodeScalarView()
         var afterCR = false

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Fotografa a área escolhida enquanto você (ou o Beiral) rola, e costura tudo. Portado do Printou.
+/// Captures the selected area as you (or Beiral) scroll, then stitches the frames together.
 @MainActor
 final class ScrollingCaptureSession {
     final class Model: ObservableObject {
@@ -18,7 +18,7 @@ final class ScrollingCaptureSession {
     private(set) static var current: ScrollingCaptureSession?
 
     private let screen: NSScreen
-    /// Pontos a partir do alto da tela.
+    /// Points from the top of the screen.
     private let rect: CGRect
     private let sRGB: Bool
     private let deliver: (CGImage, CGFloat) -> Void
@@ -27,7 +27,7 @@ final class ScrollingCaptureSession {
     private var stitcher = DirectionalStitcher()
     private var timer: Timer?
     private var scrolling: Task<Void, Never>?
-    /// Quando a rolagem parou porque o mouse se moveu.
+    /// When scrolling stopped because the mouse moved.
     private var stoppedByMouse = Date.distantPast
     private var busy = false
     private var active = true
@@ -52,10 +52,11 @@ final class ScrollingCaptureSession {
         Self.current?.cancel()
         Self.current = self
         let cocoa = screen.cocoaRect(fromTopLeft: rect)
-        // Escurece e trava o resto da tela: só a área escolhida rola.
+        // Dims and locks the rest of the screen: only the selected area scrolls.
         let dim = ScrollDim(screen: screen, hole: cocoa) { [weak self] in self?.cancel() }
         dim.show()
-        // O app de baixo continua com o teclado (dá para rolar por ele): o Esc é pego como atalho enquanto durar.
+        // The underlying app keeps keyboard focus (allowing keyboard scrolling); Esc is intercepted as a shortcut
+        // meanwhile.
         WorkspaceHotKeys.shared.captureEscape { [weak self] in self?.cancel() }
 
         self.dim = dim
@@ -74,7 +75,7 @@ final class ScrollingCaptureSession {
         Task { await captureOnce() }
     }
 
-    /// Fotografa a área e tenta emendar no que já existe.
+    /// Captures the area and attempts to append it to the existing image.
     @discardableResult
     private func captureOnce() async -> ScrollStitcher.AddResult? {
         guard !busy, active else { return nil }
@@ -82,7 +83,7 @@ final class ScrollingCaptureSession {
         defer { busy = false }
         let image: CGImage
         do {
-            // Montada com os painéis já na tela, para eles ficarem fora da foto.
+            // Built after the panels are onscreen so they are excluded from the snapshot.
             if source == nil { source = try await CaptureSource.current(sRGB: sRGB) }
             guard active, let source else { return nil }
             image = try await source.screen(screen, rect, false)
@@ -92,7 +93,7 @@ final class ScrollingCaptureSession {
             failures += 1
             if active, failures >= 5 {
                 CaptureNotice.error(error.localizedDescription)
-                // A tela pode ter sumido: o que já foi costurado não se perde.
+                // The screen may have disappeared: the stitched image is preserved.
                 finish()
             }
             return nil
@@ -120,9 +121,9 @@ final class ScrollingCaptureSession {
         return result
     }
 
-    // MARK: Prévia
+    // MARK: Preview
 
-    /// À direita da área, ou à esquerda quando não cabe.
+    /// To the right of the area, or to the left if it does not fit.
     private func makePreview(near cocoa: CGRect) -> CaptureChromePanel {
         let visible = screen.visibleFrame
         let box = CGSize(width: Self.previewBox.width, height: min(max(cocoa.height, 200), max(200, visible.height - 160)))
@@ -171,7 +172,7 @@ final class ScrollingCaptureSession {
         return panel
     }
 
-    /// Fora da thread principal; se chegar outro quadro no meio, repete.
+    /// Off the main thread; repeats if another frame arrives in the meantime.
     private func refreshPreview() {
         guard active else { return }
         if previewBusy { previewDirty = true; return }
@@ -187,10 +188,10 @@ final class ScrollingCaptureSession {
         }
     }
 
-    // MARK: Rolagem automática
+    // MARK: Automatic scrolling
 
-    /// Quando a rolagem automática desiste: três quadros iguais são o fim da página; três sem alinhar, um conteúdo
-    /// que não dá para costurar; trechos em branco têm mais paciência.
+    /// When automatic scrolling gives up: three identical frames mean the page ended; three unaligned frames mean
+    /// content cannot be stitched; blank regions get more time.
     struct AutoScrollGate: Equatable {
         enum Step: Equatable { case go, sideways, finish, stopLost }
         private var still = 0, blank = 0, lost = 0
@@ -203,7 +204,7 @@ final class ScrollingCaptureSession {
             if lost >= 3 { return .stopLost }
             if result == .full || blank >= 10 { return .finish }
             guard still >= 3 else { return .go }
-            // Para baixo nada andou desde o começo: a área pode rolar só de lado.
+            // No downward movement since the start: the area may only scroll horizontally.
             guard undecided, !sideways else { return .finish }
             sideways = true
             still = 0
@@ -216,9 +217,9 @@ final class ScrollingCaptureSession {
             stopAutoScroll(Self.idleStatus)
             return
         }
-        // Quem ia clicar em "Parar" move o mouse, a rolagem para antes, e o clique não pode religá-la.
+        // Moving the mouse toward "Stop" stops scrolling first; the click must not turn it back on.
         guard Date().timeIntervalSince(stoppedByMouse) > 1 else { return }
-        // Na tela de mentira a "rolagem" é do próprio desenho: nada é enviado ao sistema.
+        // On the fake screen, the drawing itself "scrolls": nothing is sent to the system.
         guard CaptureSource.isFake || AXIsProcessTrusted() else {
             model.status = String(localized: "To scroll by itself, turn on Beiral in Accessibility.")
             NSWorkspace.shared.open(AppPermission.accessibility.settingsURL)
@@ -241,7 +242,7 @@ final class ScrollingCaptureSession {
         if !CaptureSource.isFake { CGWarpMouseCursorPosition(center) }
         var gate = AutoScrollGate()
         while active, !Task.isCancelled {
-            // Mexeu o mouse: você retomou o controle, e a rolagem para.
+            // Mouse moved: the user has taken control again, so scrolling stops.
             if !CaptureSource.isFake, let now = CGEvent(source: nil)?.location, hypot(now.x - center.x, now.y - center.y) > 30 {
                 stoppedByMouse = Date()
                 stopAutoScroll(String(localized: "Stopped: you moved the mouse."))
@@ -271,12 +272,12 @@ final class ScrollingCaptureSession {
         }
     }
 
-    // MARK: Fim
+    // MARK: Finish
 
     func finish() {
         guard active else { return }
         stop()
-        // Montar uma imagem grande leva tempo: fora da thread principal.
+        // Assembling a large image takes time: runs off the main thread.
         let stitcher = stitcher, scale = scale, deliver = deliver
         Task {
             guard let image = await Task.detached(priority: .userInitiated, operation: { stitcher.render() }).value else {
@@ -349,7 +350,7 @@ final class ScrollingCaptureSession {
                     .padding(.horizontal, 16).padding(.vertical, 8)
                     .glassEffect(.regular, in: .capsule)
 
-                    // Desenhados à mão: o estilo de vidro do sistema fica apagado num painel que não é a janela ativa.
+                    // Drawn by hand: the system glass style looks faded in a panel that is not the active window.
                     button(model.autoScrolling ? String(localized: "Stop") : String(localized: "Auto Scroll"), auto)
                         .help("Scrolls to the end of the page (requires Accessibility)")
                     button(String(localized: "Cancel"), cancel)
@@ -372,7 +373,7 @@ final class ScrollingCaptureSession {
     }
 }
 
-/// Contorno tracejado da área; não recebe cliques.
+/// Dashed outline of the area; does not receive clicks.
 private final class ScrollBorder: CaptureChromePanel {
     init(cocoaRect: CGRect) {
         let frame = cocoaRect.insetBy(dx: -4, dy: -4)
@@ -401,7 +402,7 @@ private final class ScrollBorder: CaptureChromePanel {
     }
 }
 
-/// Quatro faixas escuras em volta da área, que fica livre para receber a rolagem. Esc cancela.
+/// Four dark strips around the area, which remains free to receive scrolling. Esc cancels.
 @MainActor
 private final class ScrollDim {
     private var strips: [Strip] = []
@@ -420,7 +421,7 @@ private final class ScrollDim {
             strip.isOpaque = false
             strip.backgroundColor = NSColor.black.withAlphaComponent(0.45)
             strip.hasShadow = false
-            strip.level = NSWindow.Level(rawValue: 20) // acima dos apps, abaixo da barra de menus e dos controles
+            strip.level = NSWindow.Level(rawValue: 20) // above apps, below the menu bar and controls
             strip.isReleasedWhenClosed = false
             strip.hidesOnDeactivate = false
             strip.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -430,7 +431,7 @@ private final class ScrollDim {
         }
     }
 
-    /// Sem pegar o teclado: ele continua no app que vai rolar.
+    /// Does not take keyboard focus: it stays with the app being scrolled.
     func show() { strips.forEach { $0.orderFrontRegardless() } }
 
     func orderOut() { strips.forEach { $0.orderOut(nil) } }
@@ -440,7 +441,7 @@ private final class ScrollDim {
         override func cancelOperation(_ sender: Any?) { onEscape?() }
     }
 
-    /// Engole cliques e rolagem fora da área.
+    /// Swallows clicks and scrolling outside the area.
     private final class Swallow: NSView {
         override var acceptsFirstResponder: Bool { true }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }

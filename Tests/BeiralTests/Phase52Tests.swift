@@ -2,7 +2,7 @@ import AppKit
 import Testing
 @testable import Beiral
 
-/// Bandeja com a Lixeira trocada por uma pasta do teste.
+/// Shelf with Trash replaced by a test folder.
 @MainActor private struct Shelf {
     let dir = TempDir()
     var tray: URL { dir.url.appendingPathComponent("Tray", isDirectory: true) }
@@ -25,14 +25,14 @@ import Testing
 @Suite struct TrayContentTests {
     let dir = TempDir()
 
-    @Test func textoSoltoSaiComoTexto() throws {
+    @Test func droppedTextIsDeliveredAsText() throws {
         let url = try #require(TrayDrop.write(text: "Comprar pão\ne leite", into: dir.url))
         guard case .text(let text) = TrayContent(url) else { Issue.record("não voltou como texto"); return }
         #expect(text == "Comprar pão\ne leite")
         #expect(TrayContent(url).writer is NSString)
     }
 
-    @Test func linkSoltoSaiComoLink() throws {
+    @Test func droppedLinkIsDeliveredAsALink() throws {
         let link = URL(string: "https://exemplo.com/artigo?a=1")!
         for url in [try #require(TrayDrop.writeLink(link, title: "Artigo", into: dir.url)),
                     try #require(TrayDrop.write(text: " https://exemplo.com/artigo?a=1 ", into: dir.url))] {
@@ -41,20 +41,20 @@ import Testing
         }
     }
 
-    @Test func arquivoDeQuemSoltouContinuaArquivo() {
+    @Test func droppedFileRemainsAFile() {
         for url in [dir.write("notas.txt", "oi"), dir.write("site.webloc", "x")] {
             guard case .file(let out) = TrayContent(url) else { Issue.record("virou texto ou link"); continue }
             #expect(out == url)
         }
     }
 
-    @Test func oQuadroLeSoOComecoDoTexto() throws {
+    @Test func boardReadsOnlyTheStartOfTheText() throws {
         let url = try #require(TrayDrop.write(text: String(repeating: "ação ", count: 2000), into: dir.url))
         guard case .text(let head) = TrayFace(url) else { Issue.record("não é texto"); return }
         #expect(head.hasPrefix("ação ação") && head.utf8.count <= 1030)
     }
 
-    @Test func aOrigemAcompanhaCopiaERenomeacao() throws {
+    @Test func sourceTracksCopyingAndRenaming() throws {
         let url = try #require(TrayDrop.write(text: "segue junto", into: dir.url))
         let copy = dir.url.appendingPathComponent("outra.txt")
         try FileManager.default.copyItem(at: url, to: copy)
@@ -62,14 +62,14 @@ import Testing
         #expect(TrayOrigin.of(renamed) == .text)
     }
 
-    @Test func areaDeTransferenciaDeArrasto() {
+    @Test func dragPasteboardProvidesContent() {
         let pb = NSPasteboard(name: NSPasteboard.Name("beiral-teste-\(UUID().uuidString)"))
         defer { pb.releaseGlobally() }
         pb.declareTypes([.string, .rtf], owner: nil)
         pb.setString("título em negrito", forType: .string)
         pb.setData(Data("{\\rtf1 x}".utf8), forType: .rtf)
         #expect(TrayDrop.styledText(on: pb) == "título em negrito")
-        // Só o marcador de um anexo: é a imagem que interessa.
+        // Only an attachment marker: the image is what matters.
         pb.setString("\u{FFFC}", forType: .string)
         #expect(TrayDrop.styledText(on: pb) == nil)
         pb.declareTypes([.string], owner: nil)
@@ -79,21 +79,21 @@ import Testing
 }
 
 @Suite struct TrayIndexTests {
-    @Test func pilhaApareceOndeEstaOMaisNovo() {
+    @Test func stackAppearsAtTheNewestItem() {
         var index = TrayIndex()
         index.stack(["c", "a"])
         #expect(index.groups(["a", "b", "c", "d"]) == [["c", "a"], ["b"], ["d"]])
-        // Quem sumiu da pasta sai do grupo.
+        // Items missing from the folder leave the group.
         #expect(index.groups(["b", "c"]) == [["b"], ["c"]])
     }
 
-    @Test func empilharFixarRenomearEPodar() {
+    @Test func itemsCanBeStackedPinnedRenamedAndPruned() {
         var index = TrayIndex()
         index.stack(["a", "b"])
         index.pinned = ["c"]
         index.stack(["b", "c"])
-        #expect(index.stacks == [["b", "c"]])      // "a" ficou sozinho: deixa de ser pilha
-        #expect(index.pinned == ["b", "c"])        // uma fixada fixa a pilha
+        #expect(index.stacks == [["b", "c"]])      // "a" is alone: no longer a stack
+        #expect(index.pinned == ["b", "c"])        // pinning one item pins the stack
         index.rename("b", to: "z")
         #expect(index.stacks == [["z", "c"]] && index.pinned == ["z", "c"])
         index.prune(keeping: ["c"])
@@ -106,7 +106,7 @@ import Testing
 @Suite @MainActor struct TrayShelfTests {
     private let shelf = Shelf()
 
-    @Test func fixadoResisteAEsvaziarESobreviveAReabrir() {
+    @Test func pinnedItemSurvivesClearingAndReopening() {
         shelf.file("a.txt"); shelf.file("b.txt")
         let store = shelf.store()
         store.togglePin(shelf.entry(store, "a.txt"))
@@ -118,7 +118,7 @@ import Testing
         #expect(store.items.isEmpty)
     }
 
-    @Test func restaurarTrazOLoteComPilha() {
+    @Test func restorationIncludesTheBatchAndStack() {
         shelf.file("a.txt"); shelf.file("b.txt"); shelf.file("c.txt")
         let store = shelf.store()
         store.selection = [shelf.entry(store, "a.txt").id, shelf.entry(store, "b.txt").id]
@@ -126,7 +126,7 @@ import Testing
         #expect(store.entries.count == 2)
         store.clear()
         #expect(store.items.isEmpty && store.canRestore)
-        // Um nome ocupado nesse meio tempo não sobrescreve nada.
+        // A name taken in the meantime does not cause an overwrite.
         shelf.file("a.txt")
         store.reload()
         store.restoreLastRemoved()
@@ -135,7 +135,7 @@ import Testing
         #expect(!store.canRestore)
     }
 
-    @Test func restaurarMantemAOrdem() {
+    @Test func restorationPreservesOrder() {
         for name in ["a.txt", "b.txt", "c.txt", "d.txt"] { shelf.file(name) }
         let store = shelf.store()
         let before = store.items.map(\.name)
@@ -144,7 +144,7 @@ import Testing
         #expect(store.items.map(\.name) == before)
     }
 
-    @Test func restaurarUmDaPilhaDevolveAPilhaInteira() {
+    @Test func restoringOneStackItemRestoresTheWholeStack() {
         shelf.file("a.txt"); shelf.file("b.txt")
         let store = shelf.store()
         store.stack(store.items.map(\.url))
@@ -155,7 +155,7 @@ import Testing
         #expect(store.entries.count == 1 && store.entries[0].isStack && store.entries[0].pinned)
     }
 
-    @Test func removerOQueJaSumiuLimpaOQuadro() {
+    @Test func removingMissingContentClearsTheBoard() {
         shelf.file("a.txt")
         let store = shelf.store()
         try! FileManager.default.removeItem(at: store.items[0].url)
@@ -163,7 +163,7 @@ import Testing
         #expect(store.items.isEmpty && !store.canRestore)
     }
 
-    @Test func separarERenomearMantemOIndice() {
+    @Test func splittingAndRenamingPreserveTheIndex() {
         shelf.file("a.txt"); shelf.file("b.txt")
         let store = shelf.store()
         store.stack(store.items.map(\.url))
@@ -176,7 +176,7 @@ import Testing
         #expect(shelf.entry(store, "z.txt").pinned)
     }
 
-    @Test func arrastarUmSelecionadoLevaTodos() {
+    @Test func draggingASelectedItemIncludesAllSelectedItems() {
         shelf.file("a.txt"); shelf.file("b.txt"); shelf.file("c.txt")
         let store = shelf.store()
         let a = shelf.entry(store, "a.txt")
@@ -186,7 +186,7 @@ import Testing
         #expect(store.dragItems(for: shelf.entry(store, "b.txt")).map(\.name) == ["b.txt"])
     }
 
-    @Test func promessaInterrompidaVaiParaALixeira() {
+    @Test func interruptedPromiseMovesToTrash() {
         shelf.file(".promised/x/foto.jpg")
         _ = shelf.store()
         #expect(!FileManager.default.fileExists(atPath: shelf.tray.appendingPathComponent(".promised").path))
@@ -195,18 +195,18 @@ import Testing
 }
 
 @Suite @MainActor struct FilePromiseTests {
-    @Test func loteFechaQuandoTodasRespondem() {
+    @Test func batchClosesWhenAllRequestsRespond() {
         var batches: [[String]] = []
         let batch = PromiseBatch(count: 2) { batches.append($0.map(\.lastPathComponent)) }
         batch.received(URL(fileURLWithPath: "/t/b.jpg"), from: 1)
-        batch.received(URL(fileURLWithPath: "/t/c.jpg"), from: 1)   // uma promessa pode entregar mais de um
+        batch.received(URL(fileURLWithPath: "/t/c.jpg"), from: 1)   // one promise can deliver more than one file
         #expect(batches.isEmpty)
-        batch.received(nil, from: 0)                                 // erro não trava o lote
-        batch.received(URL(fileURLWithPath: "/t/d.jpg"), from: 0)   // atrasado não dispara de novo
+        batch.received(nil, from: 0)                                 // an error does not stall the batch
+        batch.received(URL(fileURLWithPath: "/t/d.jpg"), from: 0)   // a late result does not trigger it again
         #expect(batches == [["b.jpg", "c.jpg"]])
     }
 
-    @Test func promessaAntigaEsperaTodosOsArquivos() {
+    @Test func legacyPromiseWaitsForAllFiles() {
         var batches: [[String]] = []
         let batch = PromiseBatch(count: 1) { batches.append($0.map(\.lastPathComponent)) }
         batch.expect(2, from: 0)
@@ -216,7 +216,7 @@ import Testing
         #expect(batches == [["a.pdf", "b.pdf"]])
     }
 
-    @Test func recebidoSaiDaEsperaSemSobrescrever() throws {
+    @Test func receivedFileLeavesPendingStateWithoutOverwriting() throws {
         let dir = TempDir()
         dir.write("Tray/foto.jpg", "antiga")
         let tray = dir.url.appendingPathComponent("Tray")
@@ -227,7 +227,7 @@ import Testing
         #expect(TrayOrigin.of(link) == .link)
     }
 
-    @Test func oNotchAceitaArrastoSoDePromessa() {
+    @Test func notchAcceptsFilePromiseOnlyDrags() {
         #expect(FilePromises.dropTypes.map(\.identifier).contains("com.apple.pasteboard.promised-file-url"))
         #expect(TrayDrop.notchTypes.contains(FilePromises.dropTypes[0]))
     }

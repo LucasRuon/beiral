@@ -4,8 +4,8 @@ import ImageIO
 import PDFKit
 import UniformTypeIdentifiers
 
-/// Conversão de arquivos para o Converter do Tray: imagens (ImageIO), PDF (PDFKit), documentos de texto (AppKit)
-/// e áudio/vídeo (AVFoundation). Tudo roda fora da thread principal e nada sai do Mac.
+/// File conversion for the Shelf converter: images (ImageIO), PDF (PDFKit), text documents (AppKit), and
+/// audio/video (AVFoundation). Everything runs off the main thread and stays on the Mac.
 enum FileConverter {
     enum Target: String, CaseIterable, Identifiable {
         case png, jpeg, heic, tiff, pdf, mp4, mov, m4a, wav, docx, rtf, txt, webp, gif
@@ -42,7 +42,7 @@ enum FileConverter {
         }
     }
 
-    /// Quanto reduzir o resultado. Vale para imagens, páginas de PDF e vídeo.
+    /// How much to reduce the output. Applies to images, PDF pages, and video.
     enum Quality: String, CaseIterable, Identifiable {
         case high, medium, small
         var id: String { rawValue }
@@ -53,7 +53,7 @@ enum FileConverter {
             case .small: String(localized: "small.feminine", defaultValue: "Small")
             }
         }
-        /// Maior lado da imagem, em pixels (`nil` = como está).
+        /// Longest image edge in pixels (`nil` = unchanged).
         var maxPixels: Int? {
             switch self {
             case .high: nil
@@ -98,13 +98,13 @@ enum FileConverter {
 
     enum Kind { case image, pdf, video, audio, document }
 
-    /// HTML fica de fora de propósito: o leitor do sistema baixaria o que a página referencia.
+    /// HTML is deliberately excluded: the system reader would download resources referenced by the page.
     private static let documentTypes: [String: NSAttributedString.DocumentType] = [
         "docx": .officeOpenXML, "doc": .docFormat, "rtf": .rtf, "rtfd": .rtfd, "odt": .openDocument,
         "txt": .plain, "md": .plain, "markdown": .plain,
     ]
 
-    /// PDF maior que isto viraria centenas de arquivos no Tray.
+    /// A PDF larger than this would produce hundreds of files in the Shelf.
     static let maxPages = 100
 
     static func kind(of url: URL) -> Kind? {
@@ -119,7 +119,7 @@ enum FileConverter {
         return nil
     }
 
-    /// Formatos que fazem sentido para este arquivo. O próprio formato só aparece quando a qualidade reduz o tamanho.
+    /// Suitable formats for this file. Its own format appears only when the quality setting reduces its size.
     static func targets(for url: URL, quality: Quality = .high) -> [Target] {
         guard let kind = kind(of: url) else { return [] }
         let all: [Target] = switch kind {
@@ -134,21 +134,21 @@ enum FileConverter {
         return all.filter { $0.utType != own || (shrinks && $0 != .pdf) }
     }
 
-    /// Alvos em comum entre vários arquivos.
+    /// Common targets for multiple files.
     static func commonTargets(for urls: [URL], quality: Quality = .high) -> [Target] {
         guard var common = urls.first.map({ targets(for: $0, quality: quality) }) else { return [] }
         for u in urls.dropFirst() { let t = targets(for: u, quality: quality); common = common.filter { t.contains($0) } }
         return common
     }
 
-    /// Formato que depende de uma ferramenta já instalada: `missing` diz o que falta, para aparecer no menu.
+    /// A format that requires an installed tool: `missing` describes what is missing for display in the menu.
     struct External: Identifiable, Equatable {
         let target: Target
         var missing: String?
         var id: String { target.rawValue }
     }
 
-    /// WebP (cwebp e gif2webp) para imagens e GIF (ffmpeg) para vídeos.
+    /// WebP (cwebp and gif2webp) for images and GIF (ffmpeg) for videos.
     static func external(for urls: [URL], find: (String) -> URL? = { Tools.find($0) }) -> [External] {
         guard !urls.isEmpty else { return [] }
         let kinds = urls.map { kind(of: $0) }
@@ -168,23 +168,22 @@ enum FileConverter {
         return []
     }
 
-    /// Os botões do cartão de conversão: o que todos os arquivos aceitam, numa ordem fixa, e o que depende de
-    /// ferramenta (`missing` explica o botão apagado).
+    /// Conversion card buttons: formats supported by all files, in a fixed order, plus those requiring a tool
+    /// (`missing` explains the disabled button).
     static func choices(for urls: [URL], quality: Quality = .high, find: (String) -> URL? = { Tools.find($0) }) -> [External] {
         let all = commonTargets(for: urls, quality: quality).map { External(target: $0) } + external(for: urls, find: find)
         let order: [Target] = [.png, .jpeg, .heic, .webp, .tiff, .pdf, .mp4, .mov, .gif, .m4a, .wav, .docx, .rtf, .txt]
         return all.sorted { order.firstIndex(of: $0.target)! < order.firstIndex(of: $1.target)! }
     }
 
-    /// Várias imagens e PDFs podem virar um PDF só.
+    /// Multiple images and PDFs can become a single PDF.
     static func canMerge(_ urls: [URL]) -> Bool {
         urls.count > 1 && urls.allSatisfy { let k = kind(of: $0); return k == .image || k == .pdf }
     }
 
-    // MARK: Entrada
+    // MARK: Input
 
-    /// Converte e devolve os arquivos novos (um por página no caso de PDF para imagem), ao lado do original
-    /// ou em `directory`.
+    /// Converts and returns new files (one per page for PDF to image), beside the original or in `directory`.
     static func convert(_ src: URL, to target: Target, quality: Quality = .high, into directory: URL? = nil) async throws -> [URL] {
         guard let kind = kind(of: src) else { throw Failure.unsupported }
         let base = src.deletingPathExtension().lastPathComponent
@@ -206,8 +205,8 @@ enum FileConverter {
         }
     }
 
-    /// Junta imagens e PDFs num PDF único, na ordem dos nomes (como no Finder: "p2" antes de "p10"). O Tray lista
-    /// do mais novo para o mais antigo, o que sairia de trás para a frente.
+    /// Merges images and PDFs into one PDF, sorted by name (like Finder: "p2" before "p10"). The Shelf lists newest
+    /// first, which would reverse the order.
     static func merge(_ unordered: [URL], quality: Quality = .high, into directory: URL? = nil) async throws -> URL {
         let urls = unordered.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
         guard let first = urls.first else { throw Failure.unsupported }
@@ -234,8 +233,8 @@ enum FileConverter {
         return made[0]
     }
 
-    /// Grava numa pasta temporária e só então move para o destino, sem sobrescrever: falha no meio não deixa
-    /// arquivo pela metade.
+    /// Writes to a temporary folder, then moves to the destination without overwriting: a failure midway leaves no
+    /// partial files.
     static func staged(into directory: URL, _ make: (URL) async throws -> [URL]) async throws -> [URL] {
         let fm = FileManager.default
         let work = fm.temporaryDirectory.appendingPathComponent("Beiral-convert/\(UUID().uuidString)", isDirectory: true)
@@ -256,7 +255,7 @@ enum FileConverter {
         return moved
     }
 
-    // MARK: Imagens
+    // MARK: Images
 
     private static func imageSource(_ url: URL) throws -> (source: CGImageSource, props: [CFString: Any]) {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), CGImageSourceGetCount(source) > 0,
@@ -264,7 +263,7 @@ enum FileConverter {
         return (source, props)
     }
 
-    /// A imagem com a orientação da câmera já aplicada e o maior lado limitado.
+    /// The image with camera orientation applied and its longest edge limited.
     private static func oriented(_ source: CGImageSource, props: [CFString: Any], maxPixels: Int?) throws -> CGImage {
         let w = props[kCGImagePropertyPixelWidth] as? Int ?? 0, h = props[kCGImagePropertyPixelHeight] as? Int ?? 0
         let side = min(maxPixels ?? .max, max(w, h))
@@ -280,7 +279,7 @@ enum FileConverter {
         ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
     }
 
-    /// JPEG não tem transparência: sem isto o fundo transparente sairia preto.
+    /// JPEG has no transparency: without this, transparent backgrounds would turn black.
     private static func onWhite(_ image: CGImage) throws -> CGImage {
         guard hasAlpha(image) else { return image }
         let ctx = try bitmap(width: image.width, height: image.height)
@@ -310,7 +309,7 @@ enum FileConverter {
     private static func convertImage(_ src: URL, to target: Target, quality: Quality, dst: URL) throws {
         let (source, props) = try imageSource(src)
         let transparent = props[kCGImagePropertyHasAlpha] as? Bool ?? false
-        // Sem reduzir, leva junto os metadados (data, local, orientação) do original.
+        // Without downscaling, preserves the original metadata (date, location, orientation).
         if quality == .high, !(target == .jpeg && transparent) {
             guard let dest = CGImageDestinationCreateWithURL(dst as CFURL, target.utType.identifier as CFString, 1, nil)
             else { throw Failure.unsupported }
@@ -323,11 +322,11 @@ enum FileConverter {
         }
     }
 
-    /// Uma imagem numa página de PDF do tamanho dela (no máximo o comprimento de uma folha A4).
+    /// An image on a PDF page matching its size (up to the length of an A4 sheet).
     private static func imagePDF(_ src: URL, quality: Quality, to dst: URL) throws {
         let (source, props) = try imageSource(src)
         var image = try oriented(source, props: props, maxPixels: quality.maxPixels)
-        // Reduzida, a página leva um JPEG (o Quartz o embute como está); no original, sem perdas.
+        // At reduced quality, the page contains a JPEG (Quartz embeds it as is); at original quality, it is lossless.
         if quality != .high {
             let data = NSMutableData()
             guard let dest = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { throw Failure.unsupported }
@@ -355,20 +354,20 @@ enum FileConverter {
 
     private static func webP(_ src: URL, quality: Quality, work: URL, dst: URL) async throws {
         let q = String(Int((quality.compression * 100).rounded()))
-        // O GIF vai direto, para continuar animado.
+        // Passes the GIF directly to preserve animation.
         if src.pathExtension.lowercased() == "gif" {
             try await Tools.run(tool("gif2webp"), ["-lossy", "-q", q, src.path, "-o", dst.path], failure: String(localized: "Failed to write WebP"))
             return
         }
         let encoder = try tool("cwebp")
-        // O cwebp não lê HEIC nem aplica a orientação da câmera: recebe um PNG já pronto.
+        // cwebp cannot read HEIC or apply camera orientation: it receives a prepared PNG.
         let (source, props) = try imageSource(src)
         let png = work.appendingPathComponent("entrada-\(UUID().uuidString).png")
         try write(try oriented(source, props: props, maxPixels: quality.maxPixels), as: .png, quality: quality, to: png)
         try await Tools.run(encoder, ["-quiet", "-q", q, png.path, "-o", dst.path], failure: String(localized: "Failed to write WebP"))
     }
 
-    /// GIF longo ocupa centenas de MB: melhor recusar do que cortar o vídeo sem avisar.
+    /// Long GIFs take hundreds of MB: reject them rather than silently truncate the video.
     static let maxGIFSeconds = 60.0
 
     private static func videoGIF(_ src: URL, quality: Quality, work: URL, dst: URL) async throws {
@@ -378,9 +377,9 @@ enum FileConverter {
         }
         let width = quality == .high ? 960 : (quality == .medium ? 640 : 480)
         let frames = "fps=12,scale='min(\(width),iw)':-2:flags=lanczos"
-        // Só arquivos locais: uma lista de reprodução disfarçada de vídeo não busca nada na rede.
+        // Local files only: a playlist disguised as a video cannot fetch anything over the network.
         let input = ["-nostdin", "-loglevel", "error", "-protocol_whitelist", "file", "-i", src.path]
-        // Em duas passadas: numa só, o ffmpeg guarda todos os quadros na memória até a paleta ficar pronta.
+        // Two passes: in a single pass, ffmpeg holds every frame in memory until the palette is ready.
         let palette = work.appendingPathComponent("paleta-\(UUID().uuidString).png")
         try await Tools.run(ffmpeg, input + ["-vf", "\(frames),palettegen", palette.path], failure: String(localized: "Failed to write GIF"))
         try await Tools.run(ffmpeg, input + ["-protocol_whitelist", "file", "-i", palette.path,
@@ -424,7 +423,7 @@ enum FileConverter {
         try text.write(to: dst, atomically: false, encoding: .utf8)
     }
 
-    // MARK: Documentos
+    // MARK: Documents
 
     private static func readDocument(_ src: URL) throws -> (text: NSAttributedString, paper: CGSize?) {
         guard let type = documentTypes[src.pathExtension.lowercased()] else { throw Failure.unsupported }
@@ -435,7 +434,7 @@ enum FileConverter {
                 ?? (try? String(contentsOf: src, encoding: .windowsCP1252)) else { throw Failure.failed(String(localized: "Couldn’t read the text")) }
             return (NSAttributedString(string: s, attributes: [.font: NSFont(name: "Helvetica", size: 11) ?? .systemFont(ofSize: 11)]), nil)
         }
-        // O tipo vai explícito: sem ele o sistema poderia tratar o conteúdo como HTML e buscar coisas na rede.
+        // Specifies the type explicitly: otherwise the system could treat the content as HTML and fetch network resources.
         var attributes: NSDictionary?
         let text = try NSAttributedString(url: src, options: [.documentType: type], documentAttributes: &attributes)
         return (text, (attributes?[NSAttributedString.DocumentAttributeKey.paperSize] as? NSValue)?.sizeValue)
@@ -454,7 +453,7 @@ enum FileConverter {
         }
     }
 
-    /// Pagina o texto em folhas (A4 se o documento não disser o tamanho).
+    /// Paginates text onto sheets (A4 if the document does not specify a size).
     static func textPDF(_ text: NSAttributedString, paper: CGSize?, to dst: URL, limit: Int = 2000) throws {
         let page = paper.flatMap { $0.width > 200 && $0.height > 200 ? $0 : nil } ?? CGSize(width: 595, height: 842)
         let margin: CGFloat = 56
@@ -470,11 +469,11 @@ enum FileConverter {
             layout.addTextContainer(container)
             containers.append(container)
             let range = layout.glyphRange(for: container)
-            // Algo que não cabe em página nenhuma (imagem enorme): para em vez de criar folhas sem fim.
+            // Something cannot fit on any page (a huge image): stop instead of creating endless sheets.
             if range.length == 0 { break }
             laid = NSMaxRange(range)
         } while laid < layout.numberOfGlyphs && containers.count < limit
-        // Melhor falhar do que entregar um PDF cortado como se estivesse inteiro.
+        // Fail rather than return a truncated PDF as if it were complete.
         guard laid >= layout.numberOfGlyphs else { throw Failure.failed(String(localized: "Document too large to become a complete PDF")) }
 
         var box = CGRect(origin: .zero, size: page)
@@ -494,7 +493,7 @@ enum FileConverter {
         ctx.closePDF()
     }
 
-    // MARK: Áudio e vídeo
+    // MARK: Audio and video
 
     private static func export(_ src: URL, to target: Target, quality: Quality, dst: URL) async throws {
         let preset = target == .m4a ? AVAssetExportPresetAppleM4A : quality.videoPreset
@@ -504,7 +503,7 @@ enum FileConverter {
         catch { throw Failure.failed(error.localizedDescription) }
     }
 
-    /// PCM de 16 bits, lido e gravado em blocos.
+    /// 16-bit PCM, read and written in chunks.
     private static func writeWAV(_ src: URL, to dst: URL) throws {
         let input = try AVAudioFile(forReading: src)
         let format = input.processingFormat

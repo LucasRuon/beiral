@@ -1,18 +1,18 @@
 import AppKit
 import CoreAudio
 
-/// Um app que está tocando (ou que tem volume ajustado), com os processos de áudio dele.
+/// An app playing audio (or with adjusted volume), along with its audio processes.
 struct AudioApp: Identifiable, Equatable {
     let id: String
     let name: String
     var objects: [AudioObjectID]
     var playing: Bool
-    /// Aparelhos (UID) em que o app está tocando.
+    /// Devices (UIDs) on which the app is playing.
     var devices: [String] = []
 }
 
-/// Permissão "Gravação de Áudio do Sistema". Não há API pública para consultá-la, e silenciar um app sem ela
-/// deixaria o app mudo; a consulta usa o TCC (privado) e, se ele sumir, o volume por app fica indisponível.
+/// "System Audio Recording" permission. No public API can query it, and muting an app without it would leave the
+/// app silent; query private TCC instead. If it disappears, per-app volume becomes unavailable.
 enum AudioCapturePermission {
     enum Status { case granted, denied, notAsked, unavailable }
 
@@ -41,8 +41,8 @@ enum AudioCapturePermission {
     }
 }
 
-/// Volume por app. Só existe tap para quem está abaixo de 100% e tocando agora: em 100% o som nem passa pelo
-/// Beiral, e a permissão só é pedida no primeiro ajuste.
+/// Per-app volume. Only apps playing below 100% have taps: at 100%, audio bypasses Beiral, and permission is
+/// requested only on the first adjustment.
 @MainActor
 final class AppVolumeService: ObservableObject {
     static let shared = AppVolumeService()
@@ -50,7 +50,7 @@ final class AppVolumeService: ObservableObject {
     @Published private(set) var apps: [AudioApp] = []
     @Published private(set) var volumes: [String: Double]
     @Published private(set) var permission = AudioCapturePermission.Status.notAsked
-    /// Apps em que o tap não pôde ser criado.
+    /// Apps for which a tap could not be created.
     @Published private(set) var failed: Set<String> = []
 
     private let defaults: UserDefaults
@@ -73,10 +73,10 @@ final class AppVolumeService: ObservableObject {
             .filter { $0.value >= 0 && $0.value < 1 }
     }
 
-    /// A barra é linear e o ouvido não: o ganho segue o quadrado.
+    /// The slider is linear but hearing is not: gain follows the square.
     nonisolated static func gain(for volume: Double) -> Float { Float(min(max(volume, 0), 1) * min(max(volume, 0), 1)) }
 
-    /// Quem aparece no widget: os que tocam e os que têm ajuste, em ordem de nome.
+    /// Apps shown in the widget: those playing or with an adjustment, sorted by name.
     nonisolated static func listed(_ apps: [AudioApp], volumes: [String: Double]) -> [AudioApp] {
         apps.filter { $0.playing || volumes[$0.id] != nil }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
@@ -86,10 +86,10 @@ final class AppVolumeService: ObservableObject {
 
     func volume(of id: String) -> Double { volumes[id] ?? 1 }
 
-    /// No início do app: quem já tinha ajuste volta a valer assim que tocar.
+    /// At launch: saved adjustments take effect as soon as the apps play.
     func start() {
         enabled = WidgetKind.volume.isEnabled
-        // Widget desligado não deixa app abaixado sem um controle à vista.
+        // Disabling the widget must not leave an app turned down without a visible control.
         settingsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -101,7 +101,7 @@ final class AppVolumeService: ObservableObject {
         if !volumes.isEmpty { watch() }
     }
 
-    /// Onde devolver o som: na saída padrão se o app a usa; senão, no aparelho que ele escolheu.
+    /// Where to return audio: the default output if the app uses it; otherwise, its selected device.
     nonisolated static func output(for devices: [String], default fallback: String, known: Set<String>) -> String {
         devices.contains(fallback) ? fallback : devices.first(where: known.contains) ?? fallback
     }
@@ -188,8 +188,7 @@ final class AppVolumeService: ObservableObject {
     private static let responsible: Responsible? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid")
         .map { unsafeBitCast($0, to: Responsible.self) }
 
-    /// O app de que o processo faz parte (o áudio do Safari e do Chrome sai de processos auxiliares). O próprio
-    /// Beiral fica de fora.
+    /// The app that owns the process (Safari and Chrome play audio through helper processes). Exclude Beiral itself.
     private static func owner(of pid: pid_t) -> NSRunningApplication? {
         let parent = responsible?(pid) ?? pid
         let app = NSRunningApplication(processIdentifier: parent > 0 ? parent : pid) ?? NSRunningApplication(processIdentifier: pid)
@@ -206,12 +205,12 @@ final class AppVolumeService: ObservableObject {
         var wanted = Set<String>()
         for app in apps {
             guard allowed, let fallback = outputUID, let volume = volumes[app.id] else { continue }
-            // Pausado não informa o aparelho: vale o do tap que já existe.
+            // Paused apps do not report a device: use the existing tap's device.
             let outputUID = app.playing ? Self.output(for: app.devices, default: fallback, known: known)
                                         : taps[app.id]?.outputUID ?? fallback
             let current = taps[app.id].flatMap { $0.objects == app.objects && $0.outputUID == outputUID ? $0 : nil }
             if !app.playing {
-                // Pausou: o tap fica alguns segundos, para a volta não sair um instante em volume cheio.
+                // On pause, keep the tap for a few seconds to avoid a brief burst at full volume on resume.
                 if let current { current.gain = Self.gain(for: volume); wanted.insert(app.id); scheduleTeardown(app.id) }
                 continue
             }
@@ -220,7 +219,7 @@ final class AppVolumeService: ObservableObject {
             if let current {
                 current.gain = Self.gain(for: volume)
             } else {
-                taps[app.id] = nil   // o antigo sai antes: dois taps no mesmo app somariam o som
+                taps[app.id] = nil   // remove the old tap first: two taps on the same app would add their audio together
                 taps[app.id] = AppTap(objects: app.objects, outputUID: outputUID, gain: Self.gain(for: volume))
                 if taps[app.id] == nil { failed.insert(app.id) } else { failed.remove(app.id) }
             }

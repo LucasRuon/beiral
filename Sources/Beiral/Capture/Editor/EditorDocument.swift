@@ -1,18 +1,18 @@
 import AppKit
 import Combine
 
-/// A moldura em volta da imagem: degradê ou papel de parede, margem, cantos e sombra.
+/// The frame around the image: gradient or wallpaper, margin, corners, and shadow.
 struct EditorBackground: Equatable {
     var style: WindowBackground = .ocean
-    var padding: CGFloat = 48 // pontos
-    var cornerRadius: CGFloat = 12 // pontos
+    var padding: CGFloat = 48 // points
+    var cornerRadius: CGFloat = 12 // points
     var shadow = true
 }
 
-/// O que está sendo editado: a imagem, os objetos, o corte, o fundo e o desfazer. Portado do Printou.
+/// The editing state: image, objects, crop, background, and undo history.
 @MainActor
 final class EditorDocument: ObservableObject {
-    /// Limites para não pedir um contexto que o Mac não aguenta.
+    /// Limits avoid requesting a context too large for the Mac to handle.
     nonisolated static let maxSide: CGFloat = 30_000
     nonisolated static let maxPixels: CGFloat = 100_000_000
 
@@ -23,7 +23,7 @@ final class EditorDocument: ObservableObject {
     @Published var cropRect: CGRect
     @Published var selectedID: UUID? { didSet { if selectedID != oldValue { styleCheckpointID = nil } } }
     @Published var tool: AnnotationTool = .arrow { didSet { if tool != .select { selectedID = nil } } }
-    // Cada controle muda só a própria propriedade do objeto selecionado.
+    // Each control changes only its own property on the selected object.
     @Published var color: CGColor = NSColor.systemRed.cgColor { didSet { applyStyle { $0.color = color } } }
     @Published var lineWidth: CGFloat = 4 {
         didSet {
@@ -34,17 +34,17 @@ final class EditorDocument: ObservableObject {
         }
     }
     @Published var background: EditorBackground?
-    /// Redimensionamento como proporção do tamanho natural: assim juntar uma imagem ou cortar não distorce.
+    /// Resize as a proportion of the natural size, so adding an image or cropping does not distort it.
     @Published private var outputScale: CGSize?
-    /// Tamanho do arquivo exportado; `nil` é o natural.
+    /// Exported file size; `nil` means natural size.
     var outputSize: CGSize? {
         get { outputScale.map { CGSize(width: (naturalSize.width * $0.width).rounded(), height: (naturalSize.height * $0.height).rounded()) } }
         set { outputScale = newValue.map { CGSize(width: $0.width / naturalSize.width, height: $0.height / naturalSize.height) } }
     }
-    /// Durante um arrasto, borrão e pixelado usam o último cálculo; o novo sai ao soltar.
+    /// During a drag, blur and pixelation use the last computed result; recompute on release.
     var holdsEffects = false
     @Published var counterStart = 1
-    /// Zoom sobre o tamanho real (1 = 100%); `nil` ajusta à janela.
+    /// Zoom relative to actual size (1 = 100%); `nil` fits the window.
     @Published var zoom: CGFloat?
     @Published private(set) var canUndo = false
     @Published private(set) var canRedo = false
@@ -78,7 +78,7 @@ final class EditorDocument: ObservableObject {
         background != savedBackground || outputScale != savedOutputScale
     }
 
-    /// Guarda o estado aberto ou salvo, sem mexer no desfazer.
+    /// Stores the opened or saved state without changing undo history.
     func markSaved() {
         savedContent = State(annotations: annotations, cropRect: cropRect, base: base)
         savedBackground = background
@@ -96,7 +96,7 @@ final class EditorDocument: ObservableObject {
         return numbers.max().map { $0 + 1 } ?? counterStart
     }
 
-    /// O tamanho do arquivo com o corte e a margem do fundo, em pixels.
+    /// File dimensions with the crop and background margin, in pixels.
     var naturalSize: CGSize {
         let p = paddingPx
         return CGSize(width: cropRect.width + 2 * p, height: cropRect.height + 2 * p)
@@ -107,7 +107,7 @@ final class EditorDocument: ObservableObject {
         size.width * size.height <= maxPixels
     }
 
-    /// Voltar ao tamanho natural limpa o redimensionamento. `false` quando o pedido é grande demais.
+    /// Returning to natural size clears resizing. `false` if the requested size is too large.
     @discardableResult
     func resizeOutput(to size: CGSize) -> Bool {
         let s = CGSize(width: size.width.rounded(), height: size.height.rounded())
@@ -131,12 +131,12 @@ final class EditorDocument: ObservableObject {
         return image
     }
 
-    // MARK: Várias imagens
+    // MARK: Multiple images
 
-    /// Põe a imagem à direita e aumenta a tela. `false` quando o resultado seria grande demais.
+    /// Places the image to the right and expands the canvas. `false` if the result would be too large.
     @discardableResult
     func insertImage(_ image: CGImage, scale: CGFloat) -> Bool {
-        let factor = pixelScale / max(1, scale) // mesma densidade
+        let factor = pixelScale / max(1, scale) // same density
         let size = CGSize(width: (CGFloat(image.width) * factor).rounded(), height: (CGFloat(image.height) * factor).rounded())
         let gap = 24 * pixelScale
         let rect = CGRect(x: fullRect.maxX + gap, y: 0, width: size.width, height: size.height)
@@ -146,14 +146,14 @@ final class EditorDocument: ObservableObject {
         guard expandCanvas(toInclude: rect.insetBy(dx: -gap, dy: 0)) else { return false }
         annotations.append(Annotation(kind: .image, color: CGColor(gray: 0, alpha: 1), width: 0,
                                       start: rect.origin, end: CGPoint(x: rect.maxX, y: rect.maxY), image: image))
-        // Cortada antes: a imagem nova precisa aparecer.
+        // Previously cropped: the new image must be visible.
         cropRect = fullRect
         tool = .select
         selectedID = annotations.last?.id
         return true
     }
 
-    /// Aumenta a tela transparente até conter `rect`; o conteúdo anda quando ela cresce para cima ou para a esquerda.
+    /// Expands the transparent canvas to contain `rect`; content shifts when it grows upward or to the left.
     @discardableResult
     func expandCanvas(toInclude rect: CGRect) -> Bool {
         let union = fullRect.union(rect).integral
@@ -176,7 +176,7 @@ final class EditorDocument: ObservableObject {
 
     var needsEffects: Bool { annotations.contains { $0.kind == .pixelate || $0.kind == .blur } }
 
-    /// Calculados sobre a imagem com as acrescentadas: borrar uma delas tem de esconder o que está nela.
+    /// Computed from the image including added images: blurring an added image must hide its contents.
     var effects: EditorEffects {
         let images = annotations.filter { $0.kind == .image }
         let key = images.map { "\($0.id) \($0.start) \($0.end)" }
@@ -192,14 +192,14 @@ final class EditorDocument: ObservableObject {
         return effects
     }
 
-    // MARK: Desfazer
+    // MARK: Undo
 
     func index(of id: UUID?) -> Int? {
         guard let id else { return nil }
         return annotations.firstIndex { $0.id == id }
     }
 
-    /// Quanto o desfazer pode reter em telas antigas: cada expansão cria um bitmap do tamanho da tela.
+    /// How much undo can retain in old canvases: each expansion creates a bitmap the size of the canvas.
     nonisolated static let maxUndoBytes = 600_000_000
 
     func checkpoint() {
@@ -244,7 +244,7 @@ final class EditorDocument: ObservableObject {
         canRedo = !redoStack.isEmpty
     }
 
-    // MARK: Edição
+    // MARK: Editing
 
     func add(_ a: Annotation) {
         checkpoint()
@@ -252,7 +252,7 @@ final class EditorDocument: ObservableObject {
         expandIfNeeded()
     }
 
-    /// Se o ajuste pedir, a tela cresce para caber o que passou da borda. Vem depois do `checkpoint` da ação.
+    /// If enabled in settings, expands the canvas to fit content beyond its edge. Runs after the action's `checkpoint`.
     func expandIfNeeded(enabled: Bool = UserDefaults.standard.bool(forKey: Pref.captureExpandCanvas)) {
         guard enabled, !isCropped else { return }
         let margin = 16 * pixelScale
@@ -298,10 +298,10 @@ final class EditorDocument: ObservableObject {
         change(&annotations[i])
     }
 
-    // MARK: Exportar
+    // MARK: Export
 
     func render() -> CGImage? {
-        holdsEffects = false // exportar no meio de um arrasto usa o efeito atual
+        holdsEffects = false // exporting during a drag uses the current effect
         guard let ctx = makeTopLeftContext(width: base.width, height: base.height) else { return nil }
         AnnotationRenderer.draw(base: base, annotations: annotations, effects: needsEffects ? effects : nil, in: ctx)
         guard let full = ctx.makeImage() else { return nil }
@@ -335,7 +335,7 @@ final class EditorDocument: ObservableObject {
         let radius = min(background.cornerRadius * pixelScale, rect.width / 2, rect.height / 2)
         let path = CGPath(roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
         ctx.saveGState()
-        // A sombra sai da própria imagem: onde ela é transparente (o vão entre duas) aparece o fundo.
+        // The shadow comes from the image itself: transparent areas (the gap between two images) show the background.
         if background.shadow {
             ctx.setShadow(offset: CGSize(width: 0, height: 10 * pixelScale), blur: 30 * pixelScale, color: CGColor(gray: 0, alpha: 0.45))
         }

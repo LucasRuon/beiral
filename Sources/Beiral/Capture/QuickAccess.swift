@@ -3,7 +3,7 @@ import Quartz
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Miniaturas no canto depois de cada captura. Portado do Printou.
+/// Thumbnails in the corner after each capture.
 @MainActor
 final class QuickAccess {
     static let shared = QuickAccess()
@@ -35,13 +35,13 @@ final class QuickAccess {
             panel.animator().setFrame(panel.frame.offsetBy(dx: dx, dy: 0), display: true)
         }, completionHandler: {
             panel.orderOut(nil)
-            // Sem isto o cartão nunca é solto (painel → conteúdo → cartão), com a imagem inteira junto.
+            // Without this, the card is never released (panel → content → card), retaining the full image too.
             panel.contentView = nil
         })
         layout(newCard: nil)
     }
 
-    /// Empilha de baixo para cima; o que não couber na tela sai.
+    /// Stacks from bottom to top; items that do not fit on screen are removed.
     nonisolated static func frames(sizes: [CGSize], in screen: CGRect, left: Bool, margin: CGFloat = 20, spacing: CGFloat = 12) -> [CGRect?] {
         var y = screen.minY + margin
         return sizes.map { size in
@@ -70,7 +70,7 @@ final class QuickAccess {
         overflow.forEach(close)
     }
 
-    // MARK: Cartão
+    // MARK: Card
 
     @MainActor
     final class Card {
@@ -91,12 +91,12 @@ final class QuickAccess {
             let image: CGSize = aspect > maxW / maxH
                 ? CGSize(width: maxW, height: max(70, maxW / aspect))
                 : CGSize(width: max(130, maxH * aspect), height: maxH)
-            size = CGSize(width: image.width + 12, height: image.height + 12) // moldura de vidro
+            size = CGSize(width: image.width + 12, height: image.height + 12) // glass frame
             panel = CaptureChromePanel(contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
                                        backing: .buffered, defer: false)
             panel.isOpaque = false
             panel.backgroundColor = .clear
-            panel.hasShadow = false // o vidro já tem sombra
+            panel.hasShadow = false // the glass already has a shadow
             panel.level = .floating
             panel.isReleasedWhenClosed = false
             panel.hidesOnDeactivate = false
@@ -124,7 +124,7 @@ final class QuickAccess {
             }
         }
 
-        // MARK: Ações
+        // MARK: Actions
 
         func close() { owner?.close(self) }
 
@@ -146,7 +146,7 @@ final class QuickAccess {
             }
         }
 
-        /// Leva a temporária para a pasta de capturas. `false` quando não deu (o arquivo fica onde estava).
+        /// Moves the temporary file to the captures folder. `false` on failure (the file stays where it was).
         @discardableResult
         func saveToFolder() -> Bool { item.saveToFolder() }
 
@@ -156,7 +156,7 @@ final class QuickAccess {
             panel.directoryURL = CaptureFolders.save()
             NSApp.activate(ignoringOtherApps: true)
             guard panel.runModal() == .OK, let destination = panel.url, destination != item.fileURL else { return }
-            // Um arquivo seu, aberto pelo Beiral, é copiado; uma captura é movida.
+            // A user file opened by Beiral is copied; a capture is moved.
             if item.isExternal {
                 do {
                     let data = try Data(contentsOf: item.fileURL)
@@ -181,12 +181,12 @@ final class QuickAccess {
             }
         }
 
-        /// Abre no editor de imagem ou no de vídeo. GIF não tem editor.
+        /// Opens in the image or video editor. GIF has no editor.
         func annotate() {
             switch item.kind {
             case .image: EditorWindowController.open(item)
             case .video:
-                // A temporária seria apagada com o editor aberto: vai para a pasta antes.
+                // The temporary file could be deleted while the editor is open: move it to the folder first.
                 guard item.isExternal || saveToFolder() else { return }
                 VideoEditorWindowController.open(item.fileURL, scale: item.scale)
             case .gif: return
@@ -196,7 +196,7 @@ final class QuickAccess {
 
         func reveal() { NSWorkspace.shared.activateFileViewerSelecting([item.fileURL]) }
 
-        /// Vira uma imagem fixada na tela; a miniatura sai.
+        /// Becomes an image pinned on screen; removes the thumbnail.
         func pin() {
             guard item.kind == .image else { return }
             PinWindow.show(item)
@@ -212,7 +212,7 @@ final class QuickAccess {
             } catch { CaptureNotice.error(String(localized: "Couldn’t move to the Trash: \(error.localizedDescription)")) }
         }
 
-        /// Depois de arrastar para fora, a miniatura sai (⌥ mantém).
+        /// After dragging out, the thumbnail is removed (⌥ keeps it).
         func dragEnded(copied: Bool) {
             guard copied, d.bool(forKey: Pref.captureQACloseAfterDrag), !NSEvent.modifierFlags.contains(.option) else { return }
             close()
@@ -292,7 +292,7 @@ final class QuickAccess {
     }
 }
 
-/// Arrastar leva o arquivo; duplo clique abre; Espaço (depois de um clique) mostra no Quick Look.
+/// Dragging transfers the file; double-click opens it; Space (after a click) shows it in Quick Look.
 private struct DragThumbnail: NSViewRepresentable {
     @ObservedObject var item: CaptureItem
     let card: QuickAccess.Card
@@ -346,7 +346,7 @@ private struct DragThumbnail: NSViewRepresentable {
 
         override func mouseDown(with event: NSEvent) {
             downEvent = event
-            // O teclado só vai para a miniatura com um clique: passar o ponteiro não pode roubar o do app em uso.
+            // The thumbnail gains keyboard focus only on click: hovering must not take it from the active app.
             window?.makeKey()
             window?.makeFirstResponder(self)
             if event.clickCount == 2 { MainActor.assumeIsolated { card.open() } }
@@ -364,7 +364,7 @@ private struct DragThumbnail: NSViewRepresentable {
         }
 
         func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
-            // Só copiar: mover levaria o arquivo embora.
+            // Copy only: moving would take the file away.
             context == .outsideApplication ? [.copy] : []
         }
 
@@ -375,7 +375,7 @@ private struct DragThumbnail: NSViewRepresentable {
     }
 }
 
-/// O botão direito da miniatura.
+/// The thumbnail's right-click menu.
 @MainActor
 enum QuickAccessMenu {
     static func make(_ card: QuickAccess.Card, quickLook: @escaping () -> Void) -> NSMenu {
@@ -409,7 +409,7 @@ enum QuickAccessMenu {
     }
 }
 
-/// Um item de menu com a ação junto.
+/// A menu item with its action attached.
 final class ClosureMenuItem: NSMenuItem {
     private let handler: () -> Void
     init(_ title: String, handler: @escaping () -> Void) {
