@@ -37,6 +37,8 @@
       }
     }
     for (const button of buttons) button.setAttribute("aria-pressed", button.value === language);
+    // The link to the top of the page keeps the language, also over a saved choice or ?lang=.
+    for (const link of document.querySelectorAll("a.brand")) link.setAttribute("href", `./?lang=${language}`);
   }
 
   show(initial());

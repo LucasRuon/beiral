@@ -221,7 +221,7 @@ html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: var(--
 .track span { color: var(--muted); }
 .play { width: 32px; height: 32px; margin: 0 auto; border-radius: 50%; background: rgb(255 255 255 / 0.14); }
 .play::before { content: ""; display: inline-block; width: 10px; height: 12px; margin-left: 2px; background: #fff; clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.play[aria-pressed="true"]::before { margin: 0; clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
+.play[data-playing="true"]::before { margin: 0; clip-path: polygon(0 0, 35% 0, 35% 100%, 0 100%, 0 0, 65% 0, 100% 0, 100% 100%, 65% 100%, 65% 0); }
 .phases { display: flex; flex-wrap: wrap; gap: 4px; font-size: 0.6875rem; }
 .phases b, .phases span { padding: 2px 7px; border-radius: 99px; background: rgb(255 255 255 / 0.08); color: var(--muted); font-weight: 700; }
 .phases b { background: rgb(255 197 107 / 0.2); color: var(--amber); }
@@ -348,6 +348,7 @@ section p { max-width: 68ch; margin-bottom: 12px; }
 #features dl > div { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 8px 40px; padding: 24px 0; border-top: 1px solid #5b3f7a; }
 #features dt { font: 800 1.75rem/1.1 "Bricolage Grotesque", system-ui, sans-serif; letter-spacing: -0.02em; color: var(--amber); }
 #features dd { max-width: 68ch; }
+#features .after-list { margin: 24px 0 0; }
 
 #privacy, #faq { background: var(--cream); color: var(--ink); }
 #faq { padding-top: 0; }
@@ -391,16 +392,17 @@ footer .download { background: var(--notch); }
   .open-content { padding: 6px 10px 12px; }
   .panels { font-size: 0.75rem; }
   .shots { gap: 4px; }
-  .shots li { min-height: 46px; font-size: 0.625rem; }
-  .shots .glyph { width: 15px; height: 15px; }
+  .shots li { gap: 2px; min-height: 46px; padding: 4px 8px; font-size: 0.625rem; line-height: 1.15; }
+  .shots .glyph { width: 13px; height: 13px; }
   .recents { gap: 4px 6px; margin-top: 6px; }
   .chips { justify-content: flex-start; gap: 4px; }
-  .chips li { min-width: 24px; height: 22px; padding: 0 6px; font-size: 0.625rem; }
-  .shelf { gap: 6px; }
+  .chips li { min-width: 24px; height: 22px; padding: 0 8px; font-size: 0.625rem; }
+  /* The four actions go under the files, so each name keeps its room. */
+  .shelf { flex-direction: column; gap: 6px; }
   .zone { padding: 6px 2px; }
   #shelf { grid-auto-columns: calc((100% - 6px) / 4); gap: 2px; }
-  .actions { gap: 6px; width: 72px; }
-  .action { justify-content: center; padding: 0 4px; font-size: 0.6875rem; }
+  .actions { flex-direction: row; gap: 4px; width: auto; }
+  .action { flex: 1; justify-content: center; min-width: 0; padding: 0 4px; font-size: 0.6875rem; }
   .action .glyph { display: none; }
   .widgets { gap: 6px; }
   .rail { flex-direction: column; }
@@ -414,7 +416,7 @@ footer .download { background: var(--notch); }
   .brand { font-size: 1.75rem; }
   .bar nav { gap: 12px; }
   .clock { font-size: 1.25rem; }
-  #shelf { font-size: 0.625rem; letter-spacing: -0.03em; }
+  #shelf { font-size: 0.625rem; }
   /* The download stays in the first viewport of a phone. */
   h1 { margin-top: 24px; }
   .pitch { gap: 20px; padding-top: 20px; }

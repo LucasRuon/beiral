@@ -192,7 +192,8 @@
     }
   }
 
-  let ghost = null;
+  let ghost = null; // the copy that follows the pointer
+  let dragger = null; // the pointer that drags it: one drag at a time
   document.addEventListener("pointermove", event => {
     if (event.pointerType === "mouse" && !ghost) hover(event.clientX, event.clientY);
   });
@@ -222,7 +223,7 @@
   function endDrag(keep) {
     if (!ghost) return;
     ghost.remove();
-    ghost = null;
+    ghost = dragger = null;
     zone.classList.remove("targeted");
     if (!keep || !isOpen() || !over(pointer.x, pointer.y)) return;
     select(shelfTab);
@@ -230,8 +231,9 @@
   }
 
   demo.addEventListener("pointerdown", event => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || ghost) return;
     event.preventDefault();
+    dragger = event.pointerId;
     demo.setPointerCapture(event.pointerId);
     ghost = demo.cloneNode(true);
     ghost.classList.add("ghost");
@@ -239,9 +241,12 @@
     document.body.append(ghost);
     dragTo(event.clientX, event.clientY);
   });
-  demo.addEventListener("pointermove", event => ghost && dragTo(event.clientX, event.clientY));
-  demo.addEventListener("pointerup", () => endDrag(true));
-  demo.addEventListener("pointercancel", () => endDrag(false));
+  const dragging = event => ghost && event.pointerId === dragger;
+  demo.addEventListener("pointermove", event => dragging(event) && dragTo(event.clientX, event.clientY));
+  demo.addEventListener("pointerup", event => dragging(event) && endDrag(true));
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    demo.addEventListener(type, event => dragging(event) && endDrag(false));
+  }
 
   // A file dragged in from the visitor's computer is refused, so the browser does not open it either.
   for (const type of ["dragenter", "dragover", "drop"]) {
@@ -283,9 +288,14 @@
     count();
   });
   for (const button of rail) button.addEventListener("click", () => show(button));
+  // The button is named after what a press does, in both languages (language.js swaps the two).
   notch.querySelector(".play").addEventListener("click", event => {
     const button = event.currentTarget;
-    button.setAttribute("aria-pressed", button.getAttribute("aria-pressed") !== "true");
+    const playing = button.dataset.playing !== "true";
+    button.dataset.playing = playing;
+    button.setAttribute("data-en-aria-label", playing ? "Pause" : "Play");
+    button.setAttribute("data-pt-aria-label", playing ? "Pausar" : "Tocar");
+    button.setAttribute("aria-label", button.getAttribute(root.lang === "en" ? "data-en-aria-label" : "data-pt-aria-label"));
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") close();
