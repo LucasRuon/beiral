@@ -135,7 +135,7 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
                BEIRAL_BASE_URL=f"http://127.0.0.1:{server.server_port}",
                BEIRAL_DEST=str(work / "destination"), BEIRAL_MACOS_VERSION="26.0",
                BEIRAL_ARCH="arm64", BEIRAL_TEST_EVENTS=str(events), BEIRAL_NO_OPEN="0",
-               BEIRAL_SIGNER=signer)
+               BEIRAL_SIGNER=signer, TMPDIR=str(work))
     env.pop("BEIRAL_VERSION", None)
 
     def install(**changes):
@@ -186,6 +186,31 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
             result = install(BEIRAL_SIGNER=unknown)
             assert result.returncode == 1 and message in result.stderr, result.stderr
             assert plist_path.read_bytes() == before and not list(installed.parent.glob(".beiral.*"))
+        # The installer as published, with the certificate written in it by the line make-signing-cert.sh prints.
+        source = (ROOT / "scripts/install.sh").read_text()
+        configured, count = re.subn(r'(?m)^SIGNER="\$\{BEIRAL_SIGNER-[0-9a-f]*\}"$', f'SIGNER="${{BEIRAL_SIGNER-{signer}}}"', source)
+        assert count == 1
+        assert """SIGNER="\\${BEIRAL_SIGNER-$(echo""" in (ROOT / "scripts/make-signing-cert.sh").read_text()
+        (work / "install.sh").write_text(configured)
+        published = env | {"BEIRAL_NO_OPEN": "1"}
+        published.pop("BEIRAL_SIGNER")
+        # While one installation runs, another one leaves without touching anything; a dead one does not block.
+        lock = Path(env["TMPDIR"]) / "com.lucasruon.Beiral.install"
+        lock.symlink_to(str(os.getpid()))
+        result = install()
+        assert result.returncode == 1 and "Another installation" in result.stderr, result.stderr
+        assert plist_path.read_bytes() == before and lock.is_symlink()
+        lock.unlink()
+        lock.symlink_to("99999999")
+        result = subprocess.run(["bash", str(work / "install.sh")], env=published, text=True, capture_output=True)
+        assert result.returncode == 0 and not lock.is_symlink(), result.stderr
+        assert plistlib.loads(plist_path.read_bytes())["CFBundleShortVersionString"] == version
+        # The release step reads the same line.
+        pattern = re.search(r"sed -n '(.*)' scripts/install\.sh", (ROOT / ".github/workflows/release.yml").read_text())[1]
+        assert run("sed", "-n", pattern, str(work / "install.sh")).stdout.strip() == signer
+        plist_path.write_bytes(before)
+        sign(installed)
+        before = plist_path.read_bytes()
         # Another installation finishes, or another item appears, during the download.
         curl = stubs / "curl"
         for change, message in [(f'plutil -replace CFBundleShortVersionString -string 5.0.0 "{plist_path}"', "changed at"),
@@ -283,7 +308,7 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     p.write_bytes(plistlib.dumps(data))
     commit()
     run("bash", "scripts/release-plan.sh", "HEAD", base, cwd=repo)
-    for bad, build, message in [("1.1", "2", b"Invalid version"), ("0.9.9", "2", b"older than"), ("1.0.1", "1", b"CFBundleVersion")]:
+    for bad, build, message in [("1.1", "2", b"Invalid version"), ("1.0.00", "2", b"Invalid version"), ("0.9.9", "2", b"older than"), ("1.0.1", "1", b"CFBundleVersion")]:
         p.write_bytes(plistlib.dumps(data | {"CFBundleShortVersionString": bad, "CFBundleVersion": build}))
         commit()
         for args in [["HEAD", base], ["HEAD"]]:

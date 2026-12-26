@@ -138,7 +138,7 @@ Created the "$NAME" certificate in $KEYCHAIN.
 Back up both files off this Mac. Losing the key means users must grant permissions again.
 
 In scripts/install.sh, name this certificate, so that only apps signed with it are installed:
-  SIGNER="\${BEIRAL_SIGNER:-$(echo "$SHA1" | tr 'A-F' 'a-f')}"
+  SIGNER="\${BEIRAL_SIGNER-$(echo "$SHA1" | tr 'A-F' 'a-f')}"
 
 Run these commands from the repository to set the GitHub secrets.
   base64 -i "$P12" | gh secret set BEIRAL_SIGN_P12
