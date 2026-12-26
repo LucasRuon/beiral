@@ -588,7 +588,6 @@
 "Couldn’t open the project: %@" = "Não consegui abrir o projeto: %@";
 "Couldn’t prepare the message." = "Não foi possível montar o envio.";
 "Couldn’t put it in the Shelf." = "Não consegui pôr na Bandeja.";
-"Couldn’t query the repository. Check the network and `gh auth status`." = "Não consegui consultar o repositório. Confira a rede e o `gh auth status`.";
 "Couldn’t read %@. Nothing was changed." = "Não consegui ler %@. Nada foi alterado.";
 "Couldn’t read the chosen file." = "Não foi possível ler o arquivo escolhido.";
 "Couldn’t read the PDF" = "Não consegui ler o PDF";
@@ -1310,7 +1309,6 @@
 "On the Mac display in resolutions such as “More Space”, the notch keeps its physical size and stays proportional to the cutout." = "Na tela do Mac em resoluções como \"Mais espaço\", o notch mantém o tamanho físico e fica proporcional ao recorte.";
 "On the Shelf shortcut (%@): double-tap stores what was copied; holding restores the last removed" = "No atalho da Bandeja (%@): toque duplo guarda o que foi copiado; segurar restaura o último removido";
 "On-device speech recognition in %@ isn’t available, and Beiral doesn’t send your audio to Apple. Download the dictation language in System Settings > Keyboard > Dictation." = "O reconhecimento de fala em %@ no aparelho não está disponível, e o Beiral não envia o seu áudio à Apple. Baixe o idioma do ditado em Ajustes do Sistema > Teclado > Ditado.";
-"Once a day Beiral asks the gh (GitHub CLI) installed on this Mac for the version written on the main branch of your private repository. It doesn’t download or install anything." = "Uma vez por dia o Beiral pede ao gh (GitHub CLI) instalado neste Mac a versão escrita na main do seu repositório privado. Ele não baixa nem instala nada.";
 "One of the apps couldn’t be adjusted." = "Não foi possível ajustar um dos apps.";
 "One segment was left incomplete and wasn’t included." = "Um trecho ficou incompleto e não entrou.";
 "only approval requests appear on the closed notch" = "no notch fechado só aparecem os pedidos de aprovação";
@@ -1956,7 +1954,6 @@
 "The first in the list is on the left. In the notch, right-click and choose Edit Workspace to drag the widgets. The open notch grows with the row, up to the screen width; what doesn’t fit scrolls sideways." = "O primeiro da lista fica à esquerda. No notch, clique com o botão direito e escolha Editar espaço de trabalho para arrastar os widgets. O notch aberto cresce com a fileira, até a largura da tela; o que não couber rola de lado.";
 "The folder applies to the next session. With Option as Meta, Option+letter sends Esc+letter (turn it off to type the Option characters). Without keeping it open, closing the notch ends whatever is running. In the menu, Terminal gets its own area and shortcut." = "A pasta vale para a próxima sessão. Com Option como Meta, Option+letra envia Esc+letra (desligue para digitar os caracteres do Option). Sem manter aberto, fechar o notch encerra o que estiver rodando. No menu, o Terminal ganha área e atalho próprios.";
 "The GIF is over 8 MB. Choose a smaller one." = "O GIF passa de 8 MB. Escolha um menor.";
-"The GitHub CLI (gh) isn’t installed on this Mac." = "O GitHub CLI (gh) não está instalado neste Mac.";
 "The headphones notice is on." = "O aviso de fones está ligado.";
 "The history couldn’t be saved" = "Não foi possível salvar o histórico";
 "The history is off in Settings > Clipboard." = "O histórico está desligado em Ajustes > Área de transferência.";
@@ -2333,3 +2330,5 @@
 "⌘V pastes the first one" = "⌘V cola o primeiro";
 "⌘V pastes the next one" = "⌘V cola o próximo";
 "⌘↩ saves · Esc discards" = "⌘↩ salva · Esc descarta";
+"Once a day Beiral checks the latest public release on GitHub without sending usage data. It doesn’t download or install anything." = "Uma vez por dia, o Beiral consulta a última versão pública no GitHub sem enviar dados de uso. Ele não baixa nem instala nada.";
+"Couldn’t check for updates. Check your internet connection and try again." = "Não foi possível buscar atualizações. Verifique sua conexão com a internet e tente novamente.";

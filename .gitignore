@@ -7,3 +7,4 @@ build/
 .specs/
 .claude/
 .reanimate/
+__pycache__/

@@ -588,7 +588,6 @@
 "Couldn’t open the project: %@" = "Couldn’t open the project: %@";
 "Couldn’t prepare the message." = "Couldn’t prepare the message.";
 "Couldn’t put it in the Shelf." = "Couldn’t put it in the Shelf.";
-"Couldn’t query the repository. Check the network and `gh auth status`." = "Couldn’t query the repository. Check the network and `gh auth status`.";
 "Couldn’t read %@. Nothing was changed." = "Couldn’t read %@. Nothing was changed.";
 "Couldn’t read the chosen file." = "Couldn’t read the chosen file.";
 "Couldn’t read the PDF" = "Couldn’t read the PDF";
@@ -1310,7 +1309,6 @@
 "On the Mac display in resolutions such as “More Space”, the notch keeps its physical size and stays proportional to the cutout." = "On the Mac display in resolutions such as “More Space”, the notch keeps its physical size and stays proportional to the cutout.";
 "On the Shelf shortcut (%@): double-tap stores what was copied; holding restores the last removed" = "On the Shelf shortcut (%@): double-tap stores what was copied; holding restores the last removed";
 "On-device speech recognition in %@ isn’t available, and Beiral doesn’t send your audio to Apple. Download the dictation language in System Settings > Keyboard > Dictation." = "On-device speech recognition in %@ isn’t available, and Beiral doesn’t send your audio to Apple. Download the dictation language in System Settings > Keyboard > Dictation.";
-"Once a day Beiral asks the gh (GitHub CLI) installed on this Mac for the version written on the main branch of your private repository. It doesn’t download or install anything." = "Once a day Beiral asks the gh (GitHub CLI) installed on this Mac for the version written on the main branch of your private repository. It doesn’t download or install anything.";
 "One of the apps couldn’t be adjusted." = "One of the apps couldn’t be adjusted.";
 "One segment was left incomplete and wasn’t included." = "One segment was left incomplete and wasn’t included.";
 "only approval requests appear on the closed notch" = "only approval requests appear on the closed notch";
@@ -1956,7 +1954,6 @@
 "The first in the list is on the left. In the notch, right-click and choose Edit Workspace to drag the widgets. The open notch grows with the row, up to the screen width; what doesn’t fit scrolls sideways." = "The first in the list is on the left. In the notch, right-click and choose Edit Workspace to drag the widgets. The open notch grows with the row, up to the screen width; what doesn’t fit scrolls sideways.";
 "The folder applies to the next session. With Option as Meta, Option+letter sends Esc+letter (turn it off to type the Option characters). Without keeping it open, closing the notch ends whatever is running. In the menu, Terminal gets its own area and shortcut." = "The folder applies to the next session. With Option as Meta, Option+letter sends Esc+letter (turn it off to type the Option characters). Without keeping it open, closing the notch ends whatever is running. In the menu, Terminal gets its own area and shortcut.";
 "The GIF is over 8 MB. Choose a smaller one." = "The GIF is over 8 MB. Choose a smaller one.";
-"The GitHub CLI (gh) isn’t installed on this Mac." = "The GitHub CLI (gh) isn’t installed on this Mac.";
 "The headphones notice is on." = "The headphones notice is on.";
 "The history couldn’t be saved" = "The history couldn’t be saved";
 "The history is off in Settings > Clipboard." = "The history is off in Settings > Clipboard.";
@@ -2333,3 +2330,5 @@
 "⌘V pastes the first one" = "⌘V pastes the first one";
 "⌘V pastes the next one" = "⌘V pastes the next one";
 "⌘↩ saves · Esc discards" = "⌘↩ saves · Esc discards";
+"Once a day Beiral checks the latest public release on GitHub without sending usage data. It doesn’t download or install anything." = "Once a day Beiral checks the latest public release on GitHub without sending usage data. It doesn’t download or install anything.";
+"Couldn’t check for updates. Check your internet connection and try again." = "Couldn’t check for updates. Check your internet connection and try again.";

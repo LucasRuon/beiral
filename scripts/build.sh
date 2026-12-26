@@ -2,7 +2,7 @@
 # Build and sign the Beiral app bundle.
 #   ./scripts/build.sh            → build/Beiral.app
 #   ./scripts/build.sh --install  → also copies it to /Applications and opens it
-# Identity: BEIRAL_SIGN_IDENTITY ("-" = ad-hoc) > Apple Development > ad-hoc.
+# Identity: BEIRAL_SIGN_IDENTITY ("-" = ad-hoc) > Beiral certificate > ad-hoc.
 # A stable identity keeps the macOS permissions (Automation etc.) across builds.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -65,11 +65,18 @@ for key in CFBundleShortVersionString CFBundleVersion; do
   /usr/libexec/PlistBuddy -c "Set $key $(/usr/libexec/PlistBuddy -c "Print $key" Resources/Info.plist)" "$APPEX/Contents/Info.plist"
 done
 
-ID="${BEIRAL_SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk -F'"' '/Apple Development|Developer ID Application/{print $2; exit}')}"
+KEYCHAIN_ARGS=()
+if [ -n "${BEIRAL_SIGN_KEYCHAIN:-}" ]; then KEYCHAIN_ARGS=(--keychain "$BEIRAL_SIGN_KEYCHAIN"); fi
+ID="${BEIRAL_SIGN_IDENTITY:-$(security find-identity -p codesigning ${BEIRAL_SIGN_KEYCHAIN:+"$BEIRAL_SIGN_KEYCHAIN"} 2>/dev/null | awk -F'"' '$2 == "Beiral" {split($1,a," "); print a[2]; exit}')}"
 ID="${ID:--}"
-codesign --force --sign "$ID" "$BRIDGE/libmediabridge.dylib"
-codesign --force --options runtime --entitlements Resources/Share/BeiralShare.entitlements --sign "$ID" "$APPEX"
-codesign --force --options runtime --entitlements Resources/Beiral.entitlements --sign "$ID" "$APP"
+if [ "${BEIRAL_RELEASE:-0}" = 1 ] && [ "$ID" = - ]; then
+  echo "ERROR: Release builds require the Beiral certificate." >&2
+  exit 1
+fi
+codesign --force --sign "$ID" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} "$BRIDGE/libmediabridge.dylib"
+codesign --force --options runtime --entitlements Resources/Share/BeiralShare.entitlements --sign "$ID" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} "$APPEX"
+codesign --force --options runtime --entitlements Resources/Beiral.entitlements --sign "$ID" ${KEYCHAIN_ARGS[@]+"${KEYCHAIN_ARGS[@]}"} "$APP"
+if [ "$ID" != - ] || [ "${BEIRAL_RELEASE:-0}" = 1 ]; then bash scripts/verify-signature.sh "$APP"; fi
 codesign --verify --strict --deep "$APP"
 echo "OK: $APP (signed with: $ID)"
 
