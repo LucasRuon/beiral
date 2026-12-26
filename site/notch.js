@@ -282,6 +282,18 @@
       tabs[index].focus({preventScroll: true});
     });
   }
+  // Once the keyboard is in charge, a close that the pointer scheduled would take the focus away: cancel it, and leave
+  // the notch open until the pointer comes back. A click with no `detail` is an activation without a pointer.
+  function keyboardTakes() {
+    if (!isOpen() || over(pointer.x, pointer.y)) return;
+    held = true;
+    clearTimeout(closeTimer);
+    closeTimer = 0;
+  }
+  notch.addEventListener("keydown", event => event.key !== "Escape" && keyboardTakes());
+  notch.addEventListener("focusin", event => event.target.matches(":focus-visible") && keyboardTakes());
+  notch.addEventListener("click", event => event.detail === 0 && keyboardTakes());
+
   document.querySelector("#drop-button").addEventListener("click", drop);
   notch.querySelector(".clear").addEventListener("click", () => {
     shelf.replaceChildren();
