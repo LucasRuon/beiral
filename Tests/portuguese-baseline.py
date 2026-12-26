@@ -49,6 +49,13 @@ CHANGED = {
         "month, %@ or yyyy-mm-dd). Space opens the large preview.":
             "Na busca valem app:, tipo: (texto, link, cor, imagem, arquivo, sensível) e data: (hoje, ontem, semana, "
             "mês, %@ ou aaaa-mm-dd). Espaço abre a prévia grande."}),
+    **changed("the update check reads the public release instead of a private repository through gh", {
+        "Couldn’t check for updates. Check your internet connection and try again.":
+            "Não foi possível buscar atualizações. Verifique sua conexão com a internet e tente novamente.",
+        "Once a day Beiral checks the latest public release on GitHub without sending usage data. It doesn’t download or "
+        "install anything.":
+            "Uma vez por dia, o Beiral consulta a última versão pública no GitHub sem enviar dados de uso. Ele não baixa "
+            "nem instala nada."}),
 }
 
 

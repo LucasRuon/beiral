@@ -1,7 +1,6 @@
 import AppKit
 
-/// Avisa quando há versão nova no repositório (privado). Usa o `gh` já instalado e autenticado:
-/// o app não guarda token e a consulta só lê o Info.plist da `main`. Nada sobre o uso é enviado.
+/// Checks the latest public release anonymously; no token or usage data is sent.
 @MainActor
 final class UpdateChecker: ObservableObject {
     static let shared = UpdateChecker()
@@ -13,24 +12,40 @@ final class UpdateChecker: ObservableObject {
     }
 
     nonisolated static let repository = "LucasRuon/beiral"
-    static let updateCommand = "cd ~/Developer/Beiral && git switch main && git pull --ff-only && ./scripts/build.sh --install"
+    static let updateCommand = "curl -fsSL --retry 3 https://raw.githubusercontent.com/LucasRuon/beiral/main/scripts/install.sh | bash"
     nonisolated static let interval: TimeInterval = 24 * 3600
 
+    private let defaults: UserDefaults
+    private let fetch: (URLRequest) async throws -> (Data, URLResponse)
+
+    init(defaults: UserDefaults = .standard,
+         fetch: @escaping (URLRequest) async throws -> (Data, URLResponse) = UpdateChecker.download) {
+        self.defaults = defaults
+        self.fetch = fetch
+    }
+
+    nonisolated static func download(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        let session = URLSession(configuration: configuration())
+        defer { session.invalidateAndCancel() }
+        return try await session.data(for: request)
+    }
+
     @Published private(set) var state: State = .idle
+    @Published private(set) var failureMessage: String?
     private var timer: Timer?
 
     var available: String? { if case .available(let v) = state { v } else { nil } }
 
     var lastCheck: Date? {
-        let t = UserDefaults.standard.double(forKey: Pref.updateLastCheck)
+        let t = defaults.double(forKey: Pref.updateLastCheck)
         return t > 0 ? Date(timeIntervalSince1970: t) : nil
     }
 
-    private var enabled: Bool { UserDefaults.standard.bool(forKey: Pref.updateCheck) }
+    private var enabled: Bool { defaults.bool(forKey: Pref.updateCheck) }
 
     func start() {
-        // O que a última consulta achou continua valendo depois de reabrir.
-        if enabled, let v = UserDefaults.standard.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
+        // Restore the last available version after relaunching.
+        if enabled, let v = defaults.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
             state = .available(v)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self] in
@@ -42,13 +57,14 @@ final class UpdateChecker: ObservableObject {
         timer = t
     }
 
-    /// Desligar o aviso tira na hora o que já estava à vista; religar volta a mostrar.
+    /// Turning notices off hides the current notice; turning them on restores it.
     func preferenceChanged() {
         guard state != .checking else { return }
+        failureMessage = nil
         if !enabled {
             state = .idle
             LiveActivityService.shared.remove("update")
-        } else if let v = UserDefaults.standard.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
+        } else if let v = defaults.string(forKey: Pref.updateAvailable), AppVersion.isNewer(v, than: AppVersion.current) {
             state = .available(v)
         } else {
             checkIfDue()
@@ -57,72 +73,106 @@ final class UpdateChecker: ObservableObject {
 
     nonisolated static func isDue(last: Date?, now: Date) -> Bool {
         guard let last else { return true }
-        // Relógio que voltou não pode travar a consulta para sempre.
+        // A clock moved backward must not prevent checks indefinitely.
         return abs(now.timeIntervalSince(last)) >= interval
     }
 
     private func checkIfDue() {
         guard enabled else { return }
-        // O aviso que não pôde ser visto (tela cheia, bloqueio) sai na próxima hora.
+        // Retry notices hidden by full screen or the lock screen on the next hourly tick.
         if let available { announce(available) }
         if Self.isDue(last: lastCheck, now: Date()) { check(manual: false) }
     }
 
-    static var gh: URL? {
-        let env = ProcessInfo.processInfo.environment
-        if env["BEIRAL_DEBUG"] != nil, let fake = env["BEIRAL_GH"] { return URL(fileURLWithPath: fake) }
-        for p in ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "\(NSHomeDirectory())/.local/bin/gh"]
-        where FileManager.default.isExecutableFile(atPath: p) { return URL(fileURLWithPath: p) }
-        return nil
+    nonisolated static func request() -> URLRequest {
+        var request = URLRequest(url: URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!)
+        request.httpMethod = "GET"
+        request.timeoutInterval = 10
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.httpShouldHandleCookies = false
+        request.setValue("Beiral", forHTTPHeaderField: "User-Agent")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        return request
     }
 
-    func check(manual: Bool = true) {
-        guard state != .checking else { return }
-        guard let tool = Self.gh else {
-            state = .failed(String(localized: "The GitHub CLI (gh) isn’t installed on this Mac."))
-            return
+    nonisolated static func configuration() -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        config.urlCredentialStorage = nil
+        config.urlCache = nil
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 15
+        return config
+    }
+
+    nonisolated static func version(data: Data, status: Int) -> String? {
+        guard status == 200,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let tag = object["tag_name"] as? String,
+              tag.range(of: #"^v[0-9]+\.[0-9]+\.[0-9]+\z"#, options: .regularExpression) != nil else { return nil }
+        return String(tag.dropFirst())
+    }
+
+    static func result(remote: String?, current: String, previous: State) -> State {
+        guard let remote else {
+            // A network failure must not erase an existing update notice.
+            if case .available = previous { return previous }
+            return .failed(String(localized: "Couldn’t check for updates. Check your internet connection and try again."))
         }
+        return AppVersion.isNewer(remote, than: current) ? .available(remote) : .upToDate
+    }
+
+    nonisolated static func shouldCheck(enabled: Bool, manual: Bool, last: Date?, now: Date) -> Bool {
+        enabled && (manual || isDue(last: last, now: now))
+    }
+
+    @discardableResult func check(manual: Bool = true) -> Task<Void, Never>? {
+        guard state != .checking,
+              Self.shouldCheck(enabled: enabled, manual: manual, last: lastCheck, now: Date()) else { return nil }
         let previous = state
         state = .checking
-        DispatchQueue.global(qos: .utility).async {
-            let remote = Self.remoteVersion(tool: tool)
-            DispatchQueue.main.async { MainActor.assumeIsolated { self.finish(remote, previous: previous, manual: manual) } }
+        failureMessage = nil
+        // Attempts count toward the daily limit, including offline and rate-limited attempts.
+        defaults.set(Date().timeIntervalSince1970, forKey: Pref.updateLastCheck)
+        return Task {
+            var remote: String?
+            do {
+                let (data, response) = try await fetch(Self.request())
+                remote = Self.version(data: data, status: (response as? HTTPURLResponse)?.statusCode ?? 0)
+            } catch { remote = nil }
+            finish(remote, previous: previous)
         }
     }
 
-    private func finish(_ remote: String?, previous: State, manual: Bool) {
-        // Aviso desligado enquanto a consulta automática rodava: o resultado não aparece.
-        if !manual && !enabled { state = .idle; return }
+    private func finish(_ remote: String?, previous: State) {
+        // Discard the result if notices were turned off while the request was running.
+        guard enabled else { state = .idle; return }
+        state = Self.result(remote: remote, current: AppVersion.current, previous: previous)
         guard let remote else {
-            // Sem rede não apaga um aviso que já existia.
-            if case .available = previous { state = previous }
-            else { state = .failed(String(localized: "Couldn’t query the repository. Check the network and `gh auth status`.")) }
+            failureMessage = String(localized: "Couldn’t check for updates. Check your internet connection and try again.")
             return
         }
-        // Só a consulta que deu certo conta o dia: sem rede, tenta de novo na próxima hora.
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Pref.updateLastCheck)
-        guard AppVersion.isNewer(remote, than: AppVersion.current) else {
-            UserDefaults.standard.removeObject(forKey: Pref.updateAvailable)
-            state = .upToDate
-            return
+        if case .available = state {
+            defaults.set(remote, forKey: Pref.updateAvailable)
+            announce(remote)
+        } else {
+            defaults.removeObject(forKey: Pref.updateAvailable)
         }
-        UserDefaults.standard.set(remote, forKey: Pref.updateAvailable)
-        state = .available(remote)
-        announce(remote)
     }
 
-    /// Quanto o "Lembrar" espera para mostrar o cartão de novo.
+    /// How long "Remind Me" delays the next card.
     nonisolated static let remindAfter: TimeInterval = 4 * 3600
 
-    /// Uma vez por versão, fora as que você pulou; o "Lembrar" adia.
+    /// Once per version unless skipped; "Remind Me" postpones the notice.
     nonisolated static func shouldAnnounce(_ version: String, notified: String?, skipped: String?, remindAt: Double, now: Date) -> Bool {
         version != notified && version != skipped && now.timeIntervalSince1970 >= remindAt
     }
 
-    /// Cartão sob o notch; o menu e os Ajustes continuam mostrando a versão.
+    /// Show a card below the notch; the menu and Settings still show the version.
     func announce(_ version: String, force: Bool = false) {
-        let d = UserDefaults.standard
-        // Só marca como mostrado o que dá para ver agora.
+        let d = defaults
+        // Only mark a notice as shown when it can actually be seen.
         guard force || Self.shouldAnnounce(version, notified: d.string(forKey: Pref.updateNotified), skipped: d.string(forKey: Pref.updateSkipped),
                                            remindAt: d.double(forKey: Pref.updateRemindAt), now: Date()),
               LiveActivity.Kind.update.isAllowed(master: Preferences.liveActivitiesEnabled),
@@ -135,52 +185,26 @@ final class UpdateChecker: ObservableObject {
             duration: 15)
     }
 
-    /// "Atualizar": o app não se instala sozinho; copia o comando e abre a página que o explica.
-    func updateNow() {
+    /// Copy the install command and open its explanation; updates are not installed automatically.
+    func updateNow(copy: @MainActor (String) -> Void = {
         NSPasteboard.general.clearForOwnWrite()
-        NSPasteboard.general.setString(Self.updateCommand, forType: .string)
+        NSPasteboard.general.setString($0, forType: .string)
+    }, showAbout: @MainActor () -> Void = { SettingsWindowController.shared.show(page: .about) }) {
+        copy(Self.updateCommand)
         LiveActivityService.shared.remove("update")
-        SettingsWindowController.shared.show(page: .about)
+        showAbout()
     }
 
     func remindLater(now: Date = Date()) {
-        UserDefaults.standard.set(now.timeIntervalSince1970 + Self.remindAfter, forKey: Pref.updateRemindAt)
-        UserDefaults.standard.removeObject(forKey: Pref.updateNotified)
+        defaults.set(now.timeIntervalSince1970 + Self.remindAfter, forKey: Pref.updateRemindAt)
+        defaults.removeObject(forKey: Pref.updateNotified)
         LiveActivityService.shared.remove("update")
     }
 
-    /// Esta versão não aparece mais no notch; a próxima aparece.
+    /// Hide this version from the notch; the next version can still appear.
     func skip(_ version: String) {
-        UserDefaults.standard.set(version, forKey: Pref.updateSkipped)
+        defaults.set(version, forKey: Pref.updateSkipped)
         LiveActivityService.shared.remove("update")
     }
 
-    /// Versão escrita no Info.plist da `main`.
-    nonisolated static func version(inPlist data: Data) -> String? {
-        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil)
-        return (plist as? [String: Any])?["CFBundleShortVersionString"] as? String
-    }
-
-    private nonisolated static func remoteVersion(tool: URL) -> String? {
-        let p = Process()
-        p.executableURL = tool
-        p.arguments = ["api", "-H", "Accept: application/vnd.github.raw+json",
-                       "repos/\(repository)/contents/Resources/Info.plist?ref=main"]
-        var env = ProcessInfo.processInfo.environment
-        env["GH_PROMPT_DISABLED"] = "1"
-        env["GH_NO_UPDATE_NOTIFIER"] = "1"
-        p.environment = env
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = FileHandle.nullDevice
-        p.standardInput = FileHandle.nullDevice
-        do { try p.run() } catch { return nil }
-        let timeout = DispatchWorkItem { p.terminate() }
-        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30, execute: timeout)
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        timeout.cancel()
-        guard p.terminationStatus == 0 else { return nil }
-        return version(inPlist: data)
-    }
 }

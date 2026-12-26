@@ -639,10 +639,11 @@ private struct AboutSettings: View {
                 .onChange(of: updates) { _, _ in checker.preferenceChanged() }
             if updates { ActivitiesOffNotice(what: String(localized: "the new version only shows up here and in the menu bar")) }
             LabeledContent {
-                Button("Check Now") { checker.check() }.disabled(checker.state == .checking)
+                Button("Check Now") { checker.check() }.disabled(!updates || checker.state == .checking)
             } label: {
                 status
             }
+            if checker.available != nil, let message = checker.failureMessage { Text(message).foregroundStyle(.secondary) }
             if !skipped.isEmpty {
                 LabeledContent("Version \(skipped) no longer appears in the notch") {
                     Button("Notify Again") {
@@ -661,7 +662,7 @@ private struct AboutSettings: View {
                 }
                 Text(UpdateChecker.updateCommand).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
             }
-            Text("Once a day Beiral asks the gh (GitHub CLI) installed on this Mac for the version written on the main branch of your private repository. It doesn’t download or install anything.")
+            Text("Once a day Beiral checks the latest public release on GitHub without sending usage data. It doesn’t download or install anything.")
                 .font(.callout).foregroundStyle(.secondary)
         }
         Section("Privacy") {

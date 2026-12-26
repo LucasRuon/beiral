@@ -1,0 +1,19 @@
+Beiral — First launch
+
+Beiral requires macOS 26 or later and Apple Silicon.
+1. macOS may block Beiral because the app is not notarized by Apple.
+2. After dragging Beiral to Applications, use System Settings › Privacy & Security › Open Anyway.
+3. Alternatively, run in Terminal:
+   xattr -dr com.apple.quarantine /Applications/Beiral.app
+4. Each permission is requested only when you use the feature that needs it.
+5. Website: https://lucasruon.github.io/beiral/
+
+Português — Primeira abertura
+
+O Beiral requer macOS 26 ou posterior e Apple Silicon.
+1. O macOS pode bloquear o Beiral porque o app não é notarizado pela Apple.
+2. Após arrastar o Beiral para Aplicativos, use Ajustes do Sistema › Privacidade e Segurança › Abrir Mesmo Assim.
+3. Como alternativa, execute no Terminal:
+   xattr -dr com.apple.quarantine /Applications/Beiral.app
+4. Cada permissão só é solicitada quando você usa o recurso que precisa dela.
+5. Site: https://lucasruon.github.io/beiral/

@@ -10,13 +10,9 @@ import Testing
         #expect(!AppVersion.isNewer("0.18.0", than: "0.19.0"))
     }
 
-    @Test func leAVersaoDoInfoPlist() {
-        let plist = Data("""
-        <?xml version="1.0" encoding="UTF-8"?>
-        <plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>0.20.0</string></dict></plist>
-        """.utf8)
-        #expect(UpdateChecker.version(inPlist: plist) == "0.20.0")
-        #expect(UpdateChecker.version(inPlist: Data("{\"message\":\"Not Found\"}".utf8)) == nil)
+    @Test func readsReleaseVersion() {
+        #expect(UpdateChecker.version(data: Data(#"{"tag_name":"v0.20.0"}"#.utf8), status: 200) == "0.20.0")
+        #expect(UpdateChecker.version(data: Data(#"{"message":"Not Found"}"#.utf8), status: 404) == nil)
     }
 
     @Test func consultaUmaVezPorDia() {
@@ -52,10 +48,11 @@ import Testing
         #expect(!Preferences.isFirstRun(d, domain: domain, hasData: false))
     }
 
-    @Test func notasComecamNaVersaoDoApp() throws {
+    @Test func releaseNotesMatchTheBundledVersion() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let data = try Data(contentsOf: root.appendingPathComponent("Resources/Info.plist"))
-        #expect(ReleaseNote.all.first?.version == UpdateChecker.version(inPlist: data))
+        let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        #expect(ReleaseNote.all.first?.version == plist?["CFBundleShortVersionString"] as? String)
         #expect(ReleaseNote.all.map(\.version) == ["1.0.0"])
         for (newer, older) in zip(ReleaseNote.all, ReleaseNote.all.dropFirst()) {
             #expect(AppVersion.isNewer(newer.version, than: older.version))
