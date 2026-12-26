@@ -50,3 +50,43 @@ import Testing
     #expect(config.urlCredentialStorage == nil)
     #expect(config.urlCache == nil)
 }
+
+@MainActor @Test func updateCheckAsksOnceADayAndKeepsTheNotice() async throws {
+    let name = "beiral.test.update.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    var requests: [URLRequest] = []
+    var answer: Result<String, URLError> = .success("v999.0.0")
+    let checker = UpdateChecker(defaults: defaults) { request in
+        requests.append(request)
+        let data = Data("{\"tag_name\":\"\(try answer.get())\"}".utf8)
+        return (data, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+    // Turned off, not even the button asks.
+    defaults.set(false, forKey: Pref.updateCheck)
+    await checker.check(manual: true)?.value
+    #expect(requests.isEmpty && checker.lastCheck == nil)
+
+    defaults.set(true, forKey: Pref.updateCheck)
+    await checker.check(manual: false)?.value
+    #expect(requests == [UpdateChecker.request()])
+    #expect(checker.state == .available("999.0.0") && checker.failureMessage == nil)
+    let last = try #require(checker.lastCheck)
+    #expect(abs(last.timeIntervalSinceNow) < 60)
+    // The same day, only the button asks again. Without network, the notice stays and the failure is said.
+    await checker.check(manual: false)?.value
+    #expect(requests.count == 1)
+    answer = .failure(URLError(.notConnectedToInternet))
+    await checker.check(manual: true)?.value
+    #expect(requests.count == 2)
+    #expect(checker.state == .available("999.0.0") && checker.failureMessage?.isEmpty == false)
+    // A failed attempt counts as the check of the day.
+    defaults.set(Date().addingTimeInterval(-90_000).timeIntervalSince1970, forKey: Pref.updateLastCheck)
+    await checker.check(manual: false)?.value
+    await checker.check(manual: false)?.value
+    #expect(requests.count == 3)
+    // On the latest version, the notice leaves.
+    answer = .success("v0.0.0")
+    await checker.check(manual: true)?.value
+    #expect(checker.state == .upToDate && defaults.string(forKey: Pref.updateAvailable) == nil)
+}

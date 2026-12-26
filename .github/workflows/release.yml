@@ -64,12 +64,12 @@ jobs:
 
       - name: Import signing certificate
         env:
-          BEIRAL_SIGN_P12: ${{ secrets.BEIRAL_SIGN_P12 }}
-          BEIRAL_SIGN_P12_PASSWORD: ${{ secrets.BEIRAL_SIGN_P12_PASSWORD }}
-          # Releases require the persistent certificate; PRs can use a disposable identity.
-          MODE: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && !github.event.repository.private && 'release' || 'pr' }}
+          # Only a release sees the persistent certificate; everything else is signed with a disposable one.
+          BEIRAL_SIGN_P12: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && !github.event.repository.private && github.ref == 'refs/heads/main' && secrets.BEIRAL_SIGN_P12 || '' }}
+          BEIRAL_SIGN_P12_PASSWORD: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && !github.event.repository.private && github.ref == 'refs/heads/main' && secrets.BEIRAL_SIGN_P12_PASSWORD || '' }}
+          MODE: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && !github.event.repository.private && github.ref == 'refs/heads/main' && 'release' || 'pr' }}
         run: |
-          if [ "$MODE" = pr ] && [ -z "$BEIRAL_SIGN_P12" ]; then
+          if [ "$MODE" = pr ]; then
             bash Tests/release-fixture.sh "$RUNNER_TEMP/beiral-fixture"
           else
             scripts/ci-signing.sh import "$MODE"
@@ -81,7 +81,7 @@ jobs:
       - name: Verify release build
         env:
           VERSION: ${{ steps.plan.outputs.version }}
-          PUBLISH: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' }}
+          PUBLISH: ${{ steps.plan.outputs.publish == 'true' && github.event_name != 'pull_request' && !github.event.repository.private && github.ref == 'refs/heads/main' }}
         run: |
           app=build/Beiral.app
           built=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
@@ -94,8 +94,9 @@ jobs:
           if [ "$PUBLISH" = true ]; then
             requirement=$(codesign -d -r- "$app" 2>&1)
             echo "$requirement"
-            if ! grep -q 'identifier "com.lucasruon.Beiral" and certificate leaf = H"' <<<"$requirement"; then
-              echo "::error::Publishing requires an app signed with the Beiral certificate."; exit 1
+            signer=$(sed -n 's/^SIGNER="${BEIRAL_SIGNER:-\([0-9a-fA-F]\{40\}\)}"$/\1/p' scripts/install.sh)
+            if [ -z "$signer" ] || ! grep -qi "identifier \"com.lucasruon.Beiral\" and certificate leaf = H\"$signer\"" <<<"$requirement"; then
+              echo "::error::Publishing requires an app signed with the certificate named in scripts/install.sh."; exit 1
             fi
           fi
           (cd build && shasum -a 256 -c "Beiral-$VERSION.dmg.sha256")
