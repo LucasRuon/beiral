@@ -87,7 +87,15 @@ ROWS = [
     row("Send a note to Apple Notes", "Enviar nota para o app Notas", "automation"),
 ]
 # Private APIs a row must name besides the yes.
-NAMED = {"Per-app volume": "`responsibility_get_pid_responsible_for_pid`"}
+NAMED = {"Music": ["MediaRemote"], "Lock screen": ["SkyLight"], "Volume and brightness notices": ["DisplayServices"],
+         "Per-app volume": ["TCC", "`responsibility_get_pid_responsible_for_pid`"],
+         "Headphones and Bluetooth notice": ["IOKit"]}
+# The row that uses each private framework the code loads. A new framework fails until it is in the table and here.
+FRAMEWORKS = {"MediaRemote": "Music", "SkyLight": "Lock screen", "DisplayServices": "Volume and brightness notices",
+              "TCC": "Per-app volume", "SystemAdministration": "Capture and recording"}
+# What a row must say it reads or writes, because nobody would expect it.
+SAID = {"Capture and recording": ("Input Monitoring or Accessibility is already granted, the instant of each keystroke",
+                                  "Monitoramento de Entrada ou a Acessibilidade já estiver liberado, o instante de cada tecla")}
 
 # Hosts written in the sources that the app does not request by itself: sample data, pages opened in the browser
 # (YouTube and the two About links) and the address inside the install command the user copies.
@@ -180,6 +188,10 @@ def feature_table():
     files = {path: path.read_text() for path in sorted((ROOT / "Sources").rglob("*.swift"))}
     hosts_in = lambda text: set(re.findall(r"https?://([a-z0-9-]+(?:\.[a-z0-9-]+)+)", text)) - NOT_REQUESTED
     hosts = hosts_in("".join(files.values()))
+    code = "".join(files.values()) + "".join(path.read_text() for path in sorted((ROOT / "Helper").glob("*.*")))
+    frameworks = set(re.findall(r"PrivateFrameworks/(\w+)\.framework", code))
+    if frameworks != set(FRAMEWORKS):
+        problems.append(f"the code loads the private frameworks {sorted(frameworks)}, the table covers {sorted(FRAMEWORKS)}")
     for expected in ROWS:
         name, key = expected["names"][0], expected["key"]
         if key and factory.get(key) != expected["on"]:
@@ -223,9 +235,12 @@ def feature_table():
                                         ("on by default", expected["on"], on)):
                 if not re.match(rf"{info['yes' if value else 'no']}\b", cell):
                     problems.append(f"{file}: row {name!r}: {column} is {value}, the cell says {cell!r}")
-            named = NAMED.get(expected["names"][0])
-            if named and named not in private:
-                problems.append(f"{file}: row {name!r} does not name {named}")
+            for named in NAMED.get(expected["names"][0], []):
+                if named not in private:
+                    problems.append(f"{file}: row {name!r} does not name {named}")
+            said = SAID.get(expected["names"][0])
+            if said and said[index] not in cells[1]:
+                problems.append(f"{file}: row {name!r} does not say {said[index]!r}")
         internet = " ".join(cells[2] for cells in rows.values() if len(cells) == 5)
         problems += [f"{file}: the table does not name the host {host}" for host in sorted(hosts)
                      if f"`{host}`" not in internet]
