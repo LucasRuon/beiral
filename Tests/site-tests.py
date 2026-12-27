@@ -55,6 +55,9 @@ least 4 pixels. The slide lasts the same within 80 ms, from the rest before it t
 read where the left-most one was, on the columns already freed: when it is half opaque and when it is whole (95%), from
 the change of the count, within 80 ms.
 
+A run that passes C54 writes Tests/motion-approval.json (see Tests/motion-approval.py); one that fails removes it.
+Commit it with the change it approves: the Pages workflow publishes nothing that differs from it.
+
 A drop is compared from the arrival of the item, told by that count, with the highlight of the area and a
 dragged picture taken out: how long the pointer hovers, and how long the page waits before its "Drop a file" lands, are
 not compared. The highlight is checked apart: there before the arrival if the recording has it, and as gone at the end.
@@ -98,6 +101,7 @@ import hashlib
 import json
 import os
 import re
+import runpy
 import shutil
 import subprocess
 import sys
@@ -125,6 +129,7 @@ REFERENCE = ROOT / ".reanimate" / "beiral"
 WIDTHS = (375, 768, 1440)
 # For the Action: the recording of the app is not versioned, so it cannot check C54, and says so.
 WITHOUT_C54 = "--without-c54"
+MOTION = runpy.run_path(str(ROOT / "Tests" / "motion-approval.py"))
 
 LANG = {"en": "en", "pt": "pt-BR"}
 
@@ -1409,8 +1414,9 @@ def accessible(site):
 
 
 PINNED = {"playwright": "1.59.0", "PyYAML": "6.0.3", "pillow": "12.2.0", "numpy": "2.4.4", "axe-core": "4.14.1"}
-SITE_PATHS = ["site/**", "Tests/site-tests.py", "Tests/site-claims.json", "README.md", "README.pt-BR.md",
-              "Sources/Beiral/**", "Resources/**", ".github/workflows/pages.yml"]
+SITE_PATHS = ["site/**", "Tests/site-tests.py", "Tests/site-claims.json", "Tests/motion-approval.py",
+              "Tests/motion-approval.json", "README.md", "README.pt-BR.md", "Sources/Beiral/**", "Resources/**",
+              ".github/workflows/pages.yml"]
 
 
 def pages_workflow():
@@ -1443,10 +1449,11 @@ def pages_workflow():
         {"run": install},
         {"run": f"python Tests/site-tests.py {WITHOUT_C54}"}]}, proofs
 
-    script = gate["steps"][0]["run"]
+    script = gate["steps"][-1].get("run", "")
     assert gate == {"needs": "proofs", "runs-on": "ubuntu-latest", "timeout-minutes": "5",
                     "outputs": {"publish": "${{ steps.check.outputs.publish }}"},
-                    "steps": [{"id": "check", "env": {"GH_TOKEN": "${{ github.token }}",
+                    "steps": [{"uses": "actions/checkout@v4"},
+                              {"id": "check", "env": {"GH_TOKEN": "${{ github.token }}",
                                                       "PRIVATE": "${{ github.event.repository.private }}"},
                                "run": script}]}, gate
     publication_gate(script)
@@ -1463,27 +1470,72 @@ def pages_workflow():
                   {"id": "pages", "uses": "actions/deploy-pages@v4"}]}, deploy
 
 
+def approved_tree(root):
+    """A repository in miniature, with the real approval script and an approval of what is in it."""
+    for name, text in (("site/index.html", "page"), ("site/notch.js", "movement"), ("Tests/site-tests.py", "proof")):
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    shutil.copy(ROOT / "Tests" / "motion-approval.py", root / "Tests")
+    approve(lambda: None, root / "site", root)
+
+
+def approval_follows_c54():
+    """The approval is written when the run passes and taken away when it fails."""
+    def fails():
+        raise AssertionError("C54 failed")
+
+    with TemporaryDirectory() as folder:
+        root = Path(folder)
+        approved_tree(root)
+        assert MOTION["difference"](root) == "", MOTION["difference"](root)
+        try:
+            approve(fails, root / "site", root)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError("a failed run must still fail")
+        assert not (root / MOTION["APPROVAL"]).exists(), "a failed run must take the approval away"
+
+
 def publication_gate(script):
     """Run the gate's own script, with a `gh` that answers what the case says, as the runner would (bash -e)."""
     main_ref = "refs/heads/main"
-    # ref, private, published releases (None: gh fails), what has to be decided, a word of the reason
-    cases = [(main_ref, "false", "1", "true", ""), (main_ref, "true", "1", "false", "not public"),
-             (main_ref, "", "1", "false", "not public"), (main_ref, "false", "0", "false", "no published release"),
-             ("refs/pull/7/merge", "false", "1", "false", "only main"), (main_ref, "false", None, None, "")]
-    for ref, private, releases, publish, reason in cases:
+    # ref, private, published releases (None: gh fails), what changed after the approval, what has to be decided, a word
+    # of the reason
+    cases = [(main_ref, "false", "1", None, "true", ""),
+             (main_ref, "true", "1", None, "false", "not public"),
+             (main_ref, "", "1", None, "false", "not public"),
+             (main_ref, "false", "0", None, "false", "no published release"),
+             ("refs/pull/7/merge", "false", "1", None, "false", "only main"),
+             (main_ref, "false", None, None, None, ""),
+             (main_ref, "false", "1", ("site/notch.js", "another movement"), "false", "not approved"),
+             (main_ref, "false", "1", ("site/more.css", "a new file"), "false", "not approved"),
+             (main_ref, "false", "1", ("site/index.html", None), "false", "not approved"),
+             (main_ref, "false", "1", ("Tests/site-tests.py", "a weaker proof"), "false", "not approved"),
+             (main_ref, "false", "1", ("Tests/motion-approval.json", None), "false", "not approved")]
+    for ref, private, releases, change, publish, reason in cases:
         with TemporaryDirectory() as folder:
+            root = Path(folder) / "repository"
+            approved_tree(root)
+            if change:
+                name, text = change
+                if text is None:
+                    (root / name).unlink()
+                else:
+                    (root / name).write_text(text)
             gh = Path(folder) / "gh"
             gh.write_text("#!/bin/sh\n"
                           'case "$*" in *repos/owner/beiral/releases*draft*prerelease*) ;; *) exit 9 ;; esac\n'
                           + ("exit 1\n" if releases is None else f"echo {releases}\n"))
             gh.chmod(0o755)
+            (Path(folder) / "python3").symlink_to(sys.executable)
             output, summary = Path(folder) / "output", Path(folder) / "summary"
             result = subprocess.run(
-                ["bash", "-e", "-c", script], capture_output=True, text=True,
+                ["bash", "-e", "-c", script], capture_output=True, text=True, cwd=root,
                 env={"PATH": f"{folder}:/usr/bin:/bin", "GITHUB_REF": ref, "PRIVATE": private,
                      "GITHUB_REPOSITORY": "owner/beiral", "GITHUB_OUTPUT": str(output),
                      "GITHUB_STEP_SUMMARY": str(summary)})
-            case = (ref, private, releases)
+            case = (ref, private, releases, change)
             if publish is None:
                 assert result.returncode != 0, (case, "a failed lookup must fail the job, not pass as published")
                 assert not output.exists() or "publish=true" not in output.read_text(), case
@@ -1502,6 +1554,7 @@ def check_robustness(site):
     names_stay_on_one_line(site)
     accessible(site)
     pages_workflow()
+    approval_follows_c54()
 
 
 # C54: criteria 47 and 49 -------------------------------------------------------------------------------------------
@@ -2039,6 +2092,16 @@ def check_motion(site):
     assert not problems, f"{problems} (see {REFERENCE})"
 
 
+def approve(proof, served, root=ROOT):
+    """Run C54 on the files in `served` and leave its approval of them only if it passes: a run that fails takes the old
+    approval away."""
+    approval = root / MOTION["APPROVAL"]
+    approval.unlink(missing_ok=True)
+    files = MOTION["hashes"](root, served)
+    proof()
+    approval.write_text(json.dumps(files, indent=2) + "\n")
+
+
 PROOFS = [
     ("motion matches the recording within 80 ms", check_motion),
     ("notch responds to pointer, touch and keyboard", check_interaction),
@@ -2074,7 +2137,11 @@ def main(arguments):
                               "app is not versioned", flush=True)
                         continue
                     try:
-                        proof(site)
+                        # Without the recordings nothing is compared, so an approval is neither given nor taken away.
+                        if proof is check_motion and not missing_references():
+                            approve(partial(check_motion, site), Path(folder) / "beiral")
+                        else:
+                            proof(site)
                         print(f"ok - {name}", flush=True)
                     except Exception as error:
                         failed += 1

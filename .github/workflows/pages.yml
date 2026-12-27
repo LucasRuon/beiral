@@ -1,8 +1,9 @@
 name: Pages
 
 # Proves site/ on pull requests to main and on main. Publishes it only from main, once the proofs pass, the repository
-# is public and there is a published release for the download link to reach. The proofs read names and delays from the
-# app's sources and resources, so a change there runs them too.
+# is public, there is a published release for the download link to reach and C54, which runs only on a Mac with the
+# recordings of the app, has approved these very files (Tests/motion-approval.py). The proofs read names and delays from
+# the app's sources and resources, so a change there runs them too.
 
 on:
   pull_request:
@@ -11,6 +12,8 @@ on:
       - 'site/**'
       - 'Tests/site-tests.py'
       - 'Tests/site-claims.json'
+      - 'Tests/motion-approval.py'
+      - 'Tests/motion-approval.json'
       - 'README.md'
       - 'README.pt-BR.md'
       - 'Sources/Beiral/**'
@@ -22,6 +25,8 @@ on:
       - 'site/**'
       - 'Tests/site-tests.py'
       - 'Tests/site-claims.json'
+      - 'Tests/motion-approval.py'
+      - 'Tests/motion-approval.json'
       - 'README.md'
       - 'README.pt-BR.md'
       - 'Sources/Beiral/**'
@@ -59,6 +64,7 @@ jobs:
     outputs:
       publish: ${{ steps.check.outputs.publish }}
     steps:
+      - uses: actions/checkout@v4
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,6 +75,8 @@ jobs:
             reason="only main is published"
           elif [ "$PRIVATE" != false ]; then
             reason="the repository is not public"
+          elif ! changed=$(python3 Tests/motion-approval.py 2>&1); then
+            reason="C54 has not approved these files: $changed"
           else
             releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
               --jq 'map(select((.draft or .prerelease) | not)) | length')
