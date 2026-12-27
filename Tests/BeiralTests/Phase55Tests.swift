@@ -365,7 +365,8 @@ private func png(width: Int, height: Int, text: String? = nil) -> Data {
         #expect(history.reading == nil && history.entries.first?.ocr == nil)
     }
 
-    @Test func visionReadsATestImage() async {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] == nil, "The CI virtual machine cannot read images with Vision"))
+    func visionReadsATestImage() async {
         let image = png(width: 600, height: 160, text: "Beiral 2026")
         let text = await ClipOCR.offMain { ClipOCR.recognize(image) }
         #expect(text?.contains("Beiral") == true)

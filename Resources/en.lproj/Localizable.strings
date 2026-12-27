@@ -197,6 +197,7 @@
 "AI Agents" = "AI Agents";
 "AI agents" = "AI agents";
 "AI agents working" = "AI agents working";
+"AI usage costs and token counts use the decimal separator of the interface language." = "AI usage costs and token counts use the decimal separator of the interface language.";
 "AI Usage" = "AI Usage";
 "AI usage" = "AI usage";
 "Air quality" = "Air quality";
@@ -1311,6 +1312,7 @@
 "now" = "now";
 "Now Playing" = "Now Playing";
 "Now playing" = "Now playing";
+"Numbers in your language" = "Numbers in your language";
 "Ocean" = "Ocean";
 "Off" = "Off";
 "Offer the download when a video link is copied" = "Offer the download when a video link is copied";
