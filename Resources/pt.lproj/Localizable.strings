@@ -1330,6 +1330,7 @@
 "only approval requests appear on the closed notch" = "no notch fechado só aparecem os pedidos de aprovação";
 "Only for videos recorded by Beiral" = "Só em vídeos gravados pelo Beiral";
 "Only of type" = "Só do tipo";
+"Only old voice note files are deleted. A folder or a link with the same name stays where it is." = "Só arquivos de áudio antigos são apagados. Uma pasta ou um link com o mesmo nome fica onde está.";
 "Only the file details are kept (up to %lld). Removing from the list doesn’t delete the video." = "Só os dados dos arquivos ficam guardados (até %lld). Tirar da lista não apaga o vídeo.";
 "Only the padlock opening, on unlock. The closed one, while locked, needs the first switch on this page." = "Só o cadeado abrindo, ao desbloquear. O fechado, durante o bloqueio, pede a primeira chave desta página.";
 "Only the project name and status appear, never requests or commands. With privacy mode, not even the project name." = "Aparecem só o nome do projeto e o estado, nunca pedidos ou comandos. Com o modo privacidade, nem o nome do projeto.";
@@ -1646,6 +1647,7 @@
 "Running timers and stopwatch" = "Timers e cronômetro em andamento";
 "Runs in zsh as a login shell, and is stopped after 60 s." = "Roda no zsh, como login, e é interrompido depois de 60 s.";
 "Safari · 2 min" = "Safari · 2 min";
+"Safer cleanup of old voice notes" = "Limpeza de áudios antigos mais segura";
 "Sample Ana" = "Ana Exemplo";
 "sample-shop" = "loja-exemplo";
 "Save" = "Salvar";

@@ -396,7 +396,7 @@ private final class PortugueseMac: UserDefaults {
 }
 
 @Test func releaseNotesStartAtOneZero() throws {
-    #expect(ReleaseNote.all.map(\.version) == ["1.0.1", "1.0.0"])
+    #expect(ReleaseNote.all.map(\.version) == ["1.0.2", "1.0.1", "1.0.0"])
     let dated = ReleaseNote(version: "1.0.0", date: DateComponents(year: 2026, month: 3, day: 9), items: [])
     #expect(dated.dateText(.english) == "March 9, 2026")
     #expect(dated.dateText(.portuguese) == "9 de março de 2026")
