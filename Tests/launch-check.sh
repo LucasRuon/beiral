@@ -24,6 +24,8 @@ public_release() (
     || fail "$name" "the notes are not in both languages"
   gh release download v1.0.0 -R "$REPO" -D "$TMP/release" -p 'Beiral-1.0.0.dmg' -p 'Beiral-1.0.0.dmg.sha256' \
     || fail "$name" "could not download the release"
+  [ -s "$TMP/release/Beiral-1.0.0.dmg" ] && [ -s "$TMP/release/Beiral-1.0.0.dmg.sha256" ] \
+    || fail "$name" "the release is missing the .dmg or its .sha256"
   # The digest is compared with the .dmg itself: the file of the .sha256 may name another one.
   [ "$(awk 'NR == 1 {print $1}' "$TMP/release/Beiral-1.0.0.dmg.sha256")" = \
     "$(shasum -a 256 "$TMP/release/Beiral-1.0.0.dmg" | awk '{print $1}')" ] || fail "$name" "the .dmg does not match its hash"
