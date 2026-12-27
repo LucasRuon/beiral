@@ -171,8 +171,9 @@
     zone.classList.add("targeted");
     const asked = cleared;
     zone.animate([{opacity: 1}, {opacity: 1}], TIMING.hold).finished.then(() => {
+      if (asked !== cleared) return; // clearing the Shelf also gave up what was on its way there
       zone.classList.remove("targeted");
-      if (asked === cleared) receive(); // clearing the Shelf also gives up what was on its way there
+      receive();
     });
   }
 
@@ -303,6 +304,7 @@
   document.querySelector("#drop-button").addEventListener("click", drop);
   notch.querySelector(".clear").addEventListener("click", () => {
     cleared += 1;
+    zone.classList.remove("targeted");
     shelf.replaceChildren();
     count();
   });

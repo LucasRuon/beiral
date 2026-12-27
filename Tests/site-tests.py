@@ -516,6 +516,20 @@ def clear_while_arriving(site):
         assert page.locator("#notch .targeted").count() == 0, "the Shelf stayed highlighted"
         delivers(page, lambda: page.locator("#drop-button").click())
 
+        # What was given up must not take the highlight away from the drop asked for after the clearing.
+        marked = page.evaluate("""async () => {
+            const zone = () => document.querySelector("#notch .targeted");
+            const drop = document.querySelector("#drop-button");
+            drop.click();
+            const [first] = zone().getAnimations();
+            document.querySelector("#notch .clear").click();
+            drop.click();
+            first.finish();
+            await first.finished;
+            return Boolean(zone());
+        }""")
+        assert marked, "the drop that was given up removed the highlight of the next one"
+
 
 def keys_under_the_pointer(site):
     """Using the tabs by keyboard with the pointer over the notch does not keep it open after the pointer leaves."""
@@ -1259,15 +1273,27 @@ def use_everything(page, lang):
         page.get_by_role("button", name=code, exact=True).click()
 
 
+def image_sets(text):
+    """What each image-set() holds, up to its own closing parenthesis, however deep its candidates nest."""
+    for start in re.finditer(r"image-set\(", text, re.I):
+        end, depth = start.end(), 1
+        while end < len(text) and depth:
+            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            end += 1
+        yield text[start.end():end - 1]
+
+
 def no_address_outside_in_styles():
     """A style rule asks for its address only when it applies (:hover, a media query), so the sources are read."""
     outside = re.compile(r"""(?:url\(|image-set\(|@import)\s*(?:url\(\s*)?["']?\s*(?:[a-z]+:)?//""", re.I)
+    nested = 'image-set(linear-gradient(rgb(0,0,0), white) 1x, "https://example.org/a.png" 2x)'
+    assert any("example.org" in candidates for candidates in image_sets(nested)), list(image_sets(nested))
     for path in sorted((ROOT / "site").rglob("*")):
         if path.suffix in (".css", ".html", ".svg", ".js"):
             found = outside.search(path.read_text())
             assert not found, f"{path.name} points outside the site: {path.read_text()[found.start():][:80]!r}"
             # image-set() takes several candidates, and only the first follows the parenthesis.
-            for candidates in re.findall(r"image-set\(((?:[^()]|\([^()]*\))*)\)", path.read_text(), re.I):
+            for candidates in image_sets(path.read_text()):
                 assert not re.search(r"""["'(]\s*(?:[a-z]+:)?//""", candidates, re.I), \
                     f"{path.name} points outside the site: {candidates[:80]!r}"
 
