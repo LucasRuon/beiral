@@ -50,17 +50,17 @@ final class VoiceRecorder: ObservableObject {
     }
 
     nonisolated static func sweep(_ folder: URL = folder, olderThan age: TimeInterval = 86400) {
-        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey])) ?? []
         // Notes recorded in either language are swept, whatever the interface speaks now.
         let prefixes = [prefix(.english), prefix(.portuguese)]
         for f in files where prefixes.contains(where: { isOurs(f.lastPathComponent, prefix: $0) }) {
-            let date = (try? f.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
-            if let date, Date().timeIntervalSince(date) > age { try? FileManager.default.removeItem(at: f) }
+            // Only a regular file can be a recording: a folder or a link with the same name is not ours to delete.
+            let values = try? f.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey])
+            if values?.isRegularFile == true, let date = values?.contentModificationDate,
+               Date().timeIntervalSince(date) > age { unlink(f.path) }      // never descends into a folder
         }
-        // The folder exists only while it contains something.
-        if (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.isEmpty == true {
-            try? FileManager.default.removeItem(at: folder)
-        }
+        // The folder exists only while it contains something. Only an empty, real folder goes: a link stays.
+        rmdir(folder.path)
     }
 
     /// Only the exact name Beiral writes: the folder is shared with captures, and a person may keep their own

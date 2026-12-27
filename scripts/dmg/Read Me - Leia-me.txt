@@ -6,6 +6,7 @@ Beiral requires macOS 26 or later and Apple Silicon.
 3. Alternatively, run in Terminal:
    xattr -dr com.apple.quarantine /Applications/Beiral.app
 4. Each permission is requested only when you use the feature that needs it.
+   One exception: Music may ask for Automation on its own, when Beiral reads Spotify or Apple Music directly (chosen as the source, or when the system reading does not answer or has not reported a track yet).
 5. Website: https://lucasruon.github.io/beiral/
 
 Português — Primeira abertura
@@ -16,4 +17,5 @@ O Beiral requer macOS 26 ou posterior e Apple Silicon.
 3. Como alternativa, execute no Terminal:
    xattr -dr com.apple.quarantine /Applications/Beiral.app
 4. Cada permissão só é solicitada quando você usa o recurso que precisa dela.
+   Uma exceção: a Música pode pedir Automação sozinha, quando o Beiral lê o Spotify ou o Apple Music diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa).
 5. Site: https://lucasruon.github.io/beiral/
