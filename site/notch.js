@@ -118,7 +118,7 @@
 
   const shelfTab = document.querySelector("#tab-shelf");
   // The number beside "Shelf" in the menu (Notch/OpenNotchView.swift).
-  const count = () => { shelfTab.dataset.count = shelf.children.length; };
+  const count = () => { shelfTab.dataset.was = shelfTab.dataset.count; shelfTab.dataset.count = shelf.children.length; };
 
   // The Widgets area shows one widget at a time, chosen on its rail.
   const rail = [...notch.querySelectorAll(".rail button")];
@@ -151,6 +151,9 @@
     count();
     const timing = {duration: springs.drop.ms, easing: springs.drop.ease};
     item.animate([{opacity: 0}, {opacity: 1}], timing);
+    // The app animates the count with the files (Tray/TrayStore.swift:224): the old number fades into the new one.
+    shelfTab.animate([{color: "#fff"}, {color: "transparent"}], {...timing, pseudoElement: "::before"});
+    shelfTab.animate([{color: "transparent"}, {color: "#fff"}], {...timing, pseudoElement: "::after"});
     if (reduced.matches) return;
     for (const [child, old] of before) {
       const now = child.getBoundingClientRect();

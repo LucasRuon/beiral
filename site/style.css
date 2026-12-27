@@ -167,15 +167,16 @@ html:not(.js) .js-only { display: none !important; }
 /* The app's "In the notch" menu: the areas with their names in the header, on the left, and Settings on the right. */
 .notch-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; height: 34px; }
 .tabs { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 99px; background: rgb(255 255 255 / 0.08); }
-.tabs button { position: relative; z-index: 0; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 99px; color: var(--muted); font-weight: 700; font-size: 0.8125rem; line-height: 1.4; }
+.tabs button { position: relative; z-index: 0; display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px; border-radius: 99px; color: #fff; font-weight: 700; font-size: 0.8125rem; line-height: 1.4; }
 /* How many files the Shelf holds; the number is not part of the area's name. */
 #tab-shelf::after { content: attr(data-count) / ""; min-width: 16px; padding: 0 4px; border-radius: 99px; background: #0a5fcc; color: #fff; font-size: 0.625rem; line-height: 16px; }
 #tab-shelf[data-count="0"]::after { content: none; }
+/* The number the Shelf had, over the new one, while one fades into the other. */
+#tab-shelf::before { content: attr(data-was) / ""; position: absolute; right: 10px; min-width: 16px; padding: 0 4px; color: transparent; font-size: 0.625rem; line-height: 16px; }
 .gear { display: flex; flex: none; justify-content: center; align-items: center; width: 28px; height: 24px; border-radius: 99px; background: rgb(255 255 255 / 0.1); }
-.tabs button:hover { color: #fff; }
-.tabs button[aria-selected="true"] { color: var(--notch); }
 .tabs button svg, .tabs button span:not(.tab-mark) { position: relative; }
-html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: var(--amber); }
+/* As the app marks the selected area: Notch/OpenNotchView.swift. */
+html:not(.js) .tabs button[aria-selected="true"], .tab-mark { background: rgb(255 255 255 / 0.18); }
 .tab-mark { position: absolute; inset: 0; z-index: -1; border-radius: 99px; transform-origin: left; }
 
 .panels { position: relative; flex: 1; margin-top: 6px; font-size: 0.8125rem; line-height: 1.3; }
