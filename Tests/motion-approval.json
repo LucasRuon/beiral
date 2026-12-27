@@ -1,5 +1,5 @@
 {
-  "Tests/site-tests.py": "8e57392d2f60cc255c84057dde4d411bb533b0db774c45284b87ed1fcc80744e",
+  "Tests/site-tests.py": "4aa418e41aea0f9d1e7db5d2c8b9dc413f18f80cf2ac5ec04324f9d59f598ba0",
   "site/fonts/OFL-BricolageGrotesque.txt": "4b5a7d8f37f5602621c8a8d7358a6a2e71317e6c231c661e15aef0275d3e07ba",
   "site/fonts/OFL-Figtree.txt": "140d37233e7f3ce7313798befa9600893bcceaf41a55fa0fa5ad52f7f657a268",
   "site/fonts/bricolage-grotesque-800-latin-ext.woff2": "61e63568b1e775846af29498225024eeb186d759ca0019678395434d5382620b",
@@ -9,7 +9,7 @@
   "site/icon.png": "f29d294dbd3012c54372d36a0f412db1902915cee22930a69a28595d3b8d3c99",
   "site/index.html": "c16c569526c16d7f7ca1b7600a4ffd6bebe1ac13e8ba5b24cc446a38b621a54a",
   "site/language.js": "b5d6ecf6e6706b1306f336c91f09919b4a99b258e30e9a2c0835856ba127c346",
-  "site/notch.js": "089388bdb65e98721fb6d63f806c8992fc81e05ee5822074f51f5086deafa799",
+  "site/notch.js": "e8461f38349db6b701e7e210cf7baedddbd8b0804a2463c7f4f931ae9d9e8846",
   "site/style.css": "d6c67b66e8ebf1d74abbc0f770410609d8feba9e5afd43a4fe684ab4c32098ef",
   "site/tiles.svg": "8b738a3fb2beb33b7257a3c4e01fbd678a29eb2323212cc22a0093aa1ce2deae"
 }
