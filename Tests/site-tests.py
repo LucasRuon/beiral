@@ -40,6 +40,10 @@ When the notch opens, the shape is how far its lower edge has got, read in parts
 border: an overshoot of 1.5% is two pixels of these frames, which whole samples do not see. Where it rests is the middle
 value of the last ten frames.
 
+When the area changes, the end of each stage, 98% of the way from the start, is within 80 ms. Which way the capsule
+behind the selected area slides is read apart, in the menu row, and has to be told on both sides: the rest of the
+picture changes both ways and can leave the whole frame with no direction at all.
+
 For a drop, compare.ts answers only for the start: its end is where under 0.2% of the frame changes, which depends on
 how large the few items that move are drawn, so the end is read from where a file of the row is, also within 80 ms.
 
@@ -47,7 +51,9 @@ The body of a drop is the position of the right-most file that the arrival pushe
 from before the drop, frame by frame; which way it goes is compared too. Its curve is read from its rest before the
 drop, not from the arrival, as part of the way can be done before the count changes. The pictures themselves do not
 serve: how much of one overlaps itself a pixel away depends on how it is drawn. The count beside Shelf has to change at
-least 4 pixels.
+least 4 pixels. The slide lasts the same within 80 ms, from the rest before it to 98% of the way. The arriving file is
+read where the left-most one was, on the columns already freed: when it is half opaque and when it is whole (95%), from
+the change of the count, within 80 ms.
 
 A drop is compared from the arrival of the item, told by that count, with the highlight of the area and a
 dragged picture taken out: how long the pointer hovers, and how long the page waits before its "Drop a file" lands, are
@@ -359,6 +365,8 @@ def delivers(page, act):
     act()
     settle(page)
     assert shelf_names(page) == [name, *before], f"expected {name!r} and {before}, found {shelf_names(page)}"
+    count = page.locator("#tab-shelf").get_attribute("data-count")
+    assert count == str(len(before) + 1), f"the count beside Shelf says {count} with {len(before) + 1} files"
 
 
 def drop_file(page, lang, activate):
@@ -1620,9 +1628,39 @@ def best_offset(picture, rows, column, offsets):
     return offsets[best] + (0.5 * (before - after) / bend if bend else 0.0), at ** 0.5
 
 
-def sliding_file(first, last):
-    """The right-most file of the row that the arrival pushes along, told from the pictures at rest before and after:
-    ((top, bottom, left, right) of it before, how many columns it moves)."""
+def capsule_way(frames):
+    """(how far the capsule behind the selected area ends from where it was, which way it goes while it slides: 1, -1,
+    or 0 if that cannot be told). The capsule is what the menu row has over both the first and the last picture."""
+    first, last = frames[0], frames[-1]
+    lines = (np.abs(last - first).max(axis=2)[:40] > 12).sum(axis=1)
+    # The menu is the first run of 6 lines or more that change; further down the panels change too.
+    top = bottom = 0
+    for y, changed in enumerate([*(lines > 30), False]):
+        if not changed:
+            if y - top >= 6:
+                bottom = y
+                break
+            top = y + 1
+    assert bottom, "switch: the capsule cannot be found in the menu row"
+    under = np.minimum(first, last)[top:bottom].mean(axis=2)
+    over = [np.median(frame[top:bottom].mean(axis=2) - under, axis=0) for frame in frames]
+    ends = np.concatenate([over[0], over[-1]])
+    contrast = float(np.median(ends[ends > 8]))
+    positions = []
+    for row in over:
+        lit = np.nonzero((row > contrast / 2) & (row < 3 * contrast))[0]
+        seen = lit.size > 8
+        positions.append(float(np.average(lit, weights=np.minimum(row[lit], contrast))) if seen else float("nan"))
+    steps = np.diff(positions)
+    steps = steps[np.abs(steps) > 1]
+    # A capsule that jumps to its place has no way of going there.
+    way = sign(float(np.median(steps)), 0.5) if steps.size >= 3 else 0
+    return float(np.median(positions[-10:])) - positions[0], way
+
+
+def sliding_files(first, last):
+    """The files of the row that the arrival pushes along, from right to left, told from the pictures at rest before and
+    after: for each, ((top, bottom, left, right) of it before, how many columns it moves)."""
     rows = np.nonzero((np.abs(last - first).max(axis=2) > 64)[40:].any(axis=1))[0] + 40
     assert rows.size, "drop: nothing changes in the Shelf when the item arrives"
     top, bottom = int(rows.min()), int(rows.max()) + 1
@@ -1634,6 +1672,7 @@ def sliding_file(first, last):
             runs[-1][1] = int(x)
         else:
             runs.append([int(x), int(x)])
+    found = []
     for left, right in reversed(runs):
         right += 1
         if right - left < 8:
@@ -1643,14 +1682,45 @@ def sliding_file(first, last):
         # A button beside the row does not move, and a file that leaves the view is not found again: where it is found,
         # most of its contrast is accounted for, even half a column away from a whole one.
         if abs(travel) >= 8 and off ** 2 < 0.5 * picture.var():
-            return (top, bottom, left, right), travel
-    raise AssertionError("drop: no file of the row slides when the item arrives, so its position cannot be followed")
+            found.append(((top, bottom, left, right), travel))
+    assert found, "drop: no file of the row slides when the item arrives, so its position cannot be followed"
+    return found
+
+
+def file_opacity(first, frames):
+    """How opaque the arriving file is in each frame. Its place is the one the left-most file leaves, so it is read on
+    the columns that this file has already freed; 0 while it has freed too little to tell."""
+    (top, bottom, left, right), travel = sliding_files(first, frames[-1])[-1]
+    assert travel > 0, "drop: the files of the row do not make room on the left for the new one"
+    rows = [frame[top:bottom].mean(axis=2) for frame in frames]
+    leaving = first[top:bottom, left:right].mean(axis=2)
+    reach = range(max(-8, -left), min(int(travel) + 13, rows[0].shape[1] - right + 1))
+    target = rows[-1][:, left:right]
+    whole = float(((target - target.mean()) ** 2).sum())
+    opacity = []
+    for row in rows:
+        free = max(0, min(right - left, int(best_offset(leaving, row, left, reach)[0])))
+        part = target[:, :free] - (target[:, :free].mean() if free else 0)
+        if free < 4 or float((part ** 2).sum()) < 0.1 * whole:
+            opacity.append(0.0)
+            continue
+        shown = row[:, left:left + free]
+        opacity.append(float((part * (shown - shown.mean())).sum() / (part ** 2).sum()))
+    return opacity
+
+
+def stays_from(curve, level):
+    """The first frame from which the curve stays at the level or above; its length if it does not end there."""
+    frame = len(curve)
+    while frame and curve[frame - 1] >= level:
+        frame -= 1
+    return frame
 
 
 def file_position(first, frames):
     """How far along its way the sliding file is in each frame, and which way it went. `first` is the Shelf at rest
     before the drop and the last of `frames` the Shelf at rest after it."""
-    (top, bottom, left, right), travel = sliding_file(first, frames[-1])
+    (top, bottom, left, right), travel = sliding_files(first, frames[-1])[0]
     picture = first[top:bottom, left:right].mean(axis=2)
     reach = range(max(int(min(travel, 0)) - 8, -left), min(int(max(travel, 0)) + 13, frames[0].shape[1] - right + 1))
     offsets = [best_offset(picture, frame[top:bottom].mean(axis=2), left, reach)[0] for frame in frames]
@@ -1807,9 +1877,10 @@ def fade_in(frames):
     return curve
 
 
-def compare_stages(name, reference, clone, fps, start, bodies=None):
+def compare_stages(name, reference, clone, fps, start, bodies=None, newcomers=None):
     """What is different between the two movements, both starting at frame `start`, as sentences. `bodies`, in a drop,
-    stands for the body: for each side (position, the same from the frame that `start` counts from on, direction)."""
+    stands for the body: for each side (position, the same from the frame that `start` counts from on, direction); and
+    `newcomers` is, for each side, the opacity of the arriving file and the frame at which the count changes."""
     (stages, direction), (other, other_direction) = read_movement(name, reference), read_movement(name, clone)
     whole = [{}, {}]
     if bodies:
@@ -1831,6 +1902,26 @@ def compare_stages(name, reference, clone, fps, start, bodies=None):
         ends = [(crossing(curve[start:], 0.98)) * 1000 / fps for curve in (stages["body"], other["body"])]
         if abs(ends[1] - ends[0]) > 80:
             wrong.append(f"the item settles {ends[1]:.0f} ms after it arrives instead of {ends[0]:.0f} ms")
+        # How long the file slides, from its rest, whatever the count says.
+        lasted = [rise(side["body"])[1] * 1000 / fps for side in whole]
+        if abs(lasted[1] - lasted[0]) > 80:
+            wrong.append(f"the item slides for {lasted[1]:.0f} ms instead of {lasted[0]:.0f} ms")
+        for told, level in (("appears", 0.5), ("is whole", 0.95)):
+            assert stays_from(newcomers[0][0], level) < len(newcomers[0][0]), "drop: the new file cannot be read"
+            at, at_found = ((stays_from(opacity, level) - arrival) * 1000 / fps for opacity, arrival in newcomers)
+            if abs(at_found - at) > 80:
+                wrong.append(f"the new file {told} {at_found:.0f} ms after the count changes instead of {at:.0f} ms")
+    if name == "switch":
+        for stage in stages:
+            ends = [crossing(curves[stage][start:], 0.98) * 1000 / fps for curves in (stages, other)]
+            if abs(ends[1] - ends[0]) > 80:
+                wrong.append(f"{stage} ends at {ends[1]:.0f} ms instead of {ends[0]:.0f} ms")
+        # The capsule is read apart: the rest of the picture changes on both sides of it, and can say nothing about it.
+        (travel, way), (_, way_found) = capsule_way(reference), capsule_way(clone)
+        if not abs(travel) >= 8:
+            wrong.append("the capsule of the selected area cannot be followed in the recording")
+        elif not way or way_found != way:
+            wrong.append(f"direction of the capsule: {way_found} instead of {way} (0: it cannot be told)")
     names = list(wanted)
     for i, first in enumerate(names):
         for second in names[i + 1:]:
@@ -1923,16 +2014,17 @@ def check_motion(site):
         else:
             starts = {side: onset(frames) for side, frames in sets.items()}
         ref, clone, lead = aligned(folder / "aligned", sets, starts)
-        bodies = None
+        bodies = newcomers = None
         if name == "drop":
             # The body of a drop is where the file it pushes along is, read on the frames as they are, from the first one
             # to as far as the pictures above go.
             length = len(list(ref.glob("*.png")))
-            bodies = []
+            bodies, newcomers = [], []
             for side, frames in (("ref", recorded), ("clone", load_frames(folder / "clone-video"))):
                 position, way = file_position(frames[0], frames)
                 first = starts[side] - lead
                 bodies.append((position[:first + length], position[first:first + length], way))
+                newcomers.append((file_opacity(frames[0], frames), delivered[side][1]))
         bun_script(bun, "compare.ts", "--ref", str(ref), "--clone", str(clone), "--out", str(folder / "compare"),
                    "--fps", str(about["fps"]), "--offset", "0", "--motion-threshold", "0.08")
         report = json.loads((folder / "compare" / "report.json").read_text())
@@ -1943,7 +2035,7 @@ def check_motion(site):
         if (abs(timing["startS"]) > 0.08) if name == "drop" else not report["pass"]["timing"]:
             problems.append(f"{name}: timing {timing}")
         problems += [f"{name}: {sentence}" for sentence in
-                     compare_stages(name, load_frames(ref), load_frames(clone), about["fps"], lead, bodies)]
+                     compare_stages(name, load_frames(ref), load_frames(clone), about["fps"], lead, bodies, newcomers)]
     assert not problems, f"{problems} (see {REFERENCE})"
 
 
