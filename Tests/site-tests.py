@@ -375,6 +375,15 @@ def open_delay(site):
         assert state(page) == "open", f"still closed after {OPEN_DELAY + 30} ms"
 
 
+def overfill_shelf(page):
+    """Show the Shelf with more files than its row holds, so that an arrow key has something to scroll, and focus it."""
+    tab(page, "en", 1).click()
+    shelf = page.locator("#shelf")
+    shelf.evaluate("shelf => [...shelf.children].slice(0, 2).forEach(item => shelf.append(item.cloneNode(true)))")
+    assert shelf.evaluate("shelf => shelf.scrollWidth > shelf.clientWidth"), "the Shelf does not overflow"
+    shelf.click()
+
+
 def keyboard_takes_over(site):
     """Once the keyboard acts, the close that the pointer had scheduled is off, and the focus stays where it is."""
     focused = """() => { const e = document.activeElement;
@@ -397,8 +406,7 @@ def keyboard_takes_over(site):
                               or page.locator("#panel-widgets").get_by_role("button", name="Timers").click(),
                               lambda page: page.keyboard.press("Enter"),
                               lambda page: page.locator("#panel-widgets").get_by_role("button", name="Timers")),
-        "arrow that scrolls the Shelf": (lambda page: page.locator("#shelf").click(),
-                                         lambda page: page.keyboard.press("ArrowRight"),
+        "arrow that scrolls the Shelf": (overfill_shelf, lambda page: page.keyboard.press("ArrowRight"),
                                          lambda page: page.locator("#shelf")),
         "a button activated without a key": (
             on_home, lambda page: page.locator("#panel-home button.play").evaluate("button => button.click()"), None),

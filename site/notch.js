@@ -334,6 +334,8 @@
     copyTimer = setTimeout(() => { copy.textContent = root.lang === "en" ? "Copy" : "Copiar"; }, TIMING.copied);
   });
 
-  selected().prepend(mark);
+  // The demonstration opens on Home, as the app does. Without scripts the Shelf is what stays on
+  // screen: nothing can be pressed there, and it shows what the notch keeps.
+  select(tabs[0]);
   root.classList.add("js");
 })();
