@@ -521,7 +521,8 @@ def clear_while_arriving(site):
             const zone = () => document.querySelector("#notch .targeted");
             const drop = document.querySelector("#drop-button");
             drop.click();
-            const [first] = zone().getAnimations();
+            // The one the script started, not the CSS transition of the highlight.
+            const first = zone().getAnimations().find(animation => animation.constructor === Animation);
             document.querySelector("#notch .clear").click();
             drop.click();
             first.finish();
