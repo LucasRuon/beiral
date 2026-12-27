@@ -36,10 +36,20 @@ parameters look the same. Both comparisons read pixels: a recording whose colour
 the page can fail on timing with the same motion, and then the crop or the recording has to be looked at, not the
 limits.
 
-For a drop, compare.ts answers only for the start: its end is where under 0.2% of the frame changes, which depends on
-how large the few items that move are drawn, so the end is read from the item's own curve, also within 80 ms.
+When the notch opens, the shape is how far its lower edge has got, read in parts of a pixel from the anti-aliased
+border: an overshoot of 1.5% is two pixels of these frames, which whole samples do not see. Where it rests is the middle
+value of the last ten frames.
 
-A drop is compared from the arrival of the item, told by the count beside Shelf, with the highlight of the area and a
+For a drop, compare.ts answers only for the start: its end is where under 0.2% of the frame changes, which depends on
+how large the few items that move are drawn, so the end is read from where a file of the row is, also within 80 ms.
+
+The body of a drop is the position of the right-most file that the arrival pushes along, found by matching its picture
+from before the drop, frame by frame; which way it goes is compared too. Its curve is read from its rest before the
+drop, not from the arrival, as part of the way can be done before the count changes. The pictures themselves do not
+serve: how much of one overlaps itself a pixel away depends on how it is drawn. The count beside Shelf has to change at
+least 4 pixels.
+
+A drop is compared from the arrival of the item, told by that count, with the highlight of the area and a
 dragged picture taken out: how long the pointer hovers, and how long the page waits before its "Drop a file" lands, are
 not compared. The highlight is checked apart: there before the arrival if the recording has it, and as gone at the end.
 
@@ -53,19 +63,20 @@ How to record, one video per movement:
    crop is the page's `#stage`.
 6. bun frames.ts --in <the video> --out ref/frames --fps 60 [--crop x,y,width,height] --width 640, then source.json,
    with no capture.json beside them.
-7. open: move the pointer to the notch. switch: click from Home to Shelf. drop: with the Shelf open and holding files,
-   drag one more from below the notch onto it and let go; start recording before the dragged picture enters the crop,
-   and keep it and the pointer off the menu row, where the count is read. The first frame has to show the notch open:
-   the app closes it once the pointer leaves, so this needs a build whose close delay is long enough (2 s) for the drag
-   to get there.
+7. open: move the pointer to the notch, with Home the area it shows, as the page does. switch: click from Home to
+   Shelf. drop: with the Shelf open and holding two files or more, and room in its row for one more, drag one more from
+   below the notch onto it and let go; start recording before the dragged picture enters the crop, and keep it and the
+   pointer off the menu row, where the count is read. The first frame has to show the notch open: the app closes it once
+   the pointer leaves, so this needs a build whose close delay is long enough (2 s) for the drag to get there.
 
 Within limits: start, end, duration and the moment of each stage 80 ms, spacing between stages 35 ms, curve 15% of the
 way, the same direction, and past the end in both or in neither.
 
 C57 compares the title, the description and every heading, paragraph, list item and table cell of the page (not the
-labels of the demonstration's buttons), header and footer included, with Tests/site-claims.json, where each claim is written in both languages beside
-the README paragraph, bullet or table row that supports it. A change on either side fails until someone reads the claim
-against the README again and updates that file by hand. Entries without "readme" are headings and labels.
+labels of the demonstration's buttons), header and footer included, with Tests/site-claims.json, where each claim is
+written in both languages beside the README paragraph, bullet or table row that supports it. A change on either side
+fails until someone reads the claim against the README again and updates that file by hand. Entries without "readme"
+are headings and labels.
 
 What the proofs expect from the page, besides what a visitor reads: the notch is `#notch` with `data-state` open or
 closed, inside `#stage`; the closed notch has a button to open it (`data-opens-notch`); the areas are tabs (`#tab-home`,
@@ -1562,6 +1573,78 @@ def notch_box(frame):
     return box
 
 
+def bottom_edge(frame, box):
+    """Where the shape in `box` ends below, in parts of a pixel: down each column from inside the shape, the share of
+    black in the pixels of its anti-aliased border. The middle value of the columns of the central half."""
+    light = frame.max(axis=2)
+    left, _, right, bottom = box
+    edges = []
+    for x in range(left + (right - left) // 4, right - (right - left) // 4, 4):
+        y = max(bottom - 8, 0)
+        if light[y, x] >= 48:
+            continue
+        while y + 1 < len(light) and light[y + 1, x] < 48:
+            y += 1
+        inside, outside = light[max(y - 2, 0), x], light[min(y + 3, len(light) - 1), x]
+        if outside > inside:
+            share = np.clip((outside - light[y - 1:y + 3, x]) / (outside - inside), 0, 1)
+            edges.append(y - 1 + float(share.sum()))
+    assert edges, "the lower edge of the notch cannot be read"
+    return float(np.median(edges))
+
+
+def best_offset(picture, rows, column, offsets):
+    """How many columns from `column` the picture lies in these rows, in parts of a column, and how far (root mean
+    square, of 255) it stays from them there. The overall light is left out, so that a highlight does not count."""
+    target = picture - picture.mean()
+    errors = []
+    for offset in offsets:
+        window = rows[:, column + offset:column + offset + picture.shape[1]]
+        errors.append(float(((window - window.mean() - target) ** 2).mean()))
+    best = int(np.argmin(errors))
+    before, at, after = errors[max(best - 1, 0)], errors[best], errors[min(best + 1, len(errors) - 1)]
+    bend = before - 2 * at + after
+    return offsets[best] + (0.5 * (before - after) / bend if bend else 0.0), at ** 0.5
+
+
+def sliding_file(first, last):
+    """The right-most file of the row that the arrival pushes along, told from the pictures at rest before and after:
+    ((top, bottom, left, right) of it before, how many columns it moves)."""
+    rows = np.nonzero((np.abs(last - first).max(axis=2) > 64)[40:].any(axis=1))[0] + 40
+    assert rows.size, "drop: nothing changes in the Shelf when the item arrives"
+    top, bottom = int(rows.min()), int(rows.max()) + 1
+    before, after = first[top:bottom].mean(axis=2), last[top:bottom].mean(axis=2)
+    # Runs of columns with something drawn in them; a gap of up to 4 columns does not end a run.
+    runs = []
+    for x in np.nonzero((np.abs(before - np.median(before)) > 24).any(axis=0))[0]:
+        if runs and x - runs[-1][1] <= 4:
+            runs[-1][1] = int(x)
+        else:
+            runs.append([int(x), int(x)])
+    for left, right in reversed(runs):
+        right += 1
+        if right - left < 8:
+            continue
+        picture = before[:, left:right]
+        travel, off = best_offset(picture, after, left, range(-left, after.shape[1] - right + 1))
+        # A button beside the row does not move, and a file that leaves the view is not found again: where it is found,
+        # most of its contrast is accounted for, even half a column away from a whole one.
+        if abs(travel) >= 8 and off ** 2 < 0.5 * picture.var():
+            return (top, bottom, left, right), travel
+    raise AssertionError("drop: no file of the row slides when the item arrives, so its position cannot be followed")
+
+
+def file_position(first, frames):
+    """How far along its way the sliding file is in each frame, and which way it went. `first` is the Shelf at rest
+    before the drop and the last of `frames` the Shelf at rest after it."""
+    (top, bottom, left, right), travel = sliding_file(first, frames[-1])
+    picture = first[top:bottom, left:right].mean(axis=2)
+    reach = range(max(int(min(travel, 0)) - 8, -left), min(int(max(travel, 0)) + 13, frames[0].shape[1] - right + 1))
+    offsets = [best_offset(picture, frame[top:bottom].mean(axis=2), left, reach)[0] for frame in frames]
+    rest = float(np.median(offsets[-10:]))
+    return [offset / rest for offset in offsets], sign(rest, 8)
+
+
 def crossing(curve, level):
     """The first frame at which the curve reaches the level, between frames."""
     for i, value in enumerate(curve):
@@ -1605,7 +1688,7 @@ def delivery(frames):
         "drop: the notch is closed in the first frame; record with the Shelf already open (step 7 at the top of this file)")
     changed = np.abs(last - first).max(axis=2) > 64
     count = changed[:40]
-    assert count.sum() >= 8, "drop: the count beside Shelf does not change, so the arrival cannot be told"
+    assert count.sum() >= 4, "drop: the count beside Shelf does not change, so the arrival cannot be told"
     there = [(np.abs(frame[:40] - last[:40]).max(axis=2)[count] < 48).mean() > 0.5 for frame in frames]
     arrival = next(i for i in range(len(frames)) if all(there[i:]))
     assert arrival > 0, "drop: these frames start after the item has arrived"
@@ -1676,7 +1759,10 @@ def read_movement(name, frames):
 
         full = brightness(frames[-1], last)
         assert full > 0, "no content shows in the open notch"
-        stages = {"shape": [((box[3] - box[1]) - (first[3] - first[1])) / grown for box in boxes],
+        # The height is read in parts of a pixel: in whole samples, four apart, an overshoot of a few pixels vanishes.
+        heights = [bottom_edge(frame, box) - box[1] for frame, box in zip(frames, boxes)]
+        rest = float(np.median(heights[-10:]))
+        stages = {"shape": [(height - heights[0]) / (rest - heights[0]) for height in heights],
                   "content": [brightness(frame, box) / full for frame, box in zip(frames, boxes)]}
         direction = {edge: sign(last[i] - first[i], 8) for i, edge in enumerate(("left", "top", "right", "bottom"))}
         return stages, direction
@@ -1708,9 +1794,15 @@ def fade_in(frames):
     return curve
 
 
-def compare_stages(name, reference, clone, fps, start):
-    """What is different between the two movements, both starting at frame `start`, as sentences."""
+def compare_stages(name, reference, clone, fps, start, bodies=None):
+    """What is different between the two movements, both starting at frame `start`, as sentences. `bodies`, in a drop,
+    stands for the body: for each side (position, the same from the frame that `start` counts from on, direction)."""
     (stages, direction), (other, other_direction) = read_movement(name, reference), read_movement(name, clone)
+    whole = [{}, {}]
+    if bodies:
+        sides = ((stages, direction, whole[0]), (other, other_direction, whole[1]))
+        for (timed, way, shape), (position, placed, item_way) in zip(sides, bodies):
+            shape["body"], timed["body"], way["item"] = position, placed, item_way
     wrong = [f"direction of {key}: {other_direction[key]} instead of {value}"
              for key, value in direction.items() if value and other_direction[key] != value]
 
@@ -1735,7 +1827,8 @@ def compare_stages(name, reference, clone, fps, start):
             elif abs(lag - lag_found) > 35:
                 wrong.append(f"{second} follows {first} by {lag_found:.0f} ms instead of {lag:.0f} ms")
     # The content of the open notch is timed by its light, and its easing read from its opacity alone.
-    shapes, found_shapes = dict(stages), dict(other)
+    # The easing of a sliding file is read from its rest before it moves: part of the way can be done before `start`.
+    shapes, found_shapes = {**stages, **whole[0]}, {**other, **whole[1]}
     if name == "open":
         shapes["content"], found_shapes["content"] = fade_in(reference), fade_in(clone)
     for stage, curve in shapes.items():
@@ -1812,6 +1905,16 @@ def check_motion(site):
         else:
             starts = {side: onset(frames) for side, frames in sets.items()}
         ref, clone, lead = aligned(folder / "aligned", sets, starts)
+        bodies = None
+        if name == "drop":
+            # The body of a drop is where the file it pushes along is, read on the frames as they are, from the first one
+            # to as far as the pictures above go.
+            length = len(list(ref.glob("*.png")))
+            bodies = []
+            for side, frames in (("ref", recorded), ("clone", load_frames(folder / "clone-video"))):
+                position, way = file_position(frames[0], frames)
+                first = starts[side] - lead
+                bodies.append((position[:first + length], position[first:first + length], way))
         bun_script(bun, "compare.ts", "--ref", str(ref), "--clone", str(clone), "--out", str(folder / "compare"),
                    "--fps", str(about["fps"]), "--offset", "0", "--motion-threshold", "0.08")
         report = json.loads((folder / "compare" / "report.json").read_text())
@@ -1821,8 +1924,8 @@ def check_motion(site):
         # compare_stages takes the end from the item's own curve.
         if (abs(timing["startS"]) > 0.08) if name == "drop" else not report["pass"]["timing"]:
             problems.append(f"{name}: timing {timing}")
-        problems += [f"{name}: {sentence}"
-                     for sentence in compare_stages(name, load_frames(ref), load_frames(clone), about["fps"], lead)]
+        problems += [f"{name}: {sentence}" for sentence in
+                     compare_stages(name, load_frames(ref), load_frames(clone), about["fps"], lead, bodies)]
     assert not problems, f"{problems} (see {REFERENCE})"
 
 
