@@ -31,12 +31,13 @@ enum UsageStyle: String, CaseIterable, Identifiable {
 }
 
 enum UsageFormat {
-    static func money(_ v: Double) -> String {
-        v < 10 ? String(format: String(localized: "$%.2f"), v) : String(format: String(localized: "$%.0f"), v)
+    /// The decimal separator is the interface's.
+    static func money(_ v: Double, language: AppLanguage = .current) -> String {
+        v < 10 ? String(format: String(localized: "$%.2f"), locale: language.locale, v) : String(format: String(localized: "$%.0f"), locale: language.locale, v)
     }
-    static func tokens(_ n: Int) -> String {
-        n >= 1_000_000_000 ? String(format: String(localized: "%.1fB"), Double(n) / 1e9)
-            : n >= 1_000_000 ? String(format: String(localized: "%.1fM"), Double(n) / 1e6) : n >= 1000 ? String(format: String(localized: "%.0fK"), Double(n) / 1e3) : "\(n)"
+    static func tokens(_ n: Int, language: AppLanguage = .current) -> String {
+        n >= 1_000_000_000 ? String(format: String(localized: "%.1fB"), locale: language.locale, Double(n) / 1e9)
+            : n >= 1_000_000 ? String(format: String(localized: "%.1fM"), locale: language.locale, Double(n) / 1e6) : n >= 1000 ? String(format: String(localized: "%.0fK"), Double(n) / 1e3) : "\(n)"
     }
     static func percent(_ v: Double) -> String { "\(Int(v.rounded()))%" }
 }

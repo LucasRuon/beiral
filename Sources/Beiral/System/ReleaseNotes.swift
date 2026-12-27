@@ -23,6 +23,10 @@ struct ReleaseNote: Identifiable, Equatable {
     }
 
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.0.1", date: DateComponents(year: 2026, month: 12, day: 26), items: [
+            Item(symbol: "number", title: String(localized: "Numbers in your language"),
+                 text: String(localized: "AI usage costs and token counts use the decimal separator of the interface language.")),
+        ]),
         ReleaseNote(version: "1.0.0", date: DateComponents(year: 2026, month: 12, day: 26), items: [
             Item(symbol: "sparkles", title: String(localized: "Welcome to Beiral"),
                  text: String(localized: "Files, notes, history and the day’s activities in a handy area in the notch.")),

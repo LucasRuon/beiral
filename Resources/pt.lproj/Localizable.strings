@@ -197,6 +197,7 @@
 "AI Agents" = "Agentes de IA";
 "AI agents" = "Agentes de IA";
 "AI agents working" = "Agentes de IA trabalhando";
+"AI usage costs and token counts use the decimal separator of the interface language." = "Os custos e as contagens de tokens do uso de IA usam o separador decimal do idioma da interface.";
 "AI Usage" = "Uso de IA";
 "AI usage" = "Uso de IA";
 "Air quality" = "Qualidade do ar";
@@ -475,7 +476,7 @@
 "Close" = "Fechar";
 "Close %@" = "Fechar o %@";
 "Close after dragging out (⌥ keeps it)" = "Fechar depois de arrastar para fora (⌥ mantém)";
-"Close All" = "Fechar todos";
+"Close All" = "Fechar todas";
 "Close by itself" = "Fechar sozinho";
 "Close Pinned" = "Fechar fixadas";
 "Close Pinned Images" = "Fechar imagens fixadas";
@@ -1311,6 +1312,7 @@
 "now" = "agora";
 "Now Playing" = "Tocando agora";
 "Now playing" = "Tocando agora";
+"Numbers in your language" = "Números no seu idioma";
 "Ocean" = "Oceano";
 "Off" = "Desligado";
 "Offer the download when a video link is copied" = "Oferecer o download ao copiar o link de um vídeo";
