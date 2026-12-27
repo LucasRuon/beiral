@@ -1,0 +1,117 @@
+name: Pages
+
+# Proves site/ on pull requests to main and on main. Publishes it only from main, once the proofs pass, the repository
+# is public, there is a published release for the download link to reach and C54, which runs only on a Mac with the
+# recordings of the app, has approved these very files (Tests/motion-approval.py). The proofs read names and delays from
+# the app's sources and resources, so a change there runs them too.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'Tests/site-tests.py'
+      - 'Tests/site-claims.json'
+      - 'Tests/motion-approval.py'
+      - 'Tests/motion-approval.json'
+      - 'README.md'
+      - 'README.pt-BR.md'
+      - 'Sources/Beiral/**'
+      - 'Resources/**'
+      - '.github/workflows/pages.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'Tests/site-tests.py'
+      - 'Tests/site-claims.json'
+      - 'Tests/motion-approval.py'
+      - 'Tests/motion-approval.json'
+      - 'README.md'
+      - 'README.pt-BR.md'
+      - 'Sources/Beiral/**'
+      - 'Resources/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  proofs:
+    name: Site proofs (C55 to C59)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install the pinned tools
+        run: |
+          pip install playwright==1.59.0 PyYAML==6.0.3 pillow==12.2.0 numpy==2.4.4
+          python -m playwright install --with-deps chromium
+          npm install --prefix ~/.cache/beiral-site-tests axe-core@"4.14.1"
+      # C54 needs a recording of the real app, which is not versioned: the run says it did not check it.
+      - name: Prove the site
+        run: python Tests/site-tests.py --without-c54
+
+  gate:
+    name: Can it be published?
+    needs: proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          reason=
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            reason="only main is published"
+          elif [ "$PRIVATE" != false ]; then
+            reason="the repository is not public"
+          elif ! changed=$(python3 Tests/motion-approval.py 2>&1); then
+            reason="C54 has not approved these files: $changed"
+          else
+            releases=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq 'map(select((.draft or .prerelease) | not)) | length')
+            if [ "$releases" -eq 0 ]; then
+              reason="there is no published release, so the download link would lead nowhere"
+            fi
+          fi
+          if [ -n "$reason" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Site not published::Site not published: $reason."
+            echo "Site not published: $reason." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: [proofs, gate]
+    if: github.ref == 'refs/heads/main' && needs.gate.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: pages
+        uses: actions/deploy-pages@v4

@@ -50,7 +50,10 @@ On the first launch, a welcome tour explains the main features and lets you turn
 - **Clipboard panel**: press ⌃⌘6 to search what you copied, filter it, keep favorites and pinboards and paste into the
   app you were in.
 - **Capture and recording**: area, window, full screen and scrolling screenshots, text and QR codes read from the
-  screen, an image editor, pinned images, screen recording as MP4 or GIF and a video editor.
+  screen, an image editor, pinned images, screen recording as MP4 or GIF and a video editor. The Capture area also
+  repeats the last area (Previous Area), captures the whole screen after a countdown (With Timer), lets you select an
+  area and then choose what to do with it (All-in-One), brings back the last capture (Reopen Last), opens an image you
+  copied (Copied Image), searches your captures (Capture History) and hides the desktop icons.
 - **Messages**: read and reply to the conversations of the Messages app.
 - **AI agents**: follow Claude Code, Codex, Cursor, Copilot CLI, Antigravity and Grok. Where the agent allows it, approve
   requests from the notch.
@@ -60,6 +63,9 @@ On the first launch, a welcome tour explains the main features and lets you turn
 - **Lock screen** (off by default): music and widgets while the Mac is locked.
 - Video download from a copied link, through the `yt-dlp` you have installed.
 - Actions for the Shortcuts app, a Share extension, Services menu items and, if you turn it on, `beiral://` links.
+
+Which areas appear in the menu of the open notch, and whether the menu shows their names, you choose in Settings. Home
+is always there, and Widgets appears while a widget you have on is neither in Home nor in an area of its own.
 
 ![The Shelf with a few files](docs/images/en/shelf.png)
 
@@ -71,8 +77,11 @@ On the first launch, a welcome tour explains the main features and lets you turn
 
 ## Permissions, data and network
 
-"On by default" is the factory setting. Every permission is optional and unlocks only the feature described. "Private
-macOS API" means an interface Apple does not document, which a macOS update can change or remove.
+"On by default" is the factory setting. Every permission is optional and unlocks only the feature described. Each
+permission is requested only when you use the feature that needs it, with one exception in Music: if Spotify or Apple
+Music is open and the system has not reported a track yet, or does not answer, Beiral reads that app directly and macOS
+may ask for Automation on its own. "Private macOS API" means an interface Apple does not document, which a macOS update
+can change or remove.
 
 | Feature | Permission asked | Reads or writes | Internet | Private macOS API | On by default |
 |---|---|---|---|---|---|
