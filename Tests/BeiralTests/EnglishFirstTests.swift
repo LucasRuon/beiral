@@ -339,6 +339,9 @@ private final class PortugueseMac: UserDefaults {
     #expect(PrompterWidget.minutes(225, 150, language: .portuguese) == "1,5")
     #expect(TrimRange.label(62.46, language: .english) == "1:02.5")
     #expect(TrimRange.label(62.46, language: .portuguese) == "1:02,5")
+    #expect(UsageFormat.money(0, language: .english) == "$0.00")
+    #expect(UsageFormat.money(0, language: .portuguese) == "$0,00")
+    #expect(UsageFormat.tokens(1_500_000, language: .portuguese) == "1,5M")
 }
 
 @Test func searchHelpNamesTheDateOrderOfTheRegion() {
@@ -368,7 +371,7 @@ private final class PortugueseMac: UserDefaults {
 }
 
 @Test func releaseNotesStartAtOneZero() throws {
-    #expect(ReleaseNote.all.map(\.version) == ["1.0.0"])
+    #expect(ReleaseNote.all.map(\.version) == ["1.0.1", "1.0.0"])
     let dated = ReleaseNote(version: "1.0.0", date: DateComponents(year: 2026, month: 3, day: 9), items: [])
     #expect(dated.dateText(.english) == "March 9, 2026")
     #expect(dated.dateText(.portuguese) == "9 de março de 2026")
@@ -380,7 +383,7 @@ private final class PortugueseMac: UserDefaults {
         return try #require(PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String])
     }
     let english = try table("en"), portuguese = try table("pt")
-    let news = try #require(ReleaseNote.all.first).items.flatMap { [$0.title, $0.text] }
+    let news = try #require(ReleaseNote.all.last).items.flatMap { [$0.title, $0.text] }
     // The main features (AC 44), by the words a reader would look for.
     for feature in ["Music", "Shelf", "Basket", "Clipboard", "Capture", "recording", "Messages", "agents", "Widgets",
                     "Portuguese"] {
