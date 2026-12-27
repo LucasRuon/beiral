@@ -70,7 +70,9 @@ How to record, one video per movement:
    the pointer leaves, so this needs a build whose close delay is long enough (2 s) for the drag to get there.
 
 Within limits: start, end, duration and the moment of each stage 80 ms, spacing between stages 35 ms, curve 15% of the
-way, the same direction, and past the end in both or in neither.
+way, the same direction, and past the end (by more than 1.2% of the way) in both or in neither. The body of a drop is
+the one exception: how far its file goes past the end may differ by at most 0.6 points between the two. The app's is
+about 1%, so close to 1.2% that the threshold tells it apart neither from none nor from the 1.5% of the page.
 
 C57 compares the title, the description and every heading, paragraph, list item and table cell of the page (not the
 labels of the demonstration's buttons), header and footer included, with Tests/site-claims.json, where each claim is
@@ -725,7 +727,18 @@ def visitor_files(site):
                                  script.read_text()), script.name
 
 
+def first_view(site):
+    """The page opens on Home, as the app does, with three files on the Shelf."""
+    with site.page() as page:
+        settle(page)
+        assert shown_area(page) == AREAS["en"][0], f"the page opens on {shown_area(page)!r}, not on Home"
+        count = page.locator("#tab-shelf").get_attribute("data-count")
+        assert files_in_shelf(page) == 3 and count == "3", \
+            f"the Shelf starts with {files_in_shelf(page)} files and the count {count}, not 3"
+
+
 def check_interaction(site):
+    first_view(site)
     pointer(site)
     open_delay(site)
     close_delay(site)
@@ -1836,7 +1849,12 @@ def compare_stages(name, reference, clone, fps, start, bodies=None):
         if rise(curve)[1] <= 3:
             continue
         curve_found = found_shapes[stage]
-        if (max(curve) > 1.012) != (max(curve_found) > 1.012):
+        if name == "drop" and stage == "body":
+            # The sliding file overshoots by about 1%, under what tells "past the end" elsewhere: compare how far.
+            past, past_found = (max(0.0, max(each) - 1) for each in (curve, curve_found))
+            if abs(past - past_found) > 0.006:
+                wrong.append(f"easing of the {stage}: it goes {past_found:.2%} past the end instead of {past:.2%}")
+        elif (max(curve) > 1.012) != (max(curve_found) > 1.012):
             wrong.append(f"easing of the {stage}: it goes past the end in one of the two only")
         distance = float(np.abs(easing_shape(curve) - easing_shape(curve_found)).max())
         if distance > 0.15:
