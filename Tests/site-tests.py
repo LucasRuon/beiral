@@ -1895,11 +1895,20 @@ def crossing(curve, level):
     raise AssertionError(f"a stage of the movement never reaches {level:.0%}")
 
 
+def rest(curve, level):
+    """The moment from which the curve stays at the level or above, between frames as `crossing` reads it, so that the
+    two agree on a curve that never falls back."""
+    frame = stays_from(curve, level)
+    if frame in (0, len(curve)):
+        return float(frame)
+    return frame - 1 + (level - curve[frame - 1]) / (curve[frame] - curve[frame - 1])
+
+
 def end_instants(curves, fps, start):
     """The two pairs of instants, in ms from `start`, at which a stage of the reference and of the clone ends: when each
     first reaches 98% of the way, and from when each stays there."""
     first = [crossing(curve[start:], 0.98) * 1000 / fps for curve in curves]
-    stays = [stays_from(curve[start:], 0.98) * 1000 / fps for curve in curves]
+    stays = [rest(curve[start:], 0.98) * 1000 / fps for curve in curves]
     return first, stays
 
 
@@ -1915,6 +1924,9 @@ def a_late_rest_is_seen():
     falls_back = rise_up + [0.99] + [0.97] * 12 + [1.0] * 17
     assert ends_apart((rests, rests), 60, 0) is None
     assert ends_apart((rests, falls_back), 60, 0), "a rest 200 ms late went unnoticed"
+    # 68 ms apart between frames, 83 ms if the rest were read in whole frames: within the tolerance.
+    sooner, later = [0.0] * 10 + [1.0] * 10, [0.0] * 14 + [0.979] + [1.0] * 5
+    assert ends_apart((sooner, later), 60, 0) is None, ends_apart((sooner, later), 60, 0)
 
 
 def onset(frames):
