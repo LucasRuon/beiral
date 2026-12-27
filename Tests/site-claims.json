@@ -458,22 +458,22 @@
   "pt": "Música",
   "readme": {
    "en": [
-    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer or has not reported a track yet). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
    ],
    "pt": [
-    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
    ]
   }
  },
  {
-  "en": "None to read what plays. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum",
-  "pt": "Nenhuma para ler o que toca. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional",
+  "en": "None to read what plays. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer or has not reported a track yet). Screen & System Audio Recording for the optional real-time spectrum",
+  "pt": "Nenhuma para ler o que toca. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional",
   "readme": {
    "en": [
-    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer or has not reported a track yet). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
    ],
    "pt": [
-    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
    ]
   }
  },
@@ -482,10 +482,10 @@
   "pt": "Só a capa do Spotify, quando ele é lido diretamente",
   "readme": {
    "en": [
-    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer or has not reported a track yet). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
    ],
    "pt": [
-    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
    ]
   }
  },
@@ -494,10 +494,10 @@
   "pt": "Sim: MediaRemote",
   "readme": {
    "en": [
-    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer or has not reported a track yet). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
    ],
    "pt": [
-    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
    ]
   }
  },
@@ -506,10 +506,10 @@
   "pt": "Sim (espectro desligado)",
   "readme": {
    "en": [
-    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
+    "| Music | None to read what the Mac is playing. Automation when Spotify or Apple Music is read directly (chosen as the source, or when the system reading does not answer or has not reported a track yet). Screen & System Audio Recording for the optional real-time spectrum | Title, artist, album, artwork and playback position | Only Spotify artwork, from the address Spotify gives, when Spotify is read directly | Yes: MediaRemote, loaded inside `/usr/bin/perl` | Yes (real-time spectrum off) |"
    ],
    "pt": [
-    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
+    "| Música | Nenhuma para ler o que o Mac está tocando. Automação quando o Spotify ou o Apple Music é lido diretamente (escolhido como fonte, ou quando a leitura do sistema não responde ou ainda não informou nenhuma faixa). Gravação de Tela e Áudio do Sistema para o espectro em tempo real, opcional | Título, artista, álbum, capa e posição da faixa | Só a capa do Spotify, pelo endereço que o Spotify informa, quando ele é lido diretamente | Sim: MediaRemote, carregado dentro do `/usr/bin/perl` | Sim (espectro em tempo real desligado) |"
    ]
   }
  },
