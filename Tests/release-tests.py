@@ -53,12 +53,14 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
                          "xattr -dr com.apple.quarantine /Applications/Beiral.app",
                          "only when you use", "Music may ask for Automation on its own",
                          "when Beiral reads Spotify or Apple Music directly", "the system reading does not answer",
+                         "or has not reported a track yet",
                          "https://lucasruon.github.io/beiral/"]:
             assert fragment in en
         for fragment in ["não é notarizado", "Privacidade e Segurança › Abrir Mesmo Assim",
                          "xattr -dr com.apple.quarantine /Applications/Beiral.app",
                          "quando você usa", "a Música pode pedir Automação sozinha",
                          "quando o Beiral lê o Spotify ou o Apple Music diretamente", "a leitura do sistema não responde",
+                         "ou ainda não informou nenhuma faixa",
                          "https://lucasruon.github.io/beiral/"]:
             assert fragment in pt
         ok("read me explains first launch in both languages")

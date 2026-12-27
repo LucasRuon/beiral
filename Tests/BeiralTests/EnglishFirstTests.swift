@@ -343,6 +343,25 @@ private final class PortugueseMac: UserDefaults {
     #expect(!fm.fileExists(atPath: file.path))
 }
 
+@Test func sweepRemovesTheFolderOnceEmpty() throws {
+    let dir = TempDir()
+    let fm = FileManager.default
+    let file = dir.write("v/Voice note 2026-12-20 10.00.00.m4a", "a")
+    try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-2 * 86_400)], ofItemAtPath: file.path)
+    VoiceRecorder.sweep(dir.url.appendingPathComponent("v"))
+    #expect(!fm.fileExists(atPath: dir.path("v")))
+}
+
+@Test func sweepKeepsAFolderThatIsALink() throws {
+    let dir = TempDir()
+    let fm = FileManager.default
+    try fm.createDirectory(atPath: dir.path("real"), withIntermediateDirectories: true)
+    try fm.createSymbolicLink(atPath: dir.path("v"), withDestinationPath: dir.path("real"))
+    VoiceRecorder.sweep(dir.url.appendingPathComponent("v"))
+    #expect((try? fm.destinationOfSymbolicLink(atPath: dir.path("v"))) == dir.path("real"))
+    #expect(fm.fileExists(atPath: dir.path("real")))
+}
+
 @Test func pinboardColorsAreNamedInTheInterfaceLanguage() {
     #expect(ClipPinboard.palette.first { $0.hex == "#64D2FF" }?.name == "Light Blue")
 }

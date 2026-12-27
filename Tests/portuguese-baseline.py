@@ -19,9 +19,9 @@ def changed(reason, texts):
 # Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
 CHANGED = {
     **changed("the news of 1.0.2 did not exist in 0.66", {
-        "Safer cleanup of old voice notes": "Limpeza de áudios antigos mais segura",
+        "Safer cleanup of old voice notes": "Limpeza de notas de voz antigas mais segura",
         "Only old voice note files are deleted. A folder or a link with the same name stays where it is.":
-            "Só arquivos de áudio antigos são apagados. Uma pasta ou um link com o mesmo nome fica onde está."}),
+            "Só arquivos antigos de notas de voz são apagados. Uma pasta ou um link com o mesmo nome fica onde está."}),
     **changed("the news of 1.0.1 did not exist in 0.66", {
         "Numbers in your language": "Números no seu idioma",
         "AI usage costs and token counts use the decimal separator of the interface language.":
