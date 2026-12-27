@@ -19,6 +19,7 @@ security list-keychains -d user | sed -e 's/^[[:space:]]*"//' -e 's/"[[:space:]]
 trap 'bash "$0" cleanup "$dir"' ERR
 trap 'bash "$0" cleanup "$dir"; exit 1' HUP INT TERM
 security create-keychain -p disposable "$dir/test.keychain-db"
+security set-keychain-settings "$dir/test.keychain-db" # Disable automatic locking: the build can take longer.
 list=()
 while IFS= read -r item; do list+=("$item"); done < "$dir/search-list"
 security list-keychains -d user -s "${list[@]}"
