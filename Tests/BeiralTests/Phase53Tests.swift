@@ -264,7 +264,8 @@ private func writePlain(_ lib: ClipLibrary, in dir: URL, images: [String: Data] 
         history.sync()
         copy("529.982.247-25", in: history)
         #expect(history.entries.count == 1)
-        try await Task.sleep(for: .seconds(2.5))
+        // The timer fires after 1 s, but the main thread it needs is shared with the whole suite: wait for it, up to 15 s.
+        for _ in 0..<150 where !history.entries.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         #expect(history.entries.isEmpty)
     }
 

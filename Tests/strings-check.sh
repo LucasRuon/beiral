@@ -288,7 +288,7 @@ for path in sorted(Path("Sources").rglob("*.swift")):
 others = [Path("Package.swift"), Path("Resources/Info.plist"), Path("Resources/Share/Info.plist"),
           Path("Resources/Beiral.entitlements"), *sorted(Path("scripts").glob("*"))]
 for path in others:
-    if not path.is_file():
+    if not path.is_file() or path.name == ".DS_Store":
         continue
     text = path.read_text()
     if path.suffix == ".swift":
