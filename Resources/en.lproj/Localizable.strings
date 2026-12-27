@@ -1330,6 +1330,7 @@
 "only approval requests appear on the closed notch" = "only approval requests appear on the closed notch";
 "Only for videos recorded by Beiral" = "Only for videos recorded by Beiral";
 "Only of type" = "Only of type";
+"Only old voice note files are deleted. A folder or a link with the same name stays where it is." = "Only old voice note files are deleted. A folder or a link with the same name stays where it is.";
 "Only the file details are kept (up to %lld). Removing from the list doesn’t delete the video." = "Only the file details are kept (up to %lld). Removing from the list doesn’t delete the video.";
 "Only the padlock opening, on unlock. The closed one, while locked, needs the first switch on this page." = "Only the padlock opening, on unlock. The closed one, while locked, needs the first switch on this page.";
 "Only the project name and status appear, never requests or commands. With privacy mode, not even the project name." = "Only the project name and status appear, never requests or commands. With privacy mode, not even the project name.";
@@ -1646,6 +1647,7 @@
 "Running timers and stopwatch" = "Running timers and stopwatch";
 "Runs in zsh as a login shell, and is stopped after 60 s." = "Runs in zsh as a login shell, and is stopped after 60 s.";
 "Safari · 2 min" = "Safari · 2 min";
+"Safer cleanup of old voice notes" = "Safer cleanup of old voice notes";
 "Sample Ana" = "Sample Ana";
 "sample-shop" = "sample-shop";
 "Save" = "Save";
