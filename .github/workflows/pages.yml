@@ -1,7 +1,8 @@
 name: Pages
 
 # Proves site/ on pull requests to main and on main. Publishes it only from main, once the proofs pass, the repository
-# is public and there is a published release for the download link to reach.
+# is public and there is a published release for the download link to reach. The proofs read names and delays from the
+# app's sources and resources, so a change there runs them too.
 
 on:
   pull_request:
@@ -12,6 +13,8 @@ on:
       - 'Tests/site-claims.json'
       - 'README.md'
       - 'README.pt-BR.md'
+      - 'Sources/Beiral/**'
+      - 'Resources/**'
       - '.github/workflows/pages.yml'
   push:
     branches: [main]
@@ -21,6 +24,8 @@ on:
       - 'Tests/site-claims.json'
       - 'README.md'
       - 'README.pt-BR.md'
+      - 'Sources/Beiral/**'
+      - 'Resources/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 

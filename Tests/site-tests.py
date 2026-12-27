@@ -55,7 +55,9 @@ How to record, one video per movement:
    with no capture.json beside them.
 7. open: move the pointer to the notch. switch: click from Home to Shelf. drop: with the Shelf open and holding files,
    drag one more from below the notch onto it and let go; start recording before the dragged picture enters the crop,
-   and keep it and the pointer off the menu row, where the count is read.
+   and keep it and the pointer off the menu row, where the count is read. The first frame has to show the notch open:
+   the app closes it once the pointer leaves, so this needs a build whose close delay is long enough (2 s) for the drag
+   to get there.
 
 Within limits: start, end, duration and the moment of each stage 80 ms, spacing between stages 35 ms, curve 15% of the
 way, the same direction, and past the end in both or in neither.
@@ -1368,7 +1370,7 @@ def accessible(site):
 
 PINNED = {"playwright": "1.59.0", "PyYAML": "6.0.3", "pillow": "12.2.0", "numpy": "2.4.4", "axe-core": "4.14.1"}
 SITE_PATHS = ["site/**", "Tests/site-tests.py", "Tests/site-claims.json", "README.md", "README.pt-BR.md",
-              ".github/workflows/pages.yml"]
+              "Sources/Beiral/**", "Resources/**", ".github/workflows/pages.yml"]
 
 
 def pages_workflow():
@@ -1590,6 +1592,9 @@ def delivery(frames):
     with the light that the highlight adds behind it taken off. Returns (frames, arrival, highlighted before it,
     still highlighted at the end)."""
     first, last = frames[0], frames[-1]
+    # A closed notch is no taller than the menu row.
+    assert notch_box(first)[3] > 40, (
+        "drop: the notch is closed in the first frame; record with the Shelf already open (step 7 at the top of this file)")
     changed = np.abs(last - first).max(axis=2) > 64
     count = changed[:40]
     assert count.sum() >= 8, "drop: the count beside Shelf does not change, so the arrival cannot be told"
@@ -1738,12 +1743,28 @@ def compare_stages(name, reference, clone, fps, start):
     return wrong
 
 
-def check_motion(site):
+def missing_references():
+    """Why C54 cannot start, or nothing when every movement has its frames."""
     missing = [name for name in CAPTURES if not list((REFERENCE / name / "ref" / "frames").glob("*.png"))]
-    assert not missing, (
-        "the reference recording of the real app does not exist yet. Record it with sample data only and prepare it as "
-        "the top of this file says, in: "
-        + ", ".join(str(REFERENCE.relative_to(ROOT) / name / "ref") for name in missing))
+    # A source.json is there once a video was recorded: then only the extraction of its frames is left to do.
+    recorded = [name for name in missing if (REFERENCE / name / "ref" / "source.json").is_file()]
+
+    def places(names):
+        return ", ".join(str(REFERENCE.relative_to(ROOT) / name / "ref") for name in names)
+
+    reasons = []
+    if unrecorded := [name for name in missing if name not in recorded]:
+        reasons.append("the reference recording of the real app does not exist yet. Record it with sample data only and "
+                       "prepare it as the top of this file says, in: " + places(unrecorded))
+    if recorded:
+        reasons.append("the recording is there but its frames are not extracted. Run frames.ts as the top of this file "
+                       "says, in: " + places(recorded))
+    return "; ".join(reasons)
+
+
+def check_motion(site):
+    reason = missing_references()
+    assert not reason, reason
     bun = shutil.which("bun")
     assert bun, "Bun is needed to run the /reanimate scripts"
     assert (REANIMATE / "compare.ts").is_file(), f"/reanimate scripts not found at {REANIMATE}"
