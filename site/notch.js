@@ -161,15 +161,18 @@
     }
   }
 
+  let cleared = 0; // how many times the Shelf was cleared
+
   // "Drop a file": show the Shelf, highlight it as a drag would, then keep the file.
   function drop() {
     held = true;
     open();
     select(shelfTab);
     zone.classList.add("targeted");
+    const asked = cleared;
     zone.animate([{opacity: 1}, {opacity: 1}], TIMING.hold).finished.then(() => {
       zone.classList.remove("targeted");
-      receive();
+      if (asked === cleared) receive(); // clearing the Shelf also gives up what was on its way there
     });
   }
 
@@ -246,7 +249,11 @@
   });
   const dragging = event => ghost && event.pointerId === dragger;
   demo.addEventListener("pointermove", event => dragging(event) && dragTo(event.clientX, event.clientY));
-  demo.addEventListener("pointerup", event => dragging(event) && endDrag(true));
+  demo.addEventListener("pointerup", event => {
+    if (!dragging(event)) return;
+    dragTo(event.clientX, event.clientY); // the release may be the first word of where the pointer is
+    endDrag(true);
+  });
   for (const type of ["pointercancel", "lostpointercapture"]) {
     demo.addEventListener(type, event => dragging(event) && endDrag(false));
   }
@@ -270,17 +277,13 @@
     }
   });
   for (const tab of tabs) {
-    tab.addEventListener("click", event => {
-      if (event.detail === 0) held = true;
-      select(tab);
-    });
+    tab.addEventListener("click", () => select(tab));
     tab.addEventListener("keydown", event => {
       const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
       const index = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
         : step ? (tabs.indexOf(tab) + step + tabs.length) % tabs.length : null;
       if (index === null) return;
       event.preventDefault();
-      held = true;
       select(tabs[index]);
       tabs[index].focus({preventScroll: true});
     });
@@ -299,6 +302,7 @@
 
   document.querySelector("#drop-button").addEventListener("click", drop);
   notch.querySelector(".clear").addEventListener("click", () => {
+    cleared += 1;
     shelf.replaceChildren();
     count();
   });
