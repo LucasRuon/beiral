@@ -31,6 +31,11 @@ def difference(root):
         return f"there is no {APPROVAL}"
     approved = json.loads(approval.read_text())
     current = hashes(root, root / "site")
+    # Neither is in the hashes, and the upload would publish both: it follows links, and takes every file.
+    unhashed = sorted(path.relative_to(root).as_posix() for path in (root / "site").rglob("*")
+                      if path.is_symlink() or path.name == ".DS_Store")
+    if unhashed:
+        return f"not covered by the approval: {', '.join(unhashed)}"
     changed = sorted(name for name in approved.keys() | current.keys() if approved.get(name) != current.get(name))
     return f"changed since the approval: {', '.join(changed)}" if changed else ""
 

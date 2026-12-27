@@ -478,6 +478,63 @@ def close_delay(site):
         assert state(page) == "closed", f"still open after {CLOSE_DELAY + 30} ms"
 
 
+def release_point(site):
+    """The drag ends where the pointer was let go, even when no movement reported that place first."""
+    for over_notch, let_go_over_notch in ((True, False), (False, True)):
+        with site.page() as page:
+            settle(page)
+            page.evaluate("""() => document.querySelector("#demo-file")
+                .addEventListener("pointerdown", event => { window.dragger = event.pointerId; })""")
+            before = shelf_names(page)
+            notch, away = center(page.locator("#notch")), (8, 880)
+            page.mouse.move(*center(page.locator("#demo-file")))
+            page.mouse.down()
+            page.mouse.move(*notch, steps=8)
+            settle(page)
+            if not over_notch:
+                page.mouse.move(*away)
+                assert state(page) == "open", "the notch must still be open for the release over it"
+                notch = center(page.locator("#notch"))
+            x, y = notch if let_go_over_notch else away
+            page.evaluate("""([x, y]) => document.querySelector("#demo-file").dispatchEvent(
+                new PointerEvent("pointerup", {pointerId: window.dragger, clientX: x, clientY: y, bubbles: true}))""",
+                          [x, y])
+            settle(page)
+            added = len(shelf_names(page)) - len(before)
+            assert added == int(let_go_over_notch), \
+                f"let go {'over' if let_go_over_notch else 'away from'} the notch added {added} files"
+
+
+def clear_while_arriving(site):
+    """Clearing the Shelf while a file is still arriving leaves it empty, and the next drop works."""
+    with site.page() as page:
+        settle(page)
+        page.evaluate("""() => { document.querySelector("#drop-button").click();
+            document.querySelector("#notch .clear").click(); }""")
+        settle(page)
+        assert shelf_names(page) == [], f"the cleared Shelf got {shelf_names(page)} back"
+        assert page.locator("#notch .targeted").count() == 0, "the Shelf stayed highlighted"
+        delivers(page, lambda: page.locator("#drop-button").click())
+
+
+def keys_under_the_pointer(site):
+    """Using the tabs by keyboard with the pointer over the notch does not keep it open after the pointer leaves."""
+    acts = {
+        "arrow between tabs": lambda page: page.keyboard.press("ArrowRight"),
+        "a tab activated without a pointer": lambda page: tab(page, "en", 1).evaluate("tab => tab.click()"),
+    }
+    for name, act in acts.items():
+        with site.page(clock=True) as page:
+            settle(page)
+            page.clock.pause_at(datetime.now() + timedelta(seconds=1))
+            page.mouse.move(*center(page.locator("#notch")), steps=4)
+            tab(page, "en", 0).click()
+            act(page)
+            page.mouse.move(8, 880)  # one jump: no movement inside the notch after the key
+            page.clock.run_for(CLOSE_DELAY + 30)
+            assert state(page) == "closed", f"{name}: the notch stayed open after the pointer left"
+
+
 def drag_edges(site):
     """One drag at a time; a cancelled pointer or a lost capture leaves no copy and no file behind."""
     with site.page(width=390, height=844, has_touch=True, is_mobile=True) as page:
@@ -674,7 +731,7 @@ def keyboard(site):
             settle(page)
             # Focus lands on the selected tab; arrows move between areas.
             names = AREAS[lang]
-            focused = "document.activeElement.getAttribute('role') === 'tab'"
+            focused = """document.activeElement.matches('#notch [role="tab"][aria-selected="true"]')"""
             assert page.evaluate(focused), "opening with the keyboard must focus the selected tab"
             start = names.index(shown_area(page))
             for step in range(1, 5):
@@ -757,6 +814,9 @@ def check_interaction(site):
     close_delay(site)
     keyboard_takes_over(site)
     drag_edges(site)
+    release_point(site)
+    clear_while_arriving(site)
+    keys_under_the_pointer(site)
     touch(site)
     keyboard(site)
     visitor_files(site)
@@ -776,8 +836,9 @@ SAMPLE = """async ({selector, ms}) => {
         if (!seen.has(element)) seen.set(element, new Set());
         seen.get(element).add([box.x, box.y, box.width, box.height].map(Math.round).join(","));
         // Lengths of the two axes of the matrix: a fixed tilt is not a scale.
-        const matrix = style.transform.match(/^matrix\\(([^,]+),([^,]+),([^,]+),([^,]+)/);
-        if (matrix && [Math.hypot(matrix[1], matrix[2]), Math.hypot(matrix[3], matrix[4])]
+        // DOMMatrix reads both matrix() and the matrix3d() that a 3D transform is written as.
+        const matrix = style.transform !== "none" && new DOMMatrixReadOnly(style.transform);
+        if (matrix && [Math.hypot(matrix.m11, matrix.m12, matrix.m13), Math.hypot(matrix.m21, matrix.m22, matrix.m23)]
                 .some(length => Math.abs(length - 1) > 0.001)) scaled = true;
     });
     read();
@@ -1205,6 +1266,10 @@ def no_address_outside_in_styles():
         if path.suffix in (".css", ".html", ".svg", ".js"):
             found = outside.search(path.read_text())
             assert not found, f"{path.name} points outside the site: {path.read_text()[found.start():][:80]!r}"
+            # image-set() takes several candidates, and only the first follows the parenthesis.
+            for candidates in re.findall(r"image-set\(((?:[^()]|\([^()]*\))*)\)", path.read_text(), re.I):
+                assert not re.search(r"""["'(]\s*(?:[a-z]+:)?//""", candidates, re.I), \
+                    f"{path.name} points outside the site: {candidates[:80]!r}"
 
 
 def no_requests_outside(site):
@@ -1229,7 +1294,12 @@ def no_requests_outside(site):
             # An early connection or a later load is declared in the markup even when nothing is requested yet.
             declared = page.evaluate("""() => [...document.querySelectorAll(
                 "link[href], script[src], img[src], img[srcset], source, iframe, object, embed, video, audio")]
-                .map(e => e.href || e.src || e.srcset || e.data || e.tagName)""")
+                .flatMap(e => {
+                    const found = [e.href, e.src, e.data, ...(e.getAttribute("srcset") || "").split(",")
+                        .map(candidate => candidate.trim().split(/\\s+/)[0]).filter(Boolean)
+                        .map(candidate => new URL(candidate, document.baseURI).href)].filter(Boolean);
+                    return found.length ? found : [e.tagName];
+                })""")
             origin = site.url.split("/beiral/")[0] + "/"
             assert declared and all(address.startswith((origin, "data:")) for address in declared), declared
             assert page.locator('meta[http-equiv="refresh" i]').count() == 0
@@ -1292,8 +1362,9 @@ def names_stay_on_one_line(site):
                 assert not broken, (lang, width, "names break while the notch opens", broken)
                 settle(page)
                 wide = page.locator("#shelf li span").evaluate_all(
-                    "names => names.filter(n => n.getBoundingClientRect().width > n.parentElement.clientWidth + 0.5)"
-                    ".map(n => n.textContent)")
+                    "names => names.filter(n => { const text = document.createRange(); text.selectNodeContents(n);"
+                    " return Math.max(n.getBoundingClientRect().width, text.getBoundingClientRect().width)"
+                    " > n.parentElement.clientWidth + 0.5; }).map(n => n.textContent)")
                 assert not page.evaluate(WRAPPED) and not wide, (lang, width, "at rest", page.evaluate(WRAPPED), wide)
 
 
@@ -1488,6 +1559,12 @@ def approval_follows_c54():
         root = Path(folder)
         approved_tree(root)
         assert MOTION["difference"](root) == "", MOTION["difference"](root)
+        # The upload follows links, so what one points to would be published without having been approved.
+        (root / "elsewhere").mkdir()
+        (root / "elsewhere" / "page.html").write_text("never approved")
+        (root / "site" / "more").symlink_to(root / "elsewhere")
+        assert "site/more" in MOTION["difference"](root), "a linked folder went unnoticed"
+        (root / "site" / "more").unlink()
         try:
             approve(fails, root / "site", root)
         except AssertionError:
@@ -1512,7 +1589,8 @@ def publication_gate(script):
              (main_ref, "false", "1", ("site/more.css", "a new file"), "false", "not approved"),
              (main_ref, "false", "1", ("site/index.html", None), "false", "not approved"),
              (main_ref, "false", "1", ("Tests/site-tests.py", "a weaker proof"), "false", "not approved"),
-             (main_ref, "false", "1", ("Tests/motion-approval.json", None), "false", "not approved")]
+             (main_ref, "false", "1", ("Tests/motion-approval.json", None), "false", "not approved"),
+             (main_ref, "false", "1", ("site/.DS_Store", "not hashed"), "false", "not approved")]
     for ref, private, releases, change, publish, reason in cases:
         with TemporaryDirectory() as folder:
             root = Path(folder) / "repository"
@@ -2120,6 +2198,9 @@ class QuietHandler(SimpleHTTPRequestHandler):
 def main(arguments):
     if [argument for argument in arguments if argument != WITHOUT_C54]:
         print(f"usage: site-tests.py [{WITHOUT_C54}]", file=sys.stderr)
+        return 2
+    if not __debug__:
+        print("site-tests.py: the proofs are assert statements, which python -O removes", file=sys.stderr)
         return 2
     failed = 0
     with TemporaryDirectory() as folder, sync_playwright() as playwright:
