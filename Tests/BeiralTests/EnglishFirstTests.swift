@@ -318,6 +318,31 @@ private final class PortugueseMac: UserDefaults {
     #expect(FileManager.default.fileExists(atPath: personal.path))
 }
 
+@Test func sweepDeletesOnlyRegularFiles() throws {
+    let dir = TempDir()
+    let fm = FileManager.default
+    let old = Date().addingTimeInterval(-2 * 86_400)
+    let folder = dir.url.appendingPathComponent("v/Voice note 2026-12-20 10.00.00.m4a")
+    let inside = dir.write("v/Voice note 2026-12-20 10.00.00.m4a/keep.txt", "a")
+    let target = dir.write("target.txt", "b")
+    let link = dir.url.appendingPathComponent("v/Voice note 2026-12-20 10.00.01.m4a")
+    try fm.createSymbolicLink(at: link, withDestinationURL: target)
+    let file = dir.write("v/Voice note 2026-12-20 10.00.02.m4a", "c")
+    for url in [folder, target, file] {
+        try fm.setAttributes([.modificationDate: old], ofItemAtPath: url.path)
+    }
+    // The link's own date, not its target's.
+    var times = [timeval](repeating: timeval(tv_sec: Int(old.timeIntervalSince1970), tv_usec: 0), count: 2)
+    #expect(lutimes(link.path, &times) == 0)
+    let linkDate = try #require(try fm.attributesOfItem(atPath: link.path)[.modificationDate] as? Date)
+    #expect(Date().timeIntervalSince(linkDate) > 86_400)
+    VoiceRecorder.sweep(dir.url.appendingPathComponent("v"))
+    #expect(fm.fileExists(atPath: inside.path))
+    #expect((try? fm.destinationOfSymbolicLink(atPath: link.path)) == target.path)
+    #expect(fm.fileExists(atPath: target.path))
+    #expect(!fm.fileExists(atPath: file.path))
+}
+
 @Test func pinboardColorsAreNamedInTheInterfaceLanguage() {
     #expect(ClipPinboard.palette.first { $0.hex == "#64D2FF" }?.name == "Light Blue")
 }

@@ -51,11 +51,15 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
         en, pt = text.split("Português", 1)
         for fragment in ["not notarized", "System Settings › Privacy & Security › Open Anyway",
                          "xattr -dr com.apple.quarantine /Applications/Beiral.app",
-                         "only when you use", "https://lucasruon.github.io/beiral/"]:
+                         "only when you use", "Music may ask for Automation on its own",
+                         "when Beiral reads Spotify or Apple Music directly", "the system reading does not answer",
+                         "https://lucasruon.github.io/beiral/"]:
             assert fragment in en
         for fragment in ["não é notarizado", "Privacidade e Segurança › Abrir Mesmo Assim",
                          "xattr -dr com.apple.quarantine /Applications/Beiral.app",
-                         "quando você usa", "https://lucasruon.github.io/beiral/"]:
+                         "quando você usa", "a Música pode pedir Automação sozinha",
+                         "quando o Beiral lê o Spotify ou o Apple Music diretamente", "a leitura do sistema não responde",
+                         "https://lucasruon.github.io/beiral/"]:
             assert fragment in pt
         ok("read me explains first launch in both languages")
         run("bash", "scripts/verify-signature.sh", str(mount / "Beiral.app"))
