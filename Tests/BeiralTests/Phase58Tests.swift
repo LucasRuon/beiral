@@ -193,7 +193,8 @@ private func frame(_ page: CGImage, y: Int = 0, x: Int = 0, width: Int = 320, he
         #expect(!ClipPasteboard.isHidden(board))
     }
 
-    @Test func textAndQRCodeAreReadFromATestImage() async throws {
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CI"] == nil, "The CI virtual machine cannot read images with Vision"))
+    func textAndQRCodeAreReadFromATestImage() async throws {
         let filter = CIFilter.qrCodeGenerator()
         filter.message = Data("https://exemplo.com/fase58".utf8)
         let code = try #require(filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)))

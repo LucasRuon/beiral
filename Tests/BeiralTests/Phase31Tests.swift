@@ -7,7 +7,8 @@ import Testing
 struct Phase31Tests {
     private var calendar: Calendar {
         var c = Calendar(identifier: .gregorian)
-        c.timeZone = TimeZone(identifier: "America/Sao_Paulo")!
+        // The machine's time zone, the one `TodoItem.due` is stored and read in.
+        c.timeZone = .current
         c.firstWeekday = 1
         return c
     }
