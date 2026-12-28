@@ -1660,6 +1660,7 @@ def check_robustness(site):
     accessible(site)
     pages_workflow()
     approval_follows_c54()
+    a_late_rest_is_seen()
 
 
 # C54: criteria 47 and 49 -------------------------------------------------------------------------------------------
@@ -1894,6 +1895,40 @@ def crossing(curve, level):
     raise AssertionError(f"a stage of the movement never reaches {level:.0%}")
 
 
+def rest(curve, level):
+    """The moment from which the curve stays at the level or above, between frames as `crossing` reads it, so that the
+    two agree on a curve that never falls back."""
+    frame = stays_from(curve, level)
+    if frame in (0, len(curve)):
+        return float(frame)
+    return frame - 1 + (level - curve[frame - 1]) / (curve[frame] - curve[frame - 1])
+
+
+def end_instants(curves, fps, start):
+    """The two pairs of instants, in ms from `start`, at which a stage of the reference and of the clone ends: when each
+    first reaches 98% of the way, and from when each stays there."""
+    first = [crossing(curve[start:], 0.98) * 1000 / fps for curve in curves]
+    stays = [rest(curve[start:], 0.98) * 1000 / fps for curve in curves]
+    return first, stays
+
+
+def ends_apart(curves, fps, start):
+    """The pair of instants that are more than 80 ms apart, or nothing."""
+    return next((ends for ends in end_instants(curves, fps, start) if abs(ends[1] - ends[0]) > 80), None)
+
+
+def a_late_rest_is_seen():
+    """A clone that reaches the end in time, falls back and only rests there 200 ms later does not end in time."""
+    rise_up = [index / 10 for index in range(10)]
+    rests = rise_up + [1.0] * 30
+    falls_back = rise_up + [0.99] + [0.97] * 12 + [1.0] * 17
+    assert ends_apart((rests, rests), 60, 0) is None
+    assert ends_apart((rests, falls_back), 60, 0), "a rest 200 ms late went unnoticed"
+    # 68 ms apart between frames, 83 ms if the rest were read in whole frames: within the tolerance.
+    sooner, later = [0.0] * 10 + [1.0] * 10, [0.0] * 14 + [0.979] + [1.0] * 5
+    assert ends_apart((sooner, later), 60, 0) is None, ends_apart((sooner, later), 60, 0)
+
+
 def onset(frames):
     """The last frame before the movement: the change from the first frame is still under 2% of its largest."""
     changed = [int((np.abs(frame - frames[0]).max(axis=2) > 24).sum()) for frame in frames]
@@ -2057,8 +2092,8 @@ def compare_stages(name, reference, clone, fps, start, bodies=None, newcomers=No
     if name == "drop":
         # When the item has settled, 98% of the way, measured on its own change and not on how much of the frame it
         # takes: the arrival is the start of both, so this is its end and its duration too.
-        ends = [(crossing(curve[start:], 0.98)) * 1000 / fps for curve in (stages["body"], other["body"])]
-        if abs(ends[1] - ends[0]) > 80:
+        ends = ends_apart((stages["body"], other["body"]), fps, start)
+        if ends:
             wrong.append(f"the item settles {ends[1]:.0f} ms after it arrives instead of {ends[0]:.0f} ms")
         # How long the file slides, from its rest, whatever the count says.
         lasted = [rise(side["body"])[1] * 1000 / fps for side in whole]
@@ -2071,8 +2106,8 @@ def compare_stages(name, reference, clone, fps, start, bodies=None, newcomers=No
                 wrong.append(f"the new file {told} {at_found:.0f} ms after the count changes instead of {at:.0f} ms")
     if name == "switch":
         for stage in stages:
-            ends = [crossing(curves[stage][start:], 0.98) * 1000 / fps for curves in (stages, other)]
-            if abs(ends[1] - ends[0]) > 80:
+            ends = ends_apart((stages[stage], other[stage]), fps, start)
+            if ends:
                 wrong.append(f"{stage} ends at {ends[1]:.0f} ms instead of {ends[0]:.0f} ms")
         # The capsule is read apart: the rest of the picture changes on both sides of it, and can say nothing about it.
         (travel, way), (_, way_found) = capsule_way(reference), capsule_way(clone)
