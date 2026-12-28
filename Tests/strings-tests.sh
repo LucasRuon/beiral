@@ -47,6 +47,17 @@ for language in en pt; do
   printf '"Nobody uses this" = "Nobody uses this";\n' >>"$work/tree/Resources/$language.lproj/Localizable.strings"
 done
 rejected '^Resources/en\.lproj/Localizable\.strings:[0-9]+: translation not used'
+# 2, when only Siri uses it.
+tree
+for language in en pt; do
+  grep '^"Open the ${applicationName} history"' "$work/tree/Resources/$language.lproj/AppShortcuts.strings" \
+    >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+done
+rejected '^Resources/en\.lproj/Localizable\.strings:[0-9]+: translation not used: .Open the'
+# 3, in Siri's table, when both languages repeat the same placeholder.
+tree
+sed -i '' 's/^\("Open the .* = ".*\)";$/\1 ${applicationName}";/' "$work/tree/Resources/"{en,pt}.lproj/AppShortcuts.strings
+rejected '^Resources/pt\.lproj/AppShortcuts\.strings:[0-9]+: specifiers differ'
 # 3. Specifiers that differ between the languages.
 tree
 python3 - "$work/tree/Resources/pt.lproj/Localizable.strings" <<'PY'
@@ -57,6 +68,38 @@ assert count == 1
 path.write_text(text)
 PY
 rejected '^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ'
+# 3, when both languages agree with each other and not with the code, and when one argument is read twice.
+for row in "count|%lld %@|%lld %@" "name|%@ %@|%1\$@ %1\$@" "files|\${files}|\${files} \${files}"; do
+  tree
+  IFS='|' read -r case english portuguese <<<"$row"
+  case "$case" in
+    count) key='%@ %lld' ;;
+    name) key='%@ %@' ;;
+    files) key='${files}' ;;
+  esac
+  if [ "$case" = files ]; then printf 'import AppIntents\nlet defect = Summary("\\(\\.$files)")\n'
+  else printf 'let defect = String(localized: "\\(name) \\(count)")\n'; fi >"$work/tree/$probe"
+  for language in en pt; do
+    [ "$language" = en ] && value="$english" || value="$portuguese"
+    printf '"%s" = "%s";\n' "$key" "$value" >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+  done
+  rejected "^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ in '${key/\$\{/\\$\\{}'"
+done
+# 1, when only Siri's table has the text.
+tree
+for language in en pt; do
+  printf '"Only Siri says this" = "Only Siri says this";\n' >>"$work/tree/Resources/$language.lproj/AppShortcuts.strings"
+done
+printf 'import SwiftUI\n// phrases: [\nlet defect = Text("Only Siri says this")\n' >"$work/tree/$probe"
+rejected "^$probe:3: text without translation"
+# 1, the other way around: a phrase of Siri that only the interface's table has.
+tree
+for language in en pt; do
+  grep '^"Open the ${applicationName} history"' "$work/tree/Resources/$language.lproj/AppShortcuts.strings" \
+    >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+  sed -i '' '/^"Open the ${applicationName} history"/d' "$work/tree/Resources/$language.lproj/AppShortcuts.strings"
+done
+rejected '^Sources/Beiral/System/Intents\.swift:[0-9]+: text without translation'
 # 4. Accented Portuguese outside the translations.
 tree
 printf 'let defect = "Configura\xc3\xa7\xc3\xa3o"\n' >"$work/tree/$probe"
@@ -64,7 +107,8 @@ rejected "^$probe:1: Portuguese outside the translations"
 # 4, without accents: a menu item, a branch of a ternary and the argument of a helper function.
 for defect in 'let defect = NSMenuItem(title: "Abrir pasta", action: nil, keyEquivalent: "")' \
               'let defect = Text(cond ? String("x") : "Abrir pasta")' \
-              'let defect = pill("Abrir pasta", .red)'; do
+              'let defect = pill("Abrir pasta", .red)' \
+              'let defect = #"Result: \#(String(format: "(%@", "Abrir pasta"))"#'; do
   tree
   printf '%s\n' "$defect" >"$work/tree/$probe"
   rejected "^$probe:1: Portuguese outside the translations \(abrir, pasta\)"
@@ -108,6 +152,19 @@ echo "ok - area names are Home, Shelf and Basket"
 
 # C14: every Portuguese text is one that 0.66 (the first commit of this repository) showed.
 python3 Tests/portuguese-baseline.py || fail "portuguese text differs from 0.66"
+baseline() { # expected message, after the change already made to the clone
+  cp Tests/portuguese-baseline.py Tests/swift_literals.py "$work/clone/Tests/"
+  if (cd "$work/clone" && python3 Tests/portuguese-baseline.py) >"$work/baseline.log" 2>&1; then fail "accepted: $1"; fi
+  grep -q "$1" "$work/baseline.log" || { cat "$work/baseline.log" >&2; fail "no line matching: $1"; }
+}
+# A preposition that changes the meaning is not the gender of the new name; without the history there is nothing to compare.
+git clone -q "file://$(git rev-parse --show-toplevel)" "$work/clone"
+git -C "$work/clone" checkout -q "$(git rev-parse HEAD)"
+sed -i '' 's/" = "na Bandeja";/" = "da Bandeja";/' "$work/clone/Resources/pt.lproj/Localizable.strings"
+baseline "'da Bandeja', 0.66 showed"
+rm -rf "$work/clone"
+git clone -q --depth 1 "file://$(git rev-parse --show-toplevel)" "$work/clone"
+baseline "shallow clone"
 echo "ok - portuguese text matches 0.66 except renamed areas"
 
 # The built app.

@@ -3,15 +3,29 @@ import re
 
 def literals(src):
     """(start, raw) of every outermost Swift string literal; comments are skipped."""
+    return ((start, src[start:end]) for start, end, comment in tokens(src) if not comment)
+
+
+def code_only(src):
+    """The source with its comments and literals blanked, so that a search finds only code, at the same positions."""
+    for start, end, _ in tokens(src):
+        src = src[:start] + " " * (end - start) + src[end:]
+    return src
+
+
+def tokens(src):
+    """(start, end, whether it is a comment) of every comment and outermost literal."""
     opening = re.compile(r'(#*)("""|")')
     i, n = 0, len(src)
     while i < n:
         if src.startswith("//", i):
             j = src.find("\n", i)
-            i = n if j < 0 else j
+            j = n if j < 0 else j
+            yield i, j, True
+            i = j
             continue
         if src.startswith("/*", i):
-            depth, i = 1, i + 2
+            start, depth, i = i, 1, i + 2
             while i < n and depth:
                 if src.startswith("/*", i):
                     depth, i = depth + 1, i + 2
@@ -19,11 +33,12 @@ def literals(src):
                     depth, i = depth - 1, i + 2
                 else:
                     i += 1
+            yield start, i, True
             continue
         match = opening.match(src, i)
         if match:
             end = scan(src, i, match)
-            yield i, src[i:end]
+            yield i, end, False
             i = end
             continue
         i += 1
@@ -109,8 +124,29 @@ def every_literal(src, base=0):
     """(start, raw) of every literal, including the ones written inside another literal's interpolation."""
     for start, raw in literals(src):
         yield base + start, raw
-        for match in re.finditer(r"\\\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)", raw):
-            yield from every_literal(match.group(1), base + start + match.start(1))
+        for offset, inner in interpolations(raw):
+            yield from every_literal(inner, base + start + offset)
+
+
+def interpolations(raw):
+    """(offset, source) of each interpolation of a literal: \\(...), or \\#(...) with as many # as the literal has."""
+    escape = "\\" + "#" * (len(raw) - len(raw.lstrip("#")))
+    opening = re.compile(r'(#*)("""|")')
+    i = 0
+    while (i := raw.find(escape, i)) >= 0:
+        i += len(escape)
+        if raw[i:i + 1] != "(":
+            i += 1
+            continue
+        start, depth, i = i + 1, 1, i + 1
+        while depth and i < len(raw):
+            nested = opening.match(raw, i)
+            if nested:
+                i = scan(raw, i, nested)
+                continue
+            depth += {"(": 1, ")": -1}.get(raw[i], 0)
+            i += 1
+        yield start, raw[start:i - 1]
 
 
 def placeholders(src):

@@ -17,14 +17,15 @@ struct Phase60Tests {
         try RecordingFolder.create(.init(asGIF: gif, scale: 2), in: root.appendingPathComponent("Gravacoes"))
     }
 
-    private func session(_ folder: RecordingFolder, trashed: @escaping (URL) -> Void = { _ in }) -> RecordingSession {
+    private func session(_ folder: RecordingFolder, trashed: @escaping (URL) -> Void = { _ in },
+                         now: @escaping () -> Date = Date.init) -> RecordingSession {
         let bin = root.appendingPathComponent("lixeira")
         return RecordingSession(folder: folder, makeRecorder: { FakeRecorder(url: $0, area: CGSize(width: 320, height: 200)) },
                                 trash: { url in
                                     try? FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
                                     try? FileManager.default.moveItem(at: url, to: bin.appendingPathComponent(url.lastPathComponent))
                                     trashed(url)
-                                })
+                                }, now: now)
     }
 
     private func wait(_ seconds: Double = 0.5) async throws { try await Task.sleep(for: .seconds(seconds)) }
@@ -90,12 +91,16 @@ struct Phase60Tests {
     @Test func restartingMovesRecordedContentToTrash() async throws {
         let folder = try folder()
         var trashed: [String] = []
-        let session = session(folder) { trashed.append($0.lastPathComponent) }
+        // A clock of its own: on a busy Mac, real time passes before the test reads it.
+        var clock = Date()
+        let session = session(folder, trashed: { trashed.append($0.lastPathComponent) }, now: { clock })
         try await session.start()
         try await wait()
+        clock += 10
+        #expect(session.elapsed == 10)
         try await session.restart()
         #expect(trashed == ["trecho-001.mp4"])
-        #expect(session.elapsed < 0.3)
+        #expect(session.elapsed == 0)
         try await wait(0.3)
         await session.stop()
         #expect(folder.segments.map(\.lastPathComponent) == ["trecho-002.mp4"])

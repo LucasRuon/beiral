@@ -18,7 +18,7 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, "Tests")
-from swift_literals import SPECIFIER, every_literal, literals, parts, placeholders
+from swift_literals import SPECIFIER, code_only, every_literal, literals, parts, placeholders
 
 LANGUAGES = ("en", "pt")
 errors = []
@@ -104,15 +104,14 @@ allow("identifiers never shown: Keychain, queues, preference keys, URL scheme, t
 ENGLISH_EXCEPTIONS = {}
 
 def specifiers(text):
-    """The argument types in argument order (positional specifiers are put back in place)."""
+    """The arguments a text reads, as (position, type), and its ${placeholders}."""
     found = re.findall(r"%%|" + SPECIFIER, text)
     found = [f for f in found if f != "%%"]
-    ordered = []
+    read = set()
     for index, item in enumerate(found):
         positional = re.match(r"%(\d+)\$", item)
-        ordered.append((int(positional[1]) if positional else index + 1, re.sub(r"\d+\$", "", item)))
-    placeholders = sorted(re.findall(r"\$\{\w+\}", text))
-    return [kind for _, kind in sorted(ordered)] + placeholders
+        read.add((int(positional[1]) if positional else index + 1, re.sub(r"\d+\$", "", item)))
+    return read, sorted(re.findall(r"\$\{\w+\}", text))
 
 
 def table(path):
@@ -153,6 +152,9 @@ CONTEXTS = [re.compile(pattern + r"$") for pattern in (
 SYMBOL = re.compile(r"\b(?:systemImage|systemName|image):[^,()\n]*$")
 
 
+# The phrases Siri hears, searched in code_only().
+PHRASES = re.compile(r"\bphrases:\s*\[[^\]]*\]")
+
 # Every literal of a list of resources is a key, wherever it sits in the list (the search of the Settings).
 RESOURCES = re.compile(r"->\s*\[LocalizedStringResource\]\s*\{.*?\n    \}", re.S)
 
@@ -185,39 +187,45 @@ def check_target(sources, resources, extra=()):
             tables.setdefault(name, {})[language] = found
             phrases |= set(found)
     keys_or_phrases = keys | phrases
-    plain, patterns = set(), []
+    # What the code says, and the part of it that Siri hears: each table is used only by its own.
+    said, heard = (set(), []), (set(), [])
     for path in sorted(Path(sources).rglob("*.swift")):
         src = path.read_text()
         if "import AppIntents" in src:
             src = placeholders(src)
         lists = [match.span() for match in RESOURCES.finditer(src)]
+        spoken = [match.span() for match in PHRASES.finditer(code_only(src))]
         for start, raw in every_literal(src):
+            # Siri reads its phrases only in AppShortcuts.strings, and the interface its texts only in Localizable.strings.
+            siri = any(a <= start < b for a, b in spoken)
+            read, (plain, patterns) = (phrases, heard) if siri else (keys, said)
             segments = parts(raw)
             line = src.count("\n", 0, start) + 1
             if len(segments) == 1:
                 plain.add(segments[0])
                 matches = segments[0] in keys_or_phrases
-                pattern = None
+                shown = segments[0] in read
             else:
                 pattern = re.compile(("(?:" + SPECIFIER + ")").join(
                     re.escape(s.replace("%", "%%")) for s in segments), re.S)
                 patterns.append(pattern)
                 matches = any(pattern.fullmatch(key) for key in keys_or_phrases)
+                shown = any(pattern.fullmatch(key) for key in read)
             prefix = src[max(0, start - 240):start]
             found = sorted({word for segment in segments for word in words(segment)} & VOCABULARY)
             if found and not matches and raw not in EXCEPTIONS.get(str(path), ()):
                 errors.append(f"{path}:{line}: Portuguese outside the translations ({', '.join(found)}): {raw}")
             symbol = SYMBOL.search(prefix)
-            if has_words(segments) and not matches and not symbol and (
+            if has_words(segments) and not shown and not symbol and (
                     any(c.search(prefix) for c in CONTEXTS)
-                    or (any(a <= start < b for a, b in lists) and not re.search(r"defaultValue:\s*$", prefix))):
+                    or siri or (any(a <= start < b for a, b in lists) and not re.search(r"defaultValue:\s*$", prefix))):
                 errors.append(f"{path}:{line}: text without translation: {raw}")
 
     for name in extra:
         for language in LANGUAGES:
             path = Path(resources) / f"{language}.lproj" / f"{name}.strings"
             for key, (_, line) in sorted(tables[name][language].items()):
-                if key not in plain and not any(p.fullmatch(key) for p in patterns):
+                if key not in heard[0] and not any(p.fullmatch(key) for p in heard[1]):
                     errors.append(f"{path}:{line}: translation not used: {key!r}")
 
     for language in LANGUAGES:
@@ -228,7 +236,7 @@ def check_target(sources, resources, extra=()):
                 errors.append(f"{path}:{line}: empty translation of {key!r}")
             if key not in tables[other]:
                 errors.append(f"{path}:{line}: {key!r} has no translation in {other}.lproj")
-            if key not in plain and not any(p.fullmatch(key) for p in patterns):
+            if key not in said[0] and not any(p.fullmatch(key) for p in said[1]):
                 errors.append(f"{path}:{line}: translation not used: {key!r}")
 
     # A key made of a literal carries the arguments; a symbolic key leaves them to the two values.
@@ -236,9 +244,9 @@ def check_target(sources, resources, extra=()):
         if key not in tables["pt"]:
             continue
         portuguese, line = tables["pt"][key]
-        expected = specifiers(key) or specifiers(english)
+        expected = specifiers(key) if any(specifiers(key)) else specifiers(english)
         for language, value, number in (("en", english, tables["en"][key][1]), ("pt", portuguese, line)):
-            if sorted(specifiers(value)) != sorted(expected) or specifiers(value) != specifiers(english):
+            if specifiers(value) != expected:
                 path = Path(resources) / f"{language}.lproj" / "Localizable.strings"
                 errors.append(f"{path}:{number}: specifiers differ in {key!r}")
 
@@ -255,7 +263,7 @@ for name in ("InfoPlist", "ServicesMenu", "AppShortcuts"):
             path = f"Resources/{language}.lproj/{name}.strings"
             if key not in tables[other]:
                 errors.append(f"{path}:{line}: {key!r} has no translation in {other}.lproj")
-            elif specifiers(value) != specifiers(tables[other][key][0]):
+            elif specifiers(value) != specifiers(key if name == "AppShortcuts" else tables[other][key][0]):
                 errors.append(f"{path}:{line}: specifiers differ in {key!r}")
 
 # The English tables are English: no accented letter and no Portuguese word in a value.
