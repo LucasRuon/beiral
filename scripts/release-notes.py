@@ -5,6 +5,8 @@ Usage: python3 scripts/release-notes.py --tag v1.3.0 --sha256 <hash> [--repo own
 
 List user-facing changes from each PR's "## Release notes" section (also
 accepting the Portuguese heading), with a "### Portuguese" subsection.
+Only list items are published. Any other text, such as "No change for people
+who use the app.", is left out and reported on standard error.
 Uses the GitHub CLI with GH_TOKEN in CI.
 """
 from pathlib import Path
@@ -15,6 +17,7 @@ import subprocess
 import sys
 
 PR_SUBJECT = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
+ITEM = re.compile(r" ?(?:[-*+]|\d{1,9}[.)])\s+")
 SECTION = re.compile(r"^##\s+(Notas da release|Release notes)\s*$", re.IGNORECASE)
 
 
@@ -55,6 +58,18 @@ def release_section(body):
     return lines
 
 
+def items(lines):
+    """Split the lines into list items, with their indented details, and the other text."""
+    kept, other, inside = [], [], False
+    for line in lines:
+        if not line.strip():
+            continue
+        item = ITEM.match(line)
+        inside = bool(item) or (inside and line.startswith(("  ", "\t")))
+        (kept if inside else other).append("- " + line[item.end():] if item else line)
+    return kept, other
+
+
 def cite(lines, number):
     """Append (#N) to top-level items that do not already cite the PR."""
     return [f"{line} (#{number})" if line.startswith("- ") and not re.search(rf"#{number}(?!\d)", line) else line
@@ -65,15 +80,22 @@ def compose(repo, tag, sha256, previous, pulls):
     version = tag.lstrip("v")
     english, portuguese = [], []
     for pull in pulls:
-        section = cite(release_section(pull["body"]), pull["number"])
+        section = release_section(pull["body"])
         if not section:
             continue
         split = next((i for i, line in enumerate(section)
                       if line.strip() in ("### Portuguese", "### PT")), None)
-        if split is None or not any(line.strip() for line in section[:split]) or not any(line.strip() for line in section[split + 1:]):
+        # Another heading ends the Portuguese subsection.
+        end = next((i for i in range((split or 0) + 1, len(section)) if re.match(r" {0,3}#{1,3}\s", section[i])), len(section))
+        if split is None or not any(line.strip() for line in section[:split]) or not any(line.strip() for line in section[split + 1:end]):
             raise ValueError(f"PR #{pull['number']} needs English release notes and a ### Portuguese subsection")
-        english += section[:split] + [""]
-        portuguese += section[split + 1:] + [""]
+        (en, other_en), (pt, other_pt) = items(section[:split]), items(section[split + 1:end])
+        for line in other_en + other_pt:
+            print(f"PR #{pull['number']}: not a list item, left out of the notes: {line}", file=sys.stderr)
+        if bool(en) != bool(pt):
+            raise ValueError(f"PR #{pull['number']} lists changes in only one language")
+        english += cite(en, pull["number"])
+        portuguese += cite(pt, pull["number"])
     body = "\n".join(english).strip() or "- Maintenance and distribution improvements."
     changes_pt = "\n".join(portuguese).strip()
     parts = [

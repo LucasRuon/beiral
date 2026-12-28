@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Release claims, tested against real artifacts and an isolated local server."""
+import contextlib
 import functools
 import hashlib
 import http.server
+import io
 import os
 from pathlib import Path
 import plistlib
@@ -295,6 +297,29 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     # Each note cites its pull request, also when it mentions one whose number starts the same way.
     notes = runpy.run_path(str(ROOT / "scripts/release-notes.py"))
     assert notes["cite"](["- Fixes #12", "- Fixes #1", "  detail"], 1) == ["- Fixes #12 (#1)", "- Fixes #1", "  detail"]
+    # Only list items are published: not the notes of internal pull requests nor what follows the section.
+    def pull(number, english, portuguese):
+        return {"number": number, "body": f"Intro\n\n## Release notes\n\n{english}\n\n### Portuguese\n\n{portuguese}"}
+    def compose(*pulls):
+        with contextlib.redirect_stderr(io.StringIO()) as log:
+            return notes["compose"]("o/r", "v1.0.1", "abc", "v1.0.0", list(pulls)), log.getvalue()
+    internal = pull(2, "No change for people who use the app.", "Nada muda para quem usa o app.\n\nCloses #9\n\nSignature")
+    text, log = compose(pull(1, "- One\n  detail", "- Um\n  detalhe"), internal, pull(3, "- Two", "- Dois\n\nCloses #8"))
+    assert "# Beiral 1.0.1\n\n- One (#1)\n  detail\n- Two (#3)\n\n## Install" in text, text
+    assert "\n\n- Um (#1)\n  detalhe\n- Dois (#3)\n\n### " in text, text
+    for left_out in ("No change for people", "Nada muda", "Closes #", "Signature"):
+        assert left_out not in text and left_out in log, left_out
+    text, _ = compose(pull(5, "* One\n+ Two", "1. Um\n - Dois\n\n Closes #7\n\n ### Tests\n\n- [x] swift test"))
+    assert "\n\n- One (#5)\n- Two (#5)\n\n## Install" in text and "\n\n- Um (#5)\n- Dois (#5)\n\n### " in text, text
+    text, _ = compose(internal)
+    assert "- Maintenance and distribution improvements." in text and "- Melhorias de manutenção e distribuição." in text, text
+    for portuguese in ("Nada muda para quem usa o app.", "### Tests\n\n- [x] swift test"):
+        try:
+            compose(pull(4, "- Three", portuguese))
+        except ValueError as error:
+            assert "#4" in str(error)
+        else:
+            raise AssertionError(f"changes listed in only one language were accepted: {portuguese}")
 
     # Exercise the release gate in a disposable repository, never this worktree.
     repo = work / "repo"

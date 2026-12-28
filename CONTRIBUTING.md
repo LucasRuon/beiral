@@ -53,6 +53,8 @@ the app, add these two sections to the pull request description, both filled in:
 ```
 
 `scripts/release-notes.py` reads them. A pull request without a `## Release notes` section is left out of the notes.
+Only list items are published: any other text in these sections, such as "No change for people who use the app.", stays
+in the pull request.
 
 ## Version
 
