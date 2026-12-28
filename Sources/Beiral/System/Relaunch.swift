@@ -4,7 +4,7 @@ import AppKit
 @MainActor
 enum Relaunch {
     /// What "Relaunch Now" does, in order: unsaved edits are asked about, the recording in progress is saved,
-    /// a watcher is left to reopen the app and the app quits. A recording that produced no file keeps the app open:
+    /// edits made in the meantime are asked about (before the watcher: it would reopen the app at a later quit), a watcher is left to reopen the app and the app quits. A recording that produced no file keeps the app open:
     /// its notice would close with the app.
     static func now(confirm: @MainActor () -> Bool = { @MainActor in AppDelegate.confirmDiscardingEdits() },
                     saveRecording: @MainActor () async -> Bool = { @MainActor in
@@ -15,6 +15,7 @@ enum Relaunch {
                     quit: @MainActor () -> Void = { @MainActor in NSApp.terminate(nil) }) async {
         guard confirm() else { return }
         guard await saveRecording() else { return AppDelegate.keepEdits() }
+        guard confirm() else { return }
         reopenAndQuit(reopen: reopen, failed: failed, quit: quit)
     }
 

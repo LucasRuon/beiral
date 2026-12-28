@@ -38,6 +38,13 @@ final class VideoEditorModel: ObservableObject {
     var canRedo: Bool { !redoStack.isEmpty }
     var isDirty: Bool { loaded && edit != exported }
 
+    /// What quitting would lose: cuts and zooms not yet exported, or the export in progress.
+    struct Pending: Equatable {
+        var edit: Edit
+        var exporting: String?
+    }
+    var pending: Pending? { isDirty || busy != nil ? Pending(edit: edit, exporting: busy) : nil }
+
     init(url: URL, events: StudioEvents?) {
         self.url = url
         self.events = events

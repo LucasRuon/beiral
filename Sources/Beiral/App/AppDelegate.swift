@@ -17,9 +17,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pocketWatch: AnyCancellable?
     /// Terminated by a signal (build.sh): no prompts.
     private var terminatedBySignal = false
-    static var editsDiscarded = false
+    /// What "Quit Without Saving" gave up: anything edited later is asked about again.
+    static var discardedEdits: UnsavedWork?
     /// The app did not quit: "Quit Without Saving" does not apply to the next attempt.
-    static func keepEdits() { editsDiscarded = false }
+    static func keepEdits() { discardedEdits = nil }
 
     /// `pkill` (used by build.sh) follows normal shutdown: saves pending data and cleans up partial video files.
     private func handleTermination() {
@@ -151,15 +152,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard RecordingController.shared.phase != .idle else { return .terminateNow }
         Task {
             await RecordingController.shared.finishBeforeQuit()
-            sender.reply(toApplicationShouldTerminate: true)
+            // An edit made while the recording was being saved has not been asked about.
+            sender.reply(toApplicationShouldTerminate: terminatedBySignal || Self.confirmDiscardingEdits())
         }
         return .terminateLater
     }
 
-    /// `true` when there are no unsaved changes, or the user chooses to discard them.
-    static func confirmDiscardingEdits() -> Bool {
-        let images = EditorWindowController.hasUnsavedChanges, videos = VideoEditorWindowController.hasPendingWork
-        guard !editsDiscarded, images || videos else { return true }
+    /// `true` when there are no unsaved changes, or the user chooses to discard them (now or before, if nothing was
+    /// edited since).
+    static func confirmDiscardingEdits(_ work: UnsavedWork? = nil,
+                                       ask: @MainActor (UnsavedWork) -> Bool = { @MainActor in askToDiscard($0) }) -> Bool {
+        let work = work ?? .current
+        if work.isEmpty || discardedEdits.map(work.isCovered(by:)) == true { return true }
+        discardedEdits = ask(work) ? work : nil
+        return discardedEdits != nil
+    }
+
+    private static func askToDiscard(_ work: UnsavedWork) -> Bool {
+        let images = !work.images.isEmpty, videos = !work.videos.isEmpty
         let alert = NSAlert()
         alert.messageText = images ? String(localized: "Some images have unsaved changes") : String(localized: "A video edit hasn’t been exported")
         alert.informativeText = images ? (videos ? String(localized: "If you quit now, the annotations are lost, and so is the video edit.")
@@ -168,8 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.addButton(withTitle: String(localized: "Back to Editor"))
         alert.addButton(withTitle: String(localized: "Quit Without Saving"))
         NSApp.activate(ignoringOtherApps: true)
-        editsDiscarded = alert.runModal() == .alertSecondButtonReturn
-        return editsDiscarded
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     func applicationWillTerminate(_ notification: Notification) {

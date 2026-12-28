@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import Beiral
@@ -149,6 +150,8 @@ private func search(_ query: String, region: String = "pt_BR") -> ClipSearch {
         #expect(chats.map(\.id) == [1, 2])
         #expect(chats.map(\.snippet) == [MessageAttachment.Kind.image.label, placeholder])
         #expect(try db.messages(chat: 2, limit: 10).last?.text == placeholder)
+        // Someone who wrote that very word along with a photo is quoted as written.
+        #expect(MessagesDB.summary(placeholder, try db.messages(chat: 1, limit: 1)[0].attachments, placeholder: placeholder) == placeholder)
     }
 }
 
@@ -248,7 +251,8 @@ private final class PortugueseMac: UserDefaults {
     func relaunch(confirm: Bool = true, saved: Bool = true, reopens: Bool = true) async {
         events = []
         await Relaunch.now(confirm: {
-                               AppDelegate.editsDiscarded = confirm
+                               AppDelegate.discardedEdits = confirm ? UnsavedWork() : nil
+                               events.append("confirm")
                                return confirm
                            },
                            saveRecording: {
@@ -264,18 +268,56 @@ private final class PortugueseMac: UserDefaults {
                            failed: { _ in events.append("failed") },
                            quit: { events.append("quit") })
     }
-    defer { AppDelegate.editsDiscarded = false }
+    defer { AppDelegate.keepEdits() }
     await relaunch()
-    #expect(events == ["saving", "saved", "reopen", "quit"])
+    // Asked again after saving, for what was edited meanwhile.
+    #expect(events == ["confirm", "saving", "saved", "confirm", "reopen", "quit"])
     // Keeping unsaved edits cancels the relaunch altogether.
     await relaunch(confirm: false)
-    #expect(events.isEmpty)
+    #expect(events == ["confirm"])
     // A recording without a file, or an app that cannot be reopened, keeps the app open, and the next quit asks
     // about unsaved edits again.
     await relaunch(saved: false)
-    #expect(events == ["saving", "saved"] && !AppDelegate.editsDiscarded)
+    #expect(events == ["confirm", "saving", "saved"] && AppDelegate.discardedEdits == nil)
     await relaunch(reopens: false)
-    #expect(events == ["saving", "saved", "failed"] && !AppDelegate.editsDiscarded)
+    #expect(events == ["confirm", "saving", "saved", "confirm", "failed"] && AppDelegate.discardedEdits == nil)
+}
+
+@MainActor @Test func editsMadeAfterQuitWithoutSavingAreAskedAboutAgain() async throws {
+    defer { AppDelegate.keepEdits() }
+    let space = try #require(CGContext(data: nil, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+    let doc = EditorDocument(image: space, pixelScale: 1)
+    func work() -> UnsavedWork { UnsavedWork(images: doc.isDirty ? [ObjectIdentifier(doc): doc.contents] : [:]) }
+    var asked = 0
+    func confirm(_ answer: Bool = true) -> Bool { AppDelegate.confirmDiscardingEdits(work()) { _ in asked += 1; return answer } }
+    // Nothing to lose, nothing to ask.
+    #expect(confirm() && asked == 0)
+    doc.cropRect.size.width = 30
+    #expect(confirm() && asked == 1)
+    #expect(confirm() && asked == 1)
+    // An edit during the saving: "Relaunch Now" asks again, and "Back to Editor" leaves the app open with no watcher.
+    var events: [String] = []
+    await Relaunch.now(confirm: { confirm(asked == 0) }, saveRecording: { doc.cropRect.size.width = 20; return true },
+                       reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
+    #expect(asked == 2 && events.isEmpty && AppDelegate.discardedEdits == nil)
+    // Saved in the meantime: no longer at risk.
+    #expect(confirm() && asked == 3)
+    doc.markSaved()
+    #expect(confirm() && asked == 3)
+}
+
+@MainActor @Test func anExportThatEndsAfterQuitWithoutSavingIsNotAskedAbout() {
+    let id = ObjectIdentifier(NSObject.self), edit = VideoEditorModel.Edit(timeline: EditTimeline(duration: 4))
+    func work(_ edit: VideoEditorModel.Edit, _ exporting: String?) -> UnsavedWork {
+        UnsavedWork(videos: [id: .init(edit: edit, exporting: exporting)])
+    }
+    let accepted = work(edit, "mp4")
+    #expect(accepted.isCovered(by: accepted) && work(edit, nil).isCovered(by: accepted))
+    #expect(!work(edit, "gif").isCovered(by: accepted) && !accepted.isCovered(by: work(edit, nil)))
+    #expect(!work(.init(timeline: EditTimeline(duration: 3)), nil).isCovered(by: accepted))
+    #expect(!accepted.isCovered(by: UnsavedWork()) && UnsavedWork().isCovered(by: accepted))
 }
 
 @Test func citySearchAnswersInTheInterfaceLanguage() {
@@ -415,7 +457,7 @@ private final class PortugueseMac: UserDefaults {
 }
 
 @Test func releaseNotesStartAtOneZero() throws {
-    #expect(ReleaseNote.all.map(\.version) == ["1.0.2", "1.0.1", "1.0.0"])
+    #expect(ReleaseNote.all.map(\.version) == ["1.0.3", "1.0.2", "1.0.1", "1.0.0"])
     let dated = ReleaseNote(version: "1.0.0", date: DateComponents(year: 2026, month: 3, day: 9), items: [])
     #expect(dated.dateText(.english) == "March 9, 2026")
     #expect(dated.dateText(.portuguese) == "9 de março de 2026")

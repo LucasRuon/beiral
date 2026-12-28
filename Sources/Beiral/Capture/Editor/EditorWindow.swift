@@ -15,8 +15,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private(set) var projectURL: URL?
 
     static var openCount: Int { open.count }
-    static var hasUnsavedChanges: Bool {
-        open.contains { $0.canvas.commitText(); return $0.doc.isDirty }
+    /// The contents of each document with unsaved changes.
+    static var unsaved: [ObjectIdentifier: EditorDocument.Contents] {
+        open.forEach { $0.canvas.commitText() }
+        return Dictionary(uniqueKeysWithValues: open.filter(\.doc.isDirty).map { (ObjectIdentifier($0.doc), $0.doc.contents) })
     }
 
     static func open(_ item: CaptureItem) {
