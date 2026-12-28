@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import Testing
 @testable import Beiral
@@ -248,7 +248,7 @@ private final class PortugueseMac: UserDefaults {
 
 @MainActor @Test func relaunchWaitsForTheRecordingToBeSaved() async {
     var events: [String] = []
-    func relaunch(confirm: Bool = true, saved: Bool = true, reopens: Bool = true) async {
+    func relaunch(confirm: Bool = true, saved: Bool = true, prepared: Bool = true, reopens: Bool = true) async {
         events = []
         await Relaunch.now(confirm: {
                                AppDelegate.discardedEdits = confirm ? UnsavedWork() : nil
@@ -261,6 +261,7 @@ private final class PortugueseMac: UserDefaults {
                                events.append("saved")
                                return saved
                            },
+                           prepare: { events.append("prepare"); return prepared },
                            reopen: {
                                guard reopens else { throw CocoaError(.fileNoSuchFile) }
                                events.append("reopen")
@@ -271,7 +272,7 @@ private final class PortugueseMac: UserDefaults {
     defer { AppDelegate.keepEdits() }
     await relaunch()
     // Asked again after saving, for what was edited meanwhile.
-    #expect(events == ["confirm", "saving", "saved", "confirm", "reopen", "quit"])
+    #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "reopen", "quit"])
     // Keeping unsaved edits cancels the relaunch altogether.
     await relaunch(confirm: false)
     #expect(events == ["confirm"])
@@ -279,8 +280,11 @@ private final class PortugueseMac: UserDefaults {
     // about unsaved edits again.
     await relaunch(saved: false)
     #expect(events == ["confirm", "saving", "saved"] && AppDelegate.discardedEdits == nil)
+    // A reset that could not give the shortcuts back relaunches nothing.
+    await relaunch(prepared: false)
+    #expect(events == ["confirm", "saving", "saved", "confirm", "prepare"] && AppDelegate.discardedEdits == nil)
     await relaunch(reopens: false)
-    #expect(events == ["confirm", "saving", "saved", "confirm", "failed"] && AppDelegate.discardedEdits == nil)
+    #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "failed"] && AppDelegate.discardedEdits == nil)
 }
 
 @MainActor @Test func editsMadeAfterQuitWithoutSavingAreAskedAboutAgain() async throws {
@@ -300,22 +304,56 @@ private final class PortugueseMac: UserDefaults {
     // An edit during the saving: "Relaunch Now" asks again, and "Back to Editor" leaves the app open with no watcher.
     var events: [String] = []
     await Relaunch.now(confirm: { confirm(asked == 0) }, saveRecording: { doc.cropRect.size.width = 20; return true },
+                       prepare: { events.append("prepare"); return true },
                        reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
     #expect(asked == 2 && events.isEmpty && AppDelegate.discardedEdits == nil)
     // Saved in the meantime: no longer at risk.
     #expect(confirm() && asked == 3)
+    AppDelegate.keepEdits()
     doc.markSaved()
-    #expect(confirm() && asked == 3)
+    #expect(work().isEmpty && confirm() && asked == 3)
+}
+
+@MainActor @Test func aDrawingUnderThePointerCountsAsAnEdit() throws {
+    let base = try #require(CGContext(data: nil, width: 100, height: 100, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+    func event(_ type: NSEvent.EventType, _ x: CGFloat) throws -> NSEvent {
+        try #require(NSEvent.mouseEvent(with: type, location: CGPoint(x: x, y: x), modifierFlags: [], timestamp: 0,
+                                        windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    for tool in [AnnotationTool.pen, .crop] {
+        let doc = EditorDocument(image: base, pixelScale: 1)
+        doc.tool = tool
+        let canvas = CanvasView(doc: doc)
+        canvas.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        try canvas.mouseDown(with: event(.leftMouseDown, 180))
+        try canvas.mouseDragged(with: event(.leftMouseDragged, 230))
+        #expect(!doc.isDirty)
+        canvas.commitPending()      // the button is still down
+        #expect(doc.isDirty)
+        let contents = doc.contents
+        try canvas.mouseUp(with: event(.leftMouseUp, 230))
+        #expect(doc.contents == contents)
+    }
 }
 
 @MainActor @Test func anExportThatEndsAfterQuitWithoutSavingIsNotAskedAbout() {
     let id = ObjectIdentifier(NSObject.self), edit = VideoEditorModel.Edit(timeline: EditTimeline(duration: 4))
-    func work(_ edit: VideoEditorModel.Edit, _ exporting: String?) -> UnsavedWork {
-        UnsavedWork(videos: [id: .init(edit: edit, exporting: exporting)])
+    func work(_ edit: VideoEditorModel.Edit, _ export: UUID?) -> UnsavedWork {
+        UnsavedWork(videos: [id: .init(edit: edit, export: export)])
     }
-    let accepted = work(edit, "mp4")
+    // Two exports of the same format in a row are different ones.
+    let model = VideoEditorModel(url: URL(fileURLWithPath: "/x.mov"), events: nil)
+    model.busy = "Exporting the video…"
+    let first = model.export
+    model.busy = nil
+    #expect(first != nil && model.export == nil && model.pending == nil)
+    model.busy = "Exporting the video…"
+    #expect(model.export != nil && model.export != first)
+    let accepted = work(edit, first)
     #expect(accepted.isCovered(by: accepted) && work(edit, nil).isCovered(by: accepted))
-    #expect(!work(edit, "gif").isCovered(by: accepted) && !accepted.isCovered(by: work(edit, nil)))
+    #expect(!work(edit, model.export).isCovered(by: accepted) && !accepted.isCovered(by: work(edit, nil)))
     #expect(!work(.init(timeline: EditTimeline(duration: 3)), nil).isCovered(by: accepted))
     #expect(!accepted.isCovered(by: UnsavedWork()) && UnsavedWork().isCovered(by: accepted))
 }

@@ -752,8 +752,9 @@ private extension AgentState {
 }
 
 enum AgentPaths {
-    /// The same folder as the rest of the data, so `BEIRAL_DATA_DIR` keeps a test copy away from the real socket and scripts.
-    static var support: String { JSONStore.directory.path }
+    static var support: String {
+        NSString(string: "~/Library/Application Support/Beiral").expandingTildeInPath
+    }
     static var socket: String { support + "/agent.sock" }
     static var hookScript: String { support + "/agent-hook.sh" }
 }

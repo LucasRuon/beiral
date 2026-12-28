@@ -16,7 +16,7 @@ struct UnsavedWork {
     func isCovered(by accepted: UnsavedWork) -> Bool {
         images.allSatisfy { accepted.images[$0.key] == $0.value } && videos.allSatisfy { id, now in
             guard let then = accepted.videos[id] else { return false }
-            return now.edit == then.edit && (now.exporting == nil || now.exporting == then.exporting)
+            return now.edit == then.edit && (now.export == nil || now.export == then.export)
         }
     }
 }

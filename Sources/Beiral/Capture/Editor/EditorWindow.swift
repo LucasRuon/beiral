@@ -17,7 +17,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     static var openCount: Int { open.count }
     /// The contents of each document with unsaved changes.
     static var unsaved: [ObjectIdentifier: EditorDocument.Contents] {
-        open.forEach { $0.canvas.commitText() }
+        open.forEach { $0.canvas.commitPending() }
         return Dictionary(uniqueKeysWithValues: open.filter(\.doc.isDirty).map { (ObjectIdentifier($0.doc), $0.doc.contents) })
     }
 

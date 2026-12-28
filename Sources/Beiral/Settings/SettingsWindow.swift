@@ -196,26 +196,25 @@ private struct GeneralSettings: View {
             }
         }
         .alert("Reset all settings?", isPresented: $confirmReset) {
-            Button("Reset and Relaunch", role: .destructive) { Self.resetAndRelaunch() }
+            Button("Reset and Relaunch", role: .destructive) { Task { await Relaunch.now(prepare: Self.reset) } }
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Settings go back to their defaults and Beiral relaunches; Terminal sessions are ended. Notes, to-dos, files and history stay, as does what protects your data: clipboard, Messages and their notices, agents and approvals, copied links, update notice and privacy.")
         }
     }
 
-    private static func resetAndRelaunch() {
-        // Before deleting anything: "Back to editor" cancels the entire reset.
-        guard AppDelegate.confirmDiscardingEdits() else { return }
+    /// Runs after the last question about unsaved edits: "Back to editor" cancels the entire reset.
+    private static func reset() -> Bool {
         // Restore default shortcuts: without returning them to macOS, ⇧⌘3 through 5 would have no handler.
         if SystemShortcuts.isAdopted(), !SystemShortcuts.giveBack() {
-            AppDelegate.keepEdits()
-            return SystemShortcuts.failed()
+            SystemShortcuts.failed()
+            return false
         }
         // The cached forecast includes the location, so remove it from disk too.
         WeatherService.shared.use(.none)
         Preferences.resetAll()
         // Services read settings at launch: relaunching applies everything at once.
-        Relaunch.reopenAndQuit()
+        return true
     }
 }
 

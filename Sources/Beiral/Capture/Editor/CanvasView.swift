@@ -280,6 +280,16 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
     }
 
     override func mouseUp(with event: NSEvent) {
+        finishGesture(option: event.modifierFlags.contains(.option))
+    }
+
+    /// Puts the text being typed and the drawing or crop under the pointer in the document, as if they ended now.
+    func commitPending() {
+        commitText()
+        finishGesture(option: NSEvent.modifierFlags.contains(.option))
+    }
+
+    private func finishGesture(option: Bool) {
         if moving, movedSinceDown { doc.expandIfNeeded() }
         doc.holdsEffects = false
         moving = false
@@ -287,7 +297,7 @@ final class CanvasView: NSView, NSTextFieldDelegate, NSMenuItemValidation {
         dragOrigin = nil
         if var d = drawing {
             drawing = nil
-            if d.kind == .arrow, UserDefaults.standard.bool(forKey: Pref.captureInverseArrow) != event.modifierFlags.contains(.option) {
+            if d.kind == .arrow, UserDefaults.standard.bool(forKey: Pref.captureInverseArrow) != option {
                 swap(&d.start, &d.end)
             }
             let valid = (d.kind == .pen || d.kind == .highlighter) ? !d.points.isEmpty : d.start.distance(to: d.end) > 3

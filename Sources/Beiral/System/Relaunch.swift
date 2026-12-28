@@ -4,25 +4,21 @@ import AppKit
 @MainActor
 enum Relaunch {
     /// What "Relaunch Now" does, in order: unsaved edits are asked about, the recording in progress is saved,
-    /// edits made in the meantime are asked about (before the watcher: it would reopen the app at a later quit), a watcher is left to reopen the app and the app quits. A recording that produced no file keeps the app open:
+    /// edits made in the meantime are asked about (before the watcher: it would reopen the app at a later quit), `prepare` runs, a watcher is left to reopen the app and the app quits. A recording that produced no file keeps the app open:
     /// its notice would close with the app.
     static func now(confirm: @MainActor () -> Bool = { @MainActor in AppDelegate.confirmDiscardingEdits() },
                     saveRecording: @MainActor () async -> Bool = { @MainActor in
                         await RecordingController.shared.finishBeforeQuit()
                     },
+                    prepare: @MainActor () -> Bool = { @MainActor in true },
                     reopen: @MainActor () throws -> Void = { @MainActor in try reopenAfterExit() },
                     failed: @MainActor (Error) -> Void = { @MainActor in NSAlert(error: $0).runModal() },
                     quit: @MainActor () -> Void = { @MainActor in NSApp.terminate(nil) }) async {
         guard confirm() else { return }
         guard await saveRecording() else { return AppDelegate.keepEdits() }
         guard confirm() else { return }
-        reopenAndQuit(reopen: reopen, failed: failed, quit: quit)
-    }
-
-    /// Without the watcher the app stays open and says why, and the next quit asks about unsaved edits again.
-    static func reopenAndQuit(reopen: @MainActor () throws -> Void = { @MainActor in try reopenAfterExit() },
-                              failed: @MainActor (Error) -> Void = { @MainActor in NSAlert(error: $0).runModal() },
-                              quit: @MainActor () -> Void = { @MainActor in NSApp.terminate(nil) }) {
+        guard prepare() else { return AppDelegate.keepEdits() }
+        // Without the watcher the app stays open and says why, and the next quit asks about unsaved edits again.
         do { try reopen() } catch {
             AppDelegate.keepEdits()
             return failed(error)
