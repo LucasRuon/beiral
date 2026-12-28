@@ -287,6 +287,23 @@ private final class PortugueseMac: UserDefaults {
     #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "failed"] && AppDelegate.discardedEdits == nil)
 }
 
+@MainActor @Test func aResetConfirmedDuringARelaunchIsNotLost() async {
+    defer { AppDelegate.keepEdits() }
+    var events: [String] = []
+    await Relaunch.now(confirm: { true }, saveRecording: {
+                           await Relaunch.now(confirm: { events.append("second question"); return true },
+                                              saveRecording: { events.append("second saving"); return true },
+                                              prepare: { events.append("reset"); return true },
+                                              reopen: { events.append("second reopen") }, failed: { _ in }, quit: {})
+                           return true
+                       },
+                       reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
+    #expect(events == ["reset", "reopen", "quit"])
+    // The next one starts from scratch.
+    await Relaunch.now(confirm: { false }, prepare: { events.append("again"); return true }, quit: {})
+    #expect(events.count == 3)
+}
+
 @MainActor @Test func editsMadeAfterQuitWithoutSavingAreAskedAboutAgain() async throws {
     defer { AppDelegate.keepEdits() }
     let space = try #require(CGContext(data: nil, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
@@ -338,7 +355,7 @@ private final class PortugueseMac: UserDefaults {
     }
 }
 
-@MainActor @Test func anExportThatEndsAfterQuitWithoutSavingIsNotAskedAbout() {
+@MainActor @Test func anExportThatEndsAfterQuitWithoutSavingIsNotAskedAbout() throws {
     let id = ObjectIdentifier(NSObject.self), edit = VideoEditorModel.Edit(timeline: EditTimeline(duration: 4))
     func work(_ edit: VideoEditorModel.Edit, _ export: UUID?) -> UnsavedWork {
         UnsavedWork(videos: [id: .init(edit: edit, export: export)])
@@ -346,14 +363,15 @@ private final class PortugueseMac: UserDefaults {
     // Two exports of the same format in a row are different ones.
     let model = VideoEditorModel(url: URL(fileURLWithPath: "/x.mov"), events: nil)
     model.busy = "Exporting the video…"
-    let first = model.export
+    let first = try #require(model.pending)
     model.busy = nil
-    #expect(first != nil && model.export == nil && model.pending == nil)
+    #expect(model.pending == nil)
     model.busy = "Exporting the video…"
-    #expect(model.export != nil && model.export != first)
-    let accepted = work(edit, first)
+    let second = try #require(model.pending)
+    #expect(!UnsavedWork(videos: [id: second]).isCovered(by: UnsavedWork(videos: [id: first])))
+    let accepted = work(edit, first.export)
     #expect(accepted.isCovered(by: accepted) && work(edit, nil).isCovered(by: accepted))
-    #expect(!work(edit, model.export).isCovered(by: accepted) && !accepted.isCovered(by: work(edit, nil)))
+    #expect(!work(edit, second.export).isCovered(by: accepted) && !accepted.isCovered(by: work(edit, nil)))
     #expect(!work(.init(timeline: EditTimeline(duration: 3)), nil).isCovered(by: accepted))
     #expect(!accepted.isCovered(by: UnsavedWork()) && UnsavedWork().isCovered(by: accepted))
 }
