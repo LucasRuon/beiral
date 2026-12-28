@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 PR_SUBJECT = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
+ITEM = re.compile(r"[-*+]\s+")
 SECTION = re.compile(r"^##\s+(Notas da release|Release notes)\s*$", re.IGNORECASE)
 
 
@@ -63,8 +64,9 @@ def items(lines):
     for line in lines:
         if not line.strip():
             continue
-        inside = line.startswith("- ") or (inside and line[0].isspace())
-        (kept if inside else other).append(line)
+        item = ITEM.match(line)
+        inside = bool(item) or (inside and line.startswith(("  ", "\t")))
+        (kept if inside else other).append("- " + line[item.end():] if item else line)
     return kept, other
 
 
@@ -85,7 +87,9 @@ def compose(repo, tag, sha256, previous, pulls):
                       if line.strip() in ("### Portuguese", "### PT")), None)
         if split is None or not any(line.strip() for line in section[:split]) or not any(line.strip() for line in section[split + 1:]):
             raise ValueError(f"PR #{pull['number']} needs English release notes and a ### Portuguese subsection")
-        (en, other_en), (pt, other_pt) = items(section[:split]), items(section[split + 1:])
+        # Another heading ends the Portuguese subsection.
+        end = next((i for i in range(split + 1, len(section)) if re.match(r"#{1,3}\s", section[i])), len(section))
+        (en, other_en), (pt, other_pt) = items(section[:split]), items(section[split + 1:end])
         for line in other_en + other_pt:
             print(f"PR #{pull['number']}: not a list item, left out of the notes: {line}", file=sys.stderr)
         if bool(en) != bool(pt):

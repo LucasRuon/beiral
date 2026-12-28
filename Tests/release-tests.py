@@ -309,6 +309,8 @@ with tempfile.TemporaryDirectory(prefix="beiral-release-") as temporary:
     assert "\n\n- Um (#1)\n  detalhe\n- Dois (#3)\n\n### " in text, text
     for left_out in ("No change for people", "Nada muda", "Closes #", "Signature"):
         assert left_out not in text and left_out in log, left_out
+    text, _ = compose(pull(5, "* One\n+ Two", "- Um\n- Dois\n\n Closes #7\n\n### Tests\n\n- [x] swift test"))
+    assert "\n\n- One (#5)\n- Two (#5)\n\n## Install" in text and "\n\n- Um (#5)\n- Dois (#5)\n\n### " in text, text
     text, _ = compose(internal)
     assert "- Maintenance and distribution improvements." in text and "- Melhorias de manutenção e distribuição." in text, text
     try:
