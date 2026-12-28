@@ -47,6 +47,17 @@ for language in en pt; do
   printf '"Nobody uses this" = "Nobody uses this";\n' >>"$work/tree/Resources/$language.lproj/Localizable.strings"
 done
 rejected '^Resources/en\.lproj/Localizable\.strings:[0-9]+: translation not used'
+# 2, when only Siri uses it.
+tree
+for language in en pt; do
+  grep '^"Open the ${applicationName} history"' "$work/tree/Resources/$language.lproj/AppShortcuts.strings" \
+    >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+done
+rejected '^Resources/en\.lproj/Localizable\.strings:[0-9]+: translation not used: .Open the'
+# 3, in Siri's table, when both languages repeat the same placeholder.
+tree
+sed -i '' 's/^\("Open the .* = ".*\)";$/\1 ${applicationName}";/' "$work/tree/Resources/"{en,pt}.lproj/AppShortcuts.strings
+rejected '^Resources/pt\.lproj/AppShortcuts\.strings:[0-9]+: specifiers differ'
 # 3. Specifiers that differ between the languages.
 tree
 python3 - "$work/tree/Resources/pt.lproj/Localizable.strings" <<'PY'
