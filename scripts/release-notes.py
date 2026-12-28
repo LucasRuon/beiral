@@ -85,10 +85,10 @@ def compose(repo, tag, sha256, previous, pulls):
             continue
         split = next((i for i, line in enumerate(section)
                       if line.strip() in ("### Portuguese", "### PT")), None)
-        if split is None or not any(line.strip() for line in section[:split]) or not any(line.strip() for line in section[split + 1:]):
-            raise ValueError(f"PR #{pull['number']} needs English release notes and a ### Portuguese subsection")
         # Another heading ends the Portuguese subsection.
-        end = next((i for i in range(split + 1, len(section)) if re.match(r"#{1,3}\s", section[i])), len(section))
+        end = next((i for i in range((split or 0) + 1, len(section)) if re.match(r" {0,3}#{1,3}\s", section[i])), len(section))
+        if split is None or not any(line.strip() for line in section[:split]) or not any(line.strip() for line in section[split + 1:end]):
+            raise ValueError(f"PR #{pull['number']} needs English release notes and a ### Portuguese subsection")
         (en, other_en), (pt, other_pt) = items(section[:split]), items(section[split + 1:end])
         for line in other_en + other_pt:
             print(f"PR #{pull['number']}: not a list item, left out of the notes: {line}", file=sys.stderr)
