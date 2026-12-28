@@ -58,22 +58,37 @@ path.write_text(text)
 PY
 rejected '^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ'
 # 3, when both languages agree with each other and not with the code, and when one argument is read twice.
-for values in "%lld %@|%lld %@" "%@ %lld|%1\$@ %1\$@"; do
+for row in "count|%lld %@|%lld %@" "name|%@ %@|%1\$@ %1\$@" "files|\${files}|\${files} \${files}"; do
   tree
-  printf 'let defect = String(localized: "\\(name) \\(count)")\n' >"$work/tree/$probe"
+  IFS='|' read -r case english portuguese <<<"$row"
+  case "$case" in
+    count) key='%@ %lld' ;;
+    name) key='%@ %@' ;;
+    files) key='${files}' ;;
+  esac
+  if [ "$case" = files ]; then printf 'import AppIntents\nlet defect = Summary("\\(\\.$files)")\n'
+  else printf 'let defect = String(localized: "\\(name) \\(count)")\n'; fi >"$work/tree/$probe"
   for language in en pt; do
-    [ "$language" = en ] && value="${values%|*}" || value="${values#*|}"
-    printf '"%%@ %%lld" = "%s";\n' "$value" >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+    [ "$language" = en ] && value="$english" || value="$portuguese"
+    printf '"%s" = "%s";\n' "$key" "$value" >>"$work/tree/Resources/$language.lproj/Localizable.strings"
   done
-  rejected "^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ in '%@ %lld'"
+  rejected "^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ in '${key/\$\{/\\$\\{}'"
 done
 # 1, when only Siri's table has the text.
 tree
 for language in en pt; do
   printf '"Only Siri says this" = "Only Siri says this";\n' >>"$work/tree/Resources/$language.lproj/AppShortcuts.strings"
 done
-printf 'import SwiftUI\n\nlet defect = Text("Only Siri says this")\n' >"$work/tree/$probe"
+printf 'import SwiftUI\n// phrases: [\nlet defect = Text("Only Siri says this")\n' >"$work/tree/$probe"
 rejected "^$probe:3: text without translation"
+# 1, the other way around: a phrase of Siri that only the interface's table has.
+tree
+for language in en pt; do
+  grep '^"Open the ${applicationName} history"' "$work/tree/Resources/$language.lproj/AppShortcuts.strings" \
+    >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+  sed -i '' '/^"Open the ${applicationName} history"/d' "$work/tree/Resources/$language.lproj/AppShortcuts.strings"
+done
+rejected '^Sources/Beiral/System/Intents\.swift:[0-9]+: text without translation'
 # 4. Accented Portuguese outside the translations.
 tree
 printf 'let defect = "Configura\xc3\xa7\xc3\xa3o"\n' >"$work/tree/$probe"
@@ -82,7 +97,7 @@ rejected "^$probe:1: Portuguese outside the translations"
 for defect in 'let defect = NSMenuItem(title: "Abrir pasta", action: nil, keyEquivalent: "")' \
               'let defect = Text(cond ? String("x") : "Abrir pasta")' \
               'let defect = pill("Abrir pasta", .red)' \
-              'let defect = #"Result: \#(pill("Abrir pasta"))"#'; do
+              'let defect = #"Result: \#(String(format: "(%@", "Abrir pasta"))"#'; do
   tree
   printf '%s\n' "$defect" >"$work/tree/$probe"
   rejected "^$probe:1: Portuguese outside the translations \(abrir, pasta\)"

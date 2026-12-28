@@ -146,7 +146,7 @@ def base_texts():
         # Literals written inside an interpolation are texts too.
         def nested(source):
             for _, raw in literals(source):
-                for inner in (match[1] for match in interpolations(raw)):
+                for _, inner in interpolations(raw):
                     for _, literal in literals(inner):
                         texts.add(normalized("{}".join(parts(literal))))
                     nested(inner)
