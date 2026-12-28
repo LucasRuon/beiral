@@ -158,12 +158,12 @@ baseline() { # expected message, after the change already made to the clone
   grep -q "$1" "$work/baseline.log" || { cat "$work/baseline.log" >&2; fail "no line matching: $1"; }
 }
 # A preposition that changes the meaning is not the gender of the new name; without the history there is nothing to compare.
-git clone -q "file://$(git rev-parse --path-format=absolute --git-common-dir)" "$work/clone"
+git clone -q "file://$(git rev-parse --show-toplevel)" "$work/clone"
 git -C "$work/clone" checkout -q "$(git rev-parse HEAD)"
 sed -i '' 's/" = "na Bandeja";/" = "da Bandeja";/' "$work/clone/Resources/pt.lproj/Localizable.strings"
 baseline "'da Bandeja', 0.66 showed"
 rm -rf "$work/clone"
-git clone -q --depth 1 "file://$(git rev-parse --path-format=absolute --git-common-dir)" "$work/clone"
+git clone -q --depth 1 "file://$(git rev-parse --show-toplevel)" "$work/clone"
 baseline "shallow clone"
 echo "ok - portuguese text matches 0.66 except renamed areas"
 
