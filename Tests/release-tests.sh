@@ -2,7 +2,8 @@
 # These integration proofs require real macOS disk images and signed bundles.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-export BEIRAL_TEST_DMG="${BEIRAL_TEST_DMG:-$PWD/build/Beiral-1.0.0.dmg}"
+version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+export BEIRAL_TEST_DMG="${BEIRAL_TEST_DMG:-$PWD/build/Beiral-$version.dmg}"
 export BEIRAL_TEST_APP="${BEIRAL_TEST_APP:-$PWD/build/Beiral.app}"
 fixture="$(mktemp -d)"
 rmdir "$fixture"

@@ -51,6 +51,8 @@ live_site() (
   grep -q 'id="notch"' "$TMP/page.html" \
     && grep -qF "<code translate=\"no\">curl -fsSL --retry 3 $INSTALLER | bash</code>" "$TMP/page.html" \
     || fail "$name" "the page is not the one with the notch and the install command"
+  [ "$(curl -sSL --retry 3 -o /dev/null -w '%{http_code}' "${SITE}no-such-page")" = 404 ] \
+    || fail "$name" "a page that does not exist does not answer 404"
   # 1.0.0 was the launch; the command as it is written now installs whatever is latest.
   [ "$(installed launch 1.0.0)" = 1.0.0 ] || fail "$name" "1.0.0 was not installed"
   latest="$(gh release view -R "$REPO" --json tagName --jq .tagName)"

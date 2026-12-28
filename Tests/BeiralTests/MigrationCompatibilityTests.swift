@@ -9,6 +9,11 @@ import Testing
     private var fixtures: URL { URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures") }
     private func data(_ name: String) throws -> Data { try Data(contentsOf: fixtures.appendingPathComponent(name)) }
 
+    private func source(_ path: String) throws -> String {
+        let root = fixtures.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try String(contentsOf: root.appendingPathComponent("Sources/Beiral/\(path)"), encoding: .utf8)
+    }
+
     @Test func sealedHistoryFrom066StillOpens() throws {
         let sealed = try data("history066.bin")
         let key = SymmetricKey(data: Data(0..<32))
@@ -22,8 +27,11 @@ import Testing
         defer { defaults.removePersistentDomain(forName: domain) }
         let values = try #require(PropertyListSerialization.propertyList(from: data("preferences066.plist"), format: nil) as? [String: Any])
         defaults.setPersistentDomain(values, forName: domain)
-        #expect(defaults.double(forKey: "openDelay") == 0.5)
-        #expect(defaults.string(forKey: "agentUsageMetric") == "Custo")
+        #expect(defaults.double(forKey: Pref.openDelay) == 0.5)
+        #expect(defaults.string(forKey: "agentUsageMetric").flatMap(UsageMetric.init(rawValue:)) == .cost)
+        // These two names are written inside private declarations of the app: read there that they are still the 0.66 ones.
+        #expect(try source("Agents/AgentUsageViews.swift").contains(#"@AppStorage("agentUsageMetric")"#))
+        #expect(try source("Widgets/NotesWidget.swift").contains(#"JSONStore.load("notes")"#))
         let notes = try #require(JSONStore.load("notes066", as: [Note].self, in: fixtures))
         #expect(notes.count == 1)
         #expect(notes.first?.id == UUID(uuidString: "3EB3E6F5-8472-49CF-AA09-C2E0A762B452"))
