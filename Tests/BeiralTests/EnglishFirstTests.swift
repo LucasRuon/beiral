@@ -246,89 +246,92 @@ private final class PortugueseMac: UserDefaults {
     #expect(AppLanguage.system.requiresRelaunch(current: .english, system: ["pt-PT", "en"]))
 }
 
-@MainActor @Test func relaunchWaitsForTheRecordingToBeSaved() async {
-    var events: [String] = []
-    func relaunch(confirm: Bool = true, saved: Bool = true, prepared: Bool = true, reopens: Bool = true) async {
-        events = []
-        await Relaunch.now(confirm: {
-                               AppDelegate.discardedEdits = confirm ? UnsavedWork() : nil
-                               events.append("confirm")
-                               return confirm
-                           },
-                           saveRecording: {
-                               events.append("saving")
-                               try? await Task.sleep(for: .milliseconds(200))
-                               events.append("saved")
-                               return saved
-                           },
-                           prepare: { events.append("prepare"); return prepared },
-                           reopen: {
-                               guard reopens else { throw CocoaError(.fileNoSuchFile) }
-                               events.append("reopen")
-                           },
-                           failed: { _ in events.append("failed") },
-                           quit: { events.append("quit") })
+/// One at a time: a relaunch asked for while another waits joins it, and the answer about unsaved edits is the app's.
+@Suite(.serialized) @MainActor struct RelaunchTests {
+    @Test func relaunchWaitsForTheRecordingToBeSaved() async {
+        var events: [String] = []
+        func relaunch(confirm: Bool = true, saved: Bool = true, prepared: Bool = true, reopens: Bool = true) async {
+            events = []
+            await Relaunch.now(confirm: {
+                                   AppDelegate.discardedEdits = confirm ? UnsavedWork() : nil
+                                   events.append("confirm")
+                                   return confirm
+                               },
+                               saveRecording: {
+                                   events.append("saving")
+                                   try? await Task.sleep(for: .milliseconds(200))
+                                   events.append("saved")
+                                   return saved
+                               },
+                               prepare: { events.append("prepare"); return prepared },
+                               reopen: {
+                                   guard reopens else { throw CocoaError(.fileNoSuchFile) }
+                                   events.append("reopen")
+                               },
+                               failed: { _ in events.append("failed") },
+                               quit: { events.append("quit") })
+        }
+        defer { AppDelegate.keepEdits() }
+        await relaunch()
+        // Asked again after saving, for what was edited meanwhile.
+        #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "reopen", "quit"])
+        // Keeping unsaved edits cancels the relaunch altogether.
+        await relaunch(confirm: false)
+        #expect(events == ["confirm"])
+        // A recording without a file, or an app that cannot be reopened, keeps the app open, and the next quit asks
+        // about unsaved edits again.
+        await relaunch(saved: false)
+        #expect(events == ["confirm", "saving", "saved"] && AppDelegate.discardedEdits == nil)
+        // A reset that could not give the shortcuts back relaunches nothing.
+        await relaunch(prepared: false)
+        #expect(events == ["confirm", "saving", "saved", "confirm", "prepare"] && AppDelegate.discardedEdits == nil)
+        await relaunch(reopens: false)
+        #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "failed"] && AppDelegate.discardedEdits == nil)
     }
-    defer { AppDelegate.keepEdits() }
-    await relaunch()
-    // Asked again after saving, for what was edited meanwhile.
-    #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "reopen", "quit"])
-    // Keeping unsaved edits cancels the relaunch altogether.
-    await relaunch(confirm: false)
-    #expect(events == ["confirm"])
-    // A recording without a file, or an app that cannot be reopened, keeps the app open, and the next quit asks
-    // about unsaved edits again.
-    await relaunch(saved: false)
-    #expect(events == ["confirm", "saving", "saved"] && AppDelegate.discardedEdits == nil)
-    // A reset that could not give the shortcuts back relaunches nothing.
-    await relaunch(prepared: false)
-    #expect(events == ["confirm", "saving", "saved", "confirm", "prepare"] && AppDelegate.discardedEdits == nil)
-    await relaunch(reopens: false)
-    #expect(events == ["confirm", "saving", "saved", "confirm", "prepare", "failed"] && AppDelegate.discardedEdits == nil)
-}
 
-@MainActor @Test func aResetConfirmedDuringARelaunchIsNotLost() async {
-    defer { AppDelegate.keepEdits() }
-    var events: [String] = []
-    await Relaunch.now(confirm: { true }, saveRecording: {
-                           await Relaunch.now(confirm: { events.append("second question"); return true },
-                                              saveRecording: { events.append("second saving"); return true },
-                                              prepare: { events.append("reset"); return true },
-                                              reopen: { events.append("second reopen") }, failed: { _ in }, quit: {})
-                           return true
-                       },
-                       reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
-    #expect(events == ["reset", "reopen", "quit"])
-    // The next one starts from scratch.
-    await Relaunch.now(confirm: { false }, prepare: { events.append("again"); return true }, quit: {})
-    #expect(events.count == 3)
-}
+    @Test func aResetConfirmedDuringARelaunchIsNotLost() async {
+        defer { AppDelegate.keepEdits() }
+        var events: [String] = []
+        await Relaunch.now(confirm: { true }, saveRecording: {
+                               await Relaunch.now(confirm: { events.append("second question"); return true },
+                                                  saveRecording: { events.append("second saving"); return true },
+                                                  prepare: { events.append("reset"); return true },
+                                                  reopen: { events.append("second reopen") }, failed: { _ in }, quit: {})
+                               return true
+                           },
+                           reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
+        #expect(events == ["reset", "reopen", "quit"])
+        // The next one starts from scratch.
+        await Relaunch.now(confirm: { false }, prepare: { events.append("again"); return true }, quit: {})
+        #expect(events.count == 3)
+    }
 
-@MainActor @Test func editsMadeAfterQuitWithoutSavingAreAskedAboutAgain() async throws {
-    defer { AppDelegate.keepEdits() }
-    let space = try #require(CGContext(data: nil, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
-                                       space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
-    let doc = EditorDocument(image: space, pixelScale: 1)
-    func work() -> UnsavedWork { UnsavedWork(images: doc.isDirty ? [ObjectIdentifier(doc): doc.contents] : [:]) }
-    var asked = 0
-    func confirm(_ answer: Bool = true) -> Bool { AppDelegate.confirmDiscardingEdits(work()) { _ in asked += 1; return answer } }
-    // Nothing to lose, nothing to ask.
-    #expect(confirm() && asked == 0)
-    doc.cropRect.size.width = 30
-    #expect(confirm() && asked == 1)
-    #expect(confirm() && asked == 1)
-    // An edit during the saving: "Relaunch Now" asks again, and "Back to Editor" leaves the app open with no watcher.
-    var events: [String] = []
-    await Relaunch.now(confirm: { confirm(asked == 0) }, saveRecording: { doc.cropRect.size.width = 20; return true },
-                       prepare: { events.append("prepare"); return true },
-                       reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
-    #expect(asked == 2 && events.isEmpty && AppDelegate.discardedEdits == nil)
-    // Saved in the meantime: no longer at risk.
-    #expect(confirm() && asked == 3)
-    AppDelegate.keepEdits()
-    doc.markSaved()
-    #expect(work().isEmpty && confirm() && asked == 3)
+    @Test func editsMadeAfterQuitWithoutSavingAreAskedAboutAgain() async throws {
+        defer { AppDelegate.keepEdits() }
+        let space = try #require(CGContext(data: nil, width: 40, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                                           space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+        let doc = EditorDocument(image: space, pixelScale: 1)
+        func work() -> UnsavedWork { UnsavedWork(images: doc.isDirty ? [ObjectIdentifier(doc): doc.contents] : [:]) }
+        var asked = 0
+        func confirm(_ answer: Bool = true) -> Bool { AppDelegate.confirmDiscardingEdits(work()) { _ in asked += 1; return answer } }
+        // Nothing to lose, nothing to ask.
+        #expect(confirm() && asked == 0)
+        doc.cropRect.size.width = 30
+        #expect(confirm() && asked == 1)
+        #expect(confirm() && asked == 1)
+        // An edit during the saving: "Relaunch Now" asks again, and "Back to Editor" leaves the app open with no watcher.
+        var events: [String] = []
+        await Relaunch.now(confirm: { confirm(asked == 0) }, saveRecording: { doc.cropRect.size.width = 20; return true },
+                           prepare: { events.append("prepare"); return true },
+                           reopen: { events.append("reopen") }, failed: { _ in }, quit: { events.append("quit") })
+        #expect(asked == 2 && events.isEmpty && AppDelegate.discardedEdits == nil)
+        // Saved in the meantime: no longer at risk.
+        #expect(confirm() && asked == 3)
+        AppDelegate.keepEdits()
+        doc.markSaved()
+        #expect(work().isEmpty && confirm() && asked == 3)
+    }
 }
 
 @MainActor @Test func aDrawingUnderThePointerCountsAsAnEdit() throws {
