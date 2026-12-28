@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 PR_SUBJECT = re.compile(r"^Merge pull request #(\d+)|\(#(\d+)\)$")
-ITEM = re.compile(r"[-*+]\s+")
+ITEM = re.compile(r" ?(?:[-*+]|\d{1,9}[.)])\s+")
 SECTION = re.compile(r"^##\s+(Notas da release|Release notes)\s*$", re.IGNORECASE)
 
 
