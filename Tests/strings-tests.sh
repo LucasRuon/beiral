@@ -57,6 +57,23 @@ assert count == 1
 path.write_text(text)
 PY
 rejected '^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ'
+# 3, when both languages agree with each other and not with the code, and when one argument is read twice.
+for values in "%lld %@|%lld %@" "%@ %lld|%1\$@ %1\$@"; do
+  tree
+  printf 'let defect = String(localized: "\\(name) \\(count)")\n' >"$work/tree/$probe"
+  for language in en pt; do
+    [ "$language" = en ] && value="${values%|*}" || value="${values#*|}"
+    printf '"%%@ %%lld" = "%s";\n' "$value" >>"$work/tree/Resources/$language.lproj/Localizable.strings"
+  done
+  rejected "^Resources/pt\.lproj/Localizable\.strings:[0-9]+: specifiers differ in '%@ %lld'"
+done
+# 1, when only Siri's table has the text.
+tree
+for language in en pt; do
+  printf '"Only Siri says this" = "Only Siri says this";\n' >>"$work/tree/Resources/$language.lproj/AppShortcuts.strings"
+done
+printf 'import SwiftUI\n\nlet defect = Text("Only Siri says this")\n' >"$work/tree/$probe"
+rejected "^$probe:3: text without translation"
 # 4. Accented Portuguese outside the translations.
 tree
 printf 'let defect = "Configura\xc3\xa7\xc3\xa3o"\n' >"$work/tree/$probe"
@@ -64,7 +81,8 @@ rejected "^$probe:1: Portuguese outside the translations"
 # 4, without accents: a menu item, a branch of a ternary and the argument of a helper function.
 for defect in 'let defect = NSMenuItem(title: "Abrir pasta", action: nil, keyEquivalent: "")' \
               'let defect = Text(cond ? String("x") : "Abrir pasta")' \
-              'let defect = pill("Abrir pasta", .red)'; do
+              'let defect = pill("Abrir pasta", .red)' \
+              'let defect = #"Result: \#(pill("Abrir pasta"))"#'; do
   tree
   printf '%s\n' "$defect" >"$work/tree/$probe"
   rejected "^$probe:1: Portuguese outside the translations \(abrir, pasta\)"
@@ -108,6 +126,19 @@ echo "ok - area names are Home, Shelf and Basket"
 
 # C14: every Portuguese text is one that 0.66 (the first commit of this repository) showed.
 python3 Tests/portuguese-baseline.py || fail "portuguese text differs from 0.66"
+baseline() { # expected message, after the change already made to the clone
+  cp Tests/portuguese-baseline.py Tests/swift_literals.py "$work/clone/Tests/"
+  if (cd "$work/clone" && python3 Tests/portuguese-baseline.py) >"$work/baseline.log" 2>&1; then fail "accepted: $1"; fi
+  grep -q "$1" "$work/baseline.log" || { cat "$work/baseline.log" >&2; fail "no line matching: $1"; }
+}
+# A preposition that changes the meaning is not the gender of the new name; without the history there is nothing to compare.
+git clone -q "file://$(git rev-parse --path-format=absolute --git-common-dir)" "$work/clone"
+git -C "$work/clone" checkout -q "$(git rev-parse HEAD)"
+sed -i '' 's/" = "na Bandeja";/" = "da Bandeja";/' "$work/clone/Resources/pt.lproj/Localizable.strings"
+baseline "'da Bandeja', 0.66 showed"
+rm -rf "$work/clone"
+git clone -q --depth 1 "file://$(git rev-parse --path-format=absolute --git-common-dir)" "$work/clone"
+baseline "shallow clone"
 echo "ok - portuguese text matches 0.66 except renamed areas"
 
 # The built app.

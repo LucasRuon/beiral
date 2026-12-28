@@ -109,8 +109,14 @@ def every_literal(src, base=0):
     """(start, raw) of every literal, including the ones written inside another literal's interpolation."""
     for start, raw in literals(src):
         yield base + start, raw
-        for match in re.finditer(r"\\\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)", raw):
+        for match in interpolations(raw):
             yield from every_literal(match.group(1), base + start + match.start(1))
+
+
+def interpolations(raw):
+    """The interpolations of a literal: \\(...), or \\#(...) with as many # as the literal opens with."""
+    hashes = "#" * (len(raw) - len(raw.lstrip("#")))
+    return re.finditer(r"\\" + hashes + r"\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)", raw)
 
 
 def placeholders(src):

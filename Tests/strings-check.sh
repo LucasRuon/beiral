@@ -104,15 +104,14 @@ allow("identifiers never shown: Keychain, queues, preference keys, URL scheme, t
 ENGLISH_EXCEPTIONS = {}
 
 def specifiers(text):
-    """The argument types in argument order (positional specifiers are put back in place)."""
+    """The arguments a text reads, as (position, type), and its ${placeholders}. Reading one twice is reading it."""
     found = re.findall(r"%%|" + SPECIFIER, text)
     found = [f for f in found if f != "%%"]
-    ordered = []
+    read = set(re.findall(r"\$\{\w+\}", text))
     for index, item in enumerate(found):
         positional = re.match(r"%(\d+)\$", item)
-        ordered.append((int(positional[1]) if positional else index + 1, re.sub(r"\d+\$", "", item)))
-    placeholders = sorted(re.findall(r"\$\{\w+\}", text))
-    return [kind for _, kind in sorted(ordered)] + placeholders
+        read.add((int(positional[1]) if positional else index + 1, re.sub(r"\d+\$", "", item)))
+    return read
 
 
 def table(path):
@@ -197,18 +196,23 @@ def check_target(sources, resources, extra=()):
             if len(segments) == 1:
                 plain.add(segments[0])
                 matches = segments[0] in keys_or_phrases
-                pattern = None
+                shown = segments[0] in keys
             else:
                 pattern = re.compile(("(?:" + SPECIFIER + ")").join(
                     re.escape(s.replace("%", "%%")) for s in segments), re.S)
                 patterns.append(pattern)
                 matches = any(pattern.fullmatch(key) for key in keys_or_phrases)
+                shown = any(pattern.fullmatch(key) for key in keys)
             prefix = src[max(0, start - 240):start]
+            # Only Siri reads AppShortcuts.strings: a phrase there does not translate a text of the interface.
+            phrases_at = src.rfind("phrases:", 0, start)
+            if phrases_at >= 0 and "]" not in src[phrases_at:start]:
+                shown = matches
             found = sorted({word for segment in segments for word in words(segment)} & VOCABULARY)
             if found and not matches and raw not in EXCEPTIONS.get(str(path), ()):
                 errors.append(f"{path}:{line}: Portuguese outside the translations ({', '.join(found)}): {raw}")
             symbol = SYMBOL.search(prefix)
-            if has_words(segments) and not matches and not symbol and (
+            if has_words(segments) and not shown and not symbol and (
                     any(c.search(prefix) for c in CONTEXTS)
                     or (any(a <= start < b for a, b in lists) and not re.search(r"defaultValue:\s*$", prefix))):
                 errors.append(f"{path}:{line}: text without translation: {raw}")
@@ -238,7 +242,7 @@ def check_target(sources, resources, extra=()):
         portuguese, line = tables["pt"][key]
         expected = specifiers(key) or specifiers(english)
         for language, value, number in (("en", english, tables["en"][key][1]), ("pt", portuguese, line)):
-            if sorted(specifiers(value)) != sorted(expected) or specifiers(value) != specifiers(english):
+            if specifiers(value) != expected:
                 path = Path(resources) / f"{language}.lproj" / "Localizable.strings"
                 errors.append(f"{path}:{number}: specifiers differ in {key!r}")
 

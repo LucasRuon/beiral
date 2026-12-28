@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, "Tests")
-from swift_literals import SPECIFIER, literals, parts
+from swift_literals import SPECIFIER, interpolations, literals, parts
 
 
 def changed(reason, texts):
@@ -102,8 +102,11 @@ def git(*args):
     return subprocess.check_output(["git", *args])
 
 
-# Old and new name of each area, with the article before it (its gender changed with the name).
-AREAS = [(name, re.compile(rf"(?:\b(?:o|a|os|as|um|uma|no|na|do|da|ao|à|pelo|pela|seu|sua)\s+)?\b(?:{words})\b", re.I))
+# The word before an area changes gender with its name ("no Tray", "na Bandeja"), never meaning ("da Bandeja").
+ARTICLES = {word: pair[0] for pair in (("o", "a"), ("os", "as"), ("um", "uma"), ("no", "na"), ("do", "da"), ("ao", "à"),
+                                       ("pelo", "pela"), ("seu", "sua")) for word in pair}
+# Old and new name of each area, with the article before it.
+AREAS = [(name, re.compile(rf"(?:\b({'|'.join(ARTICLES)})\s+)?\b(?:{words})\b", re.I))
          for name, words in (("<home>", "nook|início"), ("<shelf>", "tray|bandejas?"), ("<basket>", "pockets?|cestas?"))]
 
 
@@ -114,11 +117,13 @@ def normalized(text):
     text = re.sub(r"\$\{\w+\}", "{}", text)
     text = re.sub("(?:" + SPECIFIER + ")", "{}", text).replace("%%", "%")
     for name, pattern in AREAS:
-        text = pattern.sub(name, text)
+        text = pattern.sub(lambda m, name=name: f"{ARTICLES[m[1].lower()]} {name}" if m[1] else name, text)
     return text
 
 
 def base_texts():
+    if git("rev-parse", "--is-shallow-repository").decode().strip() == "true":
+        sys.exit("a shallow clone has no 0.66 to compare with: run `git fetch --unshallow`")
     base = git("rev-list", "--max-parents=0", "HEAD").decode().split()[0]
     texts = set()
     for name in git("ls-tree", "-r", "-z", "--name-only", base, "--", "Sources", "Resources").decode().split("\0"):
@@ -141,7 +146,7 @@ def base_texts():
         # Literals written inside an interpolation are texts too.
         def nested(source):
             for _, raw in literals(source):
-                for inner in re.findall(r'\\\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)', raw):
+                for inner in (match[1] for match in interpolations(raw)):
                     for _, literal in literals(inner):
                         texts.add(normalized("{}".join(parts(literal))))
                     nested(inner)
