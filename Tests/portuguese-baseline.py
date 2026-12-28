@@ -18,6 +18,13 @@ def changed(reason, texts):
 
 # Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
 CHANGED = {
+    **changed("the news of 1.0.3 did not exist in 0.66", {
+        "Edits are safe when Beiral relaunches": "Edições protegidas ao reabrir o Beiral",
+        "If you edit an image or video while a recording is being saved, Beiral asks again before it quits or relaunches.":
+            "Se você editar uma imagem ou um vídeo enquanto uma gravação é salva, o Beiral pergunta de novo antes de sair ou reabrir.",
+        "Very long file names": "Nomes de arquivo muito longos",
+        "Converting files or merging them into a PDF now works when the name is close to the system limit.":
+            "Converter arquivos ou juntá-los num PDF agora funciona quando o nome está perto do limite do sistema."}),
     **changed("the news of 1.0.2 did not exist in 0.66", {
         "Safer cleanup of old voice notes": "Limpeza de notas de voz antigas mais segura",
         "Only old voice note files are deleted. A folder or a link with the same name stays where it is.":

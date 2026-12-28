@@ -530,6 +530,7 @@
 "Convert files: quality" = "Convert files: quality";
 "Convert to %@" = "Convert to %@";
 "Converting" = "Converting";
+"Converting files or merging them into a PDF now works when the name is close to the system limit." = "Converting files or merging them into a PDF now works when the name is close to the system limit.";
 "Converting for the Mac" = "Converting for the Mac";
 "Converting…" = "Converting…";
 "Convert…" = "Convert…";
@@ -729,6 +730,7 @@
 "Edit Workspace…" = "Edit Workspace…";
 "Editing %@" = "Editing %@";
 "Editing files" = "Editing files";
+"Edits are safe when Beiral relaunches" = "Edits are safe when Beiral relaunches";
 "Edit…" = "Edit…";
 "Ellipse" = "Ellipse";
 "Empty" = "Empty";
@@ -942,6 +944,7 @@
 "Ideas" = "Ideas";
 "Idle" = "Idle";
 "If macOS asks whether Beiral can read the %@ key in the Keychain, choose Always Allow." = "If macOS asks whether Beiral can read the %@ key in the Keychain, choose Always Allow.";
+"If you edit an image or video while a recording is being saved, Beiral asks again before it quits or relaunches." = "If you edit an image or video while a recording is being saved, Beiral asks again before it quits or relaunches.";
 "If you quit now, the annotations are lost, and so is the video edit." = "If you quit now, the annotations are lost, and so is the video edit.";
 "If you quit now, the annotations are lost." = "If you quit now, the annotations are lost.";
 "If you quit now, the cuts and zooms are lost. The original video stays as it is." = "If you quit now, the cuts and zooms are lost. The original video stays as it is.";
@@ -2189,6 +2192,7 @@
 "Version %@ available" = "Version %@ available";
 "Version %@ Available…" = "Version %@ Available…";
 "Version %@ no longer appears in the notch" = "Version %@ no longer appears in the notch";
+"Very long file names" = "Very long file names";
 "Very unhealthy" = "Very unhealthy";
 "Vibrant Circle" = "Vibrant Circle";
 "Video" = "Video";

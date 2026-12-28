@@ -21,7 +21,9 @@ final class VideoEditorModel: ObservableObject {
     @Published var selectedPiece: UUID?
     @Published var selectedZoom: UUID?
     /// What is currently being exported.
-    @Published var busy: String?
+    @Published var busy: String? { didSet { export = busy.map { _ in UUID() } } }
+    /// Tells one export from the next, even of the same format.
+    private(set) var export: UUID?
     @Published private(set) var message: String?
 
     private var undoStack: [Edit] = []
@@ -37,6 +39,13 @@ final class VideoEditorModel: ObservableObject {
     var canUndo: Bool { !undoStack.isEmpty }
     var canRedo: Bool { !redoStack.isEmpty }
     var isDirty: Bool { loaded && edit != exported }
+
+    /// What quitting would lose: cuts and zooms not yet exported, or the export in progress.
+    struct Pending: Equatable {
+        var edit: Edit
+        var export: UUID?
+    }
+    var pending: Pending? { isDirty || busy != nil ? Pending(edit: edit, export: export) : nil }
 
     init(url: URL, events: StudioEvents?) {
         self.url = url

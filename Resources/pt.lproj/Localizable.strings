@@ -530,6 +530,7 @@
 "Convert files: quality" = "Converter arquivos: qualidade";
 "Convert to %@" = "Converter para %@";
 "Converting" = "Convertendo";
+"Converting files or merging them into a PDF now works when the name is close to the system limit." = "Converter arquivos ou juntá-los num PDF agora funciona quando o nome está perto do limite do sistema.";
 "Converting for the Mac" = "Convertendo para o Mac";
 "Converting…" = "Convertendo…";
 "Convert…" = "Converter…";
@@ -729,6 +730,7 @@
 "Edit Workspace…" = "Editar espaço de trabalho…";
 "Editing %@" = "Editando %@";
 "Editing files" = "Editando arquivos";
+"Edits are safe when Beiral relaunches" = "Edições protegidas ao reabrir o Beiral";
 "Edit…" = "Editar…";
 "Ellipse" = "Elipse";
 "Empty" = "Esvaziar";
@@ -942,6 +944,7 @@
 "Ideas" = "Ideias";
 "Idle" = "Parado";
 "If macOS asks whether Beiral can read the %@ key in the Keychain, choose Always Allow." = "Se o macOS perguntar se o Beiral pode ler a chave do %@ nas Chaves, escolha Permitir Sempre.";
+"If you edit an image or video while a recording is being saved, Beiral asks again before it quits or relaunches." = "Se você editar uma imagem ou um vídeo enquanto uma gravação é salva, o Beiral pergunta de novo antes de sair ou reabrir.";
 "If you quit now, the annotations are lost, and so is the video edit." = "Saindo agora, as anotações se perdem, e a edição de vídeo também.";
 "If you quit now, the annotations are lost." = "Saindo agora, as anotações se perdem.";
 "If you quit now, the cuts and zooms are lost. The original video stays as it is." = "Saindo agora, os cortes e zooms se perdem. O vídeo original continua como está.";
@@ -2189,6 +2192,7 @@
 "Version %@ available" = "Versão %@ disponível";
 "Version %@ Available…" = "Versão %@ disponível…";
 "Version %@ no longer appears in the notch" = "A versão %@ não aparece mais no notch";
+"Very long file names" = "Nomes de arquivo muito longos";
 "Very unhealthy" = "Muito ruim";
 "Vibrant Circle" = "Círculo vibrante";
 "Video" = "Vídeo";

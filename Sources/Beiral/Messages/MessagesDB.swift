@@ -277,7 +277,7 @@ final class MessagesDB: @unchecked Sendable {
     /// A one-line representation of the message.
     static func summary(_ text: String, _ attachments: [MessageAttachment],
                         placeholder: String = String(localized: "Attachment")) -> String {
-        if !text.isEmpty, !(text == placeholder && !attachments.isEmpty) { return text }
+        if !text.isEmpty { return text }
         guard let first = attachments.first else { return placeholder }
         return attachments.count > 1 ? String(localized: "\(attachments.count) attachments") : first.kind.label
     }

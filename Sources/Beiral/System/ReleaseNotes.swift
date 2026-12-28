@@ -23,6 +23,12 @@ struct ReleaseNote: Identifiable, Equatable {
     }
 
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.0.3", date: DateComponents(year: 2026, month: 12, day: 28), items: [
+            Item(symbol: "pencil.and.outline", title: String(localized: "Edits are safe when Beiral relaunches"),
+                 text: String(localized: "If you edit an image or video while a recording is being saved, Beiral asks again before it quits or relaunches.")),
+            Item(symbol: "doc.badge.gearshape", title: String(localized: "Very long file names"),
+                 text: String(localized: "Converting files or merging them into a PDF now works when the name is close to the system limit.")),
+        ]),
         ReleaseNote(version: "1.0.2", date: DateComponents(year: 2026, month: 12, day: 27), items: [
             Item(symbol: "waveform", title: String(localized: "Safer cleanup of old voice notes"),
                  text: String(localized: "Only old voice note files are deleted. A folder or a link with the same name stays where it is.")),

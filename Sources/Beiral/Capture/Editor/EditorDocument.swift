@@ -55,9 +55,22 @@ final class EditorDocument: ObservableObject {
     private var effectsCache: (key: [String], effects: EditorEffects)?
     private var wallpaperCache: (screen: CGDirectDisplayID?, image: CGImage?)?
 
-    private var savedContent: State
-    private var savedBackground: EditorBackground?
-    private var savedOutputScale: CGSize?
+    private var saved: Contents
+
+    /// What saving writes: two equal contents are the same image.
+    struct Contents: Equatable {
+        fileprivate var base: CGImage
+        fileprivate var annotations: [Annotation] = []
+        fileprivate var cropRect: CGRect
+        fileprivate var background: EditorBackground?
+        fileprivate var outputScale: CGSize?
+
+        static func == (a: Contents, b: Contents) -> Bool {
+            a.base === b.base && a.cropRect == b.cropRect &&
+            a.annotations.elementsEqual(b.annotations, by: { $0.hasSameContent(as: $1) }) &&
+            a.background == b.background && a.outputScale == b.outputScale
+        }
+    }
 
     private struct State {
         var annotations: [Annotation]
@@ -69,21 +82,16 @@ final class EditorDocument: ObservableObject {
         base = image
         self.pixelScale = max(1, pixelScale)
         cropRect = CGRect(origin: .zero, size: image.pixelSize)
-        savedContent = State(annotations: [], cropRect: CGRect(origin: .zero, size: image.pixelSize), base: image)
+        saved = Contents(base: image, cropRect: CGRect(origin: .zero, size: image.pixelSize))
     }
 
-    var isDirty: Bool {
-        base !== savedContent.base || cropRect != savedContent.cropRect ||
-        !annotations.elementsEqual(savedContent.annotations, by: { $0.hasSameContent(as: $1) }) ||
-        background != savedBackground || outputScale != savedOutputScale
+    var contents: Contents {
+        Contents(base: base, annotations: annotations, cropRect: cropRect, background: background, outputScale: outputScale)
     }
+    var isDirty: Bool { contents != saved }
 
     /// Stores the opened or saved state without changing undo history.
-    func markSaved() {
-        savedContent = State(annotations: annotations, cropRect: cropRect, base: base)
-        savedBackground = background
-        savedOutputScale = outputScale
-    }
+    func markSaved() { saved = contents }
 
     var fullRect: CGRect { CGRect(origin: .zero, size: base.pixelSize) }
     var pixelWidth: CGFloat { lineWidth * pixelScale }

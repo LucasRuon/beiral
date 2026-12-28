@@ -66,6 +66,19 @@ private func writeImage(_ url: URL, width: Int, height: Int, type: UTType = .png
         #expect(pages.map(\.lastPathComponent) == ["a (merged) p1.png", "a (merged) p2.png"])
     }
 
+    @Test func theLongestFileNamesStillConvertAndMerge() async throws {
+        let long = dir.url.appendingPathComponent(String(repeating: "a", count: 251) + ".png")
+        let other = dir.url.appendingPathComponent("b.png")
+        try writeImage(other, width: 20, height: 10)
+        // ImageIO itself needs room for a temporary name: write it short and rename.
+        try FileManager.default.copyItem(at: other, to: long)
+        for _ in 0..<2 {      // the second one is numbered
+            #expect(try await FileConverter.merge([long, other]).lastPathComponent.hasPrefix("aaa"))
+            #expect(try await FileConverter.convert(long, to: .jpeg).count == 1)
+        }
+        #expect(FileConverter.stem(of: URL(fileURLWithPath: "/x/short.name.png")) == "short.name")
+    }
+
     @Test func joiningFollowsFilenameOrder() async throws {
         let pages = ["p10", "p2", "p1"].enumerated().map { i, name in (dir.url.appendingPathComponent("\(name).png"), 100 + i * 100) }
         for (url, width) in pages { try writeImage(url, width: width, height: 100) }

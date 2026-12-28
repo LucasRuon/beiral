@@ -24,7 +24,9 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
 
     static var openCount: Int { open.count }
     /// Edits have not yet been exported, or an export is in progress.
-    static var hasPendingWork: Bool { open.contains { $0.model.isDirty || $0.model.busy != nil } }
+    static var pending: [ObjectIdentifier: VideoEditorModel.Pending] {
+        Dictionary(uniqueKeysWithValues: open.compactMap { window in window.model.pending.map { (ObjectIdentifier(window.model), $0) } })
+    }
 
     static func open(_ url: URL, scale: CGFloat = 2) {
         let path = url.standardizedFileURL
@@ -277,7 +279,7 @@ final class VideoEditorWindowController: NSWindowController, NSWindowDelegate {
     // MARK: Window
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard model.isDirty || model.busy != nil else { return true }
+        guard model.pending != nil else { return true }
         guard sender.attachedSheet == nil else { return false }
         let alert = NSAlert()
         alert.messageText = model.busy != nil ? String(localized: "Cancel the export?") : String(localized: "Close without exporting?")

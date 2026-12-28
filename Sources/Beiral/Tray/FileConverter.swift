@@ -183,10 +183,18 @@ enum FileConverter {
 
     // MARK: Input
 
+    /// The original's name without its extension, cut so that what the results add (" (merged).pdf", " p12.jpeg", " 2")
+    /// still fits in the 255 bytes of a file name.
+    static func stem(of url: URL) -> String {
+        var stem = url.deletingPathExtension().lastPathComponent
+        while stem.utf8.count > 235 { stem.removeLast() }
+        return stem
+    }
+
     /// Converts and returns new files (one per page for PDF to image), beside the original or in `directory`.
     static func convert(_ src: URL, to target: Target, quality: Quality = .high, into directory: URL? = nil) async throws -> [URL] {
         guard let kind = kind(of: src) else { throw Failure.unsupported }
-        let base = src.deletingPathExtension().lastPathComponent
+        let base = stem(of: src)
         return try await staged(into: directory ?? src.deletingLastPathComponent()) { work in
             let out = work.appendingPathComponent("\(base).\(target.ext)")
             switch (kind, target) {
@@ -210,7 +218,7 @@ enum FileConverter {
     static func merge(_ unordered: [URL], quality: Quality = .high, into directory: URL? = nil) async throws -> URL {
         let urls = unordered.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
         guard let first = urls.first else { throw Failure.unsupported }
-        let name = String(localized: "\(first.deletingPathExtension().lastPathComponent) (merged).pdf")
+        let name = String(localized: "\(stem(of: first)) (merged).pdf")
         let made = try await staged(into: directory ?? first.deletingLastPathComponent()) { work in
             let result = PDFDocument()
             for (i, url) in urls.enumerated() {
