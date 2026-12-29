@@ -1,4 +1,6 @@
 /* Textos da interface; a chave é o texto em inglês. */
+"Beiral uses less processor while the pointer is away from the notch and while you are not using the Mac." = "O Beiral usa menos processador enquanto o ponteiro está longe do notch e enquanto você não usa o Mac.";
+"Lighter in the background" = "Mais leve em segundo plano";
 "\n\nCleanShot is open and uses the same keys: close it or change its shortcuts." = "\n\nO CleanShot está aberto e usa as mesmas teclas: feche-o ou troque os atalhos dele.";
 "\n\nPrintou is open: if it uses the same keys, close it or change its shortcuts." = "\n\nO Printou está aberto: se ele usar as mesmas teclas, feche-o ou troque os atalhos dele.";
 " (all occurrences)" = " (todas as ocorrências)";
