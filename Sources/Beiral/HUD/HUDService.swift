@@ -150,7 +150,11 @@ final class HUDService: ObservableObject {
         if ticks % 8 == 0 { syncTap() }
         let warmedUp = Date().timeIntervalSince(startedAt) > 1.5
         if Preferences.hudBrightness {
-            if let b = DisplayBrightness.current() {
+            // Reading the brightness is a round trip to CoreBrightness, and a change only shows after recent input:
+            // while idle, once a second is enough to keep the baseline.
+            if !brightnessLooksUserDriven && ticks % 4 != 0 {
+                // Keep the last value.
+            } else if let b = DisplayBrightness.current() {
                 if let last = lastBrightness, abs(b - last) > 0.005, warmedUp, brightnessLooksUserDriven {
                     show(HUDEvent(kind: .brightness, value: Double(b)))
                 }

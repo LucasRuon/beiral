@@ -552,10 +552,32 @@ final class NotchWindowController {
         panel.close()
     }
 
+    /// The deepest the closed notch reaches below its top inset: the tallest card plus the summary under it.
+    nonisolated static func closedDepth(notchHeight: CGFloat) -> CGFloat {
+        notchHeight + ActivityLayout.approvalExtraHeight + ActivityLayout.peekHeight
+    }
+
+    /// Too low, or off the window, for the closed notch or its bubble. The screen's top edge counts as near.
+    nonisolated static func isAway(_ point: NSPoint, window: NSRect, screenTop: CGFloat, depth: CGFloat) -> Bool {
+        point.y < screenTop - depth || point.y > screenTop || point.x < window.minX || point.x > window.maxX
+    }
+
     /// Called on every mouse movement (global coordinates).
     func handleMouse(at point: NSPoint, dragging: Bool) {
         guard shown else { return }
         let g = model.geometry
+        // Every mouse movement on the Mac lands here: far from the closed notch nothing below can match, so skip
+        // measuring the notch and the bubble.
+        let depth = g.screenTopGap + Self.closedDepth(notchHeight: g.notchSize.height) * g.scale
+        if !dragging, !model.isOpen, Self.isAway(point, window: panel.frame, screenTop: g.screen.frame.maxY, depth: depth) {
+            panel.ignoresMouseEvents = true
+            hoverBlocked = false
+            setHoverZone(nil)
+            LiveActivityService.shared.hold("message", by: self, false)
+            if model.hoveringClosed { model.hoveringClosed = false }
+            openWork?.cancel(); openWork = nil
+            return
+        }
         // The hot zone reaches the top of the screen and extends slightly past the closed notch's sides.
         let shapeRect = g.rect(for: model.closedSize).insetBy(dx: -6, dy: 0)
         let closedRect = model.bubbleRect.map { shapeRect.union($0) } ?? shapeRect

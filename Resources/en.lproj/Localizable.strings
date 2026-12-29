@@ -1,4 +1,6 @@
 /* Interface strings, keyed by their English text. */
+"Beiral uses less processor while the pointer is away from the notch and while you are not using the Mac." = "Beiral uses less processor while the pointer is away from the notch and while you are not using the Mac.";
+"Lighter in the background" = "Lighter in the background";
 "\n\nCleanShot is open and uses the same keys: close it or change its shortcuts." = "\n\nCleanShot is open and uses the same keys: close it or change its shortcuts.";
 "\n\nPrintou is open: if it uses the same keys, close it or change its shortcuts." = "\n\nPrintou is open: if it uses the same keys, close it or change its shortcuts.";
 " (all occurrences)" = " (all occurrences)";

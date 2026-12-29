@@ -23,6 +23,10 @@ struct ReleaseNote: Identifiable, Equatable {
     }
 
     static let all: [ReleaseNote] = [
+        ReleaseNote(version: "1.0.5", date: DateComponents(year: 2026, month: 12, day: 29), items: [
+            Item(symbol: "leaf", title: String(localized: "Lighter in the background"),
+                 text: String(localized: "Beiral uses less processor while the pointer is away from the notch and while you are not using the Mac.")),
+        ]),
         ReleaseNote(version: "1.0.4", date: DateComponents(year: 2026, month: 12, day: 28), items: [
             Item(symbol: "wand.and.rays", title: String(localized: "Smoother notch"),
                  text: String(localized: "The notch opens, closes and changes areas without bouncing. The content stays still while the shape reveals it, and one area fades out before the next one appears.")),

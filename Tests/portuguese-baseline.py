@@ -18,6 +18,10 @@ def changed(reason, texts):
 
 # Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
 CHANGED = {
+    **changed("the news of 1.0.5 did not exist in 0.66", {
+        "Lighter in the background": "Mais leve em segundo plano",
+        "Beiral uses less processor while the pointer is away from the notch and while you are not using the Mac.":
+            "O Beiral usa menos processador enquanto o ponteiro está longe do notch e enquanto você não usa o Mac."}),
     **changed("the news of 1.0.4 did not exist in 0.66", {
         "Smoother notch": "Notch mais fluido",
         "The notch opens, closes and changes areas without bouncing. The content stays still while the shape reveals it, and one area fades out before the next one appears.":
