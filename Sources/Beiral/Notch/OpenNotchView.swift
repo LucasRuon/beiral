@@ -11,19 +11,15 @@ struct OpenNotchView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-                .frame(height: max(model.geometry.notchSize.height, 30))
-            content
-                .padding(.horizontal, margin + 10)
-                .padding(.bottom, margin + 4)
-                .padding(.top, 6)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(height: headerHeight)
+            areas
         }
         .foregroundStyle(.white)
         // Dropping files (including promised files) anywhere on the open notch leads to the Shelf.
         .onDrop(of: TrayDrop.notchTypes, isTargeted: nil) { providers in
             guard AppModule.tray.isOn() else { return false }
             TrayStore.shared.add(providers: providers)
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.open(showing: .tray) }
+            withAnimation(NotchModel.areaAnimation) { model.open(showing: .tray) }
             return true
         }
     }
@@ -69,8 +65,26 @@ struct OpenNotchView: View {
         .help("Settings")
     }
 
-    @ViewBuilder private var content: some View {
-        switch model.workspace {
+    private var headerHeight: CGFloat { max(model.geometry.notchSize.height, 30) }
+
+    /// Each area keeps its own size while the notch goes from one to the other, so nothing is laid out again on the way.
+    private var areas: some View {
+        ZStack(alignment: .top) {
+            let ws = model.workspace
+            area(ws)
+                .padding(.horizontal, margin + 10)
+                .padding(.bottom, margin + 4)
+                .padding(.top, 6)
+                .frame(width: model.openWidth(for: ws), height: model.openHeight(for: ws) - headerHeight)
+                .id(ws)
+                .transition(NotchMotion.areaContent)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(NotchModel.areaAnimation, value: model.workspace)
+    }
+
+    @ViewBuilder private func area(_ ws: Workspace) -> some View {
+        switch ws {
         case .nook: NookView()
         case .music: MediaTile(compact: false, swipeToSkip: true)
         case .calendar: CalendarWidget { model.calendarContentHeight = $0 }
@@ -137,7 +151,7 @@ struct WorkspaceMenu: View {
     var body: some View {
         HStack(spacing: style == .dots ? 0 : 2) {
             ForEach(areas) { ws in
-                Button { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.workspace = ws } } label: {
+                Button { withAnimation(NotchModel.areaAnimation) { model.workspace = ws } } label: {
                     label(ws).contentShape(Capsule())
                 }
                 .buttonStyle(.plain)

@@ -338,12 +338,9 @@ final class NotchModel: ObservableObject {
 
     var currentSize: CGSize { isOpen ? openSize : closedSize }
 
-    static var openAnimation: Animation {
-        .spring(response: 0.42 * Preferences.animationSpeed.factor, dampingFraction: 0.78)
-    }
-    static var closeAnimation: Animation {
-        .spring(response: 0.38 * Preferences.animationSpeed.factor, dampingFraction: 0.95)
-    }
+    static var openAnimation: Animation { NotchMotion.animation(NotchMotion.open) }
+    static var closeAnimation: Animation { NotchMotion.animation(NotchMotion.close) }
+    static var areaAnimation: Animation { NotchMotion.animation(NotchMotion.area) }
 
     /// `preferred`: false when the caller already chose an area (shortcut), so the starting area does not override it.
     func open(preferred: Bool = true) {

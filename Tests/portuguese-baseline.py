@@ -18,6 +18,12 @@ def changed(reason, texts):
 
 # Portuguese that differs from 0.66 on purpose: {key: (the exact text, why)}.
 CHANGED = {
+    **changed("the news of 1.0.4 did not exist in 0.66", {
+        "Smoother notch": "Notch mais fluido",
+        "The notch opens, closes and changes areas without bouncing. The content stays still while the shape reveals it, and one area fades out before the next one appears.":
+            "O notch abre, fecha e troca de área sem balançar. O conteúdo fica parado enquanto a forma o revela, e uma área some antes de a próxima aparecer.",
+        "Month changes in Calendar": "Troca de mês no Calendário",
+        "The days of one month blur into the next.": "Os dias de um mês se desfocam até virar o seguinte."}),
     **changed("the news of 1.0.3 did not exist in 0.66", {
         "Edits are safe when Beiral relaunches": "Edições protegidas ao reabrir o Beiral",
         "If you edit an image or video while a recording is being saved, Beiral asks again before it quits or relaunches.":

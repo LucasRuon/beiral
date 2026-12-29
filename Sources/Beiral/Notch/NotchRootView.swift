@@ -36,26 +36,37 @@ struct NotchRootView: View {
             ZStack(alignment: .top) {
                 background
                 if model.isOpen {
+                    // Final size from the first frame: the shape reveals the content instead of squeezing it.
                     OpenNotchView()
-                        .transition(.asymmetric(
-                            insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .top))
-                                .animation(.easeOut(duration: 0.22 * speed).delay(0.06 * speed)),
-                            removal: .opacity.animation(.easeIn(duration: 0.1 * speed))))
+                        .frame(width: model.openSize.width, height: model.openSize.height)
+                        .transition(NotchMotion.openContent)
+                        // Without its own level, a view on its way out is drawn behind the background and just vanishes.
+                        .zIndex(1)
                 } else {
                     ClosedNotchView()
                         .environment(\.notchModel, model)
-                        .transition(.opacity.animation(.easeInOut(duration: 0.15)))
+                        .transition(NotchMotion.closedContent)
+                        .zIndex(1)
                 }
             }
-            .frame(width: model.currentSize.width, height: model.currentSize.height)
+            .frame(width: model.currentSize.width, height: model.currentSize.height, alignment: .top)
             .clipShape(shape)
-            .shadow(color: .black.opacity(model.isOpen ? 0.45 : 0), radius: 18, y: 8)
+            // Glass lets the light through, so its shadow comes from the drawing itself. The black notch casts it from
+            // the shape alone: blurring the whole content on every frame is expensive.
+            .shadow(color: .black.opacity(model.isOpen && style == .glass ? 0.45 : 0), radius: 18, y: 8)
+            .background {
+                if style != .glass {
+                    shape.fill(.black)
+                        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+                        .opacity(model.isOpen ? 1 : 0)
+                }
+            }
             .scaleEffect(model.hoveringClosed && !model.isOpen ? 1.04 : 1, anchor: .top)
             .animation(.spring(response: 0.3, dampingFraction: 0.7), value: model.hoveringClosed)
             .animation(.spring(response: 0.34, dampingFraction: 0.82), value: model.peek != nil)
             // Width changes with the area, regardless of the trigger (menu, shortcut, drag), and with the lock or HUD. Height
             // does too: Calendar grows with events.
-            .animation(model.isPreviewing && model.isOpen ? .smooth(duration: 0.15) : NotchModel.openAnimation, value: model.openSize)
+            .animation(model.isPreviewing && model.isOpen ? .smooth(duration: 0.15) : NotchModel.areaAnimation, value: model.openSize)
             .contentShape(shape)
             .modifier(NookFrame(id: .notch))
             .onTapGesture { if !model.isOpen { model.openFromClosed() } }
@@ -75,7 +86,7 @@ struct NotchRootView: View {
                 FloatingMenu()
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { model.floatingMenuWidth = $0 }
                     .padding(.top, 8)
-                    .transition(.opacity.combined(with: .offset(y: -8)).animation(.easeOut(duration: 0.2 * speed)))
+                    .transition(NotchMotion.menu)
             }
             if model.isEditingNook {
                 NookGallery()
@@ -113,12 +124,16 @@ struct NotchRootView: View {
                       gap: ActivityLayout.bubbleGap, inset: model.geometry.isIsland ? 0 : NotchShape.closedTopRadius)
     }
 
-    @ViewBuilder private var background: some View {
-        if model.isOpen && style == .glass {
-            Rectangle().fill(.clear)
-                .glassEffect(.regular.tint(.black.opacity(NotchGlass.tint(level: glassLevel))), in: shape)
-        } else {
-            Rectangle().fill(.black.opacity(fill))
+    /// The black never leaves: with glass, it only clears to reveal it. Swapping one for the other would leave the black
+    /// at its old size in the middle of the animation.
+    private var background: some View {
+        let showsGlass = model.isOpen && style == .glass
+        return ZStack {
+            if showsGlass {
+                Rectangle().fill(.clear)
+                    .glassEffect(.regular.tint(.black.opacity(NotchGlass.tint(level: glassLevel))), in: shape)
+            }
+            Rectangle().fill(.black.opacity(showsGlass ? 0 : fill))
         }
     }
 }

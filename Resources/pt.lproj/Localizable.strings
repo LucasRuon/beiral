@@ -1157,6 +1157,7 @@
 "Modules" = "Módulos";
 "Modules: turn on and off" = "Módulos: ligar e desligar";
 "Monday agenda" = "Pauta de segunda";
+"Month changes in Calendar" = "Troca de mês no Calendário";
 "More actions" = "Mais ações";
 "More timers" = "Mais timers";
 "Mostly clear" = "Quase limpo";
@@ -1837,6 +1838,7 @@
 "Slowest" = "O mais lento";
 "Small" = "Pequeno";
 "small.feminine" = "Pequena";
+"Smoother notch" = "Notch mais fluido";
 "Snow" = "Neve";
 "Snow showers" = "Pancadas de neve";
 "Solarized Dark" = "Solarized escuro";
@@ -1970,6 +1972,7 @@
 "The Clipboard panel" = "A prateleira";
 "The conversion failed; the video stayed as it came in %@." = "A conversão falhou; o vídeo ficou como veio em %@.";
 "The cuts and zooms are lost. The original video stays as it is." = "Os cortes e zooms se perdem. O vídeo original continua como está.";
+"The days of one month blur into the next." = "Os dias de um mês se desfocam até virar o seguinte.";
 "The download failed" = "O download falhou";
 "The encrypted history couldn’t be written. The old one was kept." = "Não foi possível gravar o histórico cifrado. O antigo foi mantido.";
 "The event changed. Try again." = "O evento mudou. Tente de novo.";
@@ -2009,6 +2012,7 @@
 "the new version only shows up here and in the menu bar" = "a versão nova só aparece aqui e no menu da barra";
 "The notch" = "O notch";
 "The notch opens to show the size while you adjust it. Automatic, the Home width follows the widgets; smaller than they need, they shrink together to fit. Music has a fixed width, and the Shelf width is in Settings > Shelf." = "O notch abre para mostrar o tamanho enquanto você ajusta. Automática, a largura do Início acompanha os widgets; menor do que eles pedem, eles encolhem juntos para caber. Música tem largura fixa, e a da Bandeja fica em Ajustes > Bandeja.";
+"The notch opens, closes and changes areas without bouncing. The content stays still while the shape reveals it, and one area fades out before the next one appears." = "O notch abre, fecha e troca de área sem balançar. O conteúdo fica parado enquanto a forma o revela, e uma área some antes de a próxima aparecer.";
 "The notch stays over full-screen apps." = "O notch continua por cima dos apps em tela cheia.";
 "The note doesn’t go to the Trash: it is gone for good." = "Ela não vai para o lixo: some de vez.";
 "the padlock opening doesn’t appear" = "o cadeado abrindo não aparece";
