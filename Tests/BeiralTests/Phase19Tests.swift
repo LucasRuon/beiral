@@ -53,7 +53,7 @@ import Testing
         let data = try Data(contentsOf: root.appendingPathComponent("Resources/Info.plist"))
         let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         #expect(ReleaseNote.all.first?.version == plist?["CFBundleShortVersionString"] as? String)
-        #expect(ReleaseNote.all.map(\.version) == ["1.0.3", "1.0.2", "1.0.1", "1.0.0"])
+        #expect(ReleaseNote.all.map(\.version) == ["1.0.4", "1.0.3", "1.0.2", "1.0.1", "1.0.0"])
         for (newer, older) in zip(ReleaseNote.all, ReleaseNote.all.dropFirst()) {
             #expect(AppVersion.isNewer(newer.version, than: older.version))
         }

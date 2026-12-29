@@ -18,12 +18,14 @@ private struct NookFrameKey: PreferenceKey {
 
 private let editSpace = "nookEdit"
 
-/// Records the view's position.
+/// Records the view's position, only in edit mode: the notch would otherwise be redrawn on every frame of its animation.
 struct NookFrame: ViewModifier {
     let id: NookFrameID
+    @EnvironmentObject var model: NotchModel
     func body(content: Content) -> some View {
         content.background(GeometryReader { g in
-            Color.clear.preference(key: NookFrameKey.self, value: [id: g.frame(in: .named(editSpace))])
+            Color.clear.preference(key: NookFrameKey.self, value:
+                model.isEditingNook ? [id: g.frame(in: .named(editSpace))] : [:])
         })
     }
 }

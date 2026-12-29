@@ -462,19 +462,33 @@ struct CalendarWidget: View {
                     Text(s).font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                 }
             }
-            let cells = monthCells()
-            VStack(spacing: 1) {
-                ForEach(0..<(cells.count / 7), id: \.self) { row in
-                    HStack(spacing: 1) {
-                        ForEach(0..<7, id: \.self) { col in
-                            dayCell(cells[row * 7 + col])
-                        }
+            // The old month goes out of focus while the new one comes in. Only the days are animated: with the title too,
+            // its text would be drawn again on every frame, and the animation would drop frames.
+            ZStack(alignment: .top) {
+                days
+                    .id(monthKey)
+                    .transition(BlurFade(radius: 6))
+            }
+            .animation(.smooth(duration: 0.3), value: monthKey)
+        }
+        .widgetCard(padding: 8)
+    }
+
+    private var days: some View {
+        let cells = monthCells()
+        return VStack(spacing: 1) {
+            ForEach(0..<(cells.count / 7), id: \.self) { row in
+                HStack(spacing: 1) {
+                    ForEach(0..<7, id: \.self) { col in
+                        dayCell(cells[row * 7 + col])
                     }
                 }
             }
         }
-        .widgetCard(padding: 8)
     }
+
+    /// The same for every day of a month: choosing a day does not animate the grid.
+    private var monthKey: DateComponents { cal.dateComponents([.year, .month], from: month) }
 
     private func dayCell(_ date: Date?) -> some View {
         Group {

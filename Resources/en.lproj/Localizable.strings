@@ -1157,6 +1157,7 @@
 "Modules" = "Modules";
 "Modules: turn on and off" = "Modules: turn on and off";
 "Monday agenda" = "Monday agenda";
+"Month changes in Calendar" = "Month changes in Calendar";
 "More actions" = "More actions";
 "More timers" = "More timers";
 "Mostly clear" = "Mostly clear";
@@ -1837,6 +1838,7 @@
 "Slowest" = "Slowest";
 "Small" = "Small";
 "small.feminine" = "Small";
+"Smoother notch" = "Smoother notch";
 "Snow" = "Snow";
 "Snow showers" = "Snow showers";
 "Solarized Dark" = "Solarized Dark";
@@ -1970,6 +1972,7 @@
 "The Clipboard panel" = "The Clipboard panel";
 "The conversion failed; the video stayed as it came in %@." = "The conversion failed; the video stayed as it came in %@.";
 "The cuts and zooms are lost. The original video stays as it is." = "The cuts and zooms are lost. The original video stays as it is.";
+"The days of one month blur into the next." = "The days of one month blur into the next.";
 "The download failed" = "The download failed";
 "The encrypted history couldn’t be written. The old one was kept." = "The encrypted history couldn’t be written. The old one was kept.";
 "The event changed. Try again." = "The event changed. Try again.";
@@ -2009,6 +2012,7 @@
 "the new version only shows up here and in the menu bar" = "the new version only shows up here and in the menu bar";
 "The notch" = "The notch";
 "The notch opens to show the size while you adjust it. Automatic, the Home width follows the widgets; smaller than they need, they shrink together to fit. Music has a fixed width, and the Shelf width is in Settings > Shelf." = "The notch opens to show the size while you adjust it. Automatic, the Home width follows the widgets; smaller than they need, they shrink together to fit. Music has a fixed width, and the Shelf width is in Settings > Shelf.";
+"The notch opens, closes and changes areas without bouncing. The content stays still while the shape reveals it, and one area fades out before the next one appears." = "The notch opens, closes and changes areas without bouncing. The content stays still while the shape reveals it, and one area fades out before the next one appears.";
 "The notch stays over full-screen apps." = "The notch stays over full-screen apps.";
 "The note doesn’t go to the Trash: it is gone for good." = "The note doesn’t go to the Trash: it is gone for good.";
 "the padlock opening doesn’t appear" = "the padlock opening doesn’t appear";
